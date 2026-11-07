@@ -1,0 +1,10 @@
+{
+  "ttfbMs": 800,
+  "serverMs": 1500,
+  "domContentLoadedMs": 4000,
+  "loadMs": 6000,
+  "transferKb": 800,
+  "decodedKb": 2000,
+  "requests": 80,
+  "domNodes": 3000
+}

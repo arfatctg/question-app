@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+.env
+.env.*
+storage/backups
+storage/imports
+storage/exports
+public/uploads
+e2e/artifacts
+npm-debug.log*

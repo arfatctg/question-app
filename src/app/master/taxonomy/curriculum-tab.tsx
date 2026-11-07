@@ -1,0 +1,440 @@
+import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from "lucide-react";
+import { ActionDialog } from "@/components/master/action-dialog";
+import { ActionForm } from "@/components/master/action-form";
+import { Field, FormGrid } from "@/components/master/form-fields";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { db } from "@/lib/db";
+import {
+  createChapter,
+  createLesson,
+  deleteChapter,
+  deleteLesson,
+  moveChapter,
+  setClassSubject,
+  updateChapter,
+  updateLesson,
+} from "@/lib/master-actions";
+
+export async function CurriculumTab({
+  classId,
+  subjectId,
+}: {
+  classId?: string;
+  subjectId?: string;
+}) {
+  const [classes, subjects] = await Promise.all([
+    db.class.findMany({
+      orderBy: { level: "asc" },
+      select: { id: true, name: true, nameBn: true, isActive: true },
+    }),
+    db.subject.findMany({
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, nameBn: true, isActive: true },
+    }),
+  ]);
+
+  const selectedClass =
+    classes.find((item) => item.id === classId) ?? classes[0] ?? null;
+  const selectedSubject =
+    subjects.find((item) => item.id === subjectId) ?? subjects[0] ?? null;
+
+  if (!selectedClass || !selectedSubject) {
+    return (
+      <Card className="gap-2 p-5">
+        <h2 className="text-xl font-medium">Curriculum</h2>
+        <p className="text-sm text-muted-foreground">
+          Add at least one class and one subject before building chapters.
+        </p>
+      </Card>
+    );
+  }
+
+  const mapping = await db.classSubject.findUnique({
+    where: {
+      classId_subjectId: {
+        classId: selectedClass.id,
+        subjectId: selectedSubject.id,
+      },
+    },
+    select: { id: true, isActive: true },
+  });
+
+  const chapters = mapping
+    ? await db.chapter.findMany({
+        where: { classSubjectId: mapping.id },
+        orderBy: { order: "asc" },
+        select: {
+          id: true,
+          title: true,
+          titleBn: true,
+          order: true,
+          _count: { select: { questions: true, lessons: true } },
+          lessons: {
+            orderBy: { order: "asc" },
+            select: {
+              id: true,
+              title: true,
+              titleBn: true,
+              order: true,
+              _count: { select: { questions: true } },
+            },
+          },
+        },
+      })
+    : [];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Card className="gap-4 p-5">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-medium">Curriculum</h2>
+            <p className="text-sm text-muted-foreground">
+              Map a subject to a class, then build its chapters and lessons.
+            </p>
+          </div>
+          <form
+            method="get"
+            action="/master/taxonomy"
+            className="flex flex-wrap items-end gap-2"
+          >
+            <input type="hidden" name="tab" value="curriculum" />
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              Class
+              <select
+                name="classId"
+                defaultValue={selectedClass.id}
+                className="h-11 rounded-full border border-border bg-surface px-4 text-sm text-foreground"
+              >
+                {classes.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                    {item.isActive ? "" : " (disabled)"}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              Subject
+              <select
+                name="subjectId"
+                defaultValue={selectedSubject.id}
+                className="h-11 rounded-full border border-border bg-surface px-4 text-sm text-foreground"
+              >
+                {subjects.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                    {item.isActive ? "" : " (disabled)"}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button type="submit" variant="outline">
+              Open
+            </Button>
+          </form>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-surface px-4 py-3">
+          <Badge variant={mapping?.isActive ? "success" : mapping ? "warning" : "muted"}>
+            {mapping?.isActive ? "Mapped" : mapping ? "Mapped, disabled" : "Not mapped"}
+          </Badge>
+          <p className="min-w-0 flex-1 text-sm">
+            {selectedClass.name} · {selectedSubject.name}
+            {mapping
+              ? ` — ${chapters.length} chapter${chapters.length === 1 ? "" : "s"}`
+              : " — pick a subject for this class to start its syllabus"}
+          </p>
+          {mapping ? (
+            <ActionForm
+              action={setClassSubject}
+              values={{
+                classId: selectedClass.id,
+                subjectId: selectedSubject.id,
+                active: String(!mapping.isActive),
+              }}
+              variant="outline"
+              confirm={
+                mapping.isActive
+                  ? "Disable this subject for the class? Chapters and questions are kept."
+                  : undefined
+              }
+            >
+              {mapping.isActive ? "Disable mapping" : "Enable mapping"}
+            </ActionForm>
+          ) : (
+            <ActionForm
+              action={setClassSubject}
+              values={{
+                classId: selectedClass.id,
+                subjectId: selectedSubject.id,
+                active: "true",
+              }}
+              variant="brand"
+            >
+              Map subject to class
+            </ActionForm>
+          )}
+        </div>
+      </Card>
+
+      {mapping ? (
+        <Card className="gap-4 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-lg font-medium">Chapters</h3>
+            <ActionDialog
+              trigger={
+                <Button>
+                  <Plus />
+                  Add chapter
+                </Button>
+              }
+              title={`Add a chapter to ${selectedClass.name} ${selectedSubject.name}`}
+              action={createChapter}
+              submitLabel="Add chapter"
+            >
+              <input type="hidden" name="classSubjectId" value={mapping.id} />
+              <FormGrid>
+                <Field label="English title" htmlFor="chapter-title">
+                  <Input id="chapter-title" name="title" placeholder="Chapter 1" required />
+                </Field>
+                <Field label="Bangla title" htmlFor="chapter-title-bn">
+                  <Input
+                    id="chapter-title-bn"
+                    name="titleBn"
+                    placeholder="প্রথম অধ্যায়"
+                    className="font-bengali"
+                  />
+                </Field>
+              </FormGrid>
+            </ActionDialog>
+          </div>
+
+          {chapters.length === 0 ? (
+            <p className="py-4 text-sm text-muted-foreground">
+              No chapters yet. Add the first one to start the syllabus.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {chapters.map((chapter, index) => (
+                <div
+                  key={chapter.id}
+                  className="rounded-2xl border border-border/70 bg-surface/50 p-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted-foreground tabular-nums">
+                        Chapter {index + 1}
+                      </p>
+                      <p className="font-medium">{chapter.title}</p>
+                      {chapter.titleBn ? (
+                        <p className="font-bengali text-xs text-muted-foreground">
+                          {chapter.titleBn}
+                        </p>
+                      ) : null}
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        <Badge variant="muted">
+                          {chapter._count.lessons} lesson
+                          {chapter._count.lessons === 1 ? "" : "s"}
+                        </Badge>
+                        <Badge variant="muted">
+                          {chapter._count.questions} question
+                          {chapter._count.questions === 1 ? "" : "s"}
+                        </Badge>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <ActionForm
+                        action={moveChapter}
+                        values={{ chapterId: chapter.id, direction: "up" }}
+                        variant="ghost"
+                        disabled={index === 0}
+                      >
+                        <ChevronUp />
+                        <span className="sr-only">Move up</span>
+                      </ActionForm>
+                      <ActionForm
+                        action={moveChapter}
+                        values={{ chapterId: chapter.id, direction: "down" }}
+                        variant="ghost"
+                        disabled={index === chapters.length - 1}
+                      >
+                        <ChevronDown />
+                        <span className="sr-only">Move down</span>
+                      </ActionForm>
+                      <ActionDialog
+                        trigger={
+                          <Button variant="ghost" size="sm">
+                            <Pencil />
+                            Rename
+                          </Button>
+                        }
+                        title={`Rename “${chapter.title}”`}
+                        action={updateChapter}
+                        submitLabel="Save chapter"
+                      >
+                        <input type="hidden" name="chapterId" value={chapter.id} />
+                        <FormGrid>
+                          <Field label="English title" htmlFor={`ct-${chapter.id}`}>
+                            <Input
+                              id={`ct-${chapter.id}`}
+                              name="title"
+                              defaultValue={chapter.title}
+                              required
+                            />
+                          </Field>
+                          <Field label="Bangla title" htmlFor={`ctbn-${chapter.id}`}>
+                            <Input
+                              id={`ctbn-${chapter.id}`}
+                              name="titleBn"
+                              defaultValue={chapter.titleBn ?? ""}
+                              className="font-bengali"
+                            />
+                          </Field>
+                        </FormGrid>
+                      </ActionDialog>
+                      {chapter._count.questions === 0 ? (
+                        <ActionForm
+                          action={deleteChapter}
+                          values={{ chapterId: chapter.id }}
+                          variant="ghost"
+                          confirm={`Delete “${chapter.title}” and its ${chapter._count.lessons} lesson(s)? This cannot be undone.`}
+                        >
+                          <Trash2 />
+                          <span className="sr-only">Delete chapter</span>
+                        </ActionForm>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="mt-3 rounded-xl bg-card p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                        Lessons
+                      </p>
+                      <ActionDialog
+                        trigger={
+                          <Button variant="ghost" size="sm">
+                            <Plus />
+                            Add lesson
+                          </Button>
+                        }
+                        title={`Add a lesson to “${chapter.title}”`}
+                        action={createLesson}
+                        submitLabel="Add lesson"
+                      >
+                        <input type="hidden" name="chapterId" value={chapter.id} />
+                        <FormGrid>
+                          <Field label="English title" htmlFor={`lt-${chapter.id}`}>
+                            <Input
+                              id={`lt-${chapter.id}`}
+                              name="title"
+                              placeholder="Lesson 1"
+                              required
+                            />
+                          </Field>
+                          <Field label="Bangla title" htmlFor={`ltbn-${chapter.id}`}>
+                            <Input
+                              id={`ltbn-${chapter.id}`}
+                              name="titleBn"
+                              className="font-bengali"
+                            />
+                          </Field>
+                        </FormGrid>
+                      </ActionDialog>
+                    </div>
+
+                    {chapter.lessons.length === 0 ? (
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        No lessons yet.
+                      </p>
+                    ) : (
+                      <ul className="mt-2 flex flex-col divide-y divide-border/60">
+                        {chapter.lessons.map((lesson) => (
+                          <li
+                            key={lesson.id}
+                            className="flex flex-wrap items-center justify-between gap-2 py-2"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-sm">
+                                <span className="mr-2 text-xs text-muted-foreground tabular-nums">
+                                  {lesson.order}.
+                                </span>
+                                {lesson.title}
+                              </p>
+                              {lesson.titleBn ? (
+                                <p className="font-bengali text-xs text-muted-foreground">
+                                  {lesson.titleBn}
+                                </p>
+                              ) : null}
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <span className="mr-1 text-xs text-muted-foreground tabular-nums">
+                                {lesson._count.questions} q
+                              </span>
+                              <ActionDialog
+                                trigger={
+                                  <Button variant="ghost" size="sm">
+                                    <Pencil />
+                                    <span className="sr-only">Rename lesson</span>
+                                  </Button>
+                                }
+                                title={`Rename “${lesson.title}”`}
+                                action={updateLesson}
+                                submitLabel="Save lesson"
+                              >
+                                <input type="hidden" name="lessonId" value={lesson.id} />
+                                <FormGrid>
+                                  <Field
+                                    label="English title"
+                                    htmlFor={`ltitle-${lesson.id}`}
+                                  >
+                                    <Input
+                                      id={`ltitle-${lesson.id}`}
+                                      name="title"
+                                      defaultValue={lesson.title}
+                                      required
+                                    />
+                                  </Field>
+                                  <Field
+                                    label="Bangla title"
+                                    htmlFor={`ltitlebn-${lesson.id}`}
+                                  >
+                                    <Input
+                                      id={`ltitlebn-${lesson.id}`}
+                                      name="titleBn"
+                                      defaultValue={lesson.titleBn ?? ""}
+                                      className="font-bengali"
+                                    />
+                                  </Field>
+                                </FormGrid>
+                              </ActionDialog>
+                              {lesson._count.questions === 0 ? (
+                                <ActionForm
+                                  action={deleteLesson}
+                                  values={{ lessonId: lesson.id }}
+                                  variant="ghost"
+                                  confirm={`Delete the lesson “${lesson.title}”?`}
+                                >
+                                  <Trash2 />
+                                  <span className="sr-only">Delete lesson</span>
+                                </ActionForm>
+                              ) : null}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      ) : null}
+    </div>
+  );
+}

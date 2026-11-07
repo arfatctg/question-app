@@ -1,0 +1,388 @@
+import { buildFingerprint } from "@/lib/question-fingerprint";
+import {
+    CQ_PART_ALPHABET,
+    cqPartKey,
+    sanitizeRichHtml,
+    stripHtml,
+    validateQuestionDraft,
+    type QuestionDraft,
+    type QuestionDraftPart,
+    type QuestionLanguageValue,
+    type QuestionTypeValue,
+} from "@/lib/questions";
+import {
+    callProvider,
+    describeTransportError,
+    loadAiConfig,
+    readJson,
+} from "@/lib/ai/provider";
+
+export { loadAiConfig };
+
+export type ExtractionOutput = {
+    fileName: string;
+    questions: ExtractedQuestion[];
+    committedAt?: string;
+    imported?: number;
+    skipped?: number;
+};
+
+export type ExtractedQuestion = {
+    id: string;
+    draft: QuestionDraft;
+    preview: string;
+    valid: boolean;
+    error: string | null;
+    fingerprint: string | null;
+    questionId: string | null;
+};
+
+/** What a reviewer may change on a stored extraction card before committing it. */
+export type ExtractionQuestionEdit = {
+    stem: string;
+    parts: QuestionDraftPart[];
+    marks: number | null;
+};
+
+function partMarks(value: unknown) {
+    return typeof value === "number" && Number.isFinite(value) && value > 0
+        ? Math.min(value, 100)
+        : 1;
+}
+
+/** Sanitizes reviewer input and renumbers the parts a, b, c… in display order. */
+export function normalizeExtractionEdit(edit: ExtractionQuestionEdit): {
+    stem: string;
+    parts: QuestionDraftPart[];
+    marks: number | null;
+} {
+    const kept = (Array.isArray(edit.parts) ? edit.parts : [])
+        .slice(0, CQ_PART_ALPHABET.length)
+        .map((part) => ({
+            text: sanitizeRichHtml(part.text ?? ""),
+            isMcq: part.kind === "mcq",
+            marks: partMarks(part.marks),
+            answer: sanitizeRichHtml(part.answer ?? ""),
+            options: Array.from({ length: 4 }, (_, index) =>
+                sanitizeRichHtml(part.options?.[index] ?? ""),
+            ),
+            correctIndex:
+                Number.isInteger(part.correctIndex) &&
+                part.correctIndex >= 0 &&
+                part.correctIndex < 4
+                    ? part.correctIndex
+                    : -1,
+        }))
+        .filter((part) => stripHtml(part.text).length > 0);
+
+    const parts: QuestionDraftPart[] = kept.map((part, index) => ({
+        key: cqPartKey(index),
+        text: part.text,
+        marks: part.marks,
+        answer: part.isMcq ? "" : part.answer,
+        kind: part.isMcq ? "mcq" : "text",
+        options: part.isMcq ? part.options : [],
+        correctIndex: part.isMcq ? part.correctIndex : -1,
+    }));
+
+    return {
+        stem: sanitizeRichHtml(edit.stem ?? ""),
+        parts,
+        marks:
+            typeof edit.marks === "number" &&
+            Number.isFinite(edit.marks) &&
+            edit.marks > 0
+                ? Math.min(edit.marks, 100)
+                : null,
+    };
+}
+
+export type ExtractionRequest = {
+    bytes: Buffer;
+    mimeType: string;
+    fileName: string;
+};
+
+export type ExtractionResult =
+    | {
+          ok: true;
+          drafts: QuestionDraft[];
+          provider: string;
+          model: string;
+          tokensUsed: number | null;
+      }
+    | { ok: false; error: string; provider?: string; model?: string };
+
+/** Rebuilds a stored question's validation state after its draft is edited. */
+export function toExtractedQuestion({
+    id,
+    draft,
+    questionId = null,
+}: {
+    id: string;
+    draft: QuestionDraft;
+    questionId?: string | null;
+}): ExtractedQuestion {
+    const validation = validateQuestionDraft(draft);
+    const preview =
+        stripHtml(draft.stem).slice(0, 240) || draft.stem.slice(0, 240);
+
+    return {
+        id,
+        draft,
+        preview,
+        valid: validation.ok,
+        error: validation.ok ? null : validation.error,
+        fingerprint: validation.ok
+            ? buildFingerprint(draft.type, validation.payload)
+            : null,
+        questionId,
+    };
+}
+
+const PROMPT = `You are reading a scanned question paper or a photographed page for a Bangladeshi school question bank. Extract every question you can see, exactly as written. Never translate, correct or rephrase.
+
+Return one JSON object and nothing else:
+{"questions":[{"type":"MCQ"|"CQ","language":"BN"|"EN"|"MIXED","stem":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"","parts":[{"key":"a","text":"...","marks":1,"answer":"","options":[],"correctIndex":-1}],"marks":1}]}
+
+Rules:
+- MCQ questions have exactly four options. If the paper marks the answer (tick, bold, underline, or an answer key), set correctIndex to 0, 1, 2 or 3. If no answer is marked, set correctIndex to -1. Never guess the answer.
+- CQ (creative or short-answer) questions have a stem (the passage or question) and as many parts as the paper has, labelled a, b, c and so on, each with its own text and marks. Use the marks printed beside each part; if none is printed, use 1.
+- When several MCQs sit under one number and share one instruction (for example "Choose the correct answer" followed by a, b, c with four options each), return ONE CQ whose stem is that instruction and whose parts are those MCQs. Give each such part its text, its four options in "options", and correctIndex 0-3 (or -1 when no answer is marked). Leave "answer" empty for an MCQ part. A written part leaves "options" empty and may use "answer".
+- A CQ with no lettered parts at all (a single instruction or project item with its own marks) has an empty "parts" array and puts its total marks in "marks".
+- Bangla stays in Bangla and English stays in English. Do not transliterate.
+- Keep references to pictures in the text ("Figure 1", "চিত্র-১"). Do not describe the picture.
+- The stem may keep its instruction line ("Read the passage and answer the questions").
+- Skip page headers, school names, margin marks, time instructions and section headings.
+- Do not invent, complete or rephrase anything. If a question is cut off, extract what is visible.
+- Use plain text; subscripts and superscripts may be written as <sub>...</sub> and <sup>...</sup>.
+- If the file contains no questions, return {"questions":[]}.`;
+
+export async function extractQuestions(
+    request: ExtractionRequest,
+): Promise<ExtractionResult> {
+    const loaded = await loadAiConfig();
+    if (!loaded.ok) return { ok: false, error: loaded.error };
+
+    const { config } = loaded;
+
+    let text: string;
+    let tokensUsed: number | null;
+    try {
+        const call = await callProvider(config, {
+            prompt: PROMPT,
+            attachment: request,
+        });
+        if (!call.ok) {
+            return {
+                ok: false,
+                error: call.error,
+                provider: config.provider,
+                model: config.model,
+            };
+        }
+        text = call.text;
+        tokensUsed = call.tokensUsed;
+    } catch (error) {
+        return {
+            ok: false,
+            error: describeTransportError(error),
+            provider: config.provider,
+            model: config.model,
+        };
+    }
+
+    const drafts = readDrafts(text);
+    if (!drafts) {
+        return {
+            ok: false,
+            error: "The AI reply was not valid JSON. Try the file again, or use CSV import.",
+            provider: config.provider,
+            model: config.model,
+        };
+    }
+
+    return {
+        ok: true,
+        drafts,
+        provider: config.provider,
+        model: config.model,
+        tokensUsed,
+    };
+}
+
+/* ------------------------------------------------------------------ */
+/* Reply parsing                                                       */
+/* ------------------------------------------------------------------ */
+
+function readDrafts(text: string): QuestionDraft[] | null {
+    const parsed = readJson(text);
+    if (!parsed) return null;
+
+    const list = Array.isArray(parsed)
+        ? parsed
+        : parsed &&
+            typeof parsed === "object" &&
+            Array.isArray((parsed as { questions?: unknown }).questions)
+          ? (parsed as { questions: unknown[] }).questions
+          : null;
+    if (!list) return null;
+
+    return list
+        .map(coerceDraft)
+        .filter((draft): draft is QuestionDraft => draft !== null)
+        .slice(0, 200);
+}
+
+function asText(value: unknown) {
+    if (typeof value === "string") return value.trim();
+    if (typeof value === "number" && Number.isFinite(value))
+        return String(value);
+    return "";
+}
+
+function parseLanguage(value: unknown): QuestionLanguageValue {
+    const key = asText(value).toUpperCase();
+    if (key === "EN" || key === "ENGLISH" || key === "ENG") return "EN";
+    if (key === "MIXED" || key === "BOTH") return "MIXED";
+    return "BN";
+}
+
+function coerceDraft(raw: unknown): QuestionDraft | null {
+    if (!raw || typeof raw !== "object") return null;
+    const record = raw as Record<string, unknown>;
+
+    const stem = asText(record.stem ?? record.question ?? record.text);
+    if (!stem) return null;
+
+    const rawOptions = Array.isArray(record.options)
+        ? record.options.map(asText)
+        : [];
+    const filledOptions = rawOptions.filter((option) => option.length > 0);
+
+    const typeValue = asText(record.type).toUpperCase();
+    const type: QuestionTypeValue =
+        typeValue === "CQ" || typeValue === "CREATIVE"
+            ? "CQ"
+            : typeValue === "MCQ"
+              ? "MCQ"
+              : filledOptions.length >= 2
+                ? "MCQ"
+                : "CQ";
+
+    const language = parseLanguage(record.language);
+    const rawMarks =
+        typeof record.marks === "number" &&
+        Number.isFinite(record.marks) &&
+        record.marks > 0
+            ? Math.min(record.marks, 100)
+            : null;
+
+    if (type === "MCQ") {
+        const options = [0, 1, 2, 3].map((index) => rawOptions[index] ?? "");
+
+        let correctIndex = -1;
+        if (
+            typeof record.correctIndex === "number" &&
+            Number.isInteger(record.correctIndex) &&
+            record.correctIndex >= 0 &&
+            record.correctIndex <= 3
+        ) {
+            correctIndex = record.correctIndex;
+        } else {
+            const letter = asText(record.correct ?? record.answer)
+                .slice(0, 1)
+                .toUpperCase();
+            const index = ["A", "B", "C", "D"].indexOf(letter);
+            if (index >= 0) correctIndex = index;
+        }
+
+        return {
+            type,
+            language,
+            stem,
+            options,
+            correctIndex,
+            explanation: asText(record.explanation),
+            parts: [],
+            marks: rawMarks ?? 1,
+            source: "",
+        };
+    }
+
+    const used = new Set<string>();
+    const parts: QuestionDraftPart[] = (
+        Array.isArray(record.parts) ? record.parts : []
+    ).flatMap((part) => {
+        if (!part || typeof part !== "object") return [];
+        const entry = part as Record<string, unknown>;
+        const partText = asText(entry.text);
+        if (!partText) return [];
+
+        let key = asText(entry.key).toLowerCase().slice(0, 1);
+        if (!/^[a-z]$/.test(key) || used.has(key)) {
+            key =
+                CQ_PART_ALPHABET.split("").find(
+                    (letter) => !used.has(letter),
+                ) ?? "";
+        }
+        if (!key) return [];
+        used.add(key);
+
+        const marks =
+            typeof entry.marks === "number" &&
+            Number.isFinite(entry.marks) &&
+            entry.marks > 0
+                ? Math.min(entry.marks, 100)
+                : 1;
+
+        const rawOptions = Array.isArray(entry.options)
+            ? entry.options.map(asText)
+            : [];
+        const hasOptions =
+            rawOptions.filter((option) => option.length > 0).length >= 2;
+        const options = [0, 1, 2, 3].map((index) => rawOptions[index] ?? "");
+
+        let correctIndex = -1;
+        if (hasOptions) {
+            if (
+                typeof entry.correctIndex === "number" &&
+                Number.isInteger(entry.correctIndex) &&
+                entry.correctIndex >= 0 &&
+                entry.correctIndex <= 3
+            ) {
+                correctIndex = entry.correctIndex;
+            } else {
+                const letter = asText(entry.correct ?? entry.answer)
+                    .slice(0, 1)
+                    .toUpperCase();
+                const index = ["A", "B", "C", "D"].indexOf(letter);
+                if (index >= 0) correctIndex = index;
+            }
+        }
+
+        return [
+            {
+                key,
+                text: partText,
+                marks,
+                answer: hasOptions ? "" : asText(entry.answer),
+                kind: hasOptions ? ("mcq" as const) : ("text" as const),
+                options: hasOptions ? options : ["", "", "", ""],
+                correctIndex: hasOptions ? correctIndex : -1,
+            },
+        ];
+    });
+
+    return {
+        type,
+        language,
+        stem,
+        options: [],
+        correctIndex: 0,
+        explanation: "",
+        parts,
+        marks: rawMarks,
+        source: "",
+    };
+}

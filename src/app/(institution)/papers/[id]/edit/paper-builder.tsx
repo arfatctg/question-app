@@ -1,0 +1,849 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  GripVertical,
+  History,
+  Loader2,
+  Plus,
+  Printer,
+  Save,
+  Trash2,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  QUESTION_LANGUAGES,
+  questionExcerpt,
+  type QuestionTypeValue,
+} from "@/lib/questions";
+import { autosavePaper, finalizePaper } from "@/lib/paper-actions";
+import type {
+  PaperBuilderItem,
+  PaperQuestionSearchItem,
+  PaperQuestionSnapshot,
+  PaperVersionMeta,
+} from "@/lib/paper-types";
+import {
+  clampItemMarks,
+  findDuplicateQuestionIds,
+  MAX_PAPER_ITEMS,
+} from "@/lib/paper-utils";
+import { cn } from "@/lib/utils";
+import { BuilderSearch } from "./builder-search";
+import { FinalizeDialog } from "./finalize-dialog";
+import { PreviewDialog } from "./preview-dialog";
+import { QuestionModal } from "./question-modal";
+import { VersionsDialog } from "./versions-dialog";
+
+export type BuilderPaper = {
+  id: string;
+  title: string;
+  paperType: QuestionTypeValue;
+  status: "DRAFT" | "IN_PROGRESS" | "COMPLETE" | "FINALIZED";
+  statusLabel: string;
+  className: string;
+  subjectName: string;
+  examId: string | null;
+  examName: string | null;
+  durationMin: number | null;
+  instructions: string;
+  targetCount: number | null;
+  targetMarks: number | null;
+};
+
+type ModalQuestion = {
+  snapshot: PaperQuestionSnapshot;
+  inPaper: boolean;
+};
+
+function snapshotFromSearch(item: PaperQuestionSearchItem): PaperQuestionSnapshot {
+  return {
+    questionId: item.id,
+    type: item.type,
+    language: item.language,
+    marks: item.marks,
+    payload: item.payload,
+    fingerprint: item.fingerprint,
+    source: item.source,
+    version: item.version,
+    classId: item.classId,
+    subjectId: item.subjectId,
+    classSubjectId: item.classSubjectId,
+    chapterId: item.chapterId,
+    lessonId: item.lessonId,
+    institutionId: item.institutionId,
+    createdById: item.createdById,
+    capturedAt: new Date().toISOString(),
+  };
+}
+
+function languageLabel(value: PaperQuestionSnapshot["language"]) {
+  return QUESTION_LANGUAGES.find((entry) => entry.value === value)?.label ?? value;
+}
+
+export function PaperBuilder({
+  paper,
+  initialItems,
+  liveQuestionIds,
+  versions,
+  canEdit,
+  canFinalize,
+  canAddQuestions,
+  canFork,
+  questionScope,
+  userId,
+  institutionId,
+}: {
+  paper: BuilderPaper;
+  initialItems: PaperBuilderItem[];
+  liveQuestionIds: string[];
+  versions: PaperVersionMeta[];
+  canEdit: boolean;
+  canFinalize: boolean;
+  canAddQuestions: boolean;
+  canFork: boolean;
+  questionScope: "ALL" | "OWN" | "ASSIGNED" | null;
+  userId: string;
+  institutionId: string;
+}) {
+  const router = useRouter();
+  const [status, setStatus] = React.useState(paper.status);
+  const readOnly = status === "FINALIZED";
+  const editable = canEdit && !readOnly;
+
+  const [title, setTitle] = React.useState(paper.title);
+  const [instructions, setInstructions] = React.useState(paper.instructions);
+  const [duration, setDuration] = React.useState(
+    paper.durationMin != null ? String(paper.durationMin) : "",
+  );
+  const [items, setItems] = React.useState<PaperBuilderItem[]>(initialItems);
+  const [liveIds, setLiveIds] = React.useState(() => new Set(liveQuestionIds));
+  const [modal, setModal] = React.useState<ModalQuestion | null>(null);
+  const [previewOpen, setPreviewOpen] = React.useState(false);
+  const [versionsOpen, setVersionsOpen] = React.useState(false);
+  const [finalizeOpen, setFinalizeOpen] = React.useState(false);
+  const [dirty, setDirty] = React.useState(false);
+  const [saveState, setSaveState] = React.useState<
+    "idle" | "saving" | "saved" | "error"
+  >("idle");
+  const [savedAt, setSavedAt] = React.useState<string | null>(null);
+  const [saveError, setSaveError] = React.useState<string | null>(null);
+
+  const payload = React.useMemo(() => {
+    const parsedDuration = Number.parseFloat(duration);
+    return {
+      title: title.trim(),
+      instructions: instructions.trim(),
+      durationMin:
+        Number.isFinite(parsedDuration) && parsedDuration > 0
+          ? Math.round(parsedDuration)
+          : null,
+      items: items.map((item) => ({
+        questionId: item.questionId,
+        marks: item.marks,
+      })),
+    };
+  }, [title, instructions, duration, items]);
+  const signature = React.useMemo(() => JSON.stringify(payload), [payload]);
+
+  const payloadRef = React.useRef(payload);
+  payloadRef.current = payload;
+  const signatureRef = React.useRef(signature);
+  signatureRef.current = signature;
+  const savedSignatureRef = React.useRef(signature);
+  const savingRef = React.useRef(false);
+  const pendingRef = React.useRef(false);
+  const activeSaveRef = React.useRef<Promise<boolean> | null>(null);
+
+  const runSave = React.useCallback(async (): Promise<boolean> => {
+    if (!editable) return false;
+    if (savingRef.current) {
+      pendingRef.current = true;
+      return activeSaveRef.current ?? false;
+    }
+    const targetSignature = signatureRef.current;
+    savingRef.current = true;
+    setSaveState("saving");
+    const promise = (async () => {
+      try {
+        const result = await autosavePaper(paper.id, payloadRef.current);
+        if (!result.ok) {
+          setSaveError(result.error);
+          setSaveState("error");
+          return false;
+        }
+        savedSignatureRef.current = targetSignature;
+        setSavedAt(result.savedAt);
+        setSaveError(null);
+        setSaveState("saved");
+        if (signatureRef.current === targetSignature) setDirty(false);
+        else pendingRef.current = true;
+        return true;
+      } catch {
+        setSaveError("Could not reach the server. Your changes are still here.");
+        setSaveState("error");
+        return false;
+      } finally {
+        savingRef.current = false;
+        activeSaveRef.current = null;
+        if (pendingRef.current) {
+          pendingRef.current = false;
+          void runSave();
+        }
+      }
+    })();
+    activeSaveRef.current = promise;
+    return promise;
+  }, [editable, paper.id]);
+
+  React.useEffect(() => {
+    if (!editable) return;
+    if (signature === savedSignatureRef.current) {
+      setDirty(false);
+      return;
+    }
+    setDirty(true);
+    const timer = window.setTimeout(() => {
+      void runSave();
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [signature, editable, runSave]);
+
+  const flush = React.useCallback(async () => {
+    if (!editable) return true;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const active = activeSaveRef.current;
+      if (active) {
+        await active;
+        continue;
+      }
+      if (signatureRef.current === savedSignatureRef.current) return true;
+      const ok = await runSave();
+      if (!ok) return false;
+    }
+    return signatureRef.current === savedSignatureRef.current;
+  }, [editable, runSave]);
+
+  React.useEffect(() => {
+    if (!dirty && saveState !== "saving") return;
+    const handler = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [dirty, saveState]);
+
+  const duplicateIds = React.useMemo(() => findDuplicateQuestionIds(items), [items]);
+  const totalMarks = React.useMemo(
+    () => items.reduce((sum, item) => sum + item.marks, 0),
+    [items],
+  );
+  const addedIds = React.useMemo(
+    () => new Set(items.map((item) => item.questionId)),
+    [items],
+  );
+  const limitReached = items.length >= MAX_PAPER_ITEMS;
+
+  function addQuestion(
+    snapshot: PaperQuestionSnapshot,
+    fallbackMarks: number | null,
+  ) {
+    if (!editable) return;
+    if (items.length >= MAX_PAPER_ITEMS) {
+      toast.error(`A paper can hold up to ${MAX_PAPER_ITEMS} questions.`);
+      return;
+    }
+    if (items.some((item) => item.questionId === snapshot.questionId)) {
+      toast.info("That question is already in this paper.");
+      return;
+    }
+    setItems((prev) => [
+      ...prev,
+      {
+        questionId: snapshot.questionId,
+        marks: clampItemMarks(fallbackMarks ?? snapshot.marks),
+        snapshot,
+      },
+    ]);
+  }
+
+  function removeQuestion(questionId: string) {
+    setItems((prev) => prev.filter((item) => item.questionId !== questionId));
+  }
+
+  function updateMarks(questionId: string, value: number) {
+    setItems((prev) =>
+      prev.map((item) =>
+        item.questionId === questionId
+          ? { ...item, marks: clampItemMarks(value) }
+          : item,
+      ),
+    );
+  }
+
+  function moveQuestion(index: number, direction: -1 | 1) {
+    setItems((prev) => {
+      const target = index + direction;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(index, 1);
+      next.splice(target, 0, moved);
+      return next;
+    });
+  }
+
+  const dragFrom = React.useRef<number | null>(null);
+
+  function handleDragOver(event: React.DragEvent, index: number) {
+    event.preventDefault();
+    const from = dragFrom.current;
+    if (from === null || from === index) return;
+    setItems((prev) => {
+      if (from >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(from, 1);
+      next.splice(index, 0, moved);
+      return next;
+    });
+    dragFrom.current = index;
+  }
+
+  function handleUpdated(
+    questionId: string,
+    patch: {
+      payload: PaperQuestionSnapshot["payload"];
+      marks: number | null;
+      language: PaperQuestionSnapshot["language"];
+      version: number;
+      fingerprint: string;
+    },
+  ) {
+    const apply = (snapshot: PaperQuestionSnapshot): PaperQuestionSnapshot => ({
+      ...snapshot,
+      payload: patch.payload,
+      marks: patch.marks,
+      language: patch.language,
+      version: patch.version,
+      fingerprint: patch.fingerprint,
+      capturedAt: new Date().toISOString(),
+    });
+    setItems((prev) =>
+      prev.map((item) =>
+        item.questionId === questionId
+          ? { ...item, snapshot: apply(item.snapshot) }
+          : item,
+      ),
+    );
+    setModal((current) =>
+      current && current.snapshot.questionId === questionId
+        ? { ...current, snapshot: apply(current.snapshot) }
+        : current,
+    );
+  }
+
+  function handleForked(sourceId: string, snapshot: PaperQuestionSnapshot) {
+    setLiveIds((prev) => new Set(prev).add(snapshot.questionId));
+    setItems((prev) =>
+      prev.map((item) =>
+        item.questionId === sourceId
+          ? {
+              ...item,
+              questionId: snapshot.questionId,
+              snapshot,
+              marks: clampItemMarks(item.marks ?? snapshot.marks),
+            }
+          : item,
+      ),
+    );
+    setModal((current) =>
+      current ? { ...current, snapshot } : current,
+    );
+  }
+
+  const modalCanEdit = Boolean(
+    modal &&
+      editable &&
+      liveIds.has(modal.snapshot.questionId) &&
+      modal.snapshot.institutionId === institutionId &&
+      (questionScope === "ALL" || modal.snapshot.createdById === userId),
+  );
+  const modalInPaper = modal
+    ? items.some((item) => item.questionId === modal.snapshot.questionId)
+    : false;
+
+  const saveLabel = (() => {
+    if (saveState === "saving") return "Saving…";
+    if (saveState === "error") return "Not saved";
+    if (dirty) return "Unsaved changes";
+    if (savedAt) {
+      return `Saved ${new Date(savedAt).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      })}`;
+    }
+    return "All changes saved";
+  })();
+
+  const targetPercent =
+    paper.targetCount && paper.targetCount > 0
+      ? Math.min(100, Math.round((items.length / paper.targetCount) * 100))
+      : null;
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          href={paper.examId ? `/exams/${paper.examId}` : "/papers"}
+          className="flex w-fit items-center gap-2 text-sm text-muted-foreground transition hover:text-foreground"
+        >
+          <ArrowLeft className="size-4" />
+          {paper.examName ?? "Papers"}
+        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
+            <Eye />
+            Preview
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/papers/${paper.id}/preview`} target="_blank">
+              <Printer />
+              Print
+            </Link>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setVersionsOpen(true)}
+          >
+            <History />
+            Versions
+            {versions.length > 0 ? (
+              <span className="text-muted-foreground tabular-nums">
+                {versions.length}
+              </span>
+            ) : null}
+          </Button>
+          {editable ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void runSave()}
+              disabled={saveState === "saving" || !dirty}
+            >
+              {saveState === "saving" ? <Loader2 className="animate-spin" /> : <Save />}
+              Save
+            </Button>
+          ) : null}
+          {canFinalize && !readOnly ? (
+            <Button
+              variant="brand"
+              size="sm"
+              onClick={() => setFinalizeOpen(true)}
+            >
+              <Check />
+              Finalise
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline">{paper.paperType}</Badge>
+          <Badge
+            variant={readOnly ? "success" : status === "DRAFT" ? "muted" : "brand"}
+          >
+            {paper.statusLabel}
+          </Badge>
+          <span className="text-sm text-muted-foreground">
+            {paper.className} · {paper.subjectName}
+          </span>
+          {editable ? (
+            <span
+              className={cn(
+                "ml-auto flex items-center gap-1.5 text-xs",
+                saveState === "error" ? "text-danger" : "text-muted-foreground",
+              )}
+              aria-live="polite"
+              title={saveError ?? undefined}
+            >
+              {saveState === "saving" ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : saveState === "error" ? (
+                <AlertTriangle className="size-3.5" />
+              ) : null}
+              {saveLabel}
+              {saveState === "error" ? (
+                <button
+                  type="button"
+                  className="font-medium text-brand underline-offset-2 hover:underline"
+                  onClick={() => void runSave()}
+                >
+                  Retry
+                </button>
+              ) : null}
+            </span>
+          ) : null}
+        </div>
+
+        {editable ? (
+          <>
+            <h1 className="sr-only">{title || "Untitled paper"}</h1>
+            <Input
+              aria-label="Paper title"
+              value={title}
+              maxLength={160}
+              onChange={(event) => setTitle(event.target.value)}
+              className="h-auto border-transparent bg-transparent px-0 py-1 text-2xl font-semibold shadow-none focus-visible:bg-transparent focus-visible:ring-0"
+            />
+          </>
+        ) : (
+          <h1 className="py-1 text-2xl font-semibold">{title}</h1>
+        )}
+        {readOnly ? (
+          <p className="text-sm text-muted-foreground">
+            This paper is finalised and read-only. Open a version to see exactly
+            what was saved.
+          </p>
+        ) : null}
+      </div>
+
+      <Card className="grid gap-4 p-5 sm:grid-cols-[minmax(0,1fr)_150px]">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+            <span className="tabular-nums">
+              <span className="font-semibold">{items.length}</span>
+              {paper.targetCount ? (
+                <span className="text-muted-foreground">
+                  {" "}
+                  / {paper.targetCount} questions
+                </span>
+              ) : (
+                <span className="text-muted-foreground"> questions</span>
+              )}
+            </span>
+            <span className="tabular-nums">
+              <span className="font-semibold">{totalMarks}</span>
+              {paper.targetMarks ? (
+                <span className="text-muted-foreground">
+                  {" "}
+                  / {paper.targetMarks} marks
+                </span>
+              ) : (
+                <span className="text-muted-foreground"> marks</span>
+              )}
+            </span>
+            {duplicateIds.length > 0 ? (
+              <span className="flex items-center gap-1.5 text-xs text-warning">
+                <AlertTriangle className="size-3.5" />
+                {duplicateIds.length} possible duplicate
+                {duplicateIds.length === 1 ? "" : "s"}
+              </span>
+            ) : null}
+          </div>
+          {targetPercent !== null ? (
+            <div className="h-2 w-full max-w-md overflow-hidden rounded-full bg-surface-alt">
+              <div
+                className="h-full rounded-full bg-brand transition-[width]"
+                style={{ width: `${targetPercent}%` }}
+              />
+            </div>
+          ) : null}
+          {editable ? (
+            <Textarea
+              aria-label="Paper instructions"
+              placeholder="Instructions shown at the top of the paper (optional)"
+              value={instructions}
+              maxLength={4000}
+              rows={2}
+              onChange={(event) => setInstructions(event.target.value)}
+            />
+          ) : instructions ? (
+            <p className="text-sm text-muted-foreground">{instructions}</p>
+          ) : null}
+        </div>
+        <div className="flex flex-col gap-2">
+          <label
+            htmlFor="paper-duration"
+            className="text-xs font-medium text-muted-foreground"
+          >
+            Duration (minutes)
+          </label>
+          <Input
+            id="paper-duration"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={600}
+            placeholder="—"
+            value={duration}
+            disabled={!editable}
+            onChange={(event) => setDuration(event.target.value)}
+          />
+        </div>
+      </Card>
+
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="flex min-w-0 flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">
+              Questions
+              <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">
+                {items.length}
+              </span>
+            </h2>
+            {editable ? (
+              <span className="text-xs text-muted-foreground">
+                Drag to reorder
+              </span>
+            ) : null}
+          </div>
+
+          {duplicateIds.length > 0 ? (
+            <div className="flex items-start gap-2 rounded-2xl border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+              <p>
+                Some questions repeat the same content. Check the highlighted
+                rows before finalising.
+              </p>
+            </div>
+          ) : null}
+
+          {items.length === 0 ? (
+            <Card className="p-2">
+              <EmptyState
+                icon={Plus}
+                title="No questions yet"
+                description={
+                  editable
+                    ? "Search the question library on the right and add questions to start the paper."
+                    : "This paper has no questions."
+                }
+              />
+            </Card>
+          ) : (
+            <ol className="flex flex-col gap-2">
+              {items.map((item, index) => {
+                const duplicate = duplicateIds.includes(item.questionId);
+                return (
+                  <li
+                    key={item.questionId}
+                    onDragOver={(event) => handleDragOver(event, index)}
+                    className={cn(
+                      "rounded-3xl border bg-card p-3 transition",
+                      duplicate ? "border-warning/50" : "border-border/60",
+                    )}
+                  >
+                    <div className="flex flex-wrap items-start gap-2.5">
+                      {editable ? (
+                        <span
+                          draggable
+                          aria-label={`Reorder question ${index + 1}`}
+                          role="button"
+                          tabIndex={-1}
+                          onDragStart={(event) => {
+                            dragFrom.current = index;
+                            event.dataTransfer.effectAllowed = "move";
+                            event.dataTransfer.setData(
+                              "text/plain",
+                              String(index),
+                            );
+                          }}
+                          onDragEnd={() => {
+                            dragFrom.current = null;
+                          }}
+                          className="mt-1 cursor-grab touch-none text-muted-foreground/70 active:cursor-grabbing"
+                        >
+                          <GripVertical className="size-4" />
+                        </span>
+                      ) : null}
+                      <span className="mt-0.5 w-6 shrink-0 text-sm font-medium text-muted-foreground tabular-nums">
+                        {index + 1}.
+                      </span>
+                      <div className="min-w-0 flex-1 basis-40">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setModal({ snapshot: item.snapshot, inPaper: true })
+                          }
+                          className="block w-full text-left"
+                        >
+                          <p className="line-clamp-2 text-sm leading-relaxed">
+                            {questionExcerpt(item.snapshot.payload.stem, 180) ||
+                              "Untitled question"}
+                          </p>
+                        </button>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <Badge variant="outline">{item.snapshot.type}</Badge>
+                          <span className="text-xs text-muted-foreground">
+                            {languageLabel(item.snapshot.language)}
+                          </span>
+                          {item.snapshot.institutionId === null ? (
+                            <Badge variant="brand">Global</Badge>
+                          ) : null}
+                          {duplicate ? (
+                            <Badge variant="warning">Duplicate</Badge>
+                          ) : null}
+                        </div>
+                      </div>
+                      <div className="ml-auto flex shrink-0 items-center gap-1">
+                        <Input
+                          aria-label={`Marks for question ${index + 1}`}
+                          type="number"
+                          inputMode="decimal"
+                          min={0.5}
+                          max={100}
+                          step={0.5}
+                          value={item.marks}
+                          disabled={!editable}
+                          onChange={(event) =>
+                            updateMarks(
+                              item.questionId,
+                              Number.parseFloat(event.target.value),
+                            )
+                          }
+                          className="h-9 w-16 px-2 text-center tabular-nums"
+                        />
+                        {editable ? (
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Move question ${index + 1} up`}
+                              disabled={index === 0}
+                              onClick={() => moveQuestion(index, -1)}
+                            >
+                              <ChevronUp />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Move question ${index + 1} down`}
+                              disabled={index === items.length - 1}
+                              onClick={() => moveQuestion(index, 1)}
+                            >
+                              <ChevronDown />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Remove question ${index + 1}`}
+                              onClick={() => removeQuestion(item.questionId)}
+                            >
+                              <Trash2 />
+                            </Button>
+                          </>
+                        ) : null}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </div>
+
+        {editable && canAddQuestions ? (
+          <BuilderSearch
+            paperId={paper.id}
+            paperType={paper.paperType}
+            addedIds={addedIds}
+            limitReached={limitReached}
+            onAdd={(item) =>
+              addQuestion(snapshotFromSearch(item), item.marks)
+            }
+            onPreview={(item) =>
+              setModal({
+                snapshot: snapshotFromSearch(item),
+                inPaper: addedIds.has(item.id),
+              })
+            }
+          />
+        ) : null}
+      </div>
+
+      <QuestionModal
+        question={modal}
+        inPaper={modalInPaper}
+        canEditQuestion={modalCanEdit}
+        canForkQuestion={Boolean(
+          modal && canFork && modal.snapshot.institutionId === null,
+        )}
+        canAdd={editable && !limitReached}
+        onClose={() => setModal(null)}
+        onAdd={
+          modal && !modalInPaper
+            ? () => {
+                addQuestion(modal.snapshot, modal.snapshot.marks);
+                setModal((current) =>
+                  current ? { ...current, inPaper: true } : current,
+                );
+              }
+            : null
+        }
+        onUpdated={handleUpdated}
+        onForked={handleForked}
+      />
+
+      <PreviewDialog
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        paper={{
+          title: payload.title || paper.title,
+          paperType: paper.paperType,
+          className: paper.className,
+          subjectName: paper.subjectName,
+          examName: paper.examName,
+          totalMarks,
+          durationMin: payload.durationMin,
+          instructions: payload.instructions || null,
+        }}
+        items={items}
+      />
+
+      <VersionsDialog
+        open={versionsOpen}
+        onOpenChange={setVersionsOpen}
+        versions={versions}
+      />
+
+      <FinalizeDialog
+        open={finalizeOpen}
+        onOpenChange={setFinalizeOpen}
+        itemCount={items.length}
+        totalMarks={totalMarks}
+        duplicates={duplicateIds.length}
+        onConfirm={async (reason) => {
+          const flushed = await flush();
+          if (!flushed) {
+            return {
+              ok: false,
+              error: "Your latest changes could not be saved. Try again.",
+            };
+          }
+          return finalizePaper({ paperId: paper.id, reason });
+        }}
+        onFinalized={(version) => {
+          setStatus("FINALIZED");
+          toast.success(`Paper finalised as version ${version}.`);
+          router.refresh();
+        }}
+      />
+    </div>
+  );
+}

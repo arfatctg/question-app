@@ -1,0 +1,90 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { CheckCircle2, Library } from "lucide-react";
+import { PageHeader } from "@/components/ui/page-header";
+import { Button } from "@/components/ui/button";
+import { loadAiConfig } from "@/lib/ai/extract";
+import { loadVoiceConfig } from "@/lib/ai/voice";
+import { db } from "@/lib/db";
+import { PERMISSIONS } from "@/lib/permissions";
+import { questionCapacity, QUOTA, readQuota } from "@/lib/quota";
+import { can, requirePermission, requireTenant } from "@/lib/tenant";
+import { AddWorkspace } from "./add-workspace";
+
+export const metadata: Metadata = {
+  title: "Add Question",
+};
+
+function first(value: string | string[] | undefined) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+export default async function AddQuestionPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const tenant = await requireTenant();
+  requirePermission(tenant, PERMISSIONS.questionCreate);
+  const query = await searchParams;
+
+  const [classes, capacity, voiceQuota, scanQuota, ai, voice] =
+    await Promise.all([
+      db.class.findMany({
+        where: { isActive: true },
+        orderBy: { level: "asc" },
+        select: { id: true, name: true, nameBn: true },
+      }),
+      questionCapacity(tenant.institution.id, 0),
+      readQuota(tenant.institution.id, QUOTA.voice),
+      readQuota(tenant.institution.id, QUOTA.extraction),
+      loadAiConfig(),
+      loadVoiceConfig(),
+    ]);
+
+  const voiceAvailable =
+    voice.ok && (voiceQuota.remaining === null || voiceQuota.remaining > 0);
+  const resetsOn = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+  }).format(scanQuota.periodEnd);
+  const justSaved = first(query.saved) === "1";
+
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Add Question"
+        description="Write an MCQ or CQ by hand, dictate it, or scan a printed paper. Everything is reviewed before it joins your library."
+        actions={
+          <Button asChild variant="outline">
+            <Link href="/library">
+              <Library />
+              My Library
+            </Link>
+          </Button>
+        }
+      />
+
+      {justSaved ? (
+        <div className="flex items-center gap-2 rounded-2xl bg-[#e8f2e2] px-4 py-3 text-sm text-[#1d4a00]">
+          <CheckCircle2 className="size-4 shrink-0" />
+          Question added to your library. It is ready to use in a paper.
+        </div>
+      ) : null}
+
+      <AddWorkspace
+        classes={classes}
+        voiceEnabled={voiceAvailable}
+        questionUsage={{ used: capacity.used, limit: capacity.limit }}
+        canScan={can(tenant, PERMISSIONS.questionImport)}
+        scanConfigured={ai.ok}
+        scanQuota={{
+          used: scanQuota.used,
+          limit: scanQuota.limit,
+          remaining: scanQuota.remaining,
+          resetsOn,
+        }}
+      />
+    </div>
+  );
+}

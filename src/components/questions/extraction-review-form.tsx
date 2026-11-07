@@ -1,0 +1,988 @@
+"use client";
+
+import * as React from "react";
+import { useFormStatus } from "react-dom";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Loader2, Pencil, Plus, Save, Trash2 } from "lucide-react";
+import { Field } from "@/components/master/form-fields";
+import { RichTextEditor } from "@/components/questions/rich-text-editor";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import type {
+  ExtractedQuestion,
+  ExtractionQuestionEdit,
+} from "@/lib/ai/extract";
+import type { ActionState } from "@/lib/form-state";
+import { cqPartKey, romanOptionKey } from "@/lib/questions";
+import { cn } from "@/lib/utils";
+
+const SELECT_CLASS =
+  "h-11 w-full rounded-full border border-transparent bg-surface px-4 text-sm text-foreground outline-none transition focus-visible:border-border focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50";
+
+type SubjectOption = {
+  classSubjectId: string;
+  id: string;
+  name: string;
+  nameBn: string | null;
+};
+
+type ChapterOption = {
+  id: string;
+  title: string;
+  titleBn: string | null;
+  lessons: { id: string; title: string; titleBn: string | null }[];
+};
+
+const LANGUAGE_LABEL = { BN: "Bangla", EN: "English", MIXED: "Mixed" } as const;
+
+function labelFor(title: string, titleBn: string | null) {
+  return titleBn && titleBn !== title ? `${titleBn} · ${title}` : title;
+}
+
+function plain(value: string) {
+  return value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+export type CommitAction = (
+  state: ActionState,
+  formData: FormData,
+) => Promise<ActionState>;
+
+export type AnswerAction = (
+  jobId: string,
+  questionId: string,
+  correctIndex: number,
+) => Promise<ActionState>;
+
+export type UpdateAction = (
+  jobId: string,
+  questionId: string,
+  edit: ExtractionQuestionEdit,
+) => Promise<ActionState>;
+
+/** The one defect a reviewer can repair here. */
+const MISSING_ANSWER = "Choose the correct option.";
+
+function needsAnswer(question: ExtractedQuestion) {
+  return (
+    !question.valid &&
+    !question.questionId &&
+    question.error === MISSING_ANSWER &&
+    question.draft.type === "MCQ"
+  );
+}
+
+export function ExtractionReviewForm({
+  jobId,
+  questions,
+  classes,
+  alreadyCommitted,
+  commit,
+  setAnswer,
+  updateQuestion,
+  taxonomyUrl,
+  questionLinkBase,
+  submitTarget = "bank",
+}: {
+  jobId: string;
+  questions: ExtractedQuestion[];
+  classes: { id: string; name: string; nameBn: string }[];
+  alreadyCommitted: boolean;
+  commit: CommitAction;
+  setAnswer: AnswerAction;
+  updateQuestion: UpdateAction;
+  taxonomyUrl: string;
+  questionLinkBase?: string;
+  submitTarget?: "bank" | "library";
+}) {
+  const [state, formAction] = React.useActionState(commit, {
+    error: undefined,
+    success: undefined,
+  } satisfies ActionState);
+
+  const [classId, setClassId] = React.useState("");
+  const [classSubjectId, setClassSubjectId] = React.useState("");
+  const [chapterId, setChapterId] = React.useState("");
+  const [lessonId, setLessonId] = React.useState("");
+  const [subjects, setSubjects] = React.useState<SubjectOption[]>([]);
+  const [chapters, setChapters] = React.useState<ChapterOption[]>([]);
+  const [loadingSubjects, setLoadingSubjects] = React.useState(false);
+  const [loadingChapters, setLoadingChapters] = React.useState(false);
+
+  const router = useRouter();
+  const [answers, setAnswers] = React.useState<Record<string, number>>({});
+  const [savingId, setSavingId] = React.useState<string | null>(null);
+  const [answerError, setAnswerError] = React.useState<string | null>(null);
+
+  const answerFor = (question: ExtractedQuestion) =>
+    answers[question.id] ?? question.draft.correctIndex;
+
+  const readyFor = (question: ExtractedQuestion) =>
+    !question.questionId &&
+    (question.valid || (needsAnswer(question) && answerFor(question) >= 0));
+
+  const ready = questions.filter(readyFor);
+  const awaitingAnswer = questions.filter(
+    (question) => needsAnswer(question) && answerFor(question) < 0,
+  );
+
+  const [selected, setSelected] = React.useState<Set<string>>(
+    () => new Set(ready.map((question) => question.id)),
+  );
+
+  React.useEffect(() => {
+    if (!classId) {
+      setSubjects([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingSubjects(true);
+    fetch(`${taxonomyUrl}?classId=${encodeURIComponent(classId)}`)
+      .then((response) => (response.ok ? response.json() : Promise.reject()))
+      .then((data: { subjects?: SubjectOption[] }) => {
+        if (!cancelled) setSubjects(data.subjects ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setSubjects([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingSubjects(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [classId, taxonomyUrl]);
+
+  React.useEffect(() => {
+    if (!classSubjectId) {
+      setChapters([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingChapters(true);
+    fetch(`${taxonomyUrl}?classSubjectId=${encodeURIComponent(classSubjectId)}`)
+      .then((response) => (response.ok ? response.json() : Promise.reject()))
+      .then((data: { chapters?: ChapterOption[] }) => {
+        if (!cancelled) setChapters(data.chapters ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setChapters([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingChapters(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [classSubjectId, taxonomyUrl]);
+
+  const activeChapter = chapters.find((chapter) => chapter.id === chapterId);
+  const allSelected = ready.length > 0 && selected.size === ready.length;
+
+  function changeClass(next: string) {
+    setClassId(next);
+    setSubjects([]);
+    setClassSubjectId("");
+    setChapterId("");
+    setLessonId("");
+    setChapters([]);
+  }
+
+  function changeSubject(next: string) {
+    setClassSubjectId(next);
+    setChapterId("");
+    setLessonId("");
+    setChapters([]);
+  }
+
+  function changeChapter(next: string) {
+    setChapterId(next);
+    setLessonId("");
+  }
+
+  function toggle(id: string) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAll() {
+    setSelected(allSelected ? new Set() : new Set(ready.map((question) => question.id)));
+  }
+
+  function chooseAnswer(question: ExtractedQuestion, index: number) {
+    setAnswerError(null);
+    setAnswers((current) => ({ ...current, [question.id]: index }));
+    setSavingId(question.id);
+
+    React.startTransition(async () => {
+      const result = await setAnswer(jobId, question.id, index);
+      setSavingId(null);
+
+      if (result.error) {
+        setAnswerError(result.error);
+        setAnswers((current) => {
+          const next = { ...current };
+          delete next[question.id];
+          return next;
+        });
+        return;
+      }
+
+      setSelected((current) => new Set(current).add(question.id));
+      router.refresh();
+    });
+  }
+
+  return (
+    <form
+      action={formAction}
+      className={cn(
+        "grid gap-5",
+        !alreadyCommitted && "xl:grid-cols-[minmax(0,1fr)_320px]",
+      )}
+    >
+      <div className="flex flex-col gap-4">
+        {state.error ? (
+          <p
+            role="alert"
+            className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          >
+            {state.error}
+          </p>
+        ) : null}
+
+        {answerError ? (
+          <p
+            role="alert"
+            className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          >
+            {answerError}
+          </p>
+        ) : null}
+
+        {ready.length === 0 && !alreadyCommitted ? (
+          <div className="rounded-2xl bg-surface px-4 py-3 text-sm">
+            {awaitingAnswer.length > 0 ? (
+              <>
+                <p className="font-medium text-foreground">
+                  {awaitingAnswer.length} question
+                  {awaitingAnswer.length === 1 ? " is" : "s are"} missing the
+                  correct answer.
+                </p>
+                <p className="text-muted-foreground">
+                  Choose the correct option on{" "}
+                  {awaitingAnswer.length === 1 ? "that card" : "each card"} below
+                  and {awaitingAnswer.length === 1 ? "it" : "they"} can be added.
+                  Nothing else is missing.
+                </p>
+              </>
+            ) : (
+              <p className="text-muted-foreground">
+                None of the extracted questions are complete enough to add. Try a
+                clearer photo or scan, or type the questions in by hand.
+              </p>
+            )}
+          </div>
+        ) : null}
+
+        {ready.length > 0 && awaitingAnswer.length > 0 && !alreadyCommitted ? (
+          <div className="rounded-2xl bg-surface px-4 py-3 text-sm text-muted-foreground">
+            {awaitingAnswer.length} more question
+            {awaitingAnswer.length === 1 ? " still needs" : "s still need"} the
+            correct option marked before{" "}
+            {awaitingAnswer.length === 1 ? "it" : "they"} can be added.
+          </div>
+        ) : null}
+
+        {ready.length > 0 && !alreadyCommitted ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-muted-foreground">
+              {selected.size} of {ready.length} ready question
+              {ready.length === 1 ? "" : "s"} selected
+            </p>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={allSelected}
+                onChange={toggleAll}
+                className="size-4 accent-[var(--brand)]"
+              />
+              Select all ready
+            </label>
+          </div>
+        ) : null}
+
+        <div className="flex flex-col gap-3">
+          {questions.map((question) => (
+            <QuestionCard
+              key={question.id}
+              question={question}
+              checked={selected.has(question.id)}
+              onToggle={() => toggle(question.id)}
+              locked={alreadyCommitted}
+              questionLinkBase={questionLinkBase}
+              ready={readyFor(question)}
+              answerIndex={answerFor(question)}
+              fixable={needsAnswer(question)}
+              markedByReviewer={answers[question.id] !== undefined}
+              saving={savingId === question.id}
+              onChoose={(index) => chooseAnswer(question, index)}
+              onSaveEdit={(edit) => updateQuestion(jobId, question.id, edit)}
+              onSaved={() =>
+                setSelected((current) => new Set(current).add(question.id))
+              }
+            />
+          ))}
+        </div>
+      </div>
+
+      {alreadyCommitted ? null : (
+        <aside className="flex h-fit flex-col gap-4 xl:sticky xl:top-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Placement</CardTitle>
+              <CardDescription>
+                Every question in this run is added to the same class, subject
+                and chapter bank.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              <input type="hidden" name="jobId" value={jobId} />
+
+              <Field label="Class">
+                <select
+                  name="classId"
+                  required
+                  value={classId}
+                  onChange={(event) => changeClass(event.target.value)}
+                  className={SELECT_CLASS}
+                >
+                  <option value="">Select a class</option>
+                  {classes.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {labelFor(item.name, item.nameBn)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+
+              <Field label="Subject" hint={classId ? undefined : "Pick a class first."}>
+                <select
+                  name="classSubjectId"
+                  required
+                  value={classSubjectId}
+                  disabled={!classId || loadingSubjects}
+                  onChange={(event) => changeSubject(event.target.value)}
+                  className={SELECT_CLASS}
+                >
+                  <option value="">
+                    {loadingSubjects ? "Loading subjects…" : "Select a subject"}
+                  </option>
+                  {subjects.map((item) => (
+                    <option key={item.classSubjectId} value={item.classSubjectId}>
+                      {labelFor(item.name, item.nameBn)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+
+              <Field label="Chapter" hint="Optional, but recommended.">
+                <select
+                  name="chapterId"
+                  value={chapterId}
+                  disabled={!classSubjectId || loadingChapters}
+                  onChange={(event) => changeChapter(event.target.value)}
+                  className={SELECT_CLASS}
+                >
+                  <option value="">
+                    {loadingChapters ? "Loading chapters…" : "No chapter"}
+                  </option>
+                  {chapters.map((chapter) => (
+                    <option key={chapter.id} value={chapter.id}>
+                      {labelFor(chapter.title, chapter.titleBn)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+
+              <Field label="Lesson" hint="Optional.">
+                <select
+                  name="lessonId"
+                  value={lessonId}
+                  disabled={!activeChapter}
+                  onChange={(event) => setLessonId(event.target.value)}
+                  className={SELECT_CLASS}
+                >
+                  <option value="">No lesson</option>
+                  {(activeChapter?.lessons ?? []).map((lesson) => (
+                    <option key={lesson.id} value={lesson.id}>
+                      {labelFor(lesson.title, lesson.titleBn)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+
+              <SubmitButton count={selected.size} submitTarget={submitTarget} />
+            </CardContent>
+          </Card>
+        </aside>
+      )}
+    </form>
+  );
+}
+
+type EditPart = {
+  id: number;
+  /* What the rich-text editors start from. Feeding live state back in would
+     rewrite the contenteditable on every keystroke and move the caret. */
+  initialText: string;
+  initialAnswer: string;
+  initialOptions: string[];
+  text: string;
+  answer: string;
+  marks: string;
+  kind: "text" | "mcq";
+  options: string[];
+  correctIndex: number;
+};
+
+let nextPartId = 0;
+
+function blankPart(): EditPart {
+  nextPartId += 1;
+  return {
+    id: nextPartId,
+    initialText: "",
+    initialAnswer: "",
+    initialOptions: ["", "", "", ""],
+    text: "",
+    answer: "",
+    marks: "1",
+    kind: "text",
+    options: ["", "", "", ""],
+    correctIndex: -1,
+  };
+}
+
+function editPartsFrom(draft: ExtractedQuestion["draft"]): EditPart[] {
+  return draft.parts.map((part) => {
+    nextPartId += 1;
+    return {
+      id: nextPartId,
+      initialText: part.text,
+      initialAnswer: part.answer,
+      initialOptions: [...part.options],
+      text: part.text,
+      answer: part.answer,
+      marks: String(part.marks),
+      kind: part.kind,
+      options: [...part.options],
+      correctIndex: part.correctIndex,
+    };
+  });
+}
+
+function QuestionCard({
+  question,
+  checked,
+  onToggle,
+  locked,
+  questionLinkBase,
+  ready,
+  answerIndex,
+  fixable,
+  markedByReviewer,
+  saving,
+  onChoose,
+  onSaveEdit,
+  onSaved,
+}: {
+  question: ExtractedQuestion;
+  checked: boolean;
+  onToggle: () => void;
+  locked: boolean;
+  questionLinkBase?: string;
+  ready: boolean;
+  answerIndex: number;
+  fixable: boolean;
+  markedByReviewer: boolean;
+  saving: boolean;
+  onChoose: (index: number) => void;
+  onSaveEdit: (edit: ExtractionQuestionEdit) => Promise<ActionState>;
+  onSaved: () => void;
+}) {
+  const partsMarks = question.draft.parts.reduce((sum, part) => sum + part.marks, 0);
+  const marks = question.draft.marks ?? (partsMarks > 0 ? partsMarks : null);
+  const chooses = fixable && !locked;
+
+  const router = useRouter();
+  const [editing, setEditing] = React.useState(false);
+  const [stem, setStem] = React.useState("");
+  const [stemInitial, setStemInitial] = React.useState("");
+  const [parts, setParts] = React.useState<EditPart[]>([]);
+  const [wholeMarks, setWholeMarks] = React.useState("1");
+  const [savingEdit, setSavingEdit] = React.useState(false);
+  const [editError, setEditError] = React.useState<string | null>(null);
+
+  const canEdit =
+    question.draft.type === "CQ" && !locked && !question.questionId;
+
+  function startEdit() {
+    setStemInitial(question.draft.stem);
+    setStem(question.draft.stem);
+    setParts(editPartsFrom(question.draft));
+    setWholeMarks(String(question.draft.marks ?? 1));
+    setEditError(null);
+    setEditing(true);
+  }
+
+  function patchPart(id: number, patch: Partial<EditPart>) {
+    setParts((current) =>
+      current.map((part) => (part.id === id ? { ...part, ...patch } : part)),
+    );
+  }
+
+  function saveEdit() {
+    setEditError(null);
+    setSavingEdit(true);
+
+    const edit: ExtractionQuestionEdit = {
+      stem,
+      marks: parts.length === 0 ? Number(wholeMarks) || 1 : null,
+      parts: parts.map((part, index) => ({
+        key: cqPartKey(index),
+        text: part.text,
+        marks: Number(part.marks) || 1,
+        answer: part.kind === "mcq" ? "" : part.answer,
+        kind: part.kind,
+        options: part.kind === "mcq" ? part.options : [],
+        correctIndex: part.kind === "mcq" ? part.correctIndex : -1,
+      })),
+    };
+
+    React.startTransition(async () => {
+      const result = await onSaveEdit(edit);
+      setSavingEdit(false);
+
+      if (result.error) {
+        setEditError(result.error);
+        return;
+      }
+
+      setEditing(false);
+      onSaved();
+      router.refresh();
+    });
+  }
+
+  return (
+    <div
+      className={cn(
+        "flex gap-3 rounded-2xl border p-4 transition",
+        checked && ready ? "border-brand bg-brand-50/40" : "border-border",
+        !ready && "bg-surface/60",
+      )}
+    >
+      <input
+        type="checkbox"
+        name="selected"
+        value={question.id}
+        checked={checked}
+        disabled={!ready || locked}
+        onChange={onToggle}
+        aria-label="Add this question"
+        className={cn(
+          "mt-1 size-4 shrink-0 accent-[var(--brand)]",
+          locked && "invisible",
+        )}
+      />
+
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <Badge variant={question.draft.type === "MCQ" ? "brand" : "outline"}>
+            {question.draft.type}
+          </Badge>
+          <span>{LANGUAGE_LABEL[question.draft.language]}</span>
+          {marks !== null ? <span>{marks} marks</span> : null}
+          {question.questionId ? (
+            <Badge variant="success">Added</Badge>
+          ) : !ready ? (
+            <Badge variant="danger">Needs fixing</Badge>
+          ) : locked ? (
+            <Badge variant="muted">Not added</Badge>
+          ) : fixable || markedByReviewer ? (
+            <Badge variant="success">Answer set</Badge>
+          ) : null}
+        </div>
+
+        <p className="text-sm font-medium">{question.preview}</p>
+
+        {question.draft.type === "MCQ" ? (
+          <ol className="grid gap-1 text-sm text-muted-foreground sm:grid-cols-2">
+            {question.draft.options.map((option, index) =>
+              plain(option) ? (
+                <li key={index}>
+                  {chooses ? (
+                    <button
+                      type="button"
+                      onClick={() => onChoose(index)}
+                      disabled={saving}
+                      aria-pressed={index === answerIndex}
+                      className={cn(
+                        "flex w-full items-start gap-1.5 rounded-xl px-2 py-1 text-left transition",
+                        index === answerIndex
+                          ? "bg-brand-50 font-medium text-foreground ring-1 ring-brand/40"
+                          : "hover:bg-surface",
+                        saving && index !== answerIndex && "opacity-60",
+                      )}
+                    >
+                      <span>{"ABCD"[index]}.</span>
+                      <span>{plain(option)}</span>
+                    </button>
+                  ) : (
+                    <div
+                      className={cn(
+                        "flex gap-1.5 px-2 py-1",
+                        index === answerIndex && "font-medium text-foreground",
+                      )}
+                    >
+                      <span>{"ABCD"[index]}.</span>
+                      <span>{plain(option)}</span>
+                    </div>
+                  )}
+                </li>
+              ) : null,
+            )}
+          </ol>
+        ) : editing ? (
+          <div className="flex flex-col gap-3 rounded-2xl border border-brand/40 bg-brand-50/30 p-3">
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium text-foreground">
+                Question text
+              </span>
+              <RichTextEditor
+                name={`edit_${question.id}_stem`}
+                defaultValue={stemInitial}
+                placeholder="Type the question…"
+                minHeight={80}
+                ariaLabel="Question text"
+                voiceLanguage={question.draft.language}
+                onChange={setStem}
+              />
+            </div>
+
+            <div className="flex flex-col gap-2">
+              {parts.map((part, index) => (
+                <PartEditorRow
+                  key={part.id}
+                  part={part}
+                  index={index}
+                  language={question.draft.language}
+                  onChange={(patch) => patchPart(part.id, patch)}
+                  onRemove={() =>
+                    setParts((current) =>
+                      current.filter((item) => item.id !== part.id),
+                    )
+                  }
+                />
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setParts((current) => [...current, blankPart()])}
+                disabled={savingEdit}
+              >
+                <Plus /> Add part
+              </Button>
+              {parts.length === 0 ? (
+                <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  Marks
+                  <Input
+                    type="number"
+                    min={0.5}
+                    max={100}
+                    step={0.5}
+                    value={wholeMarks}
+                    onChange={(event) => setWholeMarks(event.target.value)}
+                    className="h-8 w-16"
+                    aria-label="Question marks"
+                  />
+                </label>
+              ) : (
+                <span className="text-xs text-muted-foreground">
+                  {parts.reduce(
+                    (sum, part) => sum + (Number(part.marks) || 0),
+                    0,
+                  )}{" "}
+                  marks in total
+                </span>
+              )}
+            </div>
+
+            {editError ? (
+              <p role="alert" className="text-xs text-destructive">
+                {editError}
+              </p>
+            ) : null}
+
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setEditing(false)}
+                disabled={savingEdit}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="brand"
+                size="sm"
+                onClick={saveEdit}
+                disabled={savingEdit}
+              >
+                {savingEdit ? <Loader2 className="animate-spin" /> : <Save />}
+                {savingEdit ? "Saving…" : "Save changes"}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
+              {question.draft.parts.map((part) => (
+                <li key={part.key} className="flex flex-col gap-0.5">
+                  <div className="flex gap-1.5">
+                    <span className="shrink-0">({part.key})</span>
+                    <span>{plain(part.text)}</span>
+                    <span className="ml-auto shrink-0 tabular-nums">
+                      {part.marks}
+                    </span>
+                  </div>
+                  {part.options.some((option) => plain(option)) ? (
+                    <div className="flex flex-wrap gap-x-4 gap-y-0.5 pl-5 text-xs">
+                      {part.options.map((option, index) =>
+                        plain(option) ? (
+                          <span
+                            key={index}
+                            className={cn(
+                              "flex gap-1",
+                              index === part.correctIndex &&
+                                "font-medium text-foreground",
+                            )}
+                          >
+                            <span>({romanOptionKey(index)})</span>
+                            <span>{plain(option)}</span>
+                          </span>
+                        ) : null,
+                      )}
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+              {question.draft.parts.length === 0 ? (
+                <li className="text-xs italic">
+                  No parts — the whole question carries {marks ?? 1} marks.
+                </li>
+              ) : null}
+            </ul>
+            {canEdit ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-fit"
+                onClick={startEdit}
+              >
+                <Pencil /> Edit question
+              </Button>
+            ) : null}
+          </div>
+        )}
+
+        {question.error ? (
+          fixable ? (
+            <p
+              className={cn(
+                "text-xs",
+                ready ? "text-muted-foreground" : "text-destructive",
+              )}
+            >
+              {ready
+                ? `Answer set to option ${"ABCD"[answerIndex]}.`
+                : saving
+                  ? "Saving the answer…"
+                  : "The paper did not mark the correct answer. Choose the correct option above."}
+            </p>
+          ) : (
+            <p className="text-xs text-destructive">{question.error}</p>
+          )
+        ) : null}
+
+        {question.questionId && questionLinkBase ? (
+          <Link
+            href={`${questionLinkBase}/${question.questionId}`}
+            className="text-sm underline-offset-4 hover:underline"
+          >
+            Open question
+          </Link>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function PartEditorRow({
+  part,
+  index,
+  language,
+  onChange,
+  onRemove,
+}: {
+  part: EditPart;
+  index: number;
+  language: "BN" | "EN" | "MIXED";
+  onChange: (patch: Partial<EditPart>) => void;
+  onRemove: () => void;
+}) {
+  const key = cqPartKey(index);
+  const isMcq = part.kind === "mcq";
+
+  return (
+    <div className="flex flex-col gap-2 rounded-2xl border border-border/70 bg-white p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium">({key})</span>
+        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          Marks
+          <Input
+            type="number"
+            min={0.5}
+            max={100}
+            step={0.5}
+            value={part.marks}
+            onChange={(event) => onChange({ marks: event.target.value })}
+            className="h-8 w-16"
+            aria-label={`Marks for part (${key})`}
+          />
+        </label>
+        <label className="ml-auto flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={isMcq}
+            onChange={(event) =>
+              onChange({ kind: event.target.checked ? "mcq" : "text" })
+            }
+            className="size-4 accent-[var(--brand)]"
+          />
+          Multiple choice
+        </label>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          onClick={onRemove}
+          aria-label={`Remove part (${key})`}
+        >
+          <Trash2 />
+        </Button>
+      </div>
+
+      <RichTextEditor
+        name={`edit_${part.id}_text`}
+        defaultValue={part.initialText}
+        placeholder={isMcq ? "The sub-question…" : "Type the part…"}
+        minHeight={64}
+        ariaLabel={`Part (${key}) text`}
+        voiceLanguage={language}
+        onChange={(html) => onChange({ text: html })}
+      />
+
+      {isMcq ? (
+        <div className="flex flex-col gap-1.5">
+          {part.options.map((option, position) => (
+            <div key={position} className="flex items-start gap-2">
+              <input
+                type="radio"
+                name={`edit_${part.id}_correct`}
+                checked={part.correctIndex === position}
+                onChange={() => onChange({ correctIndex: position })}
+                aria-label={`Mark option ${romanOptionKey(position)} as the answer for part (${key})`}
+                className="mt-2.5 size-4 shrink-0 accent-[var(--brand)]"
+              />
+              <span className="mt-2 w-8 shrink-0 text-xs text-muted-foreground">
+                ({romanOptionKey(position)})
+              </span>
+              <div className="min-w-0 flex-1">
+                <RichTextEditor
+                  name={`edit_${part.id}_option_${position}`}
+                  defaultValue={part.initialOptions[position]}
+                  placeholder={`Option ${romanOptionKey(position)}`}
+                  minHeight={40}
+                  ariaLabel={`Part (${key}) option ${romanOptionKey(position)}`}
+                  voiceLanguage={language}
+                  onChange={(html) => {
+                    const next = [...part.options];
+                    next[position] = html;
+                    onChange({ options: next });
+                  }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <RichTextEditor
+          name={`edit_${part.id}_answer`}
+          defaultValue={part.initialAnswer}
+          placeholder="Answer (optional)"
+          minHeight={48}
+          ariaLabel={`Part (${key}) answer`}
+          voiceLanguage={language}
+          onChange={(html) => onChange({ answer: html })}
+        />
+      )}
+    </div>
+  );
+}
+
+function SubmitButton({
+  count,
+  submitTarget,
+}: {
+  count: number;
+  submitTarget: "bank" | "library";
+}) {
+  const { pending } = useFormStatus();
+  const label = `Add ${count} question${count === 1 ? "" : "s"} ${
+    submitTarget === "library" ? "to my library" : "as drafts"
+  }`;
+
+  return (
+    <Button
+      type="submit"
+      variant="brand"
+      className="w-full"
+      disabled={pending || count === 0}
+    >
+      {pending ? <Loader2 className="animate-spin" /> : <Plus />}
+      {pending ? "Adding questions…" : label}
+    </Button>
+  );
+}

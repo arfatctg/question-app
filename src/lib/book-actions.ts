@@ -1,0 +1,686 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { auth } from "@/auth";
+import { recordAudit } from "@/lib/audit";
+import { db } from "@/lib/db";
+import { PERMISSIONS, type PermissionKey } from "@/lib/permissions";
+import { canMaster } from "@/lib/session";
+import { plainTextOf, sanitizeBookHtml } from "@/lib/books";
+import {
+  forgetBookSource,
+  retryExtractionChunk,
+  resumeBookExtraction,
+} from "@/lib/books/extraction-runner";
+import { deleteBookSource } from "@/lib/storage";
+import type { ActionState } from "@/lib/form-state";
+import type { BookContentKind, QuestionLanguage } from "@prisma/client";
+
+async function requireMaster(permission: PermissionKey) {
+  const session = await auth();
+  if (!session?.user?.id) redirect("/login?callbackUrl=/master");
+  if (!canMaster(session, permission)) redirect("/master?denied=1");
+  return session;
+}
+
+function text(formData: FormData, key: string) {
+  const value = formData.get(key);
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function int(formData: FormData, key: string, fallback = 0) {
+  const value = Number.parseInt(text(formData, key), 10);
+  return Number.isFinite(value) ? value : fallback;
+}
+
+function optionalInt(formData: FormData, key: string) {
+  const value = Number.parseInt(text(formData, key), 10);
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+const KINDS: BookContentKind[] = [
+  "HEADING",
+  "SUBHEADING",
+  "NORMAL",
+  "LIST_ITEM",
+];
+
+const LANGUAGES: QuestionLanguage[] = ["BN", "EN", "MIXED"];
+
+function refresh() {
+  revalidatePath("/master", "layout");
+  revalidatePath("/books", "layout");
+}
+
+function bookPath(classId: string, subjectId: string, bookId: string) {
+  return `/master/books/${classId}/${subjectId}/${bookId}`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Books                                                               */
+/* ------------------------------------------------------------------ */
+
+export async function createBook(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireMaster(PERMISSIONS.bookManage);
+  const classSubjectId = text(formData, "classSubjectId");
+  const title = text(formData, "title");
+  const titleBn = text(formData, "titleBn");
+  const version = text(formData, "version");
+  const language = text(formData, "language") as QuestionLanguage;
+
+  if (!classSubjectId) return { error: "Choose a class and subject first." };
+  if (!title) return { error: "Enter the book title." };
+  if (!version) return { error: "Name the version, such as “Bangla version”." };
+  if (!LANGUAGES.includes(language)) return { error: "Choose a language." };
+
+  const mapping = await db.classSubject.findUnique({
+    where: { id: classSubjectId },
+    select: { classId: true, subjectId: true },
+  });
+  if (!mapping) return { error: "That class and subject mapping no longer exists." };
+
+  const last = await db.book.findFirst({
+    where: { classSubjectId },
+    orderBy: { order: "desc" },
+    select: { order: true },
+  });
+
+  const created = await db.book.create({
+    data: {
+      classSubjectId,
+      title,
+      titleBn: titleBn || null,
+      version,
+      language,
+      order: (last?.order ?? 0) + 1,
+      createdById: session.user.id,
+    },
+    select: { id: true },
+  });
+
+  await recordAudit({
+    action: "books.book_created",
+    entityType: "Book",
+    entityId: created.id,
+    actorId: session.user.id,
+    metadata: { title, version, classSubjectId },
+  });
+
+  refresh();
+  redirect(
+    `${bookPath(mapping.classId, mapping.subjectId, created.id)}?upload=1`,
+  );
+}
+
+export async function updateBook(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireMaster(PERMISSIONS.bookManage);
+  const bookId = text(formData, "bookId");
+  const title = text(formData, "title");
+  const titleBn = text(formData, "titleBn");
+  const version = text(formData, "version");
+  const language = text(formData, "language") as QuestionLanguage;
+
+  if (!title) return { error: "Enter the book title." };
+  if (!version) return { error: "Name the version." };
+  if (!LANGUAGES.includes(language)) return { error: "Choose a language." };
+
+  const updated = await db.book.update({
+    where: { id: bookId },
+    data: { title, titleBn: titleBn || null, version, language },
+    select: { id: true },
+  });
+
+  await recordAudit({
+    action: "books.book_updated",
+    entityType: "Book",
+    entityId: updated.id,
+    actorId: session.user.id,
+    metadata: { title, version, language },
+  });
+
+  refresh();
+  return { success: "Book updated." };
+}
+
+export async function setBookPublished(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireMaster(PERMISSIONS.bookManage);
+  const bookId = text(formData, "bookId");
+  const publish = text(formData, "publish") === "true";
+
+  const book = await db.book.findUnique({
+    where: { id: bookId },
+    select: { id: true, title: true, status: true },
+  });
+  if (!book) return { error: "Book not found." };
+
+  if (publish) {
+    const filled = await db.bookChapter.count({
+      where: { bookId, contents: { some: {} } },
+    });
+    if (filled === 0) {
+      return {
+        error: "Nothing to publish yet. Extract or add content to a chapter first.",
+      };
+    }
+  }
+
+  await db.book.update({
+    where: { id: bookId },
+    data: publish
+      ? { status: "PUBLISHED", publishedAt: new Date() }
+      : { status: "DRAFT", publishedAt: null },
+  });
+
+  await recordAudit({
+    action: publish ? "books.book_published" : "books.book_unpublished",
+    entityType: "Book",
+    entityId: bookId,
+    actorId: session.user.id,
+    metadata: { title: book.title },
+  });
+
+  refresh();
+  return { success: publish ? "Book published." : "Book unpublished." };
+}
+
+export async function deleteBook(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireMaster(PERMISSIONS.bookManage);
+  const bookId = text(formData, "bookId");
+
+  const book = await db.book.findUnique({
+    where: { id: bookId },
+    select: {
+      id: true,
+      title: true,
+      version: true,
+      status: true,
+      classSubject: { select: { classId: true, subjectId: true } },
+    },
+  });
+  if (!book) return { error: "Book not found." };
+  if (book.status === "PUBLISHED") {
+    return { error: "Unpublish this book before deleting it." };
+  }
+
+  await db.book.delete({ where: { id: bookId } });
+  forgetBookSource(bookId);
+  await deleteBookSource(bookId);
+
+  await recordAudit({
+    action: "books.book_deleted",
+    entityType: "Book",
+    entityId: bookId,
+    actorId: session.user.id,
+    metadata: { title: book.title, version: book.version },
+  });
+
+  refresh();
+  redirect(
+    `/master/books/${book.classSubject.classId}/${book.classSubject.subjectId}`,
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Book chapters                                                       */
+/* ------------------------------------------------------------------ */
+
+export async function createBookChapter(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireMaster(PERMISSIONS.bookManage);
+  const bookId = text(formData, "bookId");
+  const title = text(formData, "title");
+  const titleBn = text(formData, "titleBn");
+  const pageStart = optionalInt(formData, "pageStart");
+  const pageEnd = optionalInt(formData, "pageEnd");
+
+  if (!bookId) return { error: "Choose a book first." };
+  if (!title) return { error: "Enter a chapter title." };
+  if (pageStart && pageEnd && pageEnd < pageStart) {
+    return { error: "The last page cannot come before the first page." };
+  }
+
+  const last = await db.bookChapter.findFirst({
+    where: { bookId },
+    orderBy: { order: "desc" },
+    select: { order: true },
+  });
+
+  const created = await db.bookChapter.create({
+    data: {
+      bookId,
+      title,
+      titleBn: titleBn || null,
+      order: (last?.order ?? 0) + 1,
+      pageStart,
+      pageEnd,
+    },
+    select: { id: true },
+  });
+
+  await recordAudit({
+    action: "books.chapter_created",
+    entityType: "BookChapter",
+    entityId: created.id,
+    actorId: session.user.id,
+    metadata: { bookId, title },
+  });
+
+  refresh();
+  return { success: `Chapter “${title}” added.` };
+}
+
+export async function updateBookChapter(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireMaster(PERMISSIONS.bookManage);
+  const bookChapterId = text(formData, "bookChapterId");
+  const title = text(formData, "title");
+  const titleBn = text(formData, "titleBn");
+  const pageStart = optionalInt(formData, "pageStart");
+  const pageEnd = optionalInt(formData, "pageEnd");
+
+  if (!title) return { error: "Enter a chapter title." };
+  if (pageStart && pageEnd && pageEnd < pageStart) {
+    return { error: "The last page cannot come before the first page." };
+  }
+
+  await db.bookChapter.update({
+    where: { id: bookChapterId },
+    data: { title, titleBn: titleBn || null, pageStart, pageEnd },
+  });
+
+  await recordAudit({
+    action: "books.chapter_updated",
+    entityType: "BookChapter",
+    entityId: bookChapterId,
+    actorId: session.user.id,
+    metadata: { title, pageStart, pageEnd },
+  });
+
+  refresh();
+  return { success: "Chapter updated." };
+}
+
+export async function moveBookChapter(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireMaster(PERMISSIONS.bookManage);
+  const bookChapterId = text(formData, "bookChapterId");
+  const direction = text(formData, "direction");
+
+  const chapter = await db.bookChapter.findUnique({
+    where: { id: bookChapterId },
+    select: { id: true, bookId: true, order: true },
+  });
+  if (!chapter) return { error: "Chapter not found." };
+
+  const siblings = await db.bookChapter.findMany({
+    where: { bookId: chapter.bookId },
+    orderBy: { order: "asc" },
+    select: { id: true, order: true },
+  });
+  const index = siblings.findIndex((item) => item.id === bookChapterId);
+  const neighbour = siblings[direction === "up" ? index - 1 : index + 1];
+  if (!neighbour) return { error: "Already at the edge." };
+
+  await db.$transaction([
+    db.bookChapter.update({ where: { id: bookChapterId }, data: { order: -1 } }),
+    db.bookChapter.update({
+      where: { id: neighbour.id },
+      data: { order: chapter.order },
+    }),
+    db.bookChapter.update({
+      where: { id: bookChapterId },
+      data: { order: neighbour.order },
+    }),
+  ]);
+
+  await recordAudit({
+    action: "books.chapter_moved",
+    entityType: "BookChapter",
+    entityId: bookChapterId,
+    actorId: session.user.id,
+    metadata: { direction },
+  });
+
+  refresh();
+  return { success: "Chapter reordered." };
+}
+
+export async function deleteBookChapter(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireMaster(PERMISSIONS.bookManage);
+  const bookChapterId = text(formData, "bookChapterId");
+
+  const chapter = await db.bookChapter.findUnique({
+    where: { id: bookChapterId },
+    select: { id: true, title: true, _count: { select: { contents: true } } },
+  });
+  if (!chapter) return { error: "Chapter not found." };
+
+  await db.bookChapter.delete({ where: { id: bookChapterId } });
+
+  await recordAudit({
+    action: "books.chapter_deleted",
+    entityType: "BookChapter",
+    entityId: bookChapterId,
+    actorId: session.user.id,
+    metadata: { title: chapter.title, contents: chapter._count.contents },
+  });
+
+  refresh();
+  return { success: `Chapter “${chapter.title}” deleted.` };
+}
+
+export async function linkBookChapter(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireMaster(PERMISSIONS.bookManage);
+  const bookChapterId = text(formData, "bookChapterId");
+  const chapterId = text(formData, "chapterId") || null;
+
+  const bookChapter = await db.bookChapter.findUnique({
+    where: { id: bookChapterId },
+    select: {
+      id: true,
+      title: true,
+      book: { select: { classSubjectId: true } },
+    },
+  });
+  if (!bookChapter) return { error: "Chapter not found." };
+
+  if (chapterId) {
+    const chapter = await db.chapter.findUnique({
+      where: { id: chapterId },
+      select: { classSubjectId: true },
+    });
+    if (!chapter) return { error: "That curriculum chapter no longer exists." };
+    if (chapter.classSubjectId !== bookChapter.book.classSubjectId) {
+      return { error: "Link only chapters from the same class and subject." };
+    }
+  }
+
+  await db.bookChapter.update({
+    where: { id: bookChapterId },
+    data: { chapterId },
+  });
+
+  await recordAudit({
+    action: "books.chapter_linked",
+    entityType: "BookChapter",
+    entityId: bookChapterId,
+    actorId: session.user.id,
+    metadata: { title: bookChapter.title, chapterId },
+  });
+
+  refresh();
+  return {
+    success: chapterId ? "Chapter linked to the curriculum." : "Curriculum link removed.",
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Contents                                                            */
+/* ------------------------------------------------------------------ */
+
+export async function saveBookContent(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireMaster(PERMISSIONS.bookManage);
+  const contentId = text(formData, "contentId");
+  const bookChapterId = text(formData, "bookChapterId");
+  const kind = text(formData, "kind") as BookContentKind;
+  const pageNumber = optionalInt(formData, "pageNumber");
+  const html = sanitizeBookHtml(text(formData, "html"));
+
+  if (!KINDS.includes(kind)) return { error: "Choose a content style." };
+  const plainText = plainTextOf(html);
+  if (!plainText) return { error: "Enter the content text." };
+
+  if (contentId) {
+    const existing = await db.bookContent.findUnique({
+      where: { id: contentId },
+      select: { id: true, bookChapterId: true },
+    });
+    if (!existing) return { error: "That block no longer exists." };
+
+    await db.bookContent.update({
+      where: { id: contentId },
+      data: { kind, html, plainText, pageNumber, source: "MANUAL" },
+    });
+
+    await recordAudit({
+      action: "books.content_updated",
+      entityType: "BookContent",
+      entityId: contentId,
+      actorId: session.user.id,
+      metadata: { bookChapterId: existing.bookChapterId, kind },
+    });
+
+    refresh();
+    return { success: "Content saved." };
+  }
+
+  if (!bookChapterId) return { error: "Choose a chapter first." };
+
+  const last = await db.bookContent.findFirst({
+    where: { bookChapterId },
+    orderBy: { order: "desc" },
+    select: { order: true },
+  });
+
+  const created = await db.bookContent.create({
+    data: {
+      bookChapterId,
+      order: (last?.order ?? 0) + 1,
+      kind,
+      html,
+      plainText,
+      pageNumber,
+      source: "MANUAL",
+    },
+    select: { id: true },
+  });
+
+  await recordAudit({
+    action: "books.content_created",
+    entityType: "BookContent",
+    entityId: created.id,
+    actorId: session.user.id,
+    metadata: { bookChapterId, kind },
+  });
+
+  refresh();
+  return { success: "Content added." };
+}
+
+export async function deleteBookContent(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireMaster(PERMISSIONS.bookManage);
+  const contentId = text(formData, "contentId");
+
+  const content = await db.bookContent.findUnique({
+    where: { id: contentId },
+    select: { id: true, bookChapterId: true, _count: { select: { reports: true } } },
+  });
+  if (!content) return { error: "That content no longer exists." };
+
+  await db.bookContent.delete({ where: { id: contentId } });
+
+  await recordAudit({
+    action: "books.content_deleted",
+    entityType: "BookContent",
+    entityId: contentId,
+    actorId: session.user.id,
+    metadata: {
+      bookChapterId: content.bookChapterId,
+      reports: content._count.reports,
+    },
+  });
+
+  refresh();
+  return { success: "Content deleted." };
+}
+
+export async function moveBookContent(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireMaster(PERMISSIONS.bookManage);
+  const contentId = text(formData, "contentId");
+  const direction = text(formData, "direction");
+
+  const content = await db.bookContent.findUnique({
+    where: { id: contentId },
+    select: { id: true, bookChapterId: true, order: true },
+  });
+  if (!content) return { error: "Content not found." };
+
+  const siblings = await db.bookContent.findMany({
+    where: { bookChapterId: content.bookChapterId },
+    orderBy: { order: "asc" },
+    select: { id: true, order: true },
+  });
+  const index = siblings.findIndex((item) => item.id === contentId);
+  const neighbour = siblings[direction === "up" ? index - 1 : index + 1];
+  if (!neighbour) return { error: "Already at the edge." };
+
+  await db.$transaction([
+    db.bookContent.update({ where: { id: contentId }, data: { order: -1 } }),
+    db.bookContent.update({
+      where: { id: neighbour.id },
+      data: { order: content.order },
+    }),
+    db.bookContent.update({
+      where: { id: contentId },
+      data: { order: neighbour.order },
+    }),
+  ]);
+
+  await recordAudit({
+    action: "books.content_moved",
+    entityType: "BookContent",
+    entityId: contentId,
+    actorId: session.user.id,
+    metadata: { direction },
+  });
+
+  refresh();
+  return { success: "Content reordered." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Extraction                                                          */
+/* ------------------------------------------------------------------ */
+
+export async function retryBookChunk(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireMaster(PERMISSIONS.bookManage);
+  const jobId = text(formData, "jobId");
+  const index = int(formData, "index", -1);
+  if (index < 0) return { error: "Choose a page range to retry." };
+
+  const result = await retryExtractionChunk(jobId, index);
+  if (!result.ok) return { error: result.error };
+
+  await recordAudit({
+    action: "books.chunk_retried",
+    entityType: "BookExtractionJob",
+    entityId: jobId,
+    actorId: session.user.id,
+    metadata: { index, pageStart: result.pageStart, pageEnd: result.pageEnd },
+  });
+
+  refresh();
+  return {
+    success: `Pages ${result.pageStart}–${result.pageEnd} queued again.`,
+  };
+}
+
+export async function resumeBookJob(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireMaster(PERMISSIONS.bookManage);
+  const jobId = text(formData, "jobId");
+
+  const result = await resumeBookExtraction(jobId);
+  if (!result.ok) return { error: result.error };
+
+  await recordAudit({
+    action: "books.extraction_resumed",
+    entityType: "BookExtractionJob",
+    entityId: jobId,
+    actorId: session.user.id,
+  });
+
+  refresh();
+  return { success: "Extraction resumed." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Reports                                                             */
+/* ------------------------------------------------------------------ */
+
+export async function resolveBookReport(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireMaster(PERMISSIONS.bookManage);
+  const reportId = text(formData, "reportId");
+  const status = text(formData, "status");
+
+  if (status !== "RESOLVED" && status !== "DISMISSED") {
+    return { error: "Choose how to close the report." };
+  }
+
+  const report = await db.bookContentReport.findUnique({
+    where: { id: reportId },
+    select: { id: true, status: true },
+  });
+  if (!report) return { error: "That report no longer exists." };
+
+  await db.bookContentReport.update({
+    where: { id: reportId },
+    data: {
+      status,
+      resolvedById: session.user.id,
+      resolvedAt: new Date(),
+    },
+  });
+
+  await recordAudit({
+    action: `books.report_${status.toLowerCase()}`,
+    entityType: "BookContentReport",
+    entityId: reportId,
+    actorId: session.user.id,
+  });
+
+  refresh();
+  return { success: status === "RESOLVED" ? "Report resolved." : "Report dismissed." };
+}

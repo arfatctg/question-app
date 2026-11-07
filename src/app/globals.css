@@ -1,0 +1,284 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+:root {
+  --background: #ffffff;
+  --foreground: #000000;
+  --canvas: #ffffff;
+
+  --card: #eeeeee;
+  --card-foreground: #000000;
+  --popover: #ffffff;
+  --popover-foreground: #000000;
+
+  --primary: #000000;
+  --primary-foreground: #ffffff;
+  --secondary: #eeeeee;
+  --secondary-foreground: #000000;
+
+  --muted: #eeeeee;
+  --muted-foreground: #373737;
+  --accent: #e4e4e4;
+  --accent-foreground: #000000;
+
+  --destructive: #650707;
+  --destructive-foreground: #ffffff;
+  --success: #276500;
+  --success-foreground: #ffffff;
+  --warning: #8a5a00;
+  --warning-foreground: #ffffff;
+  --info: #1d4ed8;
+  --info-foreground: #ffffff;
+
+  --border: #dddddd;
+  --input: #dddddd;
+  --ring: #276500;
+
+  --surface: #eeeeee;
+  --surface-alt: #e4e4e4;
+  --surface-3: #d9d9d9;
+  --ink-soft: #242424;
+  --overlay: rgb(42 42 42 / 0.2);
+
+  /* Institution brand. Override --brand on a tenant wrapper to re-theme. */
+  --brand: #276500;
+  --brand-foreground: #ffffff;
+  --brand-50: color-mix(in oklab, var(--brand) 7%, #ffffff);
+  --brand-100: color-mix(in oklab, var(--brand) 14%, #ffffff);
+  --brand-200: color-mix(in oklab, var(--brand) 26%, #ffffff);
+  --brand-300: color-mix(in oklab, var(--brand) 42%, #ffffff);
+  --brand-400: color-mix(in oklab, var(--brand) 62%, #ffffff);
+  --brand-500: var(--brand);
+  --brand-600: color-mix(in oklab, var(--brand) 86%, #000000);
+  --brand-700: color-mix(in oklab, var(--brand) 70%, #000000);
+  --brand-800: color-mix(in oklab, var(--brand) 54%, #000000);
+  --brand-900: color-mix(in oklab, var(--brand) 40%, #000000);
+
+  --radius: 0.75rem;
+  --radius-card: 1.75rem;
+  --radius-panel: 2.25rem;
+  --radius-pill: 9999px;
+
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.04), 0 10px 30px rgb(0 0 0 / 0.05);
+}
+
+/* Custom properties are substituted where they are declared, so a wrapper that
+   only overrides --brand keeps the tints computed at :root. Re-declaring the
+   scale here lets the whole palette follow the institution's colour. */
+.tenant-theme {
+  --ring: var(--brand);
+  --brand-50: color-mix(in oklab, var(--brand) 7%, #ffffff);
+  --brand-100: color-mix(in oklab, var(--brand) 14%, #ffffff);
+  --brand-200: color-mix(in oklab, var(--brand) 26%, #ffffff);
+  --brand-300: color-mix(in oklab, var(--brand) 42%, #ffffff);
+  --brand-400: color-mix(in oklab, var(--brand) 62%, #ffffff);
+  --brand-500: var(--brand);
+  --brand-600: color-mix(in oklab, var(--brand) 86%, #000000);
+  --brand-700: color-mix(in oklab, var(--brand) 70%, #000000);
+  --brand-800: color-mix(in oklab, var(--brand) 54%, #000000);
+  --brand-900: color-mix(in oklab, var(--brand) 40%, #000000);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-canvas: var(--canvas);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-surface: var(--surface);
+  --color-surface-alt: var(--surface-alt);
+  --color-surface-3: var(--surface-3);
+  --color-ink-soft: var(--ink-soft);
+  --color-overlay: var(--overlay);
+
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-200: var(--brand-200);
+  --color-brand-300: var(--brand-300);
+  --color-brand-400: var(--brand-400);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-700: var(--brand-700);
+  --color-brand-800: var(--brand-800);
+  --color-brand-900: var(--brand-900);
+
+  --font-sans: var(--font-inter), var(--font-bengali), ui-sans-serif, system-ui,
+    sans-serif;
+  --font-bengali: var(--font-bengali), var(--font-inter), ui-sans-serif,
+    system-ui, sans-serif;
+
+  --radius-card: 1.75rem;
+  --radius-panel: 2.25rem;
+
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.04), 0 10px 30px rgb(0 0 0 / 0.05);
+}
+
+.rich-text {
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+
+.rich-text > *:first-child {
+  margin-top: 0;
+}
+
+.rich-text > *:last-child {
+  margin-bottom: 0;
+}
+
+.rich-text p {
+  margin: 0.35rem 0;
+}
+
+.rich-text ul,
+.rich-text ol {
+  margin: 0.35rem 0;
+  padding-left: 1.4rem;
+}
+
+.rich-text ul {
+  list-style: disc;
+}
+
+.rich-text ol {
+  list-style: decimal;
+}
+
+.rich-text li {
+  margin: 0.15rem 0;
+}
+
+.rich-text strong,
+.rich-text b {
+  font-weight: 600;
+}
+
+.rich-text em,
+.rich-text i {
+  font-style: italic;
+}
+
+.rich-text u {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.rich-text sup,
+.rich-text sub {
+  font-size: 0.72em;
+  line-height: 0;
+}
+
+.rich-text blockquote {
+  margin: 0.5rem 0;
+  border-left: 3px solid var(--brand-200);
+  padding-left: 0.85rem;
+  color: var(--muted-foreground);
+}
+
+.rich-text table {
+  width: 100%;
+  margin: 0.5rem 0;
+  border-collapse: collapse;
+  font-size: 0.9em;
+}
+
+.rich-text th,
+.rich-text td {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.rich-text th {
+  background-color: var(--surface);
+  font-weight: 600;
+}
+
+/* A report trace links to a block; this makes the landing obvious. */
+[id^="content-"]:target {
+  background-color: var(--brand-50);
+  box-shadow: 0 0 0 2px var(--brand-200);
+}
+
+.rich-editor:empty::before {
+  content: attr(data-placeholder);
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply tracking-tight;
+  }
+
+  ::selection {
+    background: var(--brand-200);
+    color: var(--foreground);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--surface-3) transparent;
+  }
+}
+
+[data-sonner-toaster] [data-sonner-toast] {
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-soft);
+}
+
+@media print {
+  body {
+    background: #ffffff;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

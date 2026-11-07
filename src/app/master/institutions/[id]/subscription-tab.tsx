@@ -1,0 +1,456 @@
+import { CalendarPlus, CircleDollarSign, Repeat, Settings2 } from "lucide-react";
+import { ActionDialog } from "@/components/master/action-dialog";
+import { Field, FormGrid } from "@/components/master/form-fields";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { db } from "@/lib/db";
+import {
+  bdt,
+  dateFormat,
+  invoiceStatus,
+  paymentProvider,
+  subscriptionStatus,
+} from "@/lib/master-labels";
+import {
+  extendSubscription,
+  recordManualPayment,
+  setSubscriptionStatus,
+  startSubscription,
+} from "@/lib/master-actions";
+
+function daysLeft(end: Date) {
+  const diff = end.getTime() - Date.now();
+  return Math.max(0, Math.ceil(diff / 86_400_000));
+}
+
+export async function SubscriptionTab({
+  institutionId,
+  institutionName,
+}: {
+  institutionId: string;
+  institutionName: string;
+}) {
+  const [subscriptions, plans, invoices, payments] = await Promise.all([
+    db.subscription.findMany({
+      where: { institutionId },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        status: true,
+        startedAt: true,
+        trialEndsAt: true,
+        currentPeriodStart: true,
+        currentPeriodEnd: true,
+        cancelAtPeriodEnd: true,
+        notes: true,
+        plan: { select: { name: true, priceBdt: true, durationDays: true } },
+      },
+    }),
+    db.plan.findMany({
+      where: { isActive: true },
+      orderBy: { priceBdt: "asc" },
+      select: { id: true, name: true, priceBdt: true, trialDays: true, durationDays: true },
+    }),
+    db.invoice.findMany({
+      where: { institutionId },
+      orderBy: { issuedAt: "desc" },
+      take: 10,
+      select: {
+        id: true,
+        number: true,
+        amountBdt: true,
+        status: true,
+        issuedAt: true,
+        paidAt: true,
+      },
+    }),
+    db.payment.findMany({
+      where: { institutionId },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+      select: {
+        id: true,
+        provider: true,
+        status: true,
+        amountBdt: true,
+        paidAt: true,
+        transactionId: true,
+      },
+    }),
+  ]);
+
+  const current = subscriptions[0] ?? null;
+  const currentStatus = current ? subscriptionStatus[current.status] : null;
+
+  const startDialog = (
+    <ActionDialog
+      trigger={
+        <Button variant={current ? "outline" : "default"}>
+          <CalendarPlus />
+          {current ? "New subscription" : "Start subscription"}
+        </Button>
+      }
+      title={`Start a subscription for ${institutionName}`}
+      description="Manual activation. Payment is recorded separately and can be backfilled later."
+      action={startSubscription}
+      submitLabel="Start subscription"
+      wide
+    >
+      <input type="hidden" name="institutionId" value={institutionId} />
+      <FormGrid>
+        <Field label="Plan" htmlFor="start-plan">
+          <Select name="planId" defaultValue={plans[0]?.id}>
+            <SelectTrigger id="start-plan">
+              <SelectValue placeholder="Choose a plan" />
+            </SelectTrigger>
+            <SelectContent>
+              {plans.map((plan) => (
+                <SelectItem key={plan.id} value={plan.id}>
+                  {plan.name} · {bdt(plan.priceBdt)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        <Field label="Status" htmlFor="start-mode">
+          <Select name="mode" defaultValue="TRIAL">
+            <SelectTrigger id="start-mode">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="TRIAL">Trial</SelectItem>
+              <SelectItem value="ACTIVE">Paid / active</SelectItem>
+              <SelectItem value="PAST_DUE">Past due</SelectItem>
+            </SelectContent>
+          </Select>
+        </Field>
+        <Field label="Period (days)" htmlFor="start-days">
+          <Input
+            id="start-days"
+            name="days"
+            type="number"
+            min={1}
+            max={3650}
+            defaultValue={plans[0]?.durationDays ?? 365}
+            required
+          />
+        </Field>
+        <Field label="Notes" htmlFor="start-notes" className="sm:col-span-2">
+          <Textarea
+            id="start-notes"
+            name="notes"
+            rows={2}
+            placeholder="Optional context for the audit log"
+            className="bg-surface"
+          />
+        </Field>
+      </FormGrid>
+    </ActionDialog>
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Card className="gap-4 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-2">
+            <h2 className="text-xl font-medium">Subscription</h2>
+            {current && currentStatus ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant={currentStatus.variant}>{currentStatus.label}</Badge>
+                <span className="text-sm">
+                  {current.plan.name} · {bdt(current.plan.priceBdt)} per{" "}
+                  {current.plan.durationDays} days
+                </span>
+                {current.cancelAtPeriodEnd ? (
+                  <Badge variant="muted">Cancels at period end</Badge>
+                ) : null}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No subscription yet. Start a trial or a paid period.
+              </p>
+            )}
+          </div>
+          {startDialog}
+        </div>
+
+        {current ? (
+          <>
+            <div className="grid gap-3 sm:grid-cols-4">
+              <div className="rounded-2xl bg-surface px-4 py-3">
+                <p className="text-xs tracking-wide text-muted-foreground uppercase">
+                  Period start
+                </p>
+                <p className="text-sm font-medium">
+                  {dateFormat.format(current.currentPeriodStart ?? current.startedAt)}
+                </p>
+              </div>
+              <div className="rounded-2xl bg-surface px-4 py-3">
+                <p className="text-xs tracking-wide text-muted-foreground uppercase">
+                  Period end
+                </p>
+                <p className="text-sm font-medium">
+                  {dateFormat.format(current.currentPeriodEnd)}
+                </p>
+              </div>
+              <div className="rounded-2xl bg-surface px-4 py-3">
+                <p className="text-xs tracking-wide text-muted-foreground uppercase">
+                  Days left
+                </p>
+                <p className="text-sm font-medium tabular-nums">
+                  {daysLeft(current.currentPeriodEnd)}
+                </p>
+              </div>
+              <div className="rounded-2xl bg-surface px-4 py-3">
+                <p className="text-xs tracking-wide text-muted-foreground uppercase">
+                  Trial ends
+                </p>
+                <p className="text-sm font-medium">
+                  {current.trialEndsAt ? dateFormat.format(current.trialEndsAt) : "—"}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <ActionDialog
+                trigger={
+                  <Button variant="outline">
+                    <Repeat />
+                    Extend
+                  </Button>
+                }
+                title={`Extend ${institutionName} by days`}
+                action={extendSubscription}
+                submitLabel="Extend period"
+              >
+                <input type="hidden" name="subscriptionId" value={current.id} />
+                <Field
+                  label="Extra days"
+                  htmlFor="extend-days"
+                  hint="Added to the current period end, or to today if it has already lapsed."
+                >
+                  <Input
+                    id="extend-days"
+                    name="days"
+                    type="number"
+                    min={1}
+                    max={3650}
+                    defaultValue={30}
+                    required
+                  />
+                </Field>
+              </ActionDialog>
+
+              <ActionDialog
+                trigger={
+                  <Button variant="outline">
+                    <Settings2 />
+                    Change status
+                  </Button>
+                }
+                title="Change subscription status"
+                action={setSubscriptionStatus}
+                submitLabel="Save status"
+              >
+                <input type="hidden" name="subscriptionId" value={current.id} />
+                <Field label="Status" htmlFor="status-value">
+                  <Select name="status" defaultValue={current.status}>
+                    <SelectTrigger id="status-value">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="TRIAL">Trial</SelectItem>
+                      <SelectItem value="ACTIVE">Paid / active</SelectItem>
+                      <SelectItem value="PAST_DUE">Past due</SelectItem>
+                      <SelectItem value="EXPIRED">Expired</SelectItem>
+                      <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </ActionDialog>
+
+              <ActionDialog
+                trigger={
+                  <Button>
+                    <CircleDollarSign />
+                    Record payment
+                  </Button>
+                }
+                title="Record a manual payment"
+                description="Creates a paid invoice and a manual payment entry. Pending PipraPay integration uses the same records."
+                action={recordManualPayment}
+                submitLabel="Record payment"
+                wide
+              >
+                <input type="hidden" name="institutionId" value={institutionId} />
+                <input type="hidden" name="subscriptionId" value={current.id} />
+                <FormGrid>
+                  <Field label="Amount (BDT)" htmlFor="payment-amount">
+                    <Input
+                      id="payment-amount"
+                      name="amountBdt"
+                      type="number"
+                      min={1}
+                      defaultValue={current.plan.priceBdt}
+                      required
+                    />
+                  </Field>
+                  <Field label="Transaction ID" htmlFor="payment-txid">
+                    <Input
+                      id="payment-txid"
+                      name="transactionId"
+                      placeholder="bKash / bank reference"
+                    />
+                  </Field>
+                  <Field
+                    label="Extend by days"
+                    htmlFor="payment-extend"
+                    hint="0 keeps the current period unchanged."
+                  >
+                    <Input
+                      id="payment-extend"
+                      name="extendDays"
+                      type="number"
+                      min={0}
+                      max={3650}
+                      defaultValue={current.plan.durationDays}
+                    />
+                  </Field>
+                  <Field label="Notes" htmlFor="payment-notes">
+                    <Input id="payment-notes" name="notes" placeholder="Optional" />
+                  </Field>
+                </FormGrid>
+              </ActionDialog>
+            </div>
+          </>
+        ) : null}
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="gap-3 p-5">
+          <h2 className="text-xl font-medium">Invoices</h2>
+          {invoices.length === 0 ? (
+            <p className="py-4 text-sm text-muted-foreground">No invoices yet.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>Number</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Issued</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {invoices.map((invoice) => {
+                  const status = invoiceStatus[invoice.status];
+                  return (
+                    <TableRow key={invoice.id}>
+                      <TableCell className="font-medium">{invoice.number}</TableCell>
+                      <TableCell>
+                        <Badge variant={status.variant}>{status.label}</Badge>
+                      </TableCell>
+                      <TableCell className="text-xs">
+                        {dateFormat.format(invoice.issuedAt)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {bdt(invoice.amountBdt)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+
+        <Card className="gap-3 p-5">
+          <h2 className="text-xl font-medium">Payments</h2>
+          {payments.length === 0 ? (
+            <p className="py-4 text-sm text-muted-foreground">No payments recorded.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>Date</TableHead>
+                  <TableHead>Provider</TableHead>
+                  <TableHead>Reference</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {payments.map((payment) => (
+                  <TableRow key={payment.id}>
+                    <TableCell className="text-xs">
+                      {dateFormat.format(payment.paidAt ?? new Date())}
+                    </TableCell>
+                    <TableCell>{paymentProvider[payment.provider]}</TableCell>
+                    <TableCell className="text-xs">
+                      {payment.transactionId ?? "—"}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {bdt(payment.amountBdt)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+      </div>
+
+      {subscriptions.length > 1 ? (
+        <Card className="gap-3 p-5">
+          <h2 className="text-xl font-medium">Subscription history</h2>
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Plan</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Started</TableHead>
+                <TableHead>Period end</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {subscriptions.map((subscription) => {
+                const status = subscriptionStatus[subscription.status];
+                return (
+                  <TableRow key={subscription.id}>
+                    <TableCell>{subscription.plan.name}</TableCell>
+                    <TableCell>
+                      <Badge variant={status.variant}>{status.label}</Badge>
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      {dateFormat.format(subscription.startedAt)}
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      {dateFormat.format(subscription.currentPeriodEnd)}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </Card>
+      ) : null}
+    </div>
+  );
+}

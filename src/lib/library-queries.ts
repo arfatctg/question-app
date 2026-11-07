@@ -1,0 +1,292 @@
+import type {
+  PermissionScope,
+  Prisma,
+  QuestionDifficulty,
+  QuestionStatus,
+  QuestionType,
+} from "@prisma/client";
+import { db } from "@/lib/db";
+import { decodeQuestionCursor, encodeQuestionCursor } from "@/lib/paper-queries";
+import {
+  parseQuestionPayload,
+  questionExcerpt,
+  type QuestionPayload,
+} from "@/lib/questions";
+
+export const LIBRARY_PAGE_SIZE = 12;
+
+export type LibraryOrigin = "mine" | "forked" | "global";
+
+export type LibraryFilters = {
+  type: QuestionType;
+  classId: string;
+  subjectId: string;
+  lessonId: string;
+  difficulty: QuestionDifficulty | "";
+  origin: LibraryOrigin;
+  from: string;
+  to: string;
+  q: string;
+  trash: boolean;
+};
+
+export type LibraryMedia = { url: string; mimeType: string };
+
+export type LibraryQuestionItem = {
+  id: string;
+  type: QuestionType;
+  status: QuestionStatus;
+  language: "BN" | "EN" | "MIXED";
+  difficulty: QuestionDifficulty | null;
+  marks: number | null;
+  payload: QuestionPayload;
+  excerpt: string;
+  source: string | null;
+  version: number;
+  originQuestionId: string | null;
+  institutionId: string | null;
+  isGlobal: boolean;
+  classId: string;
+  className: string;
+  subjectId: string;
+  subjectName: string;
+  chapterId: string | null;
+  chapterTitle: string | null;
+  lessonId: string | null;
+  lessonTitle: string | null;
+  createdById: string | null;
+  createdByName: string | null;
+  paperCount: number;
+  media: LibraryMedia[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type LibraryPage = {
+  items: LibraryQuestionItem[];
+  nextCursor: string | null;
+  total: number;
+};
+
+const librarySelect = {
+  id: true,
+  institutionId: true,
+  classId: true,
+  subjectId: true,
+  chapterId: true,
+  lessonId: true,
+  type: true,
+  status: true,
+  language: true,
+  difficulty: true,
+  marks: true,
+  payload: true,
+  source: true,
+  originQuestionId: true,
+  version: true,
+  createdById: true,
+  createdAt: true,
+  updatedAt: true,
+  class: { select: { name: true } },
+  subject: { select: { name: true } },
+  chapter: { select: { title: true } },
+  lesson: { select: { title: true } },
+  createdBy: { select: { name: true } },
+  media: {
+    orderBy: { order: "asc" },
+    select: { media: { select: { url: true, mimeType: true } } },
+  },
+  _count: { select: { paperItems: true } },
+} satisfies Prisma.QuestionSelect;
+
+type LibraryRow = Prisma.QuestionGetPayload<{ select: typeof librarySelect }>;
+
+function toItem(row: LibraryRow): LibraryQuestionItem | null {
+  const payload = parseQuestionPayload(row.payload);
+  if (!payload) return null;
+  return {
+    id: row.id,
+    type: row.type,
+    status: row.status,
+    language: row.language,
+    difficulty: row.difficulty,
+    marks: row.marks,
+    payload,
+    excerpt: questionExcerpt(payload.stem ?? "", 220),
+    source: row.source,
+    version: row.version,
+    originQuestionId: row.originQuestionId,
+    institutionId: row.institutionId,
+    isGlobal: row.institutionId === null,
+    classId: row.classId,
+    className: row.class.name,
+    subjectId: row.subjectId,
+    subjectName: row.subject.name,
+    chapterId: row.chapterId,
+    chapterTitle: row.chapter?.title ?? null,
+    lessonId: row.lessonId,
+    lessonTitle: row.lesson?.title ?? null,
+    createdById: row.createdById,
+    createdByName: row.createdBy?.name ?? null,
+    paperCount: row._count.paperItems,
+    media: row.media.map((link) => link.media),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+function ownScopeFilter(userId: string, scope: PermissionScope | null) {
+  return !scope || scope === "ALL" ? {} : { createdById: userId };
+}
+
+/**
+ * Library scope: the institution's own questions by default, optionally the
+ * published global bank, or the institution's custom copies.
+ */
+export function libraryWhere(input: {
+  institutionId: string;
+  userId: string;
+  questionScope: PermissionScope | null;
+  filters: LibraryFilters;
+}): Prisma.QuestionWhereInput {
+  const { institutionId, userId, questionScope, filters } = input;
+  const own = ownScopeFilter(userId, questionScope);
+
+  let origin: Prisma.QuestionWhereInput;
+  if (filters.trash) {
+    origin = { institutionId, ...own };
+  } else if (filters.origin === "global") {
+    origin = { institutionId: null, status: "PUBLISHED" };
+  } else if (filters.origin === "forked") {
+    origin = { institutionId, originQuestionId: { not: null }, ...own };
+  } else {
+    origin = { institutionId, ...own };
+  }
+
+  const where: Prisma.QuestionWhereInput = {
+    ...origin,
+    type: filters.type,
+    deletedAt: filters.trash ? { not: null } : null,
+  };
+
+  if (filters.classId) where.classId = filters.classId;
+  if (filters.subjectId) where.subjectId = filters.subjectId;
+  if (filters.lessonId) where.lessonId = filters.lessonId;
+  if (filters.difficulty) where.difficulty = filters.difficulty;
+  if (filters.q) {
+    where.searchText = { contains: filters.q, mode: "insensitive" };
+  }
+
+  const from = parseDay(filters.from);
+  const to = parseDay(filters.to, true);
+  if (from || to) {
+    where.createdAt = {
+      ...(from ? { gte: from } : {}),
+      ...(to ? { lte: to } : {}),
+    };
+  }
+
+  return where;
+}
+
+function parseDay(value: string, endOfDay = false) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(`${value}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}Z`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export async function listLibraryQuestions(input: {
+  institutionId: string;
+  userId: string;
+  questionScope: PermissionScope | null;
+  filters: LibraryFilters;
+  cursor?: string | null;
+  limit?: number;
+}): Promise<LibraryPage> {
+  const limit = Math.min(Math.max(input.limit ?? LIBRARY_PAGE_SIZE, 1), 40);
+  const where = libraryWhere(input);
+  const cursor = input.cursor ? decodeQuestionCursor(input.cursor) : null;
+
+  const pageWhere: Prisma.QuestionWhereInput = cursor
+    ? {
+        AND: [
+          where,
+          {
+            OR: [
+              { updatedAt: { lt: cursor.at } },
+              { updatedAt: cursor.at, id: { lt: cursor.id } },
+            ],
+          },
+        ],
+      }
+    : where;
+
+  const [rows, total] = await Promise.all([
+    db.question.findMany({
+      where: pageWhere,
+      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      take: limit + 1,
+      select: librarySelect,
+    }),
+    db.question.count({ where }),
+  ]);
+
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  const last = page[page.length - 1];
+
+  return {
+    items: page
+      .map(toItem)
+      .filter((item): item is LibraryQuestionItem => Boolean(item)),
+    nextCursor:
+      hasMore && last ? encodeQuestionCursor(last.updatedAt, last.id) : null,
+    total,
+  };
+}
+
+export function emptyLibraryFilters(type: QuestionType = "MCQ"): LibraryFilters {
+  return {
+    type,
+    classId: "",
+    subjectId: "",
+    lessonId: "",
+    difficulty: "",
+    origin: "mine",
+    from: "",
+    to: "",
+    q: "",
+    trash: false,
+  };
+}
+
+export function parseLibraryFilters(
+  search: Record<string, string | string[] | undefined>,
+): LibraryFilters {
+  const pick = (key: string) => {
+    const value = search[key];
+    return typeof value === "string" ? value.trim() : "";
+  };
+  const type = pick("type").toUpperCase() === "CQ" ? "CQ" : "MCQ";
+  const originRaw = pick("origin");
+  const origin: LibraryOrigin =
+    originRaw === "global" || originRaw === "forked" ? originRaw : "mine";
+  const difficultyRaw = pick("difficulty").toUpperCase();
+  const difficulty =
+    difficultyRaw === "EASY" || difficultyRaw === "MEDIUM" || difficultyRaw === "HARD"
+      ? (difficultyRaw as QuestionDifficulty)
+      : "";
+
+  return {
+    type,
+    classId: pick("classId"),
+    subjectId: pick("subjectId"),
+    lessonId: pick("lessonId"),
+    difficulty,
+    origin,
+    from: pick("from"),
+    to: pick("to"),
+    q: pick("q").slice(0, 120),
+    trash: pick("trash") === "1",
+  };
+}

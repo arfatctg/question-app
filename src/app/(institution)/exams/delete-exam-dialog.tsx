@@ -1,0 +1,105 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { emptyActionState } from "@/lib/form-state";
+import { deleteExam } from "./exam-actions";
+
+type DeleteExamDialogProps = {
+  examId: string;
+  examName: string;
+  trigger: React.ReactNode;
+  redirectTo?: string;
+};
+
+export function DeleteExamDialog({
+  examId,
+  examName,
+  trigger,
+  redirectTo,
+}: DeleteExamDialogProps) {
+  const [open, setOpen] = React.useState(false);
+  const [instance, setInstance] = React.useState(0);
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) setInstance((value) => value + 1);
+      }}
+    >
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Delete exam</DialogTitle>
+          <DialogDescription>
+            {examName} will be removed from this institution. Papers already
+            built under it are kept.
+          </DialogDescription>
+        </DialogHeader>
+        {open ? (
+          <DeleteForm
+            key={instance}
+            examId={examId}
+            redirectTo={redirectTo}
+            onClose={() => setOpen(false)}
+          />
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DeleteForm({
+  examId,
+  redirectTo,
+  onClose,
+}: {
+  examId: string;
+  redirectTo?: string;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const [state, formAction, pending] = React.useActionState(
+    deleteExam,
+    emptyActionState,
+  );
+
+  React.useEffect(() => {
+    if (state.success) {
+      toast.success(state.success);
+      onClose();
+      if (redirectTo) router.push(redirectTo);
+    }
+    if (state.error) toast.error(state.error);
+  }, [state, onClose, redirectTo, router]);
+
+  return (
+    <form action={formAction}>
+      <input type="hidden" name="examId" value={examId} />
+      <DialogFooter>
+        <Button
+          type="submit"
+          variant="destructive"
+          disabled={pending}
+        >
+          {pending ? <Loader2 className="animate-spin" /> : null}
+          {pending ? "Deleting…" : "Delete exam"}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}

@@ -1,0 +1,64 @@
+import type { PermissionKey } from "@/lib/permissions";
+
+export type NavItem = {
+  label: string;
+  href: string;
+  exact?: boolean;
+  permission?: PermissionKey;
+};
+
+export const institutionNav: NavItem[] = [
+  { label: "Home", href: "/home" },
+  { label: "Exam", href: "/exams", permission: "exam.view" },
+  { label: "Create", href: "/create", permission: "paper.create" },
+  { label: "Add", href: "/add", permission: "question.create" },
+  { label: "My library", href: "/library", permission: "library.view" },
+  { label: "Books", href: "/books", permission: "book.view" },
+  { label: "Questions", href: "/papers", permission: "paper.view" },
+  { label: "Institute", href: "/institute", permission: "institution.view" },
+  { label: "Profile", href: "/profile" },
+  { label: "Setting", href: "/settings", permission: "settings.view" },
+];
+
+export const masterNav: NavItem[] = [
+  { label: "Overview", href: "/master", exact: true },
+  {
+    label: "Institutions",
+    href: "/master/institutions",
+    permission: "institution.view",
+  },
+  {
+    label: "Plans",
+    href: "/master/plans",
+    permission: "subscription.view",
+  },
+  {
+    label: "Subscriptions",
+    href: "/master/subscriptions",
+    permission: "subscription.view",
+  },
+  {
+    label: "Taxonomy",
+    href: "/master/taxonomy",
+    permission: "taxonomy.view",
+  },
+  {
+    label: "Books",
+    href: "/master/books",
+    permission: "book.view",
+  },
+  {
+    label: "Question Bank",
+    href: "/master/questions",
+    permission: "question.view",
+  },
+  {
+    label: "Imports",
+    href: "/master/imports",
+    permission: "question.import",
+  },
+  { label: "Staff", href: "/master/staff", permission: "staff.view" },
+  { label: "Roles", href: "/master/roles", permission: "role.view" },
+  { label: "Audit Log", href: "/master/audit", permission: "audit.view" },
+  { label: "Settings", href: "/master/settings", permission: "settings.view" },
+];

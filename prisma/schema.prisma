@@ -1,0 +1,1168 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum InstitutionType {
+  SCHOOL
+  COACHING_CENTER
+}
+
+enum InstitutionStatus {
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum UserStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+}
+
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+}
+
+enum PermissionScope {
+  ALL
+  OWN
+  ASSIGNED
+}
+
+enum RoleScope {
+  PLATFORM
+  INSTITUTION
+}
+
+enum QuestionType {
+  MCQ
+  CQ
+}
+
+enum QuestionStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum QuestionLanguage {
+  BN
+  EN
+  MIXED
+}
+
+enum QuestionDifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum ExamStatus {
+  SCHEDULED
+  RUNNING
+  COMPLETED
+  ARCHIVED
+}
+
+enum PaperType {
+  MCQ
+  CQ
+}
+
+enum PaperStatus {
+  DRAFT
+  IN_PROGRESS
+  COMPLETE
+  FINALIZED
+}
+
+enum PaperExportStatus {
+  PENDING
+  READY
+  FAILED
+}
+
+enum ImportKind {
+  CSV
+  XLSX
+  PDF
+  IMAGE
+}
+
+enum ImportStatus {
+  PENDING
+  PROCESSING
+  REVIEW
+  COMPLETED
+  FAILED
+}
+
+enum ImportRowStatus {
+  PENDING
+  VALID
+  INVALID
+  IMPORTED
+  SKIPPED
+}
+
+enum AiJobKind {
+  EXTRACT_IMAGE
+  EXTRACT_PDF
+  TRANSCRIBE_AUDIO
+}
+
+enum AiJobStatus {
+  QUEUED
+  PROCESSING
+  SUCCEEDED
+  FAILED
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  EXPIRED
+  CANCELLED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  OPEN
+  PAID
+  VOID
+  OVERDUE
+}
+
+enum PaymentProvider {
+  MANUAL
+  PIPRAPAY
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+enum MessageChannel {
+  EMAIL
+  SMS
+}
+
+enum MessageStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+model Institution {
+  id                 String            @id @default(cuid())
+  name               String
+  slug               String            @unique
+  code               String            @unique
+  type               InstitutionType
+  status             InstitutionStatus @default(ACTIVE)
+  brandColor         String            @default("#276500")
+  logoUrl            String?
+  address            String?
+  phone              String?
+  email              String?
+  website            String?
+  principalName      String?
+  timezone           String            @default("Asia/Dhaka")
+  locale             String            @default("bn")
+  settings           Json              @default("{}")
+  trialEndsAt        DateTime?
+  subscriptionEndsAt DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  deletedAt          DateTime?
+
+  memberships    Membership[]
+  roles          Role[]
+  invitations    Invitation[]
+  questions      Question[]
+  media          MediaAsset[]
+  importJobs     ImportJob[]
+  aiJobs         AiJob[]
+  exams          Exam[]
+  papers         Paper[]
+  paperExports   PaperExport[]
+  paperTemplates PaperTemplate[]
+  subscriptions  Subscription[]
+  invoices       Invoice[]
+  payments       Payment[]
+  usageCounters  UsageCounter[]
+  notifications  Notification[]
+  messageLogs    MessageLog[]
+  auditLogs      AuditLog[]
+  bookReports    BookContentReport[]
+
+  @@index([status])
+  @@index([subscriptionEndsAt])
+  @@map("institutions")
+}
+
+model User {
+  id               String     @id @default(cuid())
+  name             String
+  email            String     @unique
+  emailVerifiedAt  DateTime?
+  image            String?
+  phone            String?
+  passwordHash     String?
+  status           UserStatus @default(ACTIVE)
+  isPlatformAdmin  Boolean    @default(false)
+  platformRoleId   String?
+  twoFactorEnabled Boolean    @default(false)
+  twoFactorSecret  String?
+  lastLoginAt      DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  memberships      Membership[]
+  platformRole     Role?                @relation("PlatformStaff", fields: [platformRoleId], references: [id], onDelete: SetNull)
+  invitationsSent  Invitation[]         @relation("InvitationSender")
+  questionsCreated Question[]           @relation("QuestionCreator")
+  mediaUploaded    MediaAsset[]         @relation("MediaUploader")
+  importJobs       ImportJob[]          @relation("ImportCreator")
+  aiJobs           AiJob[]              @relation("AiJobCreator")
+  examsCreated     Exam[]               @relation("ExamCreator")
+  examsAssigned    Exam[]               @relation("ExamAssignee")
+  papersCreated    Paper[]              @relation("PaperCreator")
+  papersFinalized  Paper[]              @relation("PaperFinalizer")
+  paperVersions    PaperVersion[]       @relation("PaperVersionCreator")
+  paperExports     PaperExport[]        @relation("PaperExportRequester")
+  subscriptions    Subscription[]       @relation("SubscriptionCreator")
+  paymentsRecorded Payment[]            @relation("PaymentRecorder")
+  notifications    Notification[]
+  auditLogs        AuditLog[]           @relation("AuditActor")
+  passwordResets   PasswordResetToken[]
+  booksCreated     Book[]               @relation("BookCreator")
+  bookReportsFiled BookContentReport[]  @relation("BookReportReporter")
+  bookReportsFixed BookContentReport[]  @relation("BookReportResolver")
+
+  @@index([status])
+  @@index([platformRoleId])
+  @@map("users")
+}
+
+model Role {
+  id            String    @id @default(cuid())
+  institutionId String?
+  scope         RoleScope @default(INSTITUTION)
+  key           String
+  name          String
+  description   String?
+  isSystem      Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  institution     Institution?     @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  permissions     RolePermission[]
+  memberships     Membership[]
+  invitations     Invitation[]
+  platformMembers User[]           @relation("PlatformStaff")
+
+  @@unique([institutionId, key])
+  @@index([institutionId])
+  @@map("roles")
+}
+
+model Permission {
+  id          String  @id @default(cuid())
+  key         String  @unique
+  name        String
+  description String?
+  group       String
+
+  roles RolePermission[]
+
+  @@index([group])
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  scope        PermissionScope @default(OWN)
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+model Membership {
+  id            String           @id @default(cuid())
+  userId        String
+  institutionId String
+  roleId        String?
+  status        MembershipStatus @default(ACTIVE)
+  title         String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  role        Role?       @relation(fields: [roleId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, institutionId])
+  @@index([institutionId, status])
+  @@index([roleId])
+  @@map("memberships")
+}
+
+model Invitation {
+  id            String    @id @default(cuid())
+  institutionId String
+  email         String
+  roleId        String?
+  token         String    @unique
+  invitedById   String?
+  expiresAt     DateTime
+  acceptedAt    DateTime?
+  createdAt     DateTime  @default(now())
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  role        Role?       @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  invitedBy   User?       @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@index([institutionId, email])
+  @@index([email])
+  @@map("invitations")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
+}
+
+model AuditLog {
+  id            String   @id @default(cuid())
+  institutionId String?
+  actorId       String?
+  action        String
+  entityType    String
+  entityId      String?
+  metadata      Json     @default("{}")
+  ip            String?
+  userAgent     String?
+  createdAt     DateTime @default(now())
+
+  institution Institution? @relation(fields: [institutionId], references: [id], onDelete: SetNull)
+  actor       User?        @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([institutionId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@map("platform_settings")
+}
+
+model Class {
+  id        String   @id @default(cuid())
+  name      String
+  nameBn    String
+  level     Int      @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  subjects  ClassSubject[]
+  questions Question[]
+  examSlots ExamSlot[]
+  papers    Paper[]
+
+  @@map("classes")
+}
+
+model Subject {
+  id        String   @id @default(cuid())
+  name      String
+  nameBn    String
+  code      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  classes   ClassSubject[]
+  questions Question[]
+  examSlots ExamSlot[]
+  papers    Paper[]
+
+  @@map("subjects")
+}
+
+model ClassSubject {
+  id        String   @id @default(cuid())
+  classId   String
+  subjectId String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  class     Class      @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subject   Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  chapters  Chapter[]
+  questions Question[]
+  books     Book[]
+
+  @@unique([classId, subjectId])
+  @@index([subjectId])
+  @@map("class_subjects")
+}
+
+model Chapter {
+  id             String   @id @default(cuid())
+  classSubjectId String
+  title          String
+  titleBn        String?
+  order          Int
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  classSubject ClassSubject  @relation(fields: [classSubjectId], references: [id], onDelete: Cascade)
+  lessons      Lesson[]
+  questions    Question[]
+  bookChapters BookChapter[]
+
+  @@unique([classSubjectId, order])
+  @@map("chapters")
+}
+
+model Lesson {
+  id        String   @id @default(cuid())
+  chapterId String
+  title     String
+  titleBn   String?
+  order     Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  chapter   Chapter    @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  questions Question[]
+
+  @@unique([chapterId, order])
+  @@map("lessons")
+}
+
+model ExamType {
+  id       String  @id @default(cuid())
+  code     String  @unique
+  name     String
+  nameBn   String?
+  order    Int     @default(0)
+  isActive Boolean @default(true)
+
+  exams Exam[]
+
+  @@map("exam_types")
+}
+
+model Question {
+  id               String              @id @default(cuid())
+  institutionId    String?
+  classId          String
+  subjectId        String
+  classSubjectId   String
+  chapterId        String?
+  lessonId         String?
+  type             QuestionType
+  status           QuestionStatus      @default(DRAFT)
+  language         QuestionLanguage    @default(BN)
+  difficulty       QuestionDifficulty?
+  marks            Float?
+  payload          Json
+  searchText       String?
+  fingerprint      String?
+  source           String?
+  originQuestionId String?
+  createdById      String?
+  version          Int                 @default(1)
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  deletedAt        DateTime?
+
+  institution      Institution?    @relation(fields: [institutionId], references: [id], onDelete: SetNull)
+  class            Class           @relation(fields: [classId], references: [id], onDelete: Restrict)
+  subject          Subject         @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  classSubject     ClassSubject    @relation(fields: [classSubjectId], references: [id], onDelete: Restrict)
+  chapter          Chapter?        @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+  lesson           Lesson?         @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  createdBy        User?           @relation("QuestionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  originQuestion   Question?       @relation("QuestionOrigin", fields: [originQuestionId], references: [id], onDelete: SetNull)
+  derivedQuestions Question[]      @relation("QuestionOrigin")
+  media            QuestionMedia[]
+  paperItems       PaperItem[]
+
+  @@index([institutionId, status, type])
+  @@index([classSubjectId, type, status])
+  @@index([classSubjectId, type, fingerprint])
+  @@index([lessonId])
+  @@index([createdById])
+  @@map("questions")
+}
+
+model MediaAsset {
+  id            String   @id @default(cuid())
+  institutionId String?
+  uploadedById  String?
+  key           String   @unique
+  url           String
+  mimeType      String
+  size          Int
+  width         Int?
+  height        Int?
+  durationSec   Int?
+  checksum      String?
+  createdAt     DateTime @default(now())
+
+  institution Institution?    @relation(fields: [institutionId], references: [id], onDelete: SetNull)
+  uploadedBy  User?           @relation("MediaUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  questions   QuestionMedia[]
+
+  @@index([institutionId])
+  @@map("media")
+}
+
+model QuestionMedia {
+  questionId String
+  mediaId    String
+  role       String @default("STEM")
+  order      Int    @default(0)
+
+  question Question   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  media    MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@id([questionId, mediaId])
+  @@index([mediaId])
+  @@map("question_media")
+}
+
+model ImportJob {
+  id            String       @id @default(cuid())
+  institutionId String?
+  kind          ImportKind
+  status        ImportStatus @default(PENDING)
+  fileName      String
+  storageKey    String
+  totalRows     Int          @default(0)
+  processedRows Int          @default(0)
+  failedRows    Int          @default(0)
+  error         String?
+  createdById   String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  institution Institution? @relation(fields: [institutionId], references: [id], onDelete: SetNull)
+  createdBy   User?        @relation("ImportCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  rows        ImportRow[]
+
+  @@index([institutionId, status])
+  @@map("import_jobs")
+}
+
+model ImportRow {
+  id         String          @id @default(cuid())
+  jobId      String
+  rowNumber  Int
+  raw        Json
+  status     ImportRowStatus @default(PENDING)
+  error      String?
+  questionId String?
+
+  job ImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, rowNumber])
+  @@map("import_rows")
+}
+
+model AiJob {
+  id            String      @id @default(cuid())
+  institutionId String?
+  kind          AiJobKind
+  status        AiJobStatus @default(QUEUED)
+  provider      String?
+  model         String?
+  inputKey      String?
+  inputUrl      String?
+  output        Json?
+  tokensUsed    Int?
+  error         String?
+  createdById   String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  institution Institution? @relation(fields: [institutionId], references: [id], onDelete: SetNull)
+  createdBy   User?        @relation("AiJobCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([institutionId, status])
+  @@map("ai_jobs")
+}
+
+model Exam {
+  id             String     @id @default(cuid())
+  institutionId  String
+  examTypeId     String?
+  name           String
+  description    String?
+  status         ExamStatus @default(SCHEDULED)
+  statusOverride Boolean    @default(false)
+  startDate      DateTime?
+  endDate        DateTime?
+  academicYear   String?
+  createdById    String?
+  assigneeId     String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  deletedAt      DateTime?
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  examType    ExamType?   @relation(fields: [examTypeId], references: [id], onDelete: SetNull)
+  createdBy   User?       @relation("ExamCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  assignee    User?       @relation("ExamAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  slots       ExamSlot[]
+  papers      Paper[]
+
+  @@index([institutionId, status])
+  @@index([institutionId, startDate])
+  @@index([institutionId, assigneeId])
+  @@map("exams")
+}
+
+model ExamSlot {
+  id          String    @id @default(cuid())
+  examId      String
+  classId     String
+  subjectId   String
+  paperType   PaperType
+  targetCount Int?
+  targetMarks Float?
+  createdAt   DateTime  @default(now())
+
+  exam    Exam    @relation(fields: [examId], references: [id], onDelete: Cascade)
+  class   Class   @relation(fields: [classId], references: [id], onDelete: Restrict)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  papers  Paper[]
+
+  @@unique([examId, classId, subjectId, paperType])
+  @@index([classId])
+  @@index([subjectId])
+  @@map("exam_slots")
+}
+
+model PaperTemplate {
+  id            String    @id @default(cuid())
+  institutionId String?
+  name          String
+  paperType     PaperType
+  config        Json      @default("{}")
+  isDefault     Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  institution Institution? @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+
+  @@index([institutionId])
+  @@map("paper_templates")
+}
+
+model Paper {
+  id            String      @id @default(cuid())
+  institutionId String
+  examId        String?
+  slotId        String?
+  classId       String
+  subjectId     String
+  title         String
+  paperType     PaperType
+  status        PaperStatus @default(DRAFT)
+  totalMarks    Float       @default(0)
+  durationMin   Int?
+  instructions  String?
+  createdById   String?
+  finalizedById String?
+  finalizedAt   DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  deletedAt     DateTime?
+
+  institution Institution    @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  exam        Exam?          @relation(fields: [examId], references: [id], onDelete: SetNull)
+  slot        ExamSlot?      @relation(fields: [slotId], references: [id], onDelete: SetNull)
+  class       Class          @relation(fields: [classId], references: [id], onDelete: Restrict)
+  subject     Subject        @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  createdBy   User?          @relation("PaperCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  finalizedBy User?          @relation("PaperFinalizer", fields: [finalizedById], references: [id], onDelete: SetNull)
+  sections    PaperSection[]
+  items       PaperItem[]
+  versions    PaperVersion[]
+  exports     PaperExport[]
+
+  @@index([institutionId, status, paperType])
+  @@index([examId])
+  @@map("papers")
+}
+
+model PaperSection {
+  id           String  @id @default(cuid())
+  paperId      String
+  title        String
+  order        Int
+  instructions String?
+  payload      Json    @default("{}")
+
+  paper Paper       @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  items PaperItem[]
+
+  @@unique([paperId, order])
+  @@map("paper_sections")
+}
+
+model PaperItem {
+  id         String   @id @default(cuid())
+  paperId    String
+  sectionId  String?
+  questionId String
+  position   Int
+  marks      Float?
+  snapshot   Json?
+  createdAt  DateTime @default(now())
+
+  paper    Paper         @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  section  PaperSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  question Question      @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([paperId, position])
+  @@unique([paperId, questionId])
+  @@index([questionId])
+  @@map("paper_items")
+}
+
+model PaperVersion {
+  id          String   @id @default(cuid())
+  paperId     String
+  version     Int
+  snapshot    Json
+  reason      String?
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  paper     Paper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  createdBy User? @relation("PaperVersionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([paperId, version])
+  @@map("paper_versions")
+}
+
+model PaperExport {
+  id            String            @id @default(cuid())
+  institutionId String
+  paperId       String
+  version       Int?
+  status        PaperExportStatus @default(PENDING)
+  options       Json              @default("{}")
+  fileName      String?
+  storageKey    String?
+  sizeBytes     Int?
+  error         String?
+  requestedById String?
+  createdAt     DateTime          @default(now())
+  completedAt   DateTime?
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  paper       Paper       @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  requestedBy User?       @relation("PaperExportRequester", fields: [requestedById], references: [id], onDelete: SetNull)
+
+  @@index([institutionId, createdAt])
+  @@index([paperId, createdAt])
+  @@map("paper_exports")
+}
+
+model Plan {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  name         String
+  description  String?
+  priceBdt     Int
+  durationDays Int      @default(365)
+  trialDays    Int      @default(0)
+  maxQuestions Int?
+  maxPapers    Int?
+  maxStaff     Int?
+  features     Json     @default("{}")
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  subscriptions Subscription[]
+
+  @@map("plans")
+}
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  institutionId      String
+  planId             String
+  status             SubscriptionStatus @default(TRIAL)
+  startedAt          DateTime           @default(now())
+  trialEndsAt        DateTime?
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime
+  cancelAtPeriodEnd  Boolean            @default(false)
+  notes              String?
+  createdById        String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  plan        Plan        @relation(fields: [planId], references: [id], onDelete: Restrict)
+  createdBy   User?       @relation("SubscriptionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  invoices    Invoice[]
+  payments    Payment[]
+
+  @@index([institutionId, status])
+  @@index([status, currentPeriodEnd])
+  @@map("subscriptions")
+}
+
+model Invoice {
+  id             String        @id @default(cuid())
+  subscriptionId String
+  institutionId  String
+  number         String        @unique
+  amountBdt      Int
+  status         InvoiceStatus @default(OPEN)
+  issuedAt       DateTime      @default(now())
+  dueAt          DateTime?
+  paidAt         DateTime?
+  notes          String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  institution  Institution  @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  payments     Payment[]
+
+  @@index([institutionId, status])
+  @@map("invoices")
+}
+
+model Payment {
+  id             String          @id @default(cuid())
+  institutionId  String
+  subscriptionId String?
+  invoiceId      String?
+  provider       PaymentProvider @default(MANUAL)
+  status         PaymentStatus   @default(PENDING)
+  amountBdt      Int
+  currency       String          @default("BDT")
+  providerRef    String?
+  transactionId  String?
+  paidAt         DateTime?
+  recordedById   String?
+  metadata       Json            @default("{}")
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  institution  Institution   @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  invoice      Invoice?      @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  recordedBy   User?         @relation("PaymentRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@unique([provider, providerRef])
+  @@index([institutionId, status])
+  @@map("payments")
+}
+
+model UsageCounter {
+  id            String   @id @default(cuid())
+  institutionId String
+  key           String
+  periodStart   DateTime
+  periodEnd     DateTime
+  used          Int      @default(0)
+  limit         Int?
+  updatedAt     DateTime @updatedAt
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+
+  @@unique([institutionId, key, periodStart])
+  @@map("usage_counters")
+}
+
+model Notification {
+  id            String    @id @default(cuid())
+  institutionId String?
+  userId        String?
+  type          String
+  title         String
+  body          String?
+  readAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  institution Institution? @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  user        User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([institutionId, createdAt])
+  @@map("notifications")
+}
+
+model MessageLog {
+  id            String         @id @default(cuid())
+  institutionId String?
+  channel       MessageChannel
+  recipient     String
+  template      String?
+  status        MessageStatus
+  providerRef   String?
+  error         String?
+  sentAt        DateTime?
+  createdAt     DateTime       @default(now())
+
+  institution Institution? @relation(fields: [institutionId], references: [id], onDelete: SetNull)
+
+  @@index([institutionId, createdAt])
+  @@map("message_logs")
+}
+
+/// Health heartbeat for scheduled work. /api/health alerts when the latest
+/// successful run is older than its expected interval.
+model JobRun {
+  id         String    @id @default(cuid())
+  job        String
+  status     String
+  detail     String?
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+
+  @@index([job, startedAt])
+  @@map("job_runs")
+}
+
+enum BookStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum BookContentKind {
+  HEADING
+  SUBHEADING
+  NORMAL
+  LIST_ITEM
+}
+
+enum BookContentSource {
+  AI
+  MANUAL
+}
+
+enum BookReportReason {
+  WRONG_CONTENT
+  MISSPELLING
+  MISSING_CONTENT
+  OTHER
+}
+
+enum BookReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum BookJobStatus {
+  QUEUED
+  EXTRACTING
+  REVIEW
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum BookChunkStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+  SKIPPED
+}
+
+model Book {
+  id               String           @id @default(cuid())
+  classSubjectId   String
+  title            String
+  titleBn          String?
+  version          String
+  language         QuestionLanguage @default(BN)
+  status           BookStatus       @default(DRAFT)
+  order            Int
+  isActive         Boolean          @default(true)
+  sourceKey        String?
+  sourceSize       Int?
+  sourceChecksum   String?
+  pageCount        Int?
+  contentStartPage Int?
+  printedOffset    Int?
+  publishedAt      DateTime?
+  createdById      String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  classSubject ClassSubject        @relation(fields: [classSubjectId], references: [id], onDelete: Cascade)
+  createdBy    User?               @relation("BookCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  chapters     BookChapter[]
+  jobs         BookExtractionJob[]
+
+  @@unique([classSubjectId, order])
+  @@index([classSubjectId, status])
+  @@map("books")
+}
+
+model BookChapter {
+  id        String   @id @default(cuid())
+  bookId    String
+  chapterId String?
+  title     String
+  titleBn   String?
+  order     Int
+  pageStart Int?
+  pageEnd   Int?
+  tocPage   Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  book     Book          @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  chapter  Chapter?      @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+  contents BookContent[]
+
+  @@unique([bookId, order])
+  @@index([chapterId])
+  @@map("book_chapters")
+}
+
+model BookContent {
+  id            String            @id @default(cuid())
+  bookChapterId String
+  order         Int
+  kind          BookContentKind   @default(NORMAL)
+  html          String
+  plainText     String
+  pageNumber    Int?
+  source        BookContentSource @default(AI)
+  jobId         String?
+  chunkIndex    Int?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  bookChapter BookChapter          @relation(fields: [bookChapterId], references: [id], onDelete: Cascade)
+  reports     BookContentReport[]
+
+  @@unique([bookChapterId, order])
+  @@index([bookChapterId, chunkIndex])
+  @@map("book_contents")
+}
+
+model BookContentReport {
+  id            String           @id @default(cuid())
+  institutionId String
+  contentId     String
+  reporterId    String?
+  reason        BookReportReason
+  note          String?
+  status        BookReportStatus @default(OPEN)
+  snapshot      Json
+  resolvedById  String?
+  resolvedAt    DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  institution Institution  @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  content     BookContent  @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  reporter    User?        @relation("BookReportReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  resolvedBy  User?        @relation("BookReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([institutionId, status])
+  @@index([contentId, status])
+  @@map("book_content_reports")
+}
+
+model BookExtractionJob {
+  id             String        @id @default(cuid())
+  bookId         String
+  status         BookJobStatus @default(QUEUED)
+  provider       String?
+  model          String?
+  totalPages     Int
+  frontMatterEnd Int?
+  chunkSize      Int           @default(8)
+  chunksTotal    Int           @default(0)
+  chunksDone     Int           @default(0)
+  tokensUsed     Int           @default(0)
+  tokenBudget    Int
+  maxPages       Int           @default(400)
+  outline        Json?
+  warnings       Json?
+  error          String?
+  createdById    String?
+  startedAt      DateTime?
+  finishedAt     DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  book   Book                   @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  chunks BookExtractionChunk[]
+
+  @@index([bookId, status])
+  @@index([status, updatedAt])
+  @@map("book_extraction_jobs")
+}
+
+model BookExtractionChunk {
+  id         String          @id @default(cuid())
+  jobId      String
+  index      Int
+  pageStart  Int
+  pageEnd    Int
+  status     BookChunkStatus @default(PENDING)
+  attempts   Int             @default(0)
+  tokensUsed Int?
+  error      String?
+  rawOutput  Json?
+  startedAt  DateTime?
+  finishedAt DateTime?
+
+  job BookExtractionJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, index])
+  @@map("book_extraction_chunks")
+}

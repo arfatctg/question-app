@@ -1,0 +1,666 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { Loader2, Trash2, Upload } from "lucide-react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Field } from "@/components/master/form-fields";
+import { Input } from "@/components/ui/input";
+import {
+  CqPartsEditor,
+  newCqPart,
+  type CqPartRow,
+} from "@/components/questions/cq-parts-editor";
+import { QuestionBody } from "@/components/questions/question-body";
+import { RichTextEditor } from "@/components/questions/rich-text-editor";
+import { emptyActionState } from "@/lib/form-state";
+import {
+  CQ_PART_KEYS,
+  MCQ_OPTION_KEYS,
+  QUESTION_LANGUAGES,
+  QUESTION_TYPES,
+  readDraftFromForm,
+  validateQuestionDraft,
+  type QuestionLanguageValue,
+  type QuestionPayload,
+  type QuestionTypeValue,
+  type UploadedQuestionMedia,
+} from "@/lib/questions";
+import {
+  createInstitutionQuestion,
+  uploadInstitutionMedia,
+} from "@/lib/tenant-question-actions";
+import { cn } from "@/lib/utils";
+
+export type ComposerClass = {
+  id: string;
+  name: string;
+  nameBn: string | null;
+};
+
+type SubjectOption = {
+  classSubjectId: string;
+  id: string;
+  name: string;
+  nameBn: string | null;
+};
+
+type ChapterOption = {
+  id: string;
+  title: string;
+  titleBn: string | null;
+  lessons: { id: string; title: string; titleBn: string | null }[];
+};
+
+const SELECT_CLASS =
+  "h-11 w-full rounded-full border border-transparent bg-surface px-4 text-sm text-foreground outline-none transition focus-visible:border-border focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50";
+
+const MAX_MEDIA = 12;
+
+function labelFor(title: string, titleBn: string | null) {
+  return titleBn && titleBn !== title ? `${titleBn} · ${title}` : title;
+}
+
+export function QuestionComposer({
+  classes,
+  voiceEnabled,
+  questionUsage,
+}: {
+  classes: ComposerClass[];
+  voiceEnabled: boolean;
+  questionUsage: { used: number; limit: number | null };
+}) {
+  const [type, setType] = React.useState<QuestionTypeValue>("MCQ");
+  const [language, setLanguage] = React.useState<QuestionLanguageValue>("BN");
+  const [classId, setClassId] = React.useState("");
+  const [subjectId, setSubjectId] = React.useState("");
+  const [classSubjectId, setClassSubjectId] = React.useState("");
+  const [chapterId, setChapterId] = React.useState("");
+  const [lessonId, setLessonId] = React.useState("");
+  const [subjects, setSubjects] = React.useState<SubjectOption[]>([]);
+  const [chapters, setChapters] = React.useState<ChapterOption[]>([]);
+  const [loadingSubjects, setLoadingSubjects] = React.useState(false);
+  const [loadingChapters, setLoadingChapters] = React.useState(false);
+  const [correctIndex, setCorrectIndex] = React.useState(0);
+  const [mcqMarks, setMcqMarks] = React.useState(1);
+  const [parts, setParts] = React.useState<CqPartRow[]>(() =>
+    CQ_PART_KEYS.map((key) => newCqPart(key)),
+  );
+  const [media, setMedia] = React.useState<UploadedQuestionMedia[]>([]);
+  const [uploading, setUploading] = React.useState(false);
+  const [previewPayload, setPreviewPayload] =
+    React.useState<QuestionPayload | null>(null);
+
+  const formRef = React.useRef<HTMLFormElement>(null);
+  const fileRef = React.useRef<HTMLInputElement>(null);
+  const [state, formAction, pending] = React.useActionState(
+    createInstitutionQuestion,
+    emptyActionState,
+  );
+
+  React.useEffect(() => {
+    if (state.error) toast.error(state.error);
+  }, [state]);
+
+  React.useEffect(() => {
+    if (!classId) {
+      setSubjects([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingSubjects(true);
+    fetch(`/api/taxonomy?classId=${encodeURIComponent(classId)}`)
+      .then((response) => (response.ok ? response.json() : Promise.reject()))
+      .then((data: { subjects?: SubjectOption[] }) => {
+        if (!cancelled) setSubjects(data.subjects ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) toast.error("Could not load subjects for that class.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingSubjects(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [classId]);
+
+  React.useEffect(() => {
+    if (!classSubjectId) {
+      setChapters([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingChapters(true);
+    fetch(`/api/taxonomy?classSubjectId=${encodeURIComponent(classSubjectId)}`)
+      .then((response) => (response.ok ? response.json() : Promise.reject()))
+      .then((data: { chapters?: ChapterOption[] }) => {
+        if (!cancelled) setChapters(data.chapters ?? []);
+      })
+      .catch(() => {
+        if (!cancelled)
+          toast.error("Could not load chapters for that subject.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingChapters(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [classSubjectId]);
+
+  const activeChapter = chapters.find((chapter) => chapter.id === chapterId);
+  const totalMarks = parts.reduce((sum, part) => sum + (part.marks || 0), 0);
+  const capacityFull =
+    questionUsage.limit !== null && questionUsage.used >= questionUsage.limit;
+
+  function changeClass(next: string) {
+    setClassId(next);
+    setSubjectId("");
+    setClassSubjectId("");
+    setChapterId("");
+    setLessonId("");
+    setChapters([]);
+  }
+
+  function changeSubject(next: string) {
+    const subject = subjects.find((item) => item.classSubjectId === next);
+    setClassSubjectId(next);
+    setSubjectId(subject?.id ?? "");
+    setChapterId("");
+    setLessonId("");
+    setChapters([]);
+  }
+
+  function changeChapter(next: string) {
+    setChapterId(next);
+    setLessonId("");
+  }
+
+  async function handleUpload(file: File | undefined) {
+    if (!file) return;
+    if (media.length >= MAX_MEDIA) {
+      toast.error(`You can attach up to ${MAX_MEDIA} images.`);
+      return;
+    }
+    setUploading(true);
+    try {
+      const data = new FormData();
+      data.append("file", file);
+      const result = await uploadInstitutionMedia(data);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      setMedia((current) => [...current, result.media]);
+      toast.success("Image attached.");
+    } catch {
+      toast.error("The image could not be uploaded.");
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  function handlePreview() {
+    const form = formRef.current;
+    if (!form) return;
+    const result = validateQuestionDraft(readDraftFromForm(new FormData(form)));
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    setPreviewPayload(result.payload);
+  }
+
+  return (
+    <form
+      ref={formRef}
+      action={formAction}
+      className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start"
+    >
+      <input type="hidden" name="type" value={type} />
+
+      <div className="flex flex-col gap-4">
+        <Card>
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <CardTitle>Question</CardTitle>
+                <CardDescription>
+                  Write the prompt students will see, or dictate it with the
+                  microphone.
+                </CardDescription>
+              </div>
+              <div
+                className="inline-flex rounded-full bg-surface p-1"
+                role="group"
+                aria-label="Question type"
+              >
+                {QUESTION_TYPES.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={type === option.value}
+                    onClick={() => setType(option.value)}
+                    className={cn(
+                      "rounded-full px-4 py-2 text-sm transition",
+                      type === option.value
+                        ? "bg-white font-medium text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {option.value === "MCQ" ? "MCQ" : "CQ"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <Field
+              label="Question text"
+              hint="Type, or tap Voice to dictate in Bangla or English."
+            >
+              <RichTextEditor
+                name="stem"
+                placeholder="Write the question…"
+                ariaLabel="Question text"
+                minHeight={150}
+                voiceLanguage={language}
+                voiceFallbackEnabled={voiceEnabled}
+              />
+            </Field>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              {type === "MCQ" ? "Answer options" : "CQ parts"}
+            </CardTitle>
+            <CardDescription>
+              {type === "MCQ"
+                ? "All four options are required. Pick the correct one."
+                : `Add as many parts as the paper has. Total marks appear on the right.${
+                    totalMarks > 100 ? " Marks are capped at 100." : ""
+                  }`}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className={type === "MCQ" ? "flex flex-col gap-3" : "hidden"}>
+              {MCQ_OPTION_KEYS.map((key, index) => (
+                <div key={key} className="flex items-start gap-3">
+                  <span className="mt-3 flex size-8 shrink-0 items-center justify-center rounded-full bg-surface text-sm font-medium">
+                    {key}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <RichTextEditor
+                      name={`option_${index}`}
+                      placeholder={`Option ${key}`}
+                      ariaLabel={`Option ${key}`}
+                      minHeight={64}
+                      voiceLanguage={language}
+                      voiceFallbackEnabled={voiceEnabled}
+                    />
+                  </div>
+                </div>
+              ))}
+
+              <div className="mt-2 grid gap-4 sm:grid-cols-2">
+                <Field label="Correct answer" htmlFor="question-correct-index">
+                  <select
+                    id="question-correct-index"
+                    name="correctIndex"
+                    value={correctIndex}
+                    onChange={(event) =>
+                      setCorrectIndex(
+                        Number.parseInt(event.target.value, 10) || 0,
+                      )
+                    }
+                    className={SELECT_CLASS}
+                  >
+                    {MCQ_OPTION_KEYS.map((key, index) => (
+                      <option key={key} value={index}>
+                        Option {key}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Marks" htmlFor="question-marks" hint="Defaults to 1 mark.">
+                  <Input
+                    id="question-marks"
+                    type="number"
+                    name={type === "MCQ" ? "marks" : "mcq-marks"}
+                    min={0.5}
+                    max={100}
+                    step={0.5}
+                    value={mcqMarks}
+                    onChange={(event) =>
+                      setMcqMarks(Number.parseFloat(event.target.value) || 1)
+                    }
+                  />
+                </Field>
+              </div>
+
+              <Field
+                label="Explanation"
+                hint="Optional. Shown with answers in previews and papers."
+              >
+                <RichTextEditor
+                  name="explanation"
+                  placeholder="Why is this answer correct?"
+                  ariaLabel="Explanation"
+                  minHeight={80}
+                  voiceLanguage={language}
+                  voiceFallbackEnabled={voiceEnabled}
+                />
+              </Field>
+            </div>
+
+            <div className={type === "CQ" ? "" : "hidden"}>
+              <CqPartsEditor
+                parts={parts}
+                setParts={setParts}
+                voiceLanguage={language}
+                voiceFallbackEnabled={voiceEnabled}
+                active={type === "CQ"}
+              />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <aside
+        aria-label="Question settings"
+        className="flex flex-col gap-4 xl:sticky xl:top-6"
+      >
+        <Card>
+          <CardHeader>
+            <CardTitle>Placement</CardTitle>
+            <CardDescription>
+              File this question under one class, subject and chapter in your
+              library.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <Field label="Class" htmlFor="question-class">
+              <select
+                id="question-class"
+                name="classId"
+                required
+                value={classId}
+                onChange={(event) => changeClass(event.target.value)}
+                className={SELECT_CLASS}
+              >
+                <option value="">Select a class</option>
+                {classes.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {labelFor(item.name, item.nameBn)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            <Field
+              label="Subject"
+              htmlFor="question-subject"
+              hint={classId ? undefined : "Pick a class first."}
+            >
+              <select
+                id="question-subject"
+                name="classSubjectId"
+                required
+                value={classSubjectId}
+                disabled={!classId || loadingSubjects}
+                onChange={(event) => changeSubject(event.target.value)}
+                className={SELECT_CLASS}
+              >
+                <option value="">
+                  {loadingSubjects ? "Loading subjects…" : "Select a subject"}
+                </option>
+                {subjects.map((item) => (
+                  <option key={item.classSubjectId} value={item.classSubjectId}>
+                    {labelFor(item.name, item.nameBn)}
+                  </option>
+                ))}
+              </select>
+              <input type="hidden" name="subjectId" value={subjectId} />
+            </Field>
+
+            <Field
+              label="Chapter"
+              htmlFor="question-chapter"
+              hint="Optional, but recommended."
+            >
+              <select
+                id="question-chapter"
+                name="chapterId"
+                value={chapterId}
+                disabled={!classSubjectId || loadingChapters}
+                onChange={(event) => changeChapter(event.target.value)}
+                className={SELECT_CLASS}
+              >
+                <option value="">
+                  {loadingChapters ? "Loading chapters…" : "No chapter"}
+                </option>
+                {chapters.map((chapter) => (
+                  <option key={chapter.id} value={chapter.id}>
+                    {labelFor(chapter.title, chapter.titleBn)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            <Field label="Lesson" htmlFor="question-lesson" hint="Optional.">
+              <select
+                id="question-lesson"
+                name="lessonId"
+                value={lessonId}
+                disabled={!activeChapter}
+                onChange={(event) => setLessonId(event.target.value)}
+                className={SELECT_CLASS}
+              >
+                <option value="">No lesson</option>
+                {(activeChapter?.lessons ?? []).map((lesson) => (
+                  <option key={lesson.id} value={lesson.id}>
+                    {labelFor(lesson.title, lesson.titleBn)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            <Field label="Language" htmlFor="question-language">
+              <select
+                id="question-language"
+                name="language"
+                value={language}
+                onChange={(event) =>
+                  setLanguage(event.target.value as QuestionLanguageValue)
+                }
+                className={SELECT_CLASS}
+              >
+                {QUESTION_LANGUAGES.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            <Field label="Source" hint="Reference book or board paper. Optional.">
+              <Input
+                name="source"
+                maxLength={200}
+                placeholder="e.g. NCTB 2024, Dhaka Board"
+              />
+            </Field>
+
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <span className="text-muted-foreground">Library</span>
+              <Badge variant={capacityFull ? "danger" : "muted"}>
+                {questionUsage.limit === null
+                  ? `${questionUsage.used} questions · unlimited`
+                  : `${questionUsage.used} of ${questionUsage.limit} questions`}
+              </Badge>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Images</CardTitle>
+            <CardDescription>
+              Attach diagrams or scans. Up to {MAX_MEDIA} images.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            {media.length ? (
+              <ul className="grid grid-cols-3 gap-2">
+                {media.map((item) => (
+                  <li
+                    key={item.id}
+                    className="group relative aspect-square overflow-hidden rounded-2xl bg-surface"
+                  >
+                    <Image
+                      src={item.url}
+                      alt="Question attachment"
+                      fill
+                      sizes="120px"
+                      className="object-cover"
+                    />
+                    <input type="hidden" name="mediaId" value={item.id} />
+                    <button
+                      type="button"
+                      aria-label="Remove image"
+                      onClick={() =>
+                        setMedia((current) =>
+                          current.filter((entry) => entry.id !== item.id),
+                        )
+                      }
+                      className="absolute top-1 right-1 flex size-7 items-center justify-center rounded-full bg-black/60 text-white transition hover:bg-black/80"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No images attached yet.
+              </p>
+            )}
+
+            <input
+              ref={fileRef}
+              type="file"
+              aria-label="Attach image"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              className="sr-only"
+              onChange={(event) => handleUpload(event.target.files?.[0])}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={uploading || media.length >= MAX_MEDIA}
+              onClick={() => fileRef.current?.click()}
+            >
+              {uploading ? <Loader2 className="animate-spin" /> : <Upload />}
+              {uploading ? "Uploading…" : "Attach image"}
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              PNG, JPEG, WEBP or GIF up to 10 MB.
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="flex flex-col gap-3 pt-6">
+            {state.error ? (
+              <div className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                {state.error}
+                {state.duplicateId ? (
+                  <>
+                    {" "}
+                    <Link
+                      href="/library"
+                      className="font-medium underline underline-offset-2"
+                    >
+                      Open My Library
+                    </Link>
+                  </>
+                ) : null}
+              </div>
+            ) : null}
+            <Button
+              type="submit"
+              variant="brand"
+              size="lg"
+              disabled={pending || uploading || capacityFull}
+            >
+              {pending ? <Loader2 className="animate-spin" /> : null}
+              Add to library
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handlePreview}
+              disabled={pending}
+            >
+              Preview
+            </Button>
+            <p className="text-center text-xs text-muted-foreground">
+              Saved questions are ready to use in papers straight away.
+            </p>
+          </CardContent>
+        </Card>
+      </aside>
+
+      <Dialog
+        open={previewPayload !== null}
+        onOpenChange={(open) => {
+          if (!open) setPreviewPayload(null);
+        }}
+      >
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Question preview</DialogTitle>
+            <DialogDescription>
+              How this question reads with its answers shown.
+            </DialogDescription>
+          </DialogHeader>
+          {previewPayload ? (
+            <QuestionBody payload={previewPayload} showAnswers />
+          ) : null}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="brand"
+              onClick={() => setPreviewPayload(null)}
+            >
+              Close preview
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </form>
+  );
+}

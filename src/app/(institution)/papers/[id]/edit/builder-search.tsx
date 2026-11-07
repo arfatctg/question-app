@@ -1,0 +1,268 @@
+"use client";
+
+import * as React from "react";
+import { AlertTriangle, Check, Loader2, Plus, Search } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { QUESTION_LANGUAGES, type QuestionTypeValue } from "@/lib/questions";
+import type {
+  PaperQuestionSearchItem,
+  PaperQuestionSearchResponse,
+} from "@/lib/paper-types";
+import { MAX_PAPER_ITEMS } from "@/lib/paper-utils";
+import { cn } from "@/lib/utils";
+
+export function BuilderSearch({
+  paperId,
+  paperType,
+  addedIds,
+  limitReached,
+  onAdd,
+  onPreview,
+}: {
+  paperId: string;
+  paperType: QuestionTypeValue;
+  addedIds: Set<string>;
+  limitReached: boolean;
+  onAdd: (item: PaperQuestionSearchItem) => void;
+  onPreview: (item: PaperQuestionSearchItem) => void;
+}) {
+  const [query, setQuery] = React.useState("");
+  const [typeFilter, setTypeFilter] = React.useState<"paper" | "all">("paper");
+  const [allSubjects, setAllSubjects] = React.useState(false);
+  const [items, setItems] = React.useState<PaperQuestionSearchItem[]>([]);
+  const [nextCursor, setNextCursor] = React.useState<string | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [loadingMore, setLoadingMore] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const requestRef = React.useRef(0);
+  const sentinelRef = React.useRef<HTMLDivElement | null>(null);
+
+  const fetchPage = React.useCallback(
+    async (cursor: string | null, append: boolean) => {
+      const requestId = requestRef.current + 1;
+      requestRef.current = requestId;
+      if (append) setLoadingMore(true);
+      else setLoading(true);
+      setError(null);
+      const params = new URLSearchParams();
+      if (query.trim()) params.set("q", query.trim());
+      params.set("type", typeFilter === "all" ? "all" : paperType);
+      if (allSubjects) params.set("scope", "all");
+      if (cursor) params.set("cursor", cursor);
+      try {
+        const response = await fetch(
+          `/api/papers/${paperId}/questions?${params.toString()}`,
+          { cache: "no-store" },
+        );
+        if (!response.ok) {
+          const body = (await response.json().catch(() => null)) as
+            | { error?: string }
+            | null;
+          throw new Error(body?.error ?? "Could not load questions.");
+        }
+        const data = (await response.json()) as PaperQuestionSearchResponse;
+        if (requestRef.current !== requestId) return;
+        setItems((prev) => {
+          const base = append ? prev : [];
+          const seen = new Set(base.map((item) => item.id));
+          return [...base, ...data.items.filter((item) => !seen.has(item.id))];
+        });
+        setNextCursor(data.nextCursor);
+      } catch (cause) {
+        if (requestRef.current !== requestId) return;
+        setError(
+          cause instanceof Error ? cause.message : "Could not load questions.",
+        );
+        if (!append) setItems([]);
+        setNextCursor(null);
+      } finally {
+        if (requestRef.current === requestId) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
+      }
+    },
+    [allSubjects, paperId, paperType, query, typeFilter],
+  );
+
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void fetchPage(null, false);
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [fetchPage]);
+
+  const loadMore = React.useCallback(() => {
+    if (!nextCursor || loading || loadingMore) return;
+    void fetchPage(nextCursor, true);
+  }, [fetchPage, loading, loadingMore, nextCursor]);
+
+  React.useEffect(() => {
+    const node = sentinelRef.current;
+    if (!node || !nextCursor) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) loadMore();
+      },
+      { rootMargin: "120px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [loadMore, nextCursor]);
+
+  return (
+    <Card className="order-first flex flex-col overflow-hidden p-0 lg:order-none lg:sticky lg:top-6">
+      <div className="flex flex-col gap-2.5 border-b border-border/60 p-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">Add questions</h2>
+          <Badge variant="muted">
+            {MAX_PAPER_ITEMS - addedIds.size} left
+          </Badge>
+        </div>
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            aria-label="Search questions"
+            placeholder="Search question text…"
+            value={query}
+            maxLength={120}
+            onChange={(event) => setQuery(event.target.value)}
+            className="pl-8"
+          />
+          {loading ? (
+            <Loader2 className="absolute right-2.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+          <label className="flex cursor-pointer items-center gap-1.5">
+            <input
+              type="checkbox"
+              className="accent-brand"
+              checked={typeFilter === "all"}
+              onChange={(event) =>
+                setTypeFilter(event.target.checked ? "all" : "paper")
+              }
+            />
+            MCQ and CQ
+          </label>
+          <label className="flex cursor-pointer items-center gap-1.5">
+            <input
+              type="checkbox"
+              className="accent-brand"
+              checked={allSubjects}
+              onChange={(event) => setAllSubjects(event.target.checked)}
+            />
+            All subjects
+          </label>
+        </div>
+      </div>
+
+      <div className="max-h-[min(62vh,640px)] overflow-y-auto">
+        {limitReached ? (
+          <p className="border-b border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
+            This paper has reached the {MAX_PAPER_ITEMS}-question limit.
+          </p>
+        ) : null}
+
+        {loading && items.length === 0 ? (
+          <div className="flex flex-col gap-3 p-3">
+            {[0, 1, 2].map((index) => (
+              <div
+                key={index}
+                className="h-20 animate-pulse rounded-2xl bg-surface-alt"
+              />
+            ))}
+          </div>
+        ) : error ? (
+          <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+            <AlertTriangle className="size-5 text-warning" />
+            <p className="text-xs text-muted-foreground">{error}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void fetchPage(null, false)}
+            >
+              Try again
+            </Button>
+          </div>
+        ) : items.length === 0 ? (
+          <div className="px-4 py-10 text-center text-sm text-muted-foreground">
+            {query.trim()
+              ? "No questions match that search."
+              : "No questions in this class and subject yet."}
+          </div>
+        ) : (
+          <ul className="divide-y divide-border/60">
+            {items.map((item) => {
+              const added = addedIds.has(item.id);
+              return (
+                <li key={item.id} className="p-3">
+                  <button
+                    type="button"
+                    onClick={() => onPreview(item)}
+                    className="block w-full text-left"
+                  >
+                    <p className="line-clamp-2 text-sm leading-relaxed">
+                      {item.excerpt || "Untitled question"}
+                    </p>
+                  </button>
+                  <div className="mt-1.5 flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                      <Badge variant="outline">{item.type}</Badge>
+                      <span className="truncate">
+                        {item.lessonTitle ?? item.chapterTitle ?? "Unassigned"}
+                      </span>
+                      <span aria-hidden>·</span>
+                      <span>
+                        {QUESTION_LANGUAGES.find(
+                          (entry) => entry.value === item.language,
+                        )?.label ?? item.language}
+                      </span>
+                      {item.institutionId === null ? (
+                        <Badge variant="brand">Global</Badge>
+                      ) : null}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span className="text-xs tabular-nums text-muted-foreground">
+                        {item.marks ?? "—"}m
+                      </span>
+                      <Button
+                        variant={added ? "ghost" : "brand"}
+                        size="sm"
+                        className={cn("h-7 gap-1 px-2 text-xs")}
+                        disabled={added || limitReached}
+                        onClick={() => onAdd(item)}
+                      >
+                        {added ? <Check /> : <Plus />}
+                        {added ? "Added" : "Add"}
+                      </Button>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {items.length > 0 ? (
+          <div ref={sentinelRef} className="flex justify-center p-3">
+            {loadingMore ? (
+              <Loader2 className="size-4 animate-spin text-muted-foreground" />
+            ) : nextCursor ? (
+              <Button variant="ghost" size="sm" onClick={loadMore}>
+                Load more
+              </Button>
+            ) : (
+              <span className="text-xs text-muted-foreground">
+                End of results
+              </span>
+            )}
+          </div>
+        ) : null}
+      </div>
+    </Card>
+  );
+}
