@@ -62,4 +62,4 @@ Open [http://localhost:3000](http://localhost:3000). `GET /api/health` reports d
 | `npm run restore`   | Restore a backup directory (dry run without `--yes`) |
 | `npm run drill:backup` | Restore into a scratch database and verify row counts |
 
-Prisma settings and the seed command live in `prisma.config.ts`; the schema is `prisma/schema.prisma`. Operations — health alerts, backups, cron, deploy — are documented in [docs/operations.md](docs/operations.md).
+Prisma settings and the seed command live in `prisma.config.ts`; the schema is `prisma/schema.prisma`. Operations — health alerts, backups, cron, deploy — are documented in [docs/operations.md](docs/operations.md). Deploying to Vercel, including the features that need a storage adapter first, is in [docs/deploy-vercel.md](docs/deploy-vercel.md).
