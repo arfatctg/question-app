@@ -23,12 +23,17 @@ Everything in the last four rows keeps working if you deploy with the included
 Vercel, read [Making uploads work](#making-uploads-work) and
 [PDF export](#pdf-export) after the first deploy.
 
-## 1. Push the repository to GitHub
+## 1. The repository
+
+The project is pushed to `https://github.com/arfatctg/question-app` (private),
+tracking `origin/master`. Vercel deploys from there; every push to `master`
+triggers a build once the project is connected.
+
+If you ever need to re-attach a clone:
 
 ```bash
-git add -A && git commit -m "Add Vercel deployment configuration"
-git remote add origin https://github.com/<owner>/question-app.git
-git push -u origin main
+git remote add origin https://github.com/arfatctg/question-app.git
+git push -u origin master
 ```
 
 ## 2. Create a hosted PostgreSQL
