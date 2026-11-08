@@ -84,7 +84,7 @@ export default async function SubjectBooksPage({ params }: Params) {
           pageCount: true,
           sourceSize: true,
           _count: { select: { chapters: true } },
-          chapters: { select: { _count: { select: { contents: true } } } },
+          chapters: { select: { _count: { select: { pages: true } } } },
         },
       },
     },
@@ -93,7 +93,7 @@ export default async function SubjectBooksPage({ params }: Params) {
   const readiness = await bookAiReadiness();
   const books = mapping?.books ?? [];
   const contentCount = (book: (typeof books)[number]) =>
-    book.chapters.reduce((sum, chapter) => sum + chapter._count.contents, 0);
+    book.chapters.reduce((sum, chapter) => sum + chapter._count.pages, 0);
 
   const newBookDialog = (triggerLabel: string, variant: "brand" | "outline") =>
     mapping ? (
@@ -216,7 +216,7 @@ export default async function SubjectBooksPage({ params }: Params) {
                 </p>
                 <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                   <span>{book._count.chapters} chapters</span>
-                  <span>{contentCount(book)} blocks</span>
+                  <span>{contentCount(book)} pages</span>
                   <span>
                     {book.pageCount ? `${book.pageCount} PDF pages` : "No PDF uploaded"}
                   </span>

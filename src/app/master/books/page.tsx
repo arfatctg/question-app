@@ -33,7 +33,7 @@ export default async function BooksOverviewPage() {
         },
       },
     }),
-    db.bookContentReport.count({ where: { status: "OPEN" } }),
+    db.bookPageReport.count({ where: { status: "OPEN" } }),
   ]);
 
   const totalBooks = classes.reduce(

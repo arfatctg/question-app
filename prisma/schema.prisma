@@ -205,7 +205,7 @@ model Institution {
   notifications  Notification[]
   messageLogs    MessageLog[]
   auditLogs      AuditLog[]
-  bookReports    BookContentReport[]
+  bookReports    BookPageReport[]
 
   @@index([status])
   @@index([subscriptionEndsAt])
@@ -248,8 +248,8 @@ model User {
   auditLogs        AuditLog[]           @relation("AuditActor")
   passwordResets   PasswordResetToken[]
   booksCreated     Book[]               @relation("BookCreator")
-  bookReportsFiled BookContentReport[]  @relation("BookReportReporter")
-  bookReportsFixed BookContentReport[]  @relation("BookReportResolver")
+  bookReportsFiled BookPageReport[]  @relation("BookReportReporter")
+  bookReportsFixed BookPageReport[]  @relation("BookReportResolver")
 
   @@index([status])
   @@index([platformRoleId])
@@ -975,14 +975,7 @@ enum BookStatus {
   ARCHIVED
 }
 
-enum BookContentKind {
-  HEADING
-  SUBHEADING
-  NORMAL
-  LIST_ITEM
-}
-
-enum BookContentSource {
+enum BookPageSource {
   AI
   MANUAL
 }
@@ -1063,39 +1056,41 @@ model BookChapter {
 
   book     Book          @relation(fields: [bookId], references: [id], onDelete: Cascade)
   chapter  Chapter?      @relation(fields: [chapterId], references: [id], onDelete: SetNull)
-  contents BookContent[]
+  pages    BookPage[]
 
   @@unique([bookId, order])
   @@index([chapterId])
   @@map("book_chapters")
 }
 
-model BookContent {
-  id            String            @id @default(cuid())
+/// One page of the printed book: its re-typeset html, with any illustration
+/// cropped from the scan and stored as a file under public/uploads/books.
+model BookPage {
+  id            String         @id @default(cuid())
   bookChapterId String
   order         Int
-  kind          BookContentKind   @default(NORMAL)
+  pageNumber    Int?
+  pdfPage       Int?
   html          String
   plainText     String
-  pageNumber    Int?
-  source        BookContentSource @default(AI)
+  source        BookPageSource @default(AI)
   jobId         String?
   chunkIndex    Int?
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 
-  bookChapter BookChapter          @relation(fields: [bookChapterId], references: [id], onDelete: Cascade)
-  reports     BookContentReport[]
+  bookChapter BookChapter      @relation(fields: [bookChapterId], references: [id], onDelete: Cascade)
+  reports     BookPageReport[]
 
   @@unique([bookChapterId, order])
   @@index([bookChapterId, chunkIndex])
-  @@map("book_contents")
+  @@map("book_pages")
 }
 
-model BookContentReport {
+model BookPageReport {
   id            String           @id @default(cuid())
   institutionId String
-  contentId     String
+  pageId        String
   reporterId    String?
   reason        BookReportReason
   note          String?
@@ -1106,19 +1101,23 @@ model BookContentReport {
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
-  institution Institution  @relation(fields: [institutionId], references: [id], onDelete: Cascade)
-  content     BookContent  @relation(fields: [contentId], references: [id], onDelete: Cascade)
-  reporter    User?        @relation("BookReportReporter", fields: [reporterId], references: [id], onDelete: SetNull)
-  resolvedBy  User?        @relation("BookReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  page        BookPage    @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  reporter    User?       @relation("BookReportReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  resolvedBy  User?       @relation("BookReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
 
   @@index([institutionId, status])
-  @@index([contentId, status])
-  @@map("book_content_reports")
+  @@index([pageId, status])
+  @@map("book_page_reports")
 }
 
 model BookExtractionJob {
   id             String        @id @default(cuid())
   bookId         String
+  /// Set when this job imports a single chapter from its own PDF.
+  bookChapterId  String?
+  /// storage/books/<bookId>/chapters/<chapterId>.pdf for a chapter job.
+  sourceKey      String?
   status         BookJobStatus @default(QUEUED)
   provider       String?
   model          String?

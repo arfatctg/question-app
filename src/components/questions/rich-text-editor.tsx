@@ -4,9 +4,11 @@ import * as React from "react";
 import {
   Bold,
   Eraser,
+  ImagePlus,
   Italic,
   List,
   ListOrdered,
+  Loader2,
   Subscript,
   Superscript,
   Underline,
@@ -33,6 +35,8 @@ export function RichTextEditor({
   ariaLabel,
   voiceLanguage,
   voiceFallbackEnabled,
+  sanitize = sanitizeRichHtml,
+  imageUpload,
   onChange,
 }: {
   name: string;
@@ -43,14 +47,21 @@ export function RichTextEditor({
   voiceLanguage?: "BN" | "EN" | "MIXED";
   /** Allow the server recorder when the browser has no Web Speech support. */
   voiceFallbackEnabled?: boolean;
+  /** Book pages keep headings, tables and pictures; questions do not. */
+  sanitize?: (html: string) => string;
+  /** Uploads one image and resolves to the URL to insert. */
+  imageUpload?: (file: File) => Promise<string>;
   onChange?: (html: string) => void;
 }) {
   const initialHtml = React.useMemo(
-    () => sanitizeRichHtml(defaultValue),
-    [defaultValue],
+    () => sanitize(defaultValue),
+    [sanitize, defaultValue],
   );
   const [html, setHtml] = React.useState(initialHtml);
+  const [uploading, setUploading] = React.useState(false);
+  const [uploadError, setUploadError] = React.useState("");
   const editorRef = React.useRef<HTMLDivElement>(null);
+  const fileRef = React.useRef<HTMLInputElement>(null);
 
   // React re-applies dangerouslySetInnerHTML on a contenteditable host each
   // time it renders, which erased every keystroke from the visible editor.
@@ -73,6 +84,28 @@ export function RichTextEditor({
     editorRef.current?.focus();
     document.execCommand(command, false);
     sync();
+  }
+
+  async function upload(file: File) {
+    if (!imageUpload) return;
+    setUploadError("");
+    setUploading(true);
+    try {
+      const url = await imageUpload(file);
+      editorRef.current?.focus();
+      document.execCommand(
+        "insertHTML",
+        false,
+        `<figure><img src="${url}" alt=""></figure>`,
+      );
+      sync();
+    } catch (error) {
+      setUploadError(
+        error instanceof Error ? error.message : "The image could not be uploaded.",
+      );
+    } finally {
+      setUploading(false);
+    }
   }
 
   return (
@@ -109,7 +142,40 @@ export function RichTextEditor({
           language={voiceLanguage}
           fallbackEnabled={voiceFallbackEnabled}
         />
+        {imageUpload ? (
+          <>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void upload(file);
+              }}
+            />
+            <button
+              type="button"
+              title="Insert image"
+              aria-label="Insert image"
+              disabled={uploading}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => fileRef.current?.click()}
+              className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-white hover:text-foreground disabled:opacity-60"
+            >
+              {uploading ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <ImagePlus className="size-4" />
+              )}
+            </button>
+          </>
+        ) : null}
       </div>
+      {uploadError ? (
+        <p className="px-4 pt-2 text-xs text-destructive">{uploadError}</p>
+      ) : null}
 
       <div
         ref={editorRef}
@@ -129,7 +195,7 @@ export function RichTextEditor({
           const pasted = event.clipboardData.getData("text/html");
           if (!pasted) return;
           event.preventDefault();
-          document.execCommand("insertHTML", false, sanitizeRichHtml(pasted));
+          document.execCommand("insertHTML", false, sanitize(pasted));
           sync();
         }}
         className={cn(

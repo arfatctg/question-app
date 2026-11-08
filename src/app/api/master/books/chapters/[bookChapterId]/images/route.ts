@@ -1,8 +1,11 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { extractPageText } from "@/lib/ai/book-page";
+import { extractPage } from "@/lib/ai/book-page";
 import { loadAiConfig } from "@/lib/ai/provider";
 import { recordAudit } from "@/lib/audit";
+import { storePageImage } from "@/lib/books/assets";
+import { placePictures } from "@/lib/books/pictures";
+import { cropPng } from "@/lib/books/render";
 import { bookAdminRequest } from "@/lib/books/route-guard";
 import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
@@ -21,8 +24,9 @@ const EXTENSIONS: Record<string, string> = {
 };
 
 /**
- * One request carries one page image as its raw body and appends the
- * transcribed blocks to the chapter. Nothing but the text is stored.
+ * One request carries one photographed page as its raw body and appends a
+ * single `BookPage` to the chapter. Illustrations are cut out of that same
+ * photo, so the stored page reads like the printed one.
  */
 export async function POST(request: Request, context: RouteContext) {
     const guard = await bookAdminRequest(request);
@@ -51,6 +55,7 @@ export async function POST(request: Request, context: RouteContext) {
             title: true,
             book: {
                 select: {
+                    id: true,
                     title: true,
                     language: true,
                 },
@@ -118,7 +123,7 @@ export async function POST(request: Request, context: RouteContext) {
 
     let extracted;
     try {
-        extracted = await extractPageText(
+        extracted = await extractPage(
             loaded.config,
             {
                 bytes,
@@ -147,7 +152,7 @@ export async function POST(request: Request, context: RouteContext) {
     }
 
     const { value, tokensUsed } = extracted;
-    if (value.blocks.length === 0) {
+    if (value.skip || !value.html.trim()) {
         return NextResponse.json({
             ok: true,
             added: 0,
@@ -159,49 +164,87 @@ export async function POST(request: Request, context: RouteContext) {
         });
     }
 
-    let added: number;
+    let page;
     try {
-        added = await db.$transaction(async (tx) => {
-            const last = await tx.bookContent.findFirst({
-                where: { bookChapterId: chapter.id },
-                orderBy: { order: "desc" },
-                select: { order: true },
-            });
-            const start = (last?.order ?? 0) + 1;
-            await tx.bookContent.createMany({
-                data: value.blocks.map((block, index) => ({
-                    bookChapterId: chapter.id,
-                    order: start + index,
-                    kind: block.kind,
-                    html: block.html,
-                    plainText: block.plainText,
-                    pageNumber,
-                    source: "AI",
-                })),
-            });
-            return value.blocks.length;
-        });
+        page = await db.$transaction(
+            async (tx) => {
+                const last = await tx.bookPage.findFirst({
+                    where: { bookChapterId: chapter.id },
+                    orderBy: { order: "desc" },
+                    select: { order: true },
+                });
+                return tx.bookPage.create({
+                    data: {
+                        bookChapterId: chapter.id,
+                        order: (last?.order ?? 0) + 1,
+                        pageNumber,
+                        pdfPage: null,
+                        html: value.html,
+                        plainText: value.plainText,
+                        source: "AI",
+                    },
+                    select: { id: true, order: true },
+                });
+            },
+            { isolationLevel: "Serializable" },
+        );
     } catch (error) {
         logger.error("books.page.save_failed", error);
         return NextResponse.json(
             {
                 error:
-                    "Those blocks could not be saved. If another upload was running, try this page again.",
+                    "That page could not be saved. If another upload was running, try this page again.",
             },
             { status: 500 },
         );
+    }
+
+    if (value.illustrations.length > 0) {
+        try {
+            const urls = new Map<number, string>();
+            for (const illustration of value.illustrations) {
+                const png = await cropPng(bytes, illustration.box);
+                urls.set(
+                    illustration.index,
+                    await storePageImage(chapter.book.id, page.id, png),
+                );
+            }
+            await db.bookPage.update({
+                where: { id: page.id },
+                data: { html: placePictures(value.html, urls) },
+            });
+        } catch (error) {
+            logger.warn("books.page.pictures_failed", {
+                pageId: page.id,
+                error: error instanceof Error ? error.message : String(error),
+            });
+        }
     }
 
     revalidatePath("/master", "layout");
     revalidatePath("/books", "layout");
 
     await recordAudit({
-        action: "books.content_extracted_from_image",
+        action: "books.page_extracted_from_image",
         entityType: "BookChapter",
         entityId: chapter.id,
         actorId: guard.session.user.id,
-        metadata: { blocks: added, pageNumber, tokensUsed },
+        metadata: {
+            pageId: page.id,
+            order: page.order,
+            pictures: value.illustrations.length,
+            pageNumber,
+            tokensUsed,
+        },
     });
 
-    return NextResponse.json({ ok: true, added, pageNumber, tokensUsed });
+    return NextResponse.json({
+        ok: true,
+        added: 1,
+        pageId: page.id,
+        order: page.order,
+        pageNumber,
+        pictures: value.illustrations.length,
+        tokensUsed,
+    });
 }

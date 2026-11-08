@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["puppeteer-core"],
+  serverExternalPackages: [
+    "puppeteer-core",
+    "pdfjs-dist",
+    "@napi-rs/canvas",
+  ],
   experimental: {
     serverActions: {
       bodySizeLimit: "12mb",

@@ -123,7 +123,7 @@ const VOID_TAGS = new Set(["br"]);
 const TAG_PATTERN = /^<\/?([a-zA-Z][a-zA-Z0-9]*)\b[^>]*>/;
 const MAX_HTML_LENGTH = 20000;
 
-function escapeText(text: string) {
+export function escapeText(text: string) {
   return text
     .replace(
       /&(?!(?:[a-zA-Z][a-zA-Z0-9]{1,31}|#\d{1,7}|#x[0-9a-fA-F]{1,6});)/g,

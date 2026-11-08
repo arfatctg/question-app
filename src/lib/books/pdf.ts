@@ -1,10 +1,16 @@
 import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { PDFDocument } from "pdf-lib";
-import { bookSourcePath } from "@/lib/storage";
+import { bookSourceKey } from "@/lib/storage";
 import { MAX_BOOK_PAGES } from "@/lib/books/chunking";
 
 export async function readSourceBytes(bookId: string): Promise<Uint8Array> {
-  return new Uint8Array(await readFile(bookSourcePath(bookId)));
+  return readKeyBytes(bookSourceKey(bookId));
+}
+
+/** Reads a stored PDF by the key recorded on its job or chapter. */
+export async function readKeyBytes(key: string): Promise<Uint8Array> {
+  return new Uint8Array(await readFile(path.join(process.cwd(), key)));
 }
 
 export async function readPdfInfo(

@@ -1,23 +1,24 @@
 import { Prisma, type BookChunkStatus } from "@prisma/client";
 import { db } from "@/lib/db";
-import {
-    loadAiConfig,
-    pdfCapability,
-    type AiConfig,
-} from "@/lib/ai/provider";
+import { loadAiConfig, pdfCapability, type AiConfig } from "@/lib/ai/provider";
 import {
     extractContentChunk,
     extractOutline,
     type BookOutline,
     type ChunkContent,
     type ExtractResult,
+    type PageIllustration,
 } from "@/lib/ai/book-extract";
 import {
     DEFAULT_CHUNK_PAGES,
     MAX_BOOK_PAGES,
     planChunks,
 } from "@/lib/books/chunking";
-import { readPdfInfo, readSourceBytes, slicePdfBytes } from "@/lib/books/pdf";
+import { readKeyBytes, readPdfInfo, slicePdfBytes } from "@/lib/books/pdf";
+import { cropPng, renderPages, rendererAvailable } from "@/lib/books/render";
+import { storePageImage } from "@/lib/books/assets";
+import { placePictures, stripMarkers } from "@/lib/books/pictures";
+import { bookChapterSourceKey, bookSourceKey } from "@/lib/storage";
 
 /** Pages read in the single outline call. */
 export const PREVIEW_PAGES = 30;
@@ -28,7 +29,6 @@ const MAX_ATTEMPTS = 3;
 const MAX_CONSECUTIVE_FAILURES = 3;
 const STALE_RUNNING_MS = 5 * 60 * 1000;
 const SOURCE_CACHE_BYTES = 60 * 1024 * 1024;
-const MAX_ROWS_PER_CHUNK = 800;
 
 export type JobStatus =
     | "QUEUED"
@@ -80,24 +80,28 @@ function readWarnings(value: Prisma.JsonValue | null): JobWarnings {
 }
 
 /* ------------------------------------------------------------------ */
-/* Source PDF cache (one book at a time)                               */
+/* Source PDF cache (one file at a time)                               */
 /* ------------------------------------------------------------------ */
 
-let cachedSource: { bookId: string; bytes: Uint8Array; at: number } | null =
-    null;
+let cachedSource: {
+    bookId: string;
+    key: string;
+    bytes: Uint8Array;
+    at: number;
+} | null = null;
 
-async function sourceBytes(bookId: string): Promise<Uint8Array> {
+async function sourceBytes(bookId: string, key: string): Promise<Uint8Array> {
     if (
         cachedSource &&
-        cachedSource.bookId === bookId &&
+        cachedSource.key === key &&
         Date.now() - cachedSource.at < 10 * 60 * 1000
     ) {
         return cachedSource.bytes;
     }
-    const bytes = await readSourceBytes(bookId);
+    const bytes = await readKeyBytes(key);
     cachedSource =
         bytes.byteLength <= SOURCE_CACHE_BYTES
-            ? { bookId, bytes, at: Date.now() }
+            ? { bookId, key, bytes, at: Date.now() }
             : null;
     return bytes;
 }
@@ -109,6 +113,12 @@ export function forgetBookSource(bookId: string) {
 /* ------------------------------------------------------------------ */
 /* Start                                                               */
 /* ------------------------------------------------------------------ */
+
+async function requireNativePdf(config: AiConfig) {
+    const capability = await pdfCapability(config);
+    if (capability === "native") return null;
+    return `"${config.model}" does not read PDF pages itself, so headings and bold text would be lost. Choose a model that reads PDFs, such as google/gemini-2.5-flash, in Settings.`;
+}
 
 export async function startBookExtraction(
     bookId: string,
@@ -127,17 +137,12 @@ export async function startBookExtraction(
     if (!loaded.ok) return { ok: false, error: loaded.error };
     const { config } = loaded;
 
-    const capability = await pdfCapability(config);
-    if (capability !== "native") {
-        return {
-            ok: false,
-            error: `"${config.model}" does not read PDF pages itself, so headings and bold text would be lost. Choose a model that reads PDFs, such as google/gemini-2.5-flash, in Settings.`,
-        };
-    }
+    const unsupported = await requireNativePdf(config);
+    if (unsupported) return { ok: false, error: unsupported };
 
     let pageCount = book.pageCount;
     if (!pageCount) {
-        const info = await readPdfInfo(await sourceBytes(bookId));
+        const info = await readPdfInfo(await sourceBytes(bookId, bookSourceKey(bookId)));
         if (!info.ok) return { ok: false, error: info.error };
         pageCount = info.pageCount;
         await db.book.update({
@@ -189,6 +194,84 @@ export async function startBookExtraction(
     }
 }
 
+/**
+ * A PDF holding one chapter, uploaded from the chapter page. There is no table
+ * of contents to read, so the job skips the outline pass and writes every page
+ * into the chapter it was started from.
+ */
+export async function startChapterExtraction(
+    bookId: string,
+    bookChapterId: string,
+    userId: string,
+): Promise<StartResult> {
+    const chapter = await db.bookChapter.findFirst({
+        where: { id: bookChapterId, bookId },
+        select: { id: true },
+    });
+    if (!chapter) return { ok: false, error: "That chapter no longer exists." };
+
+    const loaded = await loadAiConfig();
+    if (!loaded.ok) return { ok: false, error: loaded.error };
+    const { config } = loaded;
+
+    const unsupported = await requireNativePdf(config);
+    if (unsupported) return { ok: false, error: unsupported };
+
+    const key = bookChapterSourceKey(bookId, bookChapterId);
+    const info = await readPdfInfo(await readKeyBytes(key)).catch(() => null);
+    if (!info) {
+        return {
+            ok: false,
+            error: "The chapter PDF could not be read. Upload it again.",
+        };
+    }
+    if (!info.ok) return { ok: false, error: info.error };
+    const pageCount = info.pageCount;
+
+    try {
+        const result = await db.$transaction(
+            async (tx): Promise<{ jobId: string; resumed: boolean }> => {
+                const active = await tx.bookExtractionJob.findFirst({
+                    where: {
+                        bookId,
+                        status: { in: ["QUEUED", "EXTRACTING"] },
+                    },
+                    select: { id: true },
+                });
+                if (active) return { jobId: active.id, resumed: true };
+
+                const created = await tx.bookExtractionJob.create({
+                    data: {
+                        bookId,
+                        bookChapterId,
+                        sourceKey: key,
+                        status: "QUEUED",
+                        provider: config.provider,
+                        model: config.model,
+                        totalPages: pageCount,
+                        chunkSize: DEFAULT_CHUNK_PAGES,
+                        tokenBudget: DEFAULT_TOKEN_BUDGET,
+                        maxPages: Math.min(pageCount, MAX_BOOK_PAGES),
+                        createdById: userId,
+                    },
+                    select: { id: true },
+                });
+                return { jobId: created.id, resumed: false };
+            },
+            { isolationLevel: "Serializable" },
+        );
+
+        return { ok: true, jobId: result.jobId, resumed: result.resumed };
+    } catch (error) {
+        const active = await db.bookExtractionJob.findFirst({
+            where: { bookId, status: { in: ["QUEUED", "EXTRACTING"] } },
+            select: { id: true },
+        });
+        if (active) return { ok: true, jobId: active.id, resumed: true };
+        throw error;
+    }
+}
+
 /* ------------------------------------------------------------------ */
 /* Steps                                                               */
 /* ------------------------------------------------------------------ */
@@ -214,7 +297,10 @@ export async function runExtractionStep(jobId: string): Promise<StepResult> {
 async function step(jobId: string): Promise<StepResult> {
     const job = await db.bookExtractionJob.findUnique({
         where: { id: jobId },
-        include: { chunks: { orderBy: { index: "asc" } } },
+        include: {
+            chunks: { orderBy: { index: "asc" } },
+            book: { select: { printedOffset: true } },
+        },
     });
     if (!job) {
         return {
@@ -243,7 +329,7 @@ async function step(jobId: string): Promise<StepResult> {
     if (!job.outline) {
         // The start route and the progress page can both reach this line in
         // separate module scopes, so the in-memory guard does not cover them.
-        // Claiming on the row's own values lets exactly one run the outline.
+        // Claiming on the row's own values lets exactly one run the setup.
         const claim = await db.bookExtractionJob.updateMany({
             where: {
                 id: jobId,
@@ -253,7 +339,9 @@ async function step(jobId: string): Promise<StepResult> {
             data: { status: "EXTRACTING", startedAt: new Date() },
         });
         if (claim.count === 0) return stateOf(jobId);
-        return runOutlineStep(job.id, job.bookId, job.totalPages, config);
+        return job.bookChapterId
+            ? runChapterSetupStep(job)
+            : runOutlineStep(job.id, job.bookId, job.totalPages, config);
     }
 
     if (job.chunks.length === 0) {
@@ -278,7 +366,7 @@ async function step(jobId: string): Promise<StepResult> {
         return stateOf(jobId);
     }
 
-    return runChunkStep(job.id, job.bookId, job.chunks, chunk, config);
+    return runChunkStep(job, chunk, config);
 }
 
 async function stateOf(
@@ -331,7 +419,7 @@ async function stateOf(
 }
 
 /* ------------------------------------------------------------------ */
-/* Outline                                                             */
+/* Setup: whole book (outline) or one chapter                          */
 /* ------------------------------------------------------------------ */
 
 async function runOutlineStep(
@@ -343,7 +431,7 @@ async function runOutlineStep(
     let previewed: number;
     let bytes: Uint8Array;
     try {
-        const source = await sourceBytes(bookId);
+        const source = await sourceBytes(bookId, bookSourceKey(bookId));
         previewed = Math.min(PREVIEW_PAGES, totalPages);
         bytes = await slicePdfBytes(source, 1, previewed);
     } catch {
@@ -416,6 +504,93 @@ async function runOutlineStep(
     return stateOf(jobId);
 }
 
+/**
+ * A chapter job has nothing to detect: every page in its PDF belongs to the
+ * chapter it was uploaded from.
+ */
+async function runChapterSetupStep(
+    job: { id: string; bookId: string; bookChapterId: string | null },
+): Promise<StepResult> {
+    const chapter = await db.bookChapter.findFirst({
+        where: { id: job.bookChapterId ?? "", bookId: job.bookId },
+        select: { title: true, book: { select: { language: true } } },
+    });
+    if (!chapter) {
+        await failJob(job.id, "That chapter no longer exists.");
+        return stateOf(job.id);
+    }
+
+    const outline: BookOutline = {
+        language: chapter.book.language,
+        coverPages: [],
+        frontMatterPages: [],
+        tocPages: [],
+        junkPages: [],
+        contentStartPage: 1,
+        printedOffset: null,
+        chapters: [
+            {
+                order: 1,
+                label: "Chapter 1",
+                title: chapter.title,
+                tocPage: null,
+                confidence: "high",
+            },
+        ],
+    };
+
+    let pageCount: number;
+    try {
+        const source = await sourceBytes(
+            job.bookId,
+            bookChapterSourceKey(job.bookId, job.bookChapterId ?? ""),
+        );
+        const info = await readPdfInfo(source);
+        if (!info.ok) {
+            await failJob(job.id, info.error);
+            return stateOf(job.id);
+        }
+        pageCount = info.pageCount;
+    } catch {
+        await failJob(
+            job.id,
+            "The chapter PDF could not be read from storage. Upload it again.",
+        );
+        return stateOf(job.id);
+    }
+
+    const chunks = planChunks(pageCount, 1);
+    if (chunks.length === 0) {
+        await failJob(job.id, "That PDF has no pages to read.");
+        return stateOf(job.id);
+    }
+
+    await db.$transaction([
+        db.bookExtractionChunk.createMany({
+            data: chunks.map((chunk) => ({
+                jobId: job.id,
+                index: chunk.index,
+                pageStart: chunk.pageStart,
+                pageEnd: chunk.pageEnd,
+            })),
+        }),
+        db.bookExtractionJob.update({
+            where: { id: job.id },
+            data: {
+                status: "EXTRACTING",
+                outline: JSON.parse(JSON.stringify(outline)),
+                frontMatterEnd: 0,
+                totalPages: pageCount,
+                chunksTotal: chunks.length,
+                chunksDone: 0,
+                startedAt: new Date(),
+            },
+        }),
+    ]);
+
+    return stateOf(job.id);
+}
+
 function chapterTitle(chapter: BookOutline["chapters"][number]) {
     const label = chapter.label.trim();
     const title = chapter.title.trim();
@@ -427,8 +602,8 @@ function chapterTitle(chapter: BookOutline["chapters"][number]) {
 }
 
 /**
- * Writes the outline's chapters. A chapter that already holds reviewed text
- * keeps its title, so re-running the outline never undoes an edit.
+ * Writes the outline's chapters. A chapter that already holds pages keeps its
+ * title, so re-running the outline never undoes an edit.
  */
 async function saveChapters(bookId: string, outline: BookOutline) {
     const existing = await db.bookChapter.findMany({
@@ -436,7 +611,7 @@ async function saveChapters(bookId: string, outline: BookOutline) {
         select: {
             id: true,
             order: true,
-            _count: { select: { contents: true } },
+            _count: { select: { pages: true } },
         },
     });
     const byOrder = new Map(existing.map((row) => [row.order, row]));
@@ -458,7 +633,7 @@ async function saveChapters(bookId: string, outline: BookOutline) {
             continue;
         }
 
-        if (row._count.contents === 0) {
+        if (row._count.pages === 0) {
             await db.bookChapter.update({
                 where: { id: row.id },
                 data: { title, tocPage: chapter.tocPage },
@@ -480,6 +655,20 @@ type ChunkRow = {
     attempts: number;
     startedAt: Date | null;
 };
+
+type JobRow = {
+    id: string;
+    bookId: string;
+    bookChapterId: string | null;
+    sourceKey: string | null;
+    book: { printedOffset: number | null };
+    chunks: ChunkRow[];
+    outline: Prisma.JsonValue | null;
+};
+
+function sourceKeyOf(job: JobRow) {
+    return job.sourceKey ?? bookSourceKey(job.bookId);
+}
 
 async function claimChunk(chunks: ChunkRow[]) {
     const now = Date.now();
@@ -532,13 +721,13 @@ async function chapterFloor(
     chunkIndex: number,
 ): Promise<number> {
     const [row, earlier] = await Promise.all([
-        db.bookContent.findFirst({
+        db.bookPage.findFirst({
             where: {
                 chunkIndex: { lt: chunkIndex },
-                pageNumber: { not: null },
+                pdfPage: { not: null },
                 bookChapter: { bookId },
             },
-            orderBy: { pageNumber: "desc" },
+            orderBy: { pdfPage: "desc" },
             select: { bookChapter: { select: { order: true } } },
         }),
         db.bookExtractionChunk.findMany({
@@ -547,61 +736,55 @@ async function chapterFloor(
         }),
     ]);
 
-    // The furthest chapter any earlier batch reached. Reading the saved rows
-    // alone would go backwards if the super admin later edits or deletes them.
+    // The furthest chapter any earlier batch reached. Reading the saved pages
+    // alone could go backwards if the super admin later edits or deletes them.
     let floor = row?.bookChapter.order ?? 1;
     for (const chunk of earlier) {
         const raw = chunk.rawOutput as ChunkContent | null;
-        for (const page of raw?.pages ?? []) {
-            for (const block of page.blocks ?? []) {
-                if (block.chapter > floor) floor = block.chapter;
-            }
+        for (const start of raw?.chapterStarts ?? []) {
+            if (start.chapter > floor) floor = start.chapter;
         }
     }
     return floor;
 }
 
 async function runChunkStep(
-    jobId: string,
-    bookId: string,
-    chunks: ChunkRow[],
+    job: JobRow,
     chunk: ChunkRow,
     config: AiConfig,
 ): Promise<StepResult> {
-    const job = await db.bookExtractionJob.findUnique({
-        where: { id: jobId },
-        select: { outline: true },
-    });
-    const outline = (job?.outline ?? null) as BookOutline | null;
+    const jobId = job.id;
+    const outline = (job.outline ?? null) as BookOutline | null;
     if (!outline) {
         await failJob(jobId, "The chapter list is missing. Start the extraction again.");
         return stateOf(jobId);
     }
 
-    const previous = chunks.find((row) => row.index === chunk.index - 1);
+    const previous = job.chunks.find((row) => row.index === chunk.index - 1);
     // Chunks overlap by one page; the repeat is context, not new text.
     const contextPage =
         previous && previous.pageEnd === chunk.pageStart
             ? chunk.pageStart
             : null;
 
+    const floorChapter = job.bookChapterId
+        ? 1
+        : await chapterFloor(job.bookId, jobId, chunk.index);
+
+    let slice: Uint8Array;
     let result: ExtractResult<ChunkContent>;
     try {
-        const source = await sourceBytes(bookId);
-        const bytes = await slicePdfBytes(
-            source,
-            chunk.pageStart,
-            chunk.pageEnd,
-        );
+        const source = await sourceBytes(job.bookId, sourceKeyOf(job));
+        slice = await slicePdfBytes(source, chunk.pageStart, chunk.pageEnd);
         result = await extractContentChunk(
             config,
-            { bytes, mimeType: "application/pdf", fileName: "book.pdf" },
+            { bytes: slice, mimeType: "application/pdf", fileName: "book.pdf" },
             {
                 first: chunk.pageStart,
                 last: chunk.pageEnd,
                 chapters: outline.chapters,
                 contextPage,
-                floorChapter: await chapterFloor(bookId, jobId, chunk.index),
+                floorChapter,
             },
         );
     } catch {
@@ -609,6 +792,7 @@ async function runChunkStep(
             ok: false as const,
             error: "The page range could not be prepared. Try again.",
         };
+        slice = new Uint8Array();
     }
 
     const attempts = chunk.attempts + 1;
@@ -640,8 +824,15 @@ async function runChunkStep(
         return stateOf(jobId);
     }
 
+    let saved: SavedPage[];
     try {
-        await writeChunkContent(jobId, bookId, chunk, result.value, contextPage);
+        saved = await writeChunkPages(
+            job,
+            chunk,
+            result.value,
+            contextPage,
+            floorChapter,
+        );
     } catch {
         await db.bookExtractionChunk.update({
             where: { id: chunk.id },
@@ -657,6 +848,10 @@ async function runChunkStep(
             1,
         );
         return stateOf(jobId);
+    }
+
+    if (saved.some((page) => page.illustrations.length > 0) && slice.byteLength > 0) {
+        await drawIllustrations(jobId, job.bookId, slice, saved);
     }
 
     await db.$transaction([
@@ -717,7 +912,7 @@ async function loadChapters(
             order: true,
             pageStart: true,
             pageEnd: true,
-            contents: {
+            pages: {
                 orderBy: { order: "desc" },
                 take: 1,
                 select: { order: true },
@@ -729,118 +924,132 @@ async function loadChapters(
         order: row.order,
         pageStart: row.pageStart,
         pageEnd: row.pageEnd,
-        maxOrder: row.contents[0]?.order ?? 0,
+        maxOrder: row.pages[0]?.order ?? 0,
     }));
 }
 
-async function writeChunkContent(
-    jobId: string,
-    bookId: string,
+type SavedPage = {
+    id: string;
+    /** 1-indexed page inside the chunk slice, for the rasteriser. */
+    sliceIndex: number;
+    label: string;
+    html: string;
+    illustrations: PageIllustration[];
+};
+
+/**
+ * One `BookPage` per page the model returned. Illustration markers stay in the
+ * html until `drawIllustrations` has a crop for each of them.
+ */
+async function writeChunkPages(
+    job: JobRow,
     chunk: ChunkRow,
     content: ChunkContent,
     contextPage: number | null,
-) {
-    await db.$transaction(async (tx) => {
-        let chapters = await loadChapters(tx, bookId);
-        if (chapters.length === 0) {
-            await tx.bookChapter.create({
-                data: { bookId, order: 1, title: "Contents" },
+    floorChapter: number,
+): Promise<SavedPage[]> {
+    return db.$transaction(async (tx) => {
+        let chapters: ChapterRow[];
+        if (job.bookChapterId) {
+            const row = await tx.bookChapter.findFirst({
+                where: { id: job.bookChapterId, bookId: job.bookId },
+                select: {
+                    id: true,
+                    order: true,
+                    pageStart: true,
+                    pageEnd: true,
+                    pages: {
+                        orderBy: { order: "desc" },
+                        take: 1,
+                        select: { order: true },
+                    },
+                },
             });
-            chapters = await loadChapters(tx, bookId);
+            if (!row) throw new Error("Chapter missing.");
+            chapters = [
+                {
+                    id: row.id,
+                    order: row.order,
+                    pageStart: row.pageStart,
+                    pageEnd: row.pageEnd,
+                    maxOrder: row.pages[0]?.order ?? 0,
+                },
+            ];
+        } else {
+            chapters = await loadChapters(tx, job.bookId);
+            if (chapters.length === 0) {
+                await tx.bookChapter.create({
+                    data: { bookId: job.bookId, order: 1, title: "Contents" },
+                });
+                chapters = await loadChapters(tx, job.bookId);
+            }
         }
 
-        const chapterAt = (index: number) =>
-            chapters[
-                Math.min(Math.max(index - 1, 0), chapters.length - 1)
-            ];
         const nextOrder = new Map<string, number>(
             chapters.map((chapter) => [chapter.id, chapter.maxOrder]),
         );
-        const pagesByChapter = new Map<
-            string,
-            { min: number; max: number }
-        >();
+        const pagesByChapter = new Map<string, { min: number; max: number }>();
 
-        const newPages = content.pages.filter(
-            (page) => page.page !== contextPage,
+        const starts = [...content.chapterStarts].sort(
+            (a, b) => a.page - b.page,
         );
-        const entries: {
-            page: number;
-            chapter: number;
-            kind: string;
-            html: string;
-            plainText: string;
-        }[] = [];
-        for (const page of newPages) {
-            if (page.skip) continue;
-            for (const block of page.blocks) {
-                entries.push({
-                    page: page.page,
-                    chapter: block.chapter,
-                    kind: block.kind,
-                    html: block.html,
-                    plainText: block.plainText,
-                });
+        const chapterAt = (number: number) => {
+            let chosen = Math.max(1, floorChapter);
+            for (const start of starts) {
+                if (start.page <= number) chosen = start.chapter;
             }
-        }
+            return chapters[
+                Math.min(Math.max(chosen - 1, 0), chapters.length - 1)
+            ];
+        };
 
-        let start = 0;
-        const first = entries[0];
-        if (content.continuesFromPrevious && first) {
-            const chapter = chapterAt(first.chapter);
-            const tail = await tx.bookContent.findFirst({
-                where: {
-                    bookChapterId: chapter.id,
-                    chunkIndex: chunk.index - 1,
-                },
-                orderBy: { order: "desc" },
-                select: { id: true, html: true, plainText: true },
-            });
-            if (tail) {
-                await tx.bookContent.update({
-                    where: { id: tail.id },
-                    data: {
-                        html: `${tail.html} ${first.html}`,
-                        plainText: `${tail.plainText} ${first.plainText}`.trim(),
-                    },
-                });
-                start = 1;
-            }
-        }
-
-        const rows: Prisma.BookContentCreateManyInput[] = [];
-        for (const entry of entries.slice(start)) {
-            const chapter = chapterAt(entry.chapter);
+        const saved: SavedPage[] = [];
+        for (const page of content.pages) {
+            if (page.skip || page.page === contextPage) continue;
+            const chapter = job.bookChapterId ? chapters[0] : chapterAt(page.page);
             const order = (nextOrder.get(chapter.id) ?? 0) + 1;
             nextOrder.set(chapter.id, order);
 
-            const range = pagesByChapter.get(chapter.id);
-            pagesByChapter.set(chapter.id, {
-                min: range ? Math.min(range.min, entry.page) : entry.page,
-                max: range ? Math.max(range.max, entry.page) : entry.page,
+            const pdfPage = job.bookChapterId ? null : page.page;
+            const offset = job.book.printedOffset;
+            const pageNumber =
+                pdfPage !== null && offset !== null ? pdfPage + offset : null;
+
+            const created = await tx.bookPage.create({
+                data: {
+                    bookChapterId: chapter.id,
+                    order,
+                    pageNumber,
+                    pdfPage,
+                    html: page.html,
+                    plainText: page.plainText,
+                    source: "AI",
+                    jobId: job.id,
+                    chunkIndex: chunk.index,
+                },
+                select: { id: true },
             });
 
-            rows.push({
-                bookChapterId: chapter.id,
-                order,
-                kind: entry.kind as Prisma.BookContentCreateManyInput["kind"],
-                html: entry.html,
-                plainText: entry.plainText,
-                pageNumber: entry.page,
-                source: "AI",
-                jobId,
-                chunkIndex: chunk.index,
+            saved.push({
+                id: created.id,
+                sliceIndex: page.page - chunk.pageStart + 1,
+                label: pdfPage === null ? String(order) : String(pdfPage),
+                html: page.html,
+                illustrations: page.illustrations,
             });
-            if (rows.length >= MAX_ROWS_PER_CHUNK) break;
-        }
 
-        if (rows.length > 0) {
-            await tx.bookContent.createMany({ data: rows });
+            if (pdfPage !== null) {
+                const range = pagesByChapter.get(chapter.id);
+                pagesByChapter.set(chapter.id, {
+                    min: range ? Math.min(range.min, pdfPage) : pdfPage,
+                    max: range ? Math.max(range.max, pdfPage) : pdfPage,
+                });
+            }
         }
 
         for (const [chapterId, range] of pagesByChapter) {
             const chapter = chapters.find((row) => row.id === chapterId);
-            if (!chapter) continue;
+            if (!chapter || job.bookChapterId) continue;
             await tx.bookChapter.update({
                 where: { id: chapterId },
                 data: {
@@ -853,7 +1062,72 @@ async function writeChunkContent(
                 },
             });
         }
+
+        return saved;
     });
+}
+
+/**
+ * Renders each page that carries a picture from the same chunk slice the model
+ * read, cuts out every box, and swaps the marker for the stored image. A page
+ * that cannot be rendered loses its markers rather than failing the chunk.
+ */
+async function drawIllustrations(
+    jobId: string,
+    bookId: string,
+    slice: Uint8Array,
+    pages: SavedPage[],
+) {
+    const pictured = pages.filter((page) => page.illustrations.length > 0);
+    if (pictured.length === 0) return;
+
+    if (!(await rendererAvailable())) {
+        for (const page of pictured) {
+            await db.bookPage.update({
+                where: { id: page.id },
+                data: { html: stripMarkers(page.html) },
+            });
+        }
+        await recordWarning(
+            jobId,
+            `This server cannot render PDF pages, so the pictures on pages ${pictured
+                .map((page) => page.label)
+                .join(", ")} were left out. Add them from the page editor.`,
+            0,
+        );
+        return;
+    }
+
+    for (const page of pictured) {
+        try {
+            const [rendered] = await renderPages(slice, [page.sliceIndex]);
+            if (!rendered) throw new Error("Page missing from the slice.");
+
+            const urls = new Map<number, string>();
+            for (const illustration of page.illustrations) {
+                const png = await cropPng(rendered.png, illustration.box);
+                urls.set(
+                    illustration.index,
+                    await storePageImage(bookId, page.id, png),
+                );
+            }
+
+            await db.bookPage.update({
+                where: { id: page.id },
+                data: { html: placePictures(page.html, urls) },
+            });
+        } catch {
+            await db.bookPage.update({
+                where: { id: page.id },
+                data: { html: stripMarkers(page.html) },
+            });
+            await recordWarning(
+                jobId,
+                `The pictures on page ${page.label} could not be cut from the scan. Add them from the page editor.`,
+                0,
+            );
+        }
+    }
 }
 
 /* ------------------------------------------------------------------ */

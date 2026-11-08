@@ -32,8 +32,8 @@ const COUNTED_TABLES = [
   "subscriptions",
   "books",
   "book_chapters",
-  "book_contents",
-  "book_content_reports",
+  "book_pages",
+  "book_page_reports",
   "book_extraction_jobs",
   "book_extraction_chunks",
 ];

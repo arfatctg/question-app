@@ -95,7 +95,7 @@ export default async function BookPage({ params, searchParams }: Params) {
             pageEnd: true,
             chapterId: true,
             chapter: { select: { title: true } },
-            _count: { select: { contents: true } },
+            _count: { select: { pages: true } },
           },
         },
         jobs: {
@@ -129,8 +129,8 @@ export default async function BookPage({ params, searchParams }: Params) {
     select: { id: true, title: true },
   });
 
-  const blockCount = book.chapters.reduce(
-    (sum, chapter) => sum + chapter._count.contents,
+  const pageTotal = book.chapters.reduce(
+    (sum, chapter) => sum + chapter._count.pages,
     0,
   );
   const latestJob = book.jobs[0] ?? null;
@@ -218,7 +218,7 @@ export default async function BookPage({ params, searchParams }: Params) {
         bookId={book.id}
         hasSource={Boolean(book.sourceKey)}
         pageCount={book.pageCount}
-        blockCount={blockCount}
+        blockCount={pageTotal}
         readiness={
           readiness.ok
             ? {
@@ -253,7 +253,7 @@ export default async function BookPage({ params, searchParams }: Params) {
           <div>
             <h2 className="text-lg font-medium">Chapters</h2>
             <p className="text-sm text-muted-foreground">
-              {book.chapters.length} chapters · {blockCount} content blocks
+              {book.chapters.length} chapters · {pageTotal} pages
             </p>
           </div>
           <ActionDialog
@@ -307,7 +307,9 @@ export default async function BookPage({ params, searchParams }: Params) {
                     >
                       {chapter.title}
                     </Link>
-                    <Badge variant="muted">{chapter._count.contents} blocks</Badge>
+                    <Badge variant="muted">
+                      {chapter._count.pages} page{chapter._count.pages === 1 ? "" : "s"}
+                    </Badge>
                     {chapter.chapterId ? (
                       <Badge variant="success">
                         <Link2 className="size-3" />
@@ -409,7 +411,7 @@ export default async function BookPage({ params, searchParams }: Params) {
                   <ActionForm
                     action={deleteBookChapter}
                     values={{ bookChapterId: chapter.id }}
-                    confirm={`Delete “${chapter.title}” and its ${chapter._count.contents} content blocks?`}
+                    confirm={`Delete “${chapter.title}” and its ${chapter._count.pages} page${chapter._count.pages === 1 ? "" : "s"}?`}
                     variant="ghost"
                   >
                     <Trash2 />
@@ -427,7 +429,7 @@ export default async function BookPage({ params, searchParams }: Params) {
           <div>
             <h2 className="text-lg font-medium">Delete this draft version</h2>
             <p className="text-sm text-muted-foreground">
-              Deletes its chapters, contents and the stored PDF. This cannot be undone.
+              Deletes its chapters, pages and the stored PDF. This cannot be undone.
             </p>
           </div>
           <ActionForm

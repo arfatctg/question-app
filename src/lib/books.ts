@@ -1,129 +1,145 @@
-import { sanitizeHtml, stripHtml } from "@/lib/questions";
+import { escapeText, stripHtml } from "@/lib/questions";
 
 const BOOK_TAGS = new Set([
-    "p",
-    "br",
-    "strong",
-    "em",
-    "u",
-    "ol",
-    "ul",
-    "li",
-    "sup",
-    "sub",
-    "blockquote",
-    "table",
-    "thead",
-    "tbody",
-    "tr",
-    "td",
-    "th",
+  "p",
+  "br",
+  "strong",
+  "em",
+  "u",
+  "ol",
+  "ul",
+  "li",
+  "sup",
+  "sub",
+  "blockquote",
+  "table",
+  "thead",
+  "tbody",
+  "tr",
+  "td",
+  "th",
+  "h2",
+  "h3",
+  "figure",
+  "figcaption",
+  "img",
 ]);
 
-/** Above this a block is split, so one report never points at a whole page. */
-export const MAX_BLOCK_CHARS = 8000;
-
-export function sanitizeBookHtml(input: string) {
-    return sanitizeHtml(input, BOOK_TAGS);
-}
-
-export function plainTextOf(html: string) {
-    return stripHtml(html);
-}
-
-/** Frozen at report time so an old report stays readable after the block moves or goes. */
-export type ReportSnapshot = {
-    className: string;
-    subjectName: string;
-    bookTitle: string;
-    version: string;
-    chapterTitle: string;
-    pageNumber: number | null;
-    excerpt: string;
+const BOOK_ALIASES: Record<string, string> = {
+  b: "strong",
+  i: "em",
+  s: "u",
+  strike: "u",
+  del: "u",
+  div: "p",
+  h1: "h2",
+  h4: "h3",
+  h5: "h3",
+  h6: "h3",
 };
 
-export function readReportSnapshot(value: unknown): ReportSnapshot | null {
-    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-    const record = value as Record<string, unknown>;
-    const text = (key: string) =>
-        typeof record[key] === "string" ? (record[key] as string) : "";
-    return {
-        className: text("className"),
-        subjectName: text("subjectName"),
-        bookTitle: text("bookTitle"),
-        version: text("version"),
-        chapterTitle: text("chapterTitle"),
-        pageNumber:
-            typeof record.pageNumber === "number" ? record.pageNumber : null,
-        excerpt: text("excerpt"),
-    };
-}
-
-const INLINE_TAGS = new Set(["strong", "em", "u", "sup", "sub"]);
+const BOOK_VOID = new Set(["br", "img"]);
 const TAG_PATTERN = /^<\/?([a-zA-Z][a-zA-Z0-9]*)\b[^>]*>/;
 
-function cutAt(html: string, max: number) {
-    const stack: string[] = [];
-    let index = 0;
-    let best = -1;
-    let bestStack: string[] = [];
-    let lastText = -1;
+/** A dense Bengali page with markup stays well under this. */
+const MAX_BOOK_HTML = 60_000;
+const UPLOAD_PREFIX = "/uploads/books/";
+const SAFE_PATH = /^\/uploads\/books\/[A-Za-z0-9._/-]+$/;
 
-    while (index < max) {
-        if (html[index] === "<") {
-            const match = TAG_PATTERN.exec(html.slice(index));
-            if (match) {
-                const closing = match[0].startsWith("</");
-                const name = match[1].toLowerCase();
-                if (INLINE_TAGS.has(name)) {
-                    if (closing) {
-                        const at = stack.lastIndexOf(name);
-                        if (at >= 0) stack.length = at;
-                    } else {
-                        stack.push(name);
-                    }
-                }
-                index += match[0].length;
-                continue;
-            }
-        }
-
-        if (/\s/.test(html[index])) {
-            best = index;
-            bestStack = [...stack];
-        }
-        lastText = index + 1;
-        index += 1;
-    }
-
-    const cut = best > 0 ? best : lastText > 0 ? lastText : max;
-    return { cut, stack: best > 0 ? bestStack : [...stack] };
+function attribute(raw: string, name: string) {
+  const match = new RegExp(
+    `\\s${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`,
+    "i",
+  ).exec(raw);
+  return match ? (match[2] ?? match[3] ?? match[4] ?? "") : "";
 }
 
 /**
- * Splits an oversized block at a word boundary, closing and reopening inline
- * tags so neither half holds unbalanced markup.
+ * Rebuilds an `<img>` from the two attributes a page needs. The source must be
+ * a file this app stored, so a page can never point at a remote host or a data:
+ * URL, and every other attribute (onerror, style) is discarded.
  */
-export function splitBookHtml(
-    html: string,
-    max = MAX_BLOCK_CHARS,
-): string[] {
-    if (html.length <= max) return [html];
+function bookImage(raw: string) {
+  const src = attribute(raw, "src");
+  if (!src.startsWith(UPLOAD_PREFIX) || !SAFE_PATH.test(src) || src.includes("..")) {
+    return "";
+  }
+  const alt = escapeText(attribute(raw, "alt")).replace(/"/g, "&quot;").slice(0, 200);
+  return `<img src="${src}" alt="${alt}">`;
+}
 
-    const pieces: string[] = [];
-    let rest = html;
-    let guard = 0;
+export function sanitizeBookHtml(input: string) {
+  const source = input.slice(0, MAX_BOOK_HTML * 2);
+  let output = "";
+  let index = 0;
 
-    while (rest.length > max && guard < 100) {
-        guard += 1;
-        const { cut, stack } = cutAt(rest, max);
-        if (cut <= 0) break;
-        const close = [...stack].reverse().map((tag) => `</${tag}>`).join("");
-        const reopen = stack.map((tag) => `<${tag}>`).join("");
-        pieces.push(rest.slice(0, cut) + close);
-        rest = reopen + rest.slice(cut).trimStart();
+  while (index < source.length) {
+    const nextTag = source.indexOf("<", index);
+    if (nextTag === -1) {
+      output += escapeText(source.slice(index));
+      break;
     }
-    pieces.push(rest);
 
-    return pieces.filter((piece) => plainTextOf(piece).length > 0);
+    output += escapeText(source.slice(index, nextTag));
+    const match = TAG_PATTERN.exec(source.slice(nextTag));
+
+    if (!match) {
+      output += "&lt;";
+      index = nextTag + 1;
+      continue;
+    }
+
+    const raw = match[0];
+    const closing = raw.startsWith("</");
+    const name = match[1].toLowerCase();
+    const canonical = BOOK_TAGS.has(name) ? name : BOOK_ALIASES[name];
+
+    if (canonical) {
+      if (canonical === "img") {
+        if (!closing) output += bookImage(raw);
+      } else if (BOOK_VOID.has(canonical)) {
+        if (!closing) output += `<${canonical}>`;
+      } else {
+        output += closing ? `</${canonical}>` : `<${canonical}>`;
+      }
+    }
+
+    index = nextTag + raw.length;
+  }
+
+  const cut = output.slice(0, MAX_BOOK_HTML);
+  const lastClose = cut.lastIndexOf(">");
+  return lastClose >= 0 ? cut.slice(0, lastClose + 1) : cut;
+}
+
+export function plainTextOf(html: string) {
+  return stripHtml(html);
+}
+
+/** Frozen at report time so an old report stays readable after the page moves or goes. */
+export type ReportSnapshot = {
+  className: string;
+  subjectName: string;
+  bookTitle: string;
+  version: string;
+  chapterTitle: string;
+  pageNumber: number | null;
+  excerpt: string;
+};
+
+export function readReportSnapshot(value: unknown): ReportSnapshot | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  const text = (key: string) =>
+    typeof record[key] === "string" ? (record[key] as string) : "";
+  return {
+    className: text("className"),
+    subjectName: text("subjectName"),
+    bookTitle: text("bookTitle"),
+    version: text("version"),
+    chapterTitle: text("chapterTitle"),
+    pageNumber:
+      typeof record.pageNumber === "number" ? record.pageNumber : null,
+    excerpt: text("excerpt"),
+  };
 }

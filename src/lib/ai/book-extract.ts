@@ -5,12 +5,7 @@ import {
     type AiConfig,
     type ProviderAttachment,
 } from "@/lib/ai/provider";
-import {
-    MAX_BLOCK_CHARS,
-    plainTextOf,
-    sanitizeBookHtml,
-    splitBookHtml,
-} from "@/lib/books";
+import { plainTextOf, sanitizeBookHtml } from "@/lib/books";
 
 export type BookLanguage = "BN" | "EN" | "MIXED";
 
@@ -33,28 +28,26 @@ export type BookOutline = {
     chapters: OutlineChapter[];
 };
 
-export type BlockKind = "HEADING" | "SUBHEADING" | "NORMAL" | "LIST_ITEM";
+/** `[left, top, right, bottom]` as fractions of the page, origin top-left. */
+export type IllustrationBox = [number, number, number, number];
 
-export type ContentBlock = {
-    chapter: number;
-    kind: BlockKind;
-    html: string;
-    plainText: string;
-};
+export type PageIllustration = { index: number; box: IllustrationBox };
 
-export type ChunkPage = {
-    page: number;
+export type PageBody = {
     skip: boolean;
     skipReason: string;
-    blocks: ContentBlock[];
+    html: string;
+    plainText: string;
+    illustrations: PageIllustration[];
 };
+
+export type PageContent = PageBody & { page: number };
 
 export type ChapterStart = { chapter: number; page: number; title: string };
 
 export type ChunkContent = {
-    pages: ChunkPage[];
+    pages: PageContent[];
     chapterStarts: ChapterStart[];
-    continuesFromPrevious: boolean;
 };
 
 export type ExtractResult<T> =
@@ -118,8 +111,25 @@ export async function extractOutline(
 }
 
 /* ------------------------------------------------------------------ */
-/* Content                                                             */
+/* Pages                                                               */
 /* ------------------------------------------------------------------ */
+
+export const LAYOUT_RULES = `Write ONE printed page, laid out the way it is printed:
+- "html" is the whole page. Use:
+  - <h2> only when a chapter title is printed on this page (usually the first page of a chapter);
+  - <h3> for a section heading or sub-heading printed inside a chapter ("উদাহরণ", "Example 2", "৪.১ সংখ্যার ধারণা");
+  - <p> for every paragraph, every line of a poem or song, every question stem and every worked example;
+  - <ol> or <ul> with <li> for a numbered or bulleted list; keep the printed number or bullet;
+  - <table> with <thead>, <tbody>, <tr>, <td> and <th> for a printed table, one cell per <td>;
+  - <strong> for bold, <em> for italic, <u> for underline, <sup> and <sub> for superscripts and subscripts.
+  Use no other tags, no <h1>, no <h4> to <h6>, and no style, class or other attributes.
+- Drop the furniture that is not the page's own text: the book title printed at the top of every page (for example চারুপাঠ), the chapter banner repeated on each page, the page number printed at the top or bottom in Bangla or Latin digits, the publication year and publisher or board line (for example ২০২৬ or 2026), the class and subject strip, margin numbers, and watermarks. Keep only the body text the reader is meant to read.
+- Illustrations: where the page shows a picture, drawing, photograph, diagram or chart, put the marker [[ILLUSTRATION:n]] on its own line exactly where the picture sits in reading order, and report that same n under "illustrations" with:
+  - "box": [left, top, right, bottom] — decimal fractions of the page between 0 and 1, where 0 is the left or top edge and 1 is the right or bottom edge. The box must tightly bound the picture itself, not the whole page and not the text around it.
+  n starts at 1 on each page. A page with no picture has "illustrations":[] and no marker.
+- Never describe a picture in words. A caption printed under it is ordinary text: keep it as a <p>.
+- Copy every word exactly. Never translate, correct, summarise, modernise or complete a sentence. Bangla stays Bangla and English stays English.
+- A page that is blank, an advertisement, a colour plate, or a picture with no readable text gets "skip":true and a short skipReason. A page with text and a picture is not skipped.`;
 
 const CONTENT_PROMPT = (options: {
     first: number;
@@ -135,7 +145,7 @@ const CONTENT_PROMPT = (options: {
                       `${chapter.order}. ${chapter.label}${chapter.title ? ` — ${chapter.title}` : ""}`,
               )
               .join("\n")
-        : "No chapter list was found; use 0 for every block.";
+        : "No chapter list was found.";
 
     const contextNote =
         options.contextPage !== null
@@ -154,30 +164,19 @@ const CONTENT_PROMPT = (options: {
 
 This file holds exactly ${options.last - options.first + 1} pages: page 1 of the file is book page ${options.first} and the last is book page ${options.last}.
 
-Chapters, numbered as used in the "chapter" field:
+Chapters, numbered as used in "chapterStarts":
 ${chapterList}
 
 Return one JSON object and nothing else:
-{"continuesFromPrevious":false,"chapterStarts":[{"chapter":2,"page":27,"title":"..."}],"pages":[{"page":24,"skip":false,"skipReason":"","blocks":[{"chapter":1,"kind":"HEADING","html":"..."}]}]}
+{"chapterStarts":[{"chapter":2,"page":27,"title":"..."}],"pages":[{"page":24,"skip":false,"skipReason":"","html":"<p>…</p><p>[[ILLUSTRATION:1]]</p>","illustrations":[{"index":1,"box":[0.18,0.42,0.62,0.71]}]}]}
 
 Return exactly one entry in "pages" for each of these book pages, in order: ${wanted.join(", ")}. Every one of them must appear, even a page with almost no text; a page you leave out is lost.
-The batch begins inside chapter ${floor}${floorTitle ? ` (${floorTitle.label} — ${floorTitle.title})` : ""}. Its heading is not repeated here, so text that carries on from it belongs to chapter ${floor}, and a later chapter may only begin where its own heading is printed on the page.
 
-Rules for the text:
-- Copy every word exactly. Never translate, correct, summarise, modernise or complete a sentence. Bangla stays Bangla and English stays English.
-- One block per paragraph, heading or list item, in reading order.
-- "kind" is one of:
-  - HEADING — a chapter title, or the largest and boldest heading on the page.
-  - SUBHEADING — a smaller bold heading or a section label inside a chapter ("উদাহরণ", "Example 2", "৪.১ সংখ্যার ধারণা").
-  - LIST_ITEM — one numbered or bulleted item; keep its number or bullet in the html.
-  - NORMAL — body text, worked examples, tables written as text, and anything else.
-- Keep inline emphasis, which is most of what a scanned page shows: <strong> for bold, <em> for italic, <u> for underline, <sup> and <sub> for superscripts and subscripts. A word printed in bold keeps <strong>. Use no other tags, and never <h1> to <h6>.
-- Drop running heads, the chapter banner repeated on every page, page numbers, margin numbers and watermarks. Do not describe pictures; keep a reference printed in the text ("চিত্র ৩.১", "Figure 4").
-- Write a table as one NORMAL block per row, with " | " between cells, in reading order.
-- If a page is blank, an advertisement, or only a picture with no readable text, return it with "skip":true and a short skipReason.
-- "chapter" is the number of the chapter the block is printed in, taken from the list above. It never goes backwards: once a page is in chapter 5, a later page in this batch is chapter 5 or a later chapter. A block you cannot place belongs to chapter ${floor}.
-- "continuesFromPrevious" is true when the first line of page ${options.first} finishes a sentence or list that began on the page before it.
-- "chapterStarts" lists each chapter whose heading appears in these pages, with the page where it appears.${contextNote}`;
+${LAYOUT_RULES}
+
+The batch begins inside chapter ${floor}${floorTitle ? ` (${floorTitle.label} — ${floorTitle.title})` : ""}. Its heading is not repeated here, so a page whose heading is not printed belongs to chapter ${floor}.
+
+"chapterStarts" lists each chapter whose heading is printed in these pages, with the book page where it appears.${contextNote}`;
 };
 
 export async function extractContentChunk(
@@ -215,11 +214,11 @@ export async function extractContentChunk(
 
     return {
         ok: true,
-        value: coerceChunk(raw, {
+        value: coercePages(raw, {
             first: options.first,
             last: options.last,
             maxChapter: options.chapters.length,
-            floor: options.floorChapter,
+            exclude: options.contextPage,
         }),
         tokensUsed: call.tokensUsed,
     };
@@ -296,85 +295,130 @@ export function coerceOutline(raw: unknown, previewedPages: number): BookOutline
     };
 }
 
-const BLOCK_KINDS = new Set<BlockKind>([
-    "HEADING",
-    "SUBHEADING",
-    "NORMAL",
-    "LIST_ITEM",
-]);
+/** A crop narrower or shorter than this is a bad box, not a small picture. */
+const MIN_ILLUSTRATION_SIDE = 0.03;
+const MAX_ILLUSTRATIONS_PER_PAGE = 8;
+const MARKER = /\[\[ILLUSTRATION:(\d+)\]\]/g;
 
-const MAX_BLOCKS_PER_PAGE = 60;
-
-function normalizeKind(value: unknown): BlockKind {
-    const key = asText(value).toUpperCase().replace(/[\s-]+/g, "_");
-    return BLOCK_KINDS.has(key as BlockKind) ? (key as BlockKind) : "NORMAL";
+function asFraction(value: unknown) {
+    const parsed =
+        typeof value === "number"
+            ? value
+            : typeof value === "string"
+              ? Number.parseFloat(value)
+              : Number.NaN;
+    return Number.isFinite(parsed) && parsed >= 0 && parsed <= 1 ? parsed : null;
 }
 
-export function blocksOf(
-    value: unknown,
-    maxChapter: number,
-    cursor: { chapter: number },
-): ContentBlock[] {
-    if (!Array.isArray(value)) return [];
-    const blocks: ContentBlock[] = [];
+/**
+ * The model may return a box in any corner order and with the edges crossed.
+ * Anything off the page, or too thin to hold a picture, is rejected so a
+ * guessed box cannot produce a nonsense crop.
+ */
+export function normalizeBox(value: unknown): IllustrationBox | null {
+    if (!Array.isArray(value) || value.length !== 4) return null;
+    const parts = value.map(asFraction);
+    if (parts.some((part) => part === null)) return null;
+    const [a, b, c, d] = parts as number[];
 
-    for (const entry of value) {
+    const box: IllustrationBox = [
+        Math.min(a, c),
+        Math.min(b, d),
+        Math.max(a, c),
+        Math.max(b, d),
+    ];
+    if (box[2] - box[0] < MIN_ILLUSTRATION_SIDE) return null;
+    if (box[3] - box[1] < MIN_ILLUSTRATION_SIDE) return null;
+    return box;
+}
+
+/**
+ * Sanitises a page and pairs its `[[ILLUSTRATION:n]]` markers with the boxes
+ * the model reported. Markers are renumbered 1…k in reading order, and markers
+ * with no usable box are dropped, so the runner can walk the returned list.
+ */
+export function coercePageBody(record: Record<string, unknown>): PageBody {
+    let html = sanitizeBookHtml(asText(record.html));
+
+    const boxes = new Map<number, IllustrationBox>();
+    for (const entry of Array.isArray(record.illustrations)
+        ? record.illustrations
+        : []) {
         if (!entry || typeof entry !== "object") continue;
-        const block = entry as Record<string, unknown>;
-
-        const html = sanitizeBookHtml(asText(block.html ?? block.text));
-        if (!html) continue;
-
-        const ceiling = Math.max(1, maxChapter);
-        const reported = asInt(block.chapter, 0, ceiling) ?? 0;
-        // Models renumber chapters per batch and occasionally jump back, so a
-        // single bad value would scatter one chapter's pages across the book.
-        const chapter = Math.min(Math.max(reported, cursor.chapter), ceiling);
-        cursor.chapter = chapter;
-        const kind = normalizeKind(block.kind);
-
-        for (const piece of splitBookHtml(html, MAX_BLOCK_CHARS)) {
-            const plainText = plainTextOf(piece);
-            if (!plainText) continue;
-            blocks.push({ chapter, kind, html: piece, plainText });
-            if (blocks.length >= MAX_BLOCKS_PER_PAGE) return blocks;
-        }
+        const item = entry as Record<string, unknown>;
+        const index = asInt(item.index, 1, 99);
+        const box = normalizeBox(item.box);
+        if (index === null || box === null || boxes.has(index)) continue;
+        boxes.set(index, box);
     }
 
-    return blocks;
+    const illustrations: PageIllustration[] = [];
+    const renumbered = new Map<number, number>();
+    html = html.replace(MARKER, (_whole, digits: string) => {
+        const source = Number.parseInt(digits, 10);
+        const box = boxes.get(source);
+        if (!box || illustrations.length >= MAX_ILLUSTRATIONS_PER_PAGE) return "";
+        let index = renumbered.get(source);
+        if (index === undefined) {
+            index = illustrations.length + 1;
+            renumbered.set(source, index);
+            illustrations.push({ index, box });
+        }
+        return `[[ILLUSTRATION:${index}]]`;
+    });
+
+    if (record.skip === true) {
+        return {
+            skip: true,
+            skipReason: titleOf(record.skipReason) || "The page held no text.",
+            html: "",
+            plainText: "",
+            illustrations: [],
+        };
+    }
+
+    const plainText = plainTextOf(html.replace(MARKER, " "));
+    if (!plainText && illustrations.length === 0) {
+        return {
+            skip: true,
+            skipReason: "The page held no readable text.",
+            html: "",
+            plainText: "",
+            illustrations: [],
+        };
+    }
+
+    return { skip: false, skipReason: "", html, plainText, illustrations };
 }
 
-export function coerceChunk(
+export function coercePages(
     raw: unknown,
-    bounds: { first: number; last: number; maxChapter: number; floor?: number },
+    bounds: {
+        first: number;
+        last: number;
+        maxChapter: number;
+        exclude?: number | null;
+    },
 ): ChunkContent {
     const record = (raw ?? {}) as Record<string, unknown>;
-    const pages: ChunkPage[] = [];
+    const pages: PageContent[] = [];
     const seen = new Set<number>();
-    const cursor = { chapter: Math.max(1, bounds.floor ?? 1) };
 
     const incoming: { page: Record<string, unknown>; number: number }[] = [];
     for (const entry of Array.isArray(record.pages) ? record.pages : []) {
         if (!entry || typeof entry !== "object") continue;
         const page = entry as Record<string, unknown>;
         const number = asInt(page.page, bounds.first, bounds.last);
-        if (number === null || seen.has(number)) continue;
+        if (number === null || number === bounds.exclude || seen.has(number)) {
+            continue;
+        }
         seen.add(number);
         incoming.push({ page, number });
     }
 
-    // The chapter cursor walks the book in page order, so the model's ordering
-    // must not decide which page inherits which chapter.
     incoming.sort((a, b) => a.number - b.number);
-
     for (const { page, number } of incoming) {
-        const skip = page.skip === true;
-        pages.push({
-            page: number,
-            skip,
-            skipReason: skip ? titleOf(page.skipReason, 200) : "",
-            blocks: skip ? [] : blocksOf(page.blocks, bounds.maxChapter, cursor),
-        });
+        pages.push({ page: number, ...coercePageBody(page) });
     }
 
     const chapterStarts: ChapterStart[] = [];
@@ -389,9 +433,5 @@ export function coerceChunk(
         chapterStarts.push({ chapter, page, title: titleOf(start.title) });
     }
 
-    return {
-        pages,
-        chapterStarts,
-        continuesFromPrevious: record.continuesFromPrevious === true,
-    };
+    return { pages, chapterStarts };
 }

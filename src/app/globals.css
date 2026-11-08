@@ -219,8 +219,104 @@
   font-weight: 600;
 }
 
-/* A report trace links to a block; this makes the landing obvious. */
-[id^="content-"]:target {
+/* One extracted page, laid out like the printed page it came from. */
+.book-page {
+  font-family: var(--font-bengali);
+  font-size: 1.05rem;
+  line-height: 1.95;
+  overflow-wrap: anywhere;
+  text-align: justify;
+}
+
+.book-page > *:first-child {
+  margin-top: 0;
+}
+
+.book-page > *:last-child {
+  margin-bottom: 0;
+}
+
+.book-page p {
+  margin: 0.55rem 0;
+}
+
+.book-page h2 {
+  margin: 0.2rem 0 0.9rem;
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.book-page h3 {
+  margin: 1.1rem 0 0.4rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.book-page ul,
+.book-page ol {
+  margin: 0.5rem 0;
+  padding-left: 1.6rem;
+}
+
+.book-page ul {
+  list-style: disc;
+}
+
+.book-page ol {
+  list-style: decimal;
+}
+
+.book-page li {
+  margin: 0.2rem 0;
+}
+
+.book-page strong,
+.book-page b {
+  font-weight: 600;
+}
+
+.book-page table {
+  width: 100%;
+  margin: 0.75rem 0;
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+
+.book-page th,
+.book-page td {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.book-page th {
+  background-color: var(--surface);
+  font-weight: 600;
+}
+
+.book-page figure {
+  margin: 1rem 0;
+  text-align: center;
+}
+
+.book-page img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.75rem auto;
+}
+
+.book-page figcaption {
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--muted-foreground);
+}
+
+/* A report trace links to a page; this makes the landing obvious. */
+[id^="page-"]:target {
   background-color: var(--brand-50);
   box-shadow: 0 0 0 2px var(--brand-200);
 }

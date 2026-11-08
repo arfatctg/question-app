@@ -71,7 +71,7 @@ async function loadSubject(classId: string, subjectId: string) {
               titleBn: true,
               pageStart: true,
               pageEnd: true,
-              _count: { select: { contents: true } },
+              _count: { select: { pages: true } },
             },
           },
         },
@@ -114,7 +114,7 @@ export default async function InstitutionSubjectBooksPage({
   const term = firstValue(query.q).trim().slice(0, MAX_QUERY);
 
   const results = term
-    ? await db.bookContent.findMany({
+    ? await db.bookPage.findMany({
         where: {
           bookChapter: { bookId: book.id },
           plainText: { contains: term, mode: "insensitive" },
@@ -132,6 +132,28 @@ export default async function InstitutionSubjectBooksPage({
         },
       })
     : [];
+
+  // The reader numbers pages by position inside the chapter, not by `order`
+  // (which keeps gaps when a page is deleted), so map each hit to its position.
+  const chapterIds = [...new Set(results.map((result) => result.bookChapter.id))];
+  const positionOf = new Map<string, number>();
+  if (chapterIds.length > 0) {
+    const siblings = await db.bookPage.findMany({
+      where: { bookChapterId: { in: chapterIds } },
+      orderBy: [{ bookChapterId: "asc" }, { order: "asc" }],
+      select: { id: true, bookChapterId: true },
+    });
+    let scoped = "";
+    let position = 0;
+    for (const row of siblings) {
+      if (row.bookChapterId !== scoped) {
+        scoped = row.bookChapterId;
+        position = 0;
+      }
+      position += 1;
+      positionOf.set(row.id, position);
+    }
+  }
 
   const base = `/books/${classId}/${subjectId}`;
 
@@ -221,7 +243,7 @@ export default async function InstitutionSubjectBooksPage({
               {results.map((result) => (
                 <Link
                   key={result.id}
-                  href={`${base}/${book.id}/${result.bookChapter.id}#content-${result.id}`}
+                  href={`${base}/${book.id}/${result.bookChapter.id}?page=${positionOf.get(result.id) ?? 1}`}
                   className="flex flex-col gap-1 rounded-2xl border border-border bg-white px-4 py-3 transition-colors hover:bg-surface"
                 >
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -287,7 +309,7 @@ export default async function InstitutionSubjectBooksPage({
                       </p>
                     </div>
                     <span className="shrink-0 text-xs text-muted-foreground">
-                      {chapter._count.contents}
+                      {chapter._count.pages}
                     </span>
                   </Card>
                 );

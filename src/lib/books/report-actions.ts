@@ -49,7 +49,7 @@ export async function createBookReport(
         };
     }
 
-    const contentId = text(formData, "contentId");
+    const pageId = text(formData, "pageId");
     const reason = text(formData, "reason") as BookReportReason;
     const note = text(formData, "note");
 
@@ -60,8 +60,8 @@ export async function createBookReport(
         return { error: `Keep the note under ${MAX_NOTE} characters.` };
     }
 
-    const content = await db.bookContent.findFirst({
-        where: { id: contentId, bookChapter: { book: publishedBookWhere() } },
+    const page = await db.bookPage.findFirst({
+        where: { id: pageId, bookChapter: { book: publishedBookWhere() } },
         select: {
             id: true,
             pageNumber: true,
@@ -86,24 +86,24 @@ export async function createBookReport(
         },
     });
 
-    if (!content) {
-        return { error: "That text is no longer available." };
+    if (!page) {
+        return { error: "That page is no longer available." };
     }
 
     const snapshot: ReportSnapshot = {
-        className: content.bookChapter.book.classSubject.class.name,
-        subjectName: content.bookChapter.book.classSubject.subject.name,
-        bookTitle: content.bookChapter.book.title,
-        version: content.bookChapter.book.version,
-        chapterTitle: content.bookChapter.title,
-        pageNumber: content.pageNumber,
-        excerpt: content.plainText.slice(0, EXCERPT_CHARS),
+        className: page.bookChapter.book.classSubject.class.name,
+        subjectName: page.bookChapter.book.classSubject.subject.name,
+        bookTitle: page.bookChapter.book.title,
+        version: page.bookChapter.book.version,
+        chapterTitle: page.bookChapter.title,
+        pageNumber: page.pageNumber,
+        excerpt: page.plainText.slice(0, EXCERPT_CHARS),
     };
 
-    const report = await db.bookContentReport.create({
+    const report = await db.bookPageReport.create({
         data: {
             institutionId: tenant.institution.id,
-            contentId: content.id,
+            pageId: page.id,
             reporterId: tenant.user.id,
             reason,
             note: note || null,
@@ -114,11 +114,11 @@ export async function createBookReport(
 
     await recordAudit({
         action: "books.report_created",
-        entityType: "BookContentReport",
+        entityType: "BookPageReport",
         entityId: report.id,
         institutionId: tenant.institution.id,
         actorId: tenant.user.id,
-        metadata: { contentId: content.id, reason },
+        metadata: { pageId: page.id, reason },
     });
 
     revalidatePath("/master/books/reports");

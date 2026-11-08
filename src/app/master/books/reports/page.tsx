@@ -56,7 +56,7 @@ export default async function BookReportsPage({ searchParams }: Search) {
     : "OPEN";
 
   const [reports, counts] = await Promise.all([
-    db.bookContentReport.findMany({
+    db.bookPageReport.findMany({
       where: status === "ALL" ? {} : { status: status as BookReportStatus },
       orderBy: { createdAt: "desc" },
       take: 100,
@@ -71,7 +71,7 @@ export default async function BookReportsPage({ searchParams }: Search) {
         institution: { select: { name: true } },
         reporter: { select: { name: true } },
         resolvedBy: { select: { name: true } },
-        content: {
+        page: {
           select: {
             id: true,
             pageNumber: true,
@@ -97,7 +97,7 @@ export default async function BookReportsPage({ searchParams }: Search) {
         },
       },
     }),
-    db.bookContentReport.groupBy({ by: ["status"], _count: { _all: true } }),
+    db.bookPageReport.groupBy({ by: ["status"], _count: { _all: true } }),
   ]);
 
   const countOf = (value: string) =>
@@ -117,7 +117,7 @@ export default async function BookReportsPage({ searchParams }: Search) {
         </Link>
         <PageHeader
           title="Textbook reports"
-          description="Institutions flag wrong or misspelled text. Open a report to land on the exact block it came from."
+          description="Institutions flag wrong or misspelled pages. Open a report to land on the exact page it came from."
         />
       </div>
 
@@ -150,7 +150,7 @@ export default async function BookReportsPage({ searchParams }: Search) {
           title={status === "OPEN" ? "No open reports" : "Nothing here"}
           description={
             status === "OPEN"
-              ? "When an institution flags a mistake in a textbook, it appears here with a link to the exact block."
+              ? "When an institution flags a mistake in a textbook, it appears here with a link to the exact page."
               : "No reports have this status."
           }
         />
@@ -158,14 +158,12 @@ export default async function BookReportsPage({ searchParams }: Search) {
         <ul className="flex flex-col gap-3">
           {reports.map((report) => {
             const snapshot = readReportSnapshot(report.snapshot);
-            const live = report.content.bookChapter.book;
+            const live = report.page.bookChapter.book;
             const breadcrumb = snapshot
               ? `${snapshot.className} · ${snapshot.subjectName} · ${snapshot.bookTitle} (${snapshot.version}) · ${snapshot.chapterTitle}`
-              : `${live.classSubject.class.name} · ${live.classSubject.subject.name} · ${live.title} (${live.version}) · ${report.content.bookChapter.title}`;
-            const pageNumber =
-              report.content.pageNumber ?? snapshot?.pageNumber ?? null;
-            const excerpt =
-              snapshot?.excerpt || report.content.plainText.slice(0, 400);
+              : `${live.classSubject.class.name} · ${live.classSubject.subject.name} · ${live.title} (${live.version}) · ${report.page.bookChapter.title}`;
+            const pageNumber = report.page.pageNumber ?? snapshot?.pageNumber ?? null;
+            const excerpt = snapshot?.excerpt || report.page.plainText.slice(0, 400);
 
             return (
               <li key={report.id}>
@@ -204,8 +202,8 @@ export default async function BookReportsPage({ searchParams }: Search) {
 
                   <div className="flex flex-wrap items-center gap-2">
                     <Button asChild variant="outline" size="sm">
-                      <Link href={`/master/books/content/${report.content.id}`}>
-                        Open the block
+                      <Link href={`/master/books/pages/${report.page.id}`}>
+                        Open the page
                       </Link>
                     </Button>
                     {report.status === "OPEN" ? (

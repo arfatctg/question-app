@@ -176,6 +176,22 @@ export function bookSourcePath(bookId: string) {
   return path.join(process.cwd(), "storage", "books", bookId, "source.pdf");
 }
 
+/** A PDF uploaded for one chapter, kept beside the whole-book source. */
+export function bookChapterSourcePath(bookId: string, chapterId: string) {
+  return path.join(
+    process.cwd(),
+    "storage",
+    "books",
+    bookId,
+    "chapters",
+    `${chapterId}.pdf`,
+  );
+}
+
+export function bookChapterSourceKey(bookId: string, chapterId: string) {
+  return `storage/books/${bookId}/chapters/${chapterId}.pdf`;
+}
+
 class SourceTooLargeError extends Error {}
 
 /**
@@ -189,7 +205,31 @@ export async function storeBookSource(
 ): Promise<
   { ok: true; size: number; checksum: string } | { ok: false; error: string }
 > {
-  const target = bookSourcePath(bookId);
+  return storePdfSource(bookSourcePath(bookId), body, maxBytes);
+}
+
+export async function storeChapterSource(
+  bookId: string,
+  chapterId: string,
+  body: ReadableStream<Uint8Array>,
+  maxBytes = MAX_BOOK_SOURCE_BYTES,
+): Promise<
+  { ok: true; size: number; checksum: string } | { ok: false; error: string }
+> {
+  return storePdfSource(
+    bookChapterSourcePath(bookId, chapterId),
+    body,
+    maxBytes,
+  );
+}
+
+async function storePdfSource(
+  target: string,
+  body: ReadableStream<Uint8Array>,
+  maxBytes: number,
+): Promise<
+  { ok: true; size: number; checksum: string } | { ok: false; error: string }
+> {
   await mkdir(path.dirname(target), { recursive: true });
 
   const hash = createHash("sha256");

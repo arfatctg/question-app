@@ -3,8 +3,12 @@ import { db } from "@/lib/db";
 import { readReportSnapshot, sanitizeBookHtml, type ReportSnapshot } from "@/lib/books";
 import { planChunks, MAX_BOOK_PAGES } from "@/lib/books/chunking";
 import { publishedBookWhere } from "@/lib/books/visibility";
-import { coerceChunk, coerceOutline } from "@/lib/ai/book-extract";
-import { coercePageText } from "@/lib/ai/book-page";
+import {
+  coerceOutline,
+  coercePageBody,
+  coercePages,
+  normalizeBox,
+} from "@/lib/ai/book-extract";
 import { sanitizeRichHtml } from "@/lib/questions";
 
 const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -20,7 +24,7 @@ const state: {
   archivedBookId: string;
   inactiveBookId: string;
   chapterId_inBook: string;
-  contentId: string;
+  pageId: string;
   reportAId: string;
   reportBId: string;
 } = {} as never;
@@ -126,18 +130,18 @@ beforeAll(async () => {
   });
   state.chapterId_inBook = bookChapter.id;
 
-  const content = await db.bookContent.create({
+  const page = await db.bookPage.create({
     data: {
       bookChapterId: bookChapter.id,
       order: 1,
-      kind: "NORMAL",
+      pdfPage: 12,
+      pageNumber: 12,
       html: "<p>পাঠ্যবইয়ের একটি বাক্য</p>",
       plainText: "পাঠ্যবইয়ের একটি বাক্য",
-      pageNumber: 12,
     },
     select: { id: true },
   });
-  state.contentId = content.id;
+  state.pageId = page.id;
 
   const snapshot: ReportSnapshot = {
     className: "Class Six",
@@ -150,19 +154,19 @@ beforeAll(async () => {
   };
 
   const [reportA, reportB] = await Promise.all([
-    db.bookContentReport.create({
+    db.bookPageReport.create({
       data: {
         institutionId: schoolA.id,
-        contentId: content.id,
+        pageId: page.id,
         reason: "MISSPELLING",
         snapshot,
       },
       select: { id: true },
     }),
-    db.bookContentReport.create({
+    db.bookPageReport.create({
       data: {
         institutionId: schoolB.id,
-        contentId: content.id,
+        pageId: page.id,
         reason: "WRONG_CONTENT",
         snapshot,
       },
@@ -183,7 +187,7 @@ afterAll(async () => {
   ].filter(Boolean);
 
   if (institutionIds.length) {
-    await db.bookContentReport.deleteMany({
+    await db.bookPageReport.deleteMany({
       where: { institutionId: { in: institutionIds } },
     });
   }
@@ -263,14 +267,28 @@ describe("sanitizers", () => {
     );
   });
 
+  it("keeps a stored illustration inside its figure", () => {
+    const page =
+      '<figure><img src="/uploads/books/b1/p1/ill-1.png" alt=""><figcaption>চিত্র ১</figcaption></figure>';
+
+    expect(sanitizeBookHtml(page)).toBe(page);
+  });
+
   it("strips attributes, scripts and disallowed tags", () => {
     const output = sanitizeBookHtml(
       '<p onclick="steal()">Hi <img src=x onerror="steal()"></p><script>alert(1)</script>',
     );
 
-    expect(output).toBe("<p>Hi </p>alert(1)");
+    expect(output).toBe("<p>Hi </p>");
     expect(output).not.toContain("onclick");
+    expect(output).not.toContain("alert");
     expect(output).not.toContain("<script");
+  });
+
+  it("drops an image that is not one of ours", () => {
+    expect(sanitizeBookHtml('<img src="https://evil.test/x.png" alt="x">')).toBe("");
+    expect(sanitizeBookHtml('<img src="/uploads/books/../x.png" alt="x">')).toBe("");
+    expect(sanitizeBookHtml('<iframe src="https://evil.test"></iframe>')).toBe("");
   });
 
   it("leaves question rich text unchanged", () => {
@@ -282,91 +300,103 @@ describe("sanitizers", () => {
 });
 
 describe("coercion", () => {
-  it("drops unknown block kinds and empty blocks", () => {
-    const chunk = coerceChunk(
+  it("keeps one page per numbered page inside the batch", () => {
+    const chunk = coercePages(
       {
         pages: [
-          {
-            page: 3,
-            blocks: [
-              { chapter: 1, kind: "HEADING", html: "<p>Chapter</p>" },
-              { chapter: 1, kind: "BOLD", html: "<p>Body</p>" },
-              { chapter: 1, kind: "NORMAL", html: "<p>   </p>" },
-              { chapter: 1, kind: "NORMAL" },
-            ],
-          },
+          { page: 3, html: "<p>তিন</p>" },
+          { page: 4, html: "<p>   </p>" },
+          { page: 12, html: "<p>বাইরে</p>" },
+          { page: 3, html: "<p>আবার তিন</p>" },
+          { page: "5", html: "<h2>পাঁচ</h2>" },
+        ],
+      },
+      { first: 1, last: 10, maxChapter: 2 },
+    );
+
+    expect(chunk.pages.map((page) => page.page)).toEqual([3, 4, 5]);
+    expect(chunk.pages[0].html).toBe("<p>তিন</p>");
+    // A page with nothing readable is still one page, marked as skipped.
+    expect(chunk.pages[1].skip).toBe(true);
+    expect(chunk.pages[2]).toMatchObject({
+      skip: false,
+      html: "<h2>পাঁচ</h2>",
+      plainText: "পাঁচ",
+    });
+  });
+
+  it("drops a page the model marks as skipped and leaves its html behind", () => {
+    const chunk = coercePages(
+      {
+        pages: [
+          { page: 2, skip: true, skipReason: "Blank page", html: "<p>leftover</p>" },
         ],
       },
       { first: 1, last: 10, maxChapter: 2 },
     );
 
     expect(chunk.pages).toHaveLength(1);
-    expect(chunk.pages[0].blocks.map((block) => block.kind)).toEqual([
-      "HEADING",
-      "NORMAL",
-    ]);
-    expect(chunk.pages[0].blocks[1].plainText).toBe("Body");
+    expect(chunk.pages[0].skip).toBe(true);
+    expect(chunk.pages[0].skipReason).toBe("Blank page");
+    expect(chunk.pages[0].html).toBe("");
+    expect(chunk.pages[0].illustrations).toEqual([]);
   });
 
-  it("reads one page image into blocks with no chapter field", () => {
-    const page = coercePageText({
-      skip: false,
-      blocks: [
-        { kind: "HEADING", html: "<p>১. সতততার পুরস্কার</p>" },
-        { kind: "BOLD", html: "<p><strong>bold</strong> body</p>" },
-        { kind: "NORMAL", html: "<p>   </p>" },
+  it("pairs illustration markers with a usable box and renumbers them", () => {
+    const body = coercePageBody({
+      html: "<p>আগে</p><p>[[ILLUSTRATION:2]]</p><p>মাঝে</p><p>[[ILLUSTRATION:1]]</p><p>[[ILLUSTRATION:9]]</p>",
+      illustrations: [
+        { index: 2, box: [0.1, 0.2, 0.5, 0.6] },
+        { index: 1, box: [0.4, 0.5, 0.2, 0.3] },
       ],
     });
 
-    expect(page.skip).toBe(false);
-    expect(page.blocks.map((block) => block.kind)).toEqual(["HEADING", "NORMAL"]);
-    expect(page.blocks[0].chapter).toBe(1);
-    expect(page.blocks[0].plainText).toBe("১. সতততার পুরস্কার");
-    expect(page.blocks[1].html).toBe("<p><strong>bold</strong> body</p>");
+    expect(body.illustrations).toEqual([
+      { index: 1, box: [0.1, 0.2, 0.5, 0.6] },
+      { index: 2, box: [0.2, 0.3, 0.4, 0.5] },
+    ]);
+    expect(body.html).toBe(
+      "<p>আগে</p><p>[[ILLUSTRATION:1]]</p><p>মাঝে</p><p>[[ILLUSTRATION:2]]</p><p></p>",
+    );
+    expect(body.plainText).not.toContain("ILLUSTRATION");
   });
 
-  it("keeps nothing for a page the model marks as skipped", () => {
-    const page = coercePageText({
-      skip: true,
-      skipReason: "Blank page",
-      blocks: [{ kind: "NORMAL", html: "<p>leftover</p>" }],
+  it("rejects a box outside the page or too thin to hold a picture", () => {
+    expect(normalizeBox([0.1, 0.2, 1.3, 0.6])).toBeNull();
+    expect(normalizeBox([0.1, 0.2, 0.12, 0.6])).toBeNull();
+    expect(normalizeBox([0.1, 0.2, 0.5])).toBeNull();
+    expect(normalizeBox("nope")).toBeNull();
+
+    const body = coercePageBody({
+      html: "<p>[[ILLUSTRATION:1]]</p><p>[[ILLUSTRATION:2]]</p><p>লেখা</p>",
+      illustrations: [
+        { index: 1, box: [0.1, 0.2, 1.4, 0.6] },
+        { index: 2, box: [0.4, 0.4, 0.41, 0.9] },
+      ],
     });
 
-    expect(page.skip).toBe(true);
-    expect(page.skipReason).toBe("Blank page");
-    expect(page.blocks).toEqual([]);
+    expect(body.illustrations).toEqual([]);
+    expect(body.html).not.toContain("ILLUSTRATION");
   });
 
-  it("keeps chapters moving forward from the batch floor", () => {
-    const chunk = coerceChunk(
+  it("keeps only chapter starts that name a real chapter and a page in the batch", () => {
+    const chunk = coercePages(
       {
-        pages: [
-          {
-            page: 9,
-            blocks: [{ chapter: 9, kind: "NORMAL", html: "<p>unknown</p>" }],
-          },
-          {
-            page: 5,
-            blocks: [{ chapter: 2, kind: "NORMAL", html: "<p>earlier</p>" }],
-          },
-          {
-            page: 7,
-            blocks: [{ chapter: 3, kind: "NORMAL", html: "<p>next</p>" }],
-          },
-          {
-            page: 8,
-            blocks: [{ chapter: 1, kind: "NORMAL", html: "<p>back</p>" }],
-          },
+        pages: [{ page: 5 }, { page: 7 }, { page: 8 }, { page: 9 }],
+        chapterStarts: [
+          { chapter: 2, page: 5, title: "শুরু" },
+          { chapter: 9, page: 9, title: "নেই" },
+          { chapter: 3, page: 7, title: "ভুল" },
+          { chapter: 1, page: 40, title: "বাইরে" },
         ],
       },
-      { first: 5, last: 9, maxChapter: 3, floor: 2 },
+      { first: 5, last: 9, maxChapter: 3 },
     );
 
     expect(chunk.pages.map((page) => page.page)).toEqual([5, 7, 8, 9]);
-    // A value beyond the chapter list is a numbering slip, so the block stays
-    // in the chapter already reached instead of jumping to the last one.
-    expect(chunk.pages.map((page) => page.blocks[0].chapter)).toEqual([
-      2, 3, 3, 3,
+    expect(chunk.chapterStarts).toEqual([
+      { chapter: 2, page: 5, title: "শুরু" },
+      { chapter: 3, page: 7, title: "ভুল" },
     ]);
   });
 
@@ -443,16 +473,62 @@ describe("book structure", () => {
       }),
     ).rejects.toThrow();
   });
+
+  it("refuses two pages at the same order in one chapter", async () => {
+    await expect(
+      db.bookPage.create({
+        data: {
+          bookChapterId: state.chapterId_inBook,
+          order: 1,
+          html: "<p>দ্বিতীয়</p>",
+          plainText: "দ্বিতীয়",
+        },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("swaps two page orders without losing either page", async () => {
+    const second = await db.bookPage.create({
+      data: {
+        bookChapterId: state.chapterId_inBook,
+        order: 2,
+        html: "<p>দুই</p>",
+        plainText: "দুই",
+      },
+      select: { id: true },
+    });
+
+    try {
+      await db.$transaction([
+        db.bookPage.update({ where: { id: state.pageId }, data: { order: -1 } }),
+        db.bookPage.update({ where: { id: second.id }, data: { order: 1 } }),
+        db.bookPage.update({ where: { id: state.pageId }, data: { order: 2 } }),
+      ]);
+
+      const pages = await db.bookPage.findMany({
+        where: { bookChapterId: state.chapterId_inBook },
+        orderBy: { order: "asc" },
+        select: { id: true, order: true },
+      });
+
+      expect(pages.map((page) => page.id)).toEqual([second.id, state.pageId]);
+      expect(pages.map((page) => page.order)).toEqual([1, 2]);
+    } finally {
+      // The report fixture points at the first page, so only the second goes.
+      await db.bookPage.delete({ where: { id: second.id } });
+      await db.bookPage.update({ where: { id: state.pageId }, data: { order: 1 } });
+    }
+  });
 });
 
 describe("reports", () => {
   it("keeps each institution's reports to itself", async () => {
     const [a, b] = await Promise.all([
-      db.bookContentReport.findMany({
+      db.bookPageReport.findMany({
         where: { institutionId: state.schoolAId },
         select: { id: true },
       }),
-      db.bookContentReport.findMany({
+      db.bookPageReport.findMany({
         where: { institutionId: state.schoolBId },
         select: { id: true },
       }),
@@ -463,8 +539,8 @@ describe("reports", () => {
   });
 
   it("shows the super admin both institutions' reports", async () => {
-    const all = await db.bookContentReport.findMany({
-      where: { contentId: state.contentId },
+    const all = await db.bookPageReport.findMany({
+      where: { pageId: state.pageId },
       select: { institutionId: true },
     });
 
@@ -475,7 +551,7 @@ describe("reports", () => {
   });
 
   it("reads back the frozen snapshot", async () => {
-    const report = await db.bookContentReport.findUniqueOrThrow({
+    const report = await db.bookPageReport.findUniqueOrThrow({
       where: { id: state.reportAId },
       select: { snapshot: true, reason: true },
     });

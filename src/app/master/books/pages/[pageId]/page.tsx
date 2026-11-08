@@ -3,18 +3,18 @@ import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requireMasterAccess } from "@/lib/session";
 
-type Params = { params: Promise<{ contentId: string }> };
+type Params = { params: Promise<{ pageId: string }> };
 
 /**
  * The "one-click trace". A report links here, never to a chapter URL, so the
- * link still lands on the block after it is moved to another chapter.
+ * link still lands on the page after it is moved to another chapter.
  */
-export default async function BookContentTracePage({ params }: Params) {
+export default async function BookPageTracePage({ params }: Params) {
   await requireMasterAccess(PERMISSIONS.bookView);
-  const { contentId } = await params;
+  const { pageId } = await params;
 
-  const content = await db.bookContent.findUnique({
-    where: { id: contentId },
+  const page = await db.bookPage.findUnique({
+    where: { id: pageId },
     select: {
       id: true,
       bookChapter: {
@@ -31,12 +31,12 @@ export default async function BookContentTracePage({ params }: Params) {
     },
   });
 
-  if (!content) notFound();
+  if (!page) notFound();
 
-  const { book } = content.bookChapter;
-  const chapterId = content.bookChapter.id;
+  const { book } = page.bookChapter;
+  const chapterId = page.bookChapter.id;
 
   redirect(
-    `/master/books/${book.classSubject.classId}/${book.classSubject.subjectId}/${book.id}/chapters/${chapterId}#content-${content.id}`,
+    `/master/books/${book.classSubject.classId}/${book.classSubject.subjectId}/${book.id}/chapters/${chapterId}#page-${page.id}`,
   );
 }

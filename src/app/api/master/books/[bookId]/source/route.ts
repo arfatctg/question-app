@@ -31,7 +31,7 @@ export async function PUT(request: Request, context: RouteContext) {
     }
 
     const extracted = await db.bookChapter.count({
-        where: { bookId, contents: { some: {} } },
+        where: { bookId, pages: { some: {} } },
     });
     if (extracted > 0) {
         return NextResponse.json(
