@@ -258,6 +258,11 @@ const permissions = [
   ["question.delete", "Delete questions", "Questions"],
   ["question.publish", "Publish questions", "Questions"],
   ["question.import", "Import questions", "Questions"],
+  [
+    "question.generate",
+    "Generate questions with AI from textbook chapters",
+    "Questions",
+  ],
   ["exam.view", "View exams", "Exams"],
   ["exam.create", "Create exams", "Exams"],
   ["exam.update", "Edit exams", "Exams"],
@@ -494,6 +499,10 @@ async function seedRoles() {
     permissions.map(([key]) => [key, "ALL" as PermissionScope]),
   );
 
+  // AI generation is granted per institution by its roles, never by default.
+  const institutionPermissions = { ...allPermissions };
+  delete institutionPermissions["question.generate"];
+
   const roleDefinitions = [
     {
       id: systemRoles.platformSuperAdmin,
@@ -569,7 +578,7 @@ async function seedRoles() {
       name: "Institution Admin",
       description:
         "Full control of one institution, its staff, question bank and papers.",
-      scopes: allPermissions,
+      scopes: institutionPermissions,
     },
     {
       id: systemRoles.teacher,

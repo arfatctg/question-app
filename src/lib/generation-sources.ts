@@ -1,0 +1,214 @@
+import { db } from "@/lib/db";
+import { publishedBookWhere } from "@/lib/books/visibility";
+
+/** How much book text one generation run may send to the provider. */
+export const MAX_SOURCE_CHARS = 90_000;
+
+export type SourceClass = { id: string; name: string; nameBn: string };
+
+export type SourceSubject = {
+  classSubjectId: string;
+  subjectId: string;
+  name: string;
+  nameBn: string;
+};
+
+export type SourceChapter = {
+  id: string;
+  title: string;
+  titleBn: string | null;
+  pageCount: number;
+  bookId: string;
+  bookTitle: string;
+  language: "BN" | "EN" | "MIXED";
+  chapterId: string | null;
+};
+
+/** Classes that own at least one subject with a published book. */
+export async function listSourceClasses(): Promise<SourceClass[]> {
+  const classes = await db.class.findMany({
+    where: {
+      isActive: true,
+      subjects: {
+        some: {
+          isActive: true,
+          books: { some: publishedBookWhere() },
+        },
+      },
+    },
+    orderBy: { level: "asc" },
+    select: { id: true, name: true, nameBn: true },
+  });
+  return classes;
+}
+
+export async function listSourceSubjects(
+  classId: string,
+): Promise<SourceSubject[]> {
+  const links = await db.classSubject.findMany({
+    where: {
+      classId,
+      isActive: true,
+      subject: { isActive: true },
+      books: { some: publishedBookWhere() },
+    },
+    orderBy: { subject: { name: "asc" } },
+    select: {
+      id: true,
+      subject: { select: { id: true, name: true, nameBn: true } },
+    },
+  });
+
+  return links.map((link) => ({
+    classSubjectId: link.id,
+    subjectId: link.subject.id,
+    name: link.subject.name,
+    nameBn: link.subject.nameBn,
+  }));
+}
+
+/** Chapters of the subject's published books, in book and page order. */
+export async function listSourceChapters(
+  classSubjectId: string,
+): Promise<SourceChapter[]> {
+  const books = await db.book.findMany({
+    where: { classSubjectId, ...publishedBookWhere() },
+    orderBy: { order: "asc" },
+    select: {
+      id: true,
+      title: true,
+      language: true,
+      chapters: {
+        orderBy: { order: "asc" },
+        select: {
+          id: true,
+          title: true,
+          titleBn: true,
+          chapterId: true,
+          _count: { select: { pages: true } },
+        },
+      },
+    },
+  });
+
+  return books.flatMap((book) =>
+    book.chapters.map((chapter) => ({
+      id: chapter.id,
+      title: chapter.title,
+      titleBn: chapter.titleBn,
+      pageCount: chapter._count.pages,
+      bookId: book.id,
+      bookTitle: book.title,
+      language: book.language,
+      chapterId: chapter.chapterId,
+    })),
+  );
+}
+
+/** The subset of `chapterIds` that live in a published book of this subject. */
+export async function filterChapterIds(
+  classSubjectId: string,
+  chapterIds: string[],
+): Promise<string[]> {
+  if (chapterIds.length === 0) return [];
+  const rows = await db.bookChapter.findMany({
+    where: {
+      id: { in: chapterIds },
+      book: { classSubjectId, ...publishedBookWhere() },
+    },
+    select: { id: true },
+  });
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Splits `budget` between texts so that a long chapter cannot consume the whole
+ * allowance while short ones still hand their unused share back to the pool.
+ */
+export function allocateChars(lengths: number[], budget: number): number[] {
+  const take = lengths.map(() => 0);
+  let left = budget;
+  let active = lengths.map((_, index) => index).filter((i) => lengths[i] > 0);
+
+  while (left > 0 && active.length > 0) {
+    const share = Math.floor(left / active.length);
+    if (share <= 0) break;
+
+    const next: number[] = [];
+    for (const index of active) {
+      const got = Math.min(share, lengths[index] - take[index], left);
+      take[index] += got;
+      left -= got;
+      if (take[index] < lengths[index]) next.push(index);
+    }
+    active = next;
+  }
+
+  return take;
+}
+
+function cutAtWord(text: string, limit: number) {
+  if (text.length <= limit) return text;
+  const slice = text.slice(0, limit);
+  const space = slice.lastIndexOf(" ");
+  return space > limit - 200 ? slice.slice(0, space) : slice;
+}
+
+export type LoadedChapter = { title: string; text: string };
+
+export type ChapterText = {
+  chapters: LoadedChapter[];
+  characters: number;
+  truncated: boolean;
+};
+
+export async function loadChapterText(
+  chapterIds: string[],
+  budget: number = MAX_SOURCE_CHARS,
+): Promise<ChapterText> {
+  if (chapterIds.length === 0) {
+    return { chapters: [], characters: 0, truncated: false };
+  }
+
+  const rows = await db.bookChapter.findMany({
+    where: { id: { in: chapterIds } },
+    select: {
+      id: true,
+      title: true,
+      titleBn: true,
+      pages: {
+        orderBy: { order: "asc" },
+        select: { plainText: true },
+      },
+    },
+  });
+
+  const chapters = rows.map((row) => {
+    const title = row.titleBn?.trim() || row.title;
+    const text = row.pages
+      .map((page) => page.plainText.trim())
+      .filter(Boolean)
+      .join("\n\n");
+    return { title, text };
+  });
+
+  const allowed = allocateChars(
+    chapters.map((chapter) => chapter.text.length),
+    budget,
+  );
+
+  let characters = 0;
+  let truncated = false;
+  const loaded = chapters.map((chapter, index) => {
+    const text = cutAtWord(chapter.text, allowed[index]);
+    if (text.length < chapter.text.length) truncated = true;
+    characters += text.length;
+    return { title: chapter.title, text };
+  });
+
+  return {
+    chapters: loaded.filter((chapter) => chapter.text.length > 0),
+    characters,
+    truncated,
+  };
+}

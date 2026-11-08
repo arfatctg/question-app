@@ -53,6 +53,11 @@ export const masterNav: NavItem[] = [
     permission: "question.view",
   },
   {
+    label: "Generate",
+    href: "/master/generate",
+    permission: "question.generate",
+  },
+  {
     label: "Imports",
     href: "/master/imports",
     permission: "question.import",

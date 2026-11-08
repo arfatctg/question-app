@@ -15,6 +15,7 @@ export const PERMISSIONS = {
   questionDelete: "question.delete",
   questionPublish: "question.publish",
   questionImport: "question.import",
+  questionGenerate: "question.generate",
   examView: "exam.view",
   examCreate: "exam.create",
   examUpdate: "exam.update",

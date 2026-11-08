@@ -92,6 +92,8 @@ export function ExtractionReviewForm({
   taxonomyUrl,
   questionLinkBase,
   submitTarget = "bank",
+  initialTaxonomy,
+  editableTypes = ["CQ"],
 }: {
   jobId: string;
   questions: ExtractedQuestion[];
@@ -103,15 +105,26 @@ export function ExtractionReviewForm({
   taxonomyUrl: string;
   questionLinkBase?: string;
   submitTarget?: "bank" | "library";
+  /** The generation picker already chose these; seeding them avoids a re-pick. */
+  initialTaxonomy?: {
+    classId: string;
+    classSubjectId: string;
+    chapterId?: string | null;
+  };
+  editableTypes?: ("CQ" | "MCQ")[];
 }) {
   const [state, formAction] = React.useActionState(commit, {
     error: undefined,
     success: undefined,
   } satisfies ActionState);
 
-  const [classId, setClassId] = React.useState("");
-  const [classSubjectId, setClassSubjectId] = React.useState("");
-  const [chapterId, setChapterId] = React.useState("");
+  const [classId, setClassId] = React.useState(initialTaxonomy?.classId ?? "");
+  const [classSubjectId, setClassSubjectId] = React.useState(
+    initialTaxonomy?.classSubjectId ?? "",
+  );
+  const [chapterId, setChapterId] = React.useState(
+    initialTaxonomy?.chapterId ?? "",
+  );
   const [lessonId, setLessonId] = React.useState("");
   const [subjects, setSubjects] = React.useState<SubjectOption[]>([]);
   const [chapters, setChapters] = React.useState<ChapterOption[]>([]);
@@ -334,6 +347,7 @@ export function ExtractionReviewForm({
               onToggle={() => toggle(question.id)}
               locked={alreadyCommitted}
               questionLinkBase={questionLinkBase}
+              editable={editableTypes.includes(question.draft.type)}
               ready={readyFor(question)}
               answerIndex={answerFor(question)}
               fixable={needsAnswer(question)}
@@ -501,6 +515,7 @@ function QuestionCard({
   onToggle,
   locked,
   questionLinkBase,
+  editable,
   ready,
   answerIndex,
   fixable,
@@ -515,6 +530,7 @@ function QuestionCard({
   onToggle: () => void;
   locked: boolean;
   questionLinkBase?: string;
+  editable: boolean;
   ready: boolean;
   answerIndex: number;
   fixable: boolean;
@@ -533,17 +549,22 @@ function QuestionCard({
   const [stem, setStem] = React.useState("");
   const [stemInitial, setStemInitial] = React.useState("");
   const [parts, setParts] = React.useState<EditPart[]>([]);
+  const [options, setOptions] = React.useState<string[]>([]);
+  const [optionsInitial, setOptionsInitial] = React.useState<string[]>([]);
+  const [correctIndex, setCorrectIndex] = React.useState(-1);
   const [wholeMarks, setWholeMarks] = React.useState("1");
   const [savingEdit, setSavingEdit] = React.useState(false);
   const [editError, setEditError] = React.useState<string | null>(null);
 
-  const canEdit =
-    question.draft.type === "CQ" && !locked && !question.questionId;
+  const canEdit = editable && !locked && !question.questionId;
 
   function startEdit() {
     setStemInitial(question.draft.stem);
     setStem(question.draft.stem);
     setParts(editPartsFrom(question.draft));
+    setOptionsInitial([...question.draft.options]);
+    setOptions([...question.draft.options]);
+    setCorrectIndex(question.draft.correctIndex);
     setWholeMarks(String(question.draft.marks ?? 1));
     setEditError(null);
     setEditing(true);
@@ -559,19 +580,28 @@ function QuestionCard({
     setEditError(null);
     setSavingEdit(true);
 
-    const edit: ExtractionQuestionEdit = {
-      stem,
-      marks: parts.length === 0 ? Number(wholeMarks) || 1 : null,
-      parts: parts.map((part, index) => ({
-        key: cqPartKey(index),
-        text: part.text,
-        marks: Number(part.marks) || 1,
-        answer: part.kind === "mcq" ? "" : part.answer,
-        kind: part.kind,
-        options: part.kind === "mcq" ? part.options : [],
-        correctIndex: part.kind === "mcq" ? part.correctIndex : -1,
-      })),
-    };
+    const edit: ExtractionQuestionEdit =
+      question.draft.type === "MCQ"
+        ? {
+            stem,
+            marks: question.draft.marks,
+            parts: [],
+            options,
+            correctIndex,
+          }
+        : {
+            stem,
+            marks: parts.length === 0 ? Number(wholeMarks) || 1 : null,
+            parts: parts.map((part, index) => ({
+              key: cqPartKey(index),
+              text: part.text,
+              marks: Number(part.marks) || 1,
+              answer: part.kind === "mcq" ? "" : part.answer,
+              kind: part.kind,
+              options: part.kind === "mcq" ? part.options : [],
+              correctIndex: part.kind === "mcq" ? part.correctIndex : -1,
+            })),
+          };
 
     React.startTransition(async () => {
       const result = await onSaveEdit(edit);
@@ -631,42 +661,137 @@ function QuestionCard({
         <p className="text-sm font-medium">{question.preview}</p>
 
         {question.draft.type === "MCQ" ? (
-          <ol className="grid gap-1 text-sm text-muted-foreground sm:grid-cols-2">
-            {question.draft.options.map((option, index) =>
-              plain(option) ? (
-                <li key={index}>
-                  {chooses ? (
-                    <button
-                      type="button"
-                      onClick={() => onChoose(index)}
-                      disabled={saving}
-                      aria-pressed={index === answerIndex}
-                      className={cn(
-                        "flex w-full items-start gap-1.5 rounded-xl px-2 py-1 text-left transition",
-                        index === answerIndex
-                          ? "bg-brand-50 font-medium text-foreground ring-1 ring-brand/40"
-                          : "hover:bg-surface",
-                        saving && index !== answerIndex && "opacity-60",
-                      )}
-                    >
-                      <span>{"ABCD"[index]}.</span>
-                      <span>{plain(option)}</span>
-                    </button>
-                  ) : (
-                    <div
-                      className={cn(
-                        "flex gap-1.5 px-2 py-1",
-                        index === answerIndex && "font-medium text-foreground",
-                      )}
-                    >
-                      <span>{"ABCD"[index]}.</span>
-                      <span>{plain(option)}</span>
+          editing ? (
+            <div className="flex flex-col gap-3 rounded-2xl border border-brand/40 bg-brand-50/30 p-3">
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-foreground">
+                  Question text
+                </span>
+                <RichTextEditor
+                  name={`edit_${question.id}_stem`}
+                  defaultValue={stemInitial}
+                  placeholder="Type the question…"
+                  minHeight={80}
+                  ariaLabel="Question text"
+                  voiceLanguage={question.draft.language}
+                  onChange={setStem}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                {options.map((option, index) => (
+                  <div key={index} className="flex items-start gap-2">
+                    <input
+                      type="radio"
+                      name={`edit_${question.id}_correct`}
+                      checked={correctIndex === index}
+                      onChange={() => setCorrectIndex(index)}
+                      aria-label={`Mark option ${"ABCD"[index]} as the answer`}
+                      className="mt-2.5 size-4 shrink-0 accent-[var(--brand)]"
+                    />
+                    <span className="mt-2 w-5 shrink-0 text-xs text-muted-foreground">
+                      {"ABCD"[index]}.
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <RichTextEditor
+                        name={`edit_${question.id}_option_${index}`}
+                        defaultValue={optionsInitial[index] ?? ""}
+                        placeholder={`Option ${"ABCD"[index]}`}
+                        minHeight={40}
+                        ariaLabel={`Option ${"ABCD"[index]}`}
+                        voiceLanguage={question.draft.language}
+                        onChange={(html) =>
+                          setOptions((current) =>
+                            current.map((item, at) =>
+                              at === index ? html : item,
+                            ),
+                          )
+                        }
+                      />
                     </div>
-                  )}
-                </li>
-              ) : null,
-            )}
-          </ol>
+                  </div>
+                ))}
+              </div>
+
+              {editError ? (
+                <p role="alert" className="text-xs text-destructive">
+                  {editError}
+                </p>
+              ) : null}
+
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditing(false)}
+                  disabled={savingEdit}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="brand"
+                  size="sm"
+                  onClick={saveEdit}
+                  disabled={savingEdit}
+                >
+                  {savingEdit ? <Loader2 className="animate-spin" /> : <Save />}
+                  {savingEdit ? "Saving…" : "Save changes"}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <ol className="grid gap-1 text-sm text-muted-foreground sm:grid-cols-2">
+                {question.draft.options.map((option, index) =>
+                  plain(option) ? (
+                    <li key={index}>
+                      {chooses ? (
+                        <button
+                          type="button"
+                          onClick={() => onChoose(index)}
+                          disabled={saving}
+                          aria-pressed={index === answerIndex}
+                          className={cn(
+                            "flex w-full items-start gap-1.5 rounded-xl px-2 py-1 text-left transition",
+                            index === answerIndex
+                              ? "bg-brand-50 font-medium text-foreground ring-1 ring-brand/40"
+                              : "hover:bg-surface",
+                            saving && index !== answerIndex && "opacity-60",
+                          )}
+                        >
+                          <span>{"ABCD"[index]}.</span>
+                          <span>{plain(option)}</span>
+                        </button>
+                      ) : (
+                        <div
+                          className={cn(
+                            "flex gap-1.5 px-2 py-1",
+                            index === answerIndex && "font-medium text-foreground",
+                          )}
+                        >
+                          <span>{"ABCD"[index]}.</span>
+                          <span>{plain(option)}</span>
+                        </div>
+                      )}
+                    </li>
+                  ) : null,
+                )}
+              </ol>
+              {canEdit ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-fit"
+                  onClick={startEdit}
+                >
+                  <Pencil /> Edit question
+                </Button>
+              ) : null}
+            </>
+          )
         ) : editing ? (
           <div className="flex flex-col gap-3 rounded-2xl border border-brand/40 bg-brand-50/30 p-3">
             <div className="flex flex-col gap-1.5">

@@ -1,7 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { PenLine, ScanLine } from "lucide-react";
+import { PenLine, ScanLine, Sparkles } from "lucide-react";
+import {
+  GeneratePanel,
+  type GenerationQuotaSummary,
+  type GenerationRunSummary,
+} from "@/components/generation/generate-panel";
+import { startInstitutionGeneration } from "@/lib/generation-actions";
 import { cn } from "@/lib/utils";
 import {
   QuestionComposer,
@@ -9,7 +15,7 @@ import {
 } from "./question-composer";
 import { ScanPanel } from "./scan-panel";
 
-type Tab = "write" | "scan";
+type Tab = "write" | "scan" | "generate";
 
 export function AddWorkspace({
   classes,
@@ -18,6 +24,11 @@ export function AddWorkspace({
   canScan,
   scanConfigured,
   scanQuota,
+  canGenerate,
+  generateConfigured,
+  generationQuota,
+  generationRecent,
+  initialTab,
 }: {
   classes: ComposerClass[];
   voiceEnabled: boolean;
@@ -30,21 +41,35 @@ export function AddWorkspace({
     remaining: number | null;
     resetsOn: string;
   };
+  canGenerate: boolean;
+  generateConfigured: boolean;
+  generationQuota: GenerationQuotaSummary;
+  generationRecent: GenerationRunSummary[];
+  initialTab?: Tab;
 }) {
-  const [tab, setTab] = React.useState<Tab>("write");
+  const [tab, setTab] = React.useState<Tab>(initialTab ?? "write");
 
-  const tabs: { value: Tab; label: string; icon: typeof PenLine }[] = canScan
-    ? [
-        { value: "write", label: "Write a question", icon: PenLine },
-        { value: "scan", label: "Scan a paper", icon: ScanLine },
-      ]
-    : [{ value: "write", label: "Write a question", icon: PenLine }];
+  const tabs: { value: Tab; label: string; icon: typeof PenLine }[] = [
+    { value: "write", label: "Write a question", icon: PenLine },
+    ...(canScan
+      ? [{ value: "scan" as const, label: "Scan a paper", icon: ScanLine }]
+      : []),
+    ...(canGenerate
+      ? [
+          {
+            value: "generate" as const,
+            label: "Generate with AI",
+            icon: Sparkles,
+          },
+        ]
+      : []),
+  ];
 
   return (
     <div className="flex flex-col gap-5">
-      {canScan ? (
+      {tabs.length > 1 ? (
         <div
-          className="inline-flex w-fit rounded-full bg-surface p-1"
+          className="inline-flex w-fit flex-wrap rounded-full bg-surface p-1"
           role="tablist"
           aria-label="How to add a question"
         >
@@ -80,6 +105,25 @@ export function AddWorkspace({
       {canScan ? (
         <div role="tabpanel" hidden={tab !== "scan"}>
           <ScanPanel configured={scanConfigured} quota={scanQuota} />
+        </div>
+      ) : null}
+
+      {canGenerate ? (
+        <div role="tabpanel" hidden={tab !== "generate"}>
+          {generateConfigured ? (
+            <GeneratePanel
+              sourcesUrl="/api/generate/sources"
+              action={startInstitutionGeneration}
+              reviewBase="/add/generate"
+              quota={generationQuota}
+              recent={generationRecent}
+            />
+          ) : (
+            <div className="rounded-2xl border border-border/60 bg-surface px-4 py-6 text-sm text-muted-foreground">
+              AI generation is not set up on this platform yet. Ask the platform
+              team to add an AI provider key.
+            </div>
+          )}
         </div>
       ) : null}
     </div>

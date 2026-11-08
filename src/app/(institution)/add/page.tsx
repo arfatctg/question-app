@@ -4,8 +4,10 @@ import { CheckCircle2, Library } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { loadAiConfig } from "@/lib/ai/extract";
+import { generationDenial } from "@/lib/ai/generation-grant";
 import { loadVoiceConfig } from "@/lib/ai/voice";
 import { db } from "@/lib/db";
+import { listRecentGenerations } from "@/lib/generation-history";
 import { PERMISSIONS } from "@/lib/permissions";
 import { questionCapacity, QUOTA, readQuota } from "@/lib/quota";
 import { can, requirePermission, requireTenant } from "@/lib/tenant";
@@ -28,19 +30,33 @@ export default async function AddQuestionPage({
   requirePermission(tenant, PERMISSIONS.questionCreate);
   const query = await searchParams;
 
-  const [classes, capacity, voiceQuota, scanQuota, ai, voice] =
-    await Promise.all([
-      db.class.findMany({
-        where: { isActive: true },
-        orderBy: { level: "asc" },
-        select: { id: true, name: true, nameBn: true },
-      }),
-      questionCapacity(tenant.institution.id, 0),
-      readQuota(tenant.institution.id, QUOTA.voice),
-      readQuota(tenant.institution.id, QUOTA.extraction),
-      loadAiConfig(),
-      loadVoiceConfig(),
-    ]);
+  const [
+    classes,
+    capacity,
+    voiceQuota,
+    scanQuota,
+    generationQuota,
+    generationRunQuota,
+    generationIssue,
+    generationRecent,
+    ai,
+    voice,
+  ] = await Promise.all([
+    db.class.findMany({
+      where: { isActive: true },
+      orderBy: { level: "asc" },
+      select: { id: true, name: true, nameBn: true },
+    }),
+    questionCapacity(tenant.institution.id, 0),
+    readQuota(tenant.institution.id, QUOTA.voice),
+    readQuota(tenant.institution.id, QUOTA.extraction),
+    readQuota(tenant.institution.id, QUOTA.generation),
+    readQuota(tenant.institution.id, QUOTA.generationRun),
+    generationDenial(tenant),
+    listRecentGenerations(tenant.institution.id),
+    loadAiConfig(),
+    loadVoiceConfig(),
+  ]);
 
   const voiceAvailable =
     voice.ok && (voiceQuota.remaining === null || voiceQuota.remaining > 0);
@@ -48,6 +64,11 @@ export default async function AddQuestionPage({
     day: "numeric",
     month: "long",
   }).format(scanQuota.periodEnd);
+  const generationResetsOn = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+  }).format(generationRunQuota.periodEnd);
+  const canGenerate = generationIssue === null;
   const justSaved = first(query.saved) === "1";
 
   return (
@@ -84,6 +105,21 @@ export default async function AddQuestionPage({
           remaining: scanQuota.remaining,
           resetsOn,
         }}
+        canGenerate={canGenerate}
+        generateConfigured={ai.ok}
+        generationQuota={{
+          questions: {
+            used: generationQuota.used,
+            limit: generationQuota.limit,
+          },
+          runs: {
+            used: generationRunQuota.used,
+            limit: generationRunQuota.limit,
+          },
+          resetsOn: generationResetsOn,
+        }}
+        generationRecent={generationRecent}
+        initialTab={first(query.tab) === "generate" ? "generate" : undefined}
       />
     </div>
   );

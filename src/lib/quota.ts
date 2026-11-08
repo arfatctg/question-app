@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { loadGenerationGrant } from "@/lib/ai/generation-grant";
 import {
   getSubscriptionAccess,
   readOnlyMessage,
@@ -7,6 +8,8 @@ import {
 export const QUOTA = {
   extraction: "ai.extraction",
   voice: "ai.voice",
+  generation: "ai.generation",
+  generationRun: "ai.generation.run",
 } as const;
 
 export type QuotaKey = (typeof QUOTA)[keyof typeof QUOTA];
@@ -14,12 +17,18 @@ export type QuotaKey = (typeof QUOTA)[keyof typeof QUOTA];
 const QUOTA_FEATURE: Record<QuotaKey, string> = {
   [QUOTA.extraction]: "aiScansPerMonth",
   [QUOTA.voice]: "aiVoicePerMonth",
+  [QUOTA.generation]: "aiGenerationPerMonth",
+  [QUOTA.generationRun]: "aiGenerationRunsPerMonth",
 };
 
 const QUOTA_LABEL: Record<QuotaKey, string> = {
   [QUOTA.extraction]: "AI scan",
   [QUOTA.voice]: "Voice transcription",
+  [QUOTA.generation]: "AI generated question",
+  [QUOTA.generationRun]: "AI generation run",
 };
+
+const GENERATION_KEYS: QuotaKey[] = [QUOTA.generation, QUOTA.generationRun];
 
 export type QuotaWindow = { periodStart: Date; periodEnd: Date };
 
@@ -91,6 +100,15 @@ export async function quotaLimit(
   institutionId: string,
   key: QuotaKey,
 ): Promise<number | null> {
+  // A generation grant is the only thing that meters AI generation: it applies
+  // even without a plan, and no grant leaves the platform's own spending uncapped.
+  if (GENERATION_KEYS.includes(key)) {
+    const grant = await loadGenerationGrant(institutionId);
+    if (!grant) return null;
+    if (!grant.enabled) return 0;
+    return key === QUOTA.generation ? grant.questionsLimit : grant.runsLimit;
+  }
+
   const plan = await loadPlanLimits(institutionId);
   if (!plan) return 0;
   return featureLimit(plan.features, QUOTA_FEATURE[key]);

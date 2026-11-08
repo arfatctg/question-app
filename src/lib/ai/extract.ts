@@ -42,6 +42,8 @@ export type ExtractionQuestionEdit = {
     stem: string;
     parts: QuestionDraftPart[];
     marks: number | null;
+    options?: string[];
+    correctIndex?: number;
 };
 
 function partMarks(value: unknown) {
@@ -55,6 +57,8 @@ export function normalizeExtractionEdit(edit: ExtractionQuestionEdit): {
     stem: string;
     parts: QuestionDraftPart[];
     marks: number | null;
+    options?: string[];
+    correctIndex?: number;
 } {
     const kept = (Array.isArray(edit.parts) ? edit.parts : [])
         .slice(0, CQ_PART_ALPHABET.length)
@@ -85,7 +89,7 @@ export function normalizeExtractionEdit(edit: ExtractionQuestionEdit): {
         correctIndex: part.isMcq ? part.correctIndex : -1,
     }));
 
-    return {
+    const normalized = {
         stem: sanitizeRichHtml(edit.stem ?? ""),
         parts,
         marks:
@@ -95,6 +99,24 @@ export function normalizeExtractionEdit(edit: ExtractionQuestionEdit): {
                 ? Math.min(edit.marks, 100)
                 : null,
     };
+
+    // MCQ options are only sent by the generation editor; extraction leaves them out.
+    if (Array.isArray(edit.options)) {
+        return {
+            ...normalized,
+            options: Array.from({ length: 4 }, (_, index) =>
+                sanitizeRichHtml(edit.options?.[index] ?? ""),
+            ),
+            correctIndex:
+                Number.isInteger(edit.correctIndex) &&
+                (edit.correctIndex ?? -1) >= 0 &&
+                (edit.correctIndex ?? -1) < 4
+                    ? (edit.correctIndex as number)
+                    : -1,
+        };
+    }
+
+    return normalized;
 }
 
 export type ExtractionRequest = {
@@ -215,7 +237,10 @@ export async function extractQuestions(
 /* Reply parsing                                                       */
 /* ------------------------------------------------------------------ */
 
-function readDrafts(text: string): QuestionDraft[] | null {
+export function readDrafts(
+    text: string,
+    fallbackLanguage: QuestionLanguageValue = "BN",
+): QuestionDraft[] | null {
     const parsed = readJson(text);
     if (!parsed) return null;
 
@@ -229,7 +254,7 @@ function readDrafts(text: string): QuestionDraft[] | null {
     if (!list) return null;
 
     return list
-        .map(coerceDraft)
+        .map((raw) => coerceDraft(raw, fallbackLanguage))
         .filter((draft): draft is QuestionDraft => draft !== null)
         .slice(0, 200);
 }
@@ -248,7 +273,10 @@ function parseLanguage(value: unknown): QuestionLanguageValue {
     return "BN";
 }
 
-function coerceDraft(raw: unknown): QuestionDraft | null {
+function coerceDraft(
+    raw: unknown,
+    fallbackLanguage: QuestionLanguageValue = "BN",
+): QuestionDraft | null {
     if (!raw || typeof raw !== "object") return null;
     const record = raw as Record<string, unknown>;
 
@@ -270,7 +298,7 @@ function coerceDraft(raw: unknown): QuestionDraft | null {
                 ? "MCQ"
                 : "CQ";
 
-    const language = parseLanguage(record.language);
+    const language = parseLanguage(record.language ?? fallbackLanguage);
     const rawMarks =
         typeof record.marks === "number" &&
         Number.isFinite(record.marks) &&

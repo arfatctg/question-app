@@ -9,6 +9,7 @@ import { institutionStatus } from "@/lib/master-labels";
 import { cn } from "@/lib/utils";
 import { SupportSessionButton } from "../support-session-button";
 import { AuditTab } from "./audit-tab";
+import { GenerationTab } from "./generation-tab";
 import { PeopleTab } from "./people-tab";
 import { ProfileTab } from "./profile-tab";
 import { SubscriptionTab } from "./subscription-tab";
@@ -24,6 +25,7 @@ const TABS = [
   { key: "people", label: "People" },
   { key: "subscription", label: "Subscription" },
   { key: "theme", label: "Theme" },
+  { key: "generation", label: "AI" },
   { key: "usage", label: "Usage" },
   { key: "audit", label: "Audit" },
 ] as const;
@@ -132,6 +134,12 @@ export default async function InstitutionDetailPage({
       ) : null}
       {activeTab === "theme" ? (
         <ThemeTab
+          institutionId={institution.id}
+          institutionName={institution.name}
+        />
+      ) : null}
+      {activeTab === "generation" ? (
+        <GenerationTab
           institutionId={institution.id}
           institutionName={institution.name}
         />

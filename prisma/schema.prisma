@@ -116,6 +116,7 @@ enum AiJobKind {
   EXTRACT_IMAGE
   EXTRACT_PDF
   TRANSCRIBE_AUDIO
+  GENERATE_QUESTIONS
 }
 
 enum AiJobStatus {
@@ -206,6 +207,7 @@ model Institution {
   messageLogs    MessageLog[]
   auditLogs      AuditLog[]
   bookReports    BookPageReport[]
+  aiGenerationGrant AiGenerationGrant?
 
   @@index([status])
   @@index([subscriptionEndsAt])
@@ -272,6 +274,7 @@ model Role {
   memberships     Membership[]
   invitations     Invitation[]
   platformMembers User[]           @relation("PlatformStaff")
+  generationGrants AiGenerationGrantRole[]
 
   @@unique([institutionId, key])
   @@index([institutionId])
@@ -626,6 +629,34 @@ model AiJob {
 
   @@index([institutionId, status])
   @@map("ai_jobs")
+}
+
+model AiGenerationGrant {
+  id             String   @id @default(cuid())
+  institutionId  String   @unique
+  enabled        Boolean  @default(true)
+  questionsLimit Int
+  runsLimit      Int
+  createdById    String?
+  updatedById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  institution Institution            @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  roles       AiGenerationGrantRole[]
+
+  @@map("ai_generation_grants")
+}
+
+model AiGenerationGrantRole {
+  grantId String
+  roleId  String
+
+  grant AiGenerationGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+  role  Role              @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([grantId, roleId])
+  @@map("ai_generation_grant_roles")
 }
 
 model Exam {

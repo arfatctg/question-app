@@ -1,0 +1,198 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, CheckCircle2, Sparkles } from "lucide-react";
+import { ExtractionReviewForm } from "@/components/questions/extraction-review-form";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import type { ExtractedQuestion, ExtractionOutput } from "@/lib/ai/extract";
+import { generationDenial } from "@/lib/ai/generation-grant";
+import { db } from "@/lib/db";
+import {
+  commitInstitutionGeneration,
+  setInstitutionGenerationAnswer,
+  setInstitutionGenerationQuestion,
+} from "@/lib/generation-actions";
+import { PERMISSIONS } from "@/lib/permissions";
+import { requirePermission, requireTenant } from "@/lib/tenant";
+
+export const metadata: Metadata = {
+  title: "Generated questions",
+};
+
+const STATUS_META = {
+  QUEUED: { label: "Queued", variant: "muted" },
+  PROCESSING: { label: "Writing", variant: "warning" },
+  SUCCEEDED: { label: "Ready to review", variant: "success" },
+  FAILED: { label: "Failed", variant: "danger" },
+} as const;
+
+type GenerationOutput = ExtractionOutput & {
+  classId?: string;
+  classSubjectId?: string;
+  label?: string;
+  type?: "CQ" | "MCQ";
+  amount?: number;
+};
+
+function first(value: string | string[] | undefined) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+export default async function TenantGenerationReviewPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ jobId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const tenant = await requireTenant();
+  requirePermission(tenant, PERMISSIONS.questionCreate);
+  const denial = await generationDenial(tenant);
+
+  const { jobId } = await params;
+  const query = await searchParams;
+
+  const job = await db.aiJob.findFirst({
+    where: {
+      id: jobId,
+      institutionId: tenant.institution.id,
+      kind: "GENERATE_QUESTIONS",
+    },
+    select: {
+      id: true,
+      status: true,
+      provider: true,
+      model: true,
+      tokensUsed: true,
+      error: true,
+      output: true,
+      createdAt: true,
+      createdBy: { select: { name: true } },
+    },
+  });
+  if (!job) notFound();
+
+  const output = (job.output ?? {}) as Partial<GenerationOutput>;
+  const questions: ExtractedQuestion[] = Array.isArray(output.questions)
+    ? output.questions
+    : [];
+  const label = output.label ?? "Textbook chapters";
+  const committed = Boolean(output.committedAt);
+  const ready = committed
+    ? 0
+    : questions.filter((question) => question.valid && !question.questionId)
+        .length;
+  const added = questions.filter((question) => question.questionId).length;
+  const needsWork = questions.length - ready - added;
+  const justCommitted = first(query.committed);
+  const meta = STATUS_META[job.status];
+  const createdAt = new Intl.DateTimeFormat("en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(job.createdAt);
+
+  const classes =
+    job.status === "SUCCEEDED" && questions.length > 0
+      ? await db.class.findMany({
+          where: { isActive: true },
+          orderBy: { level: "asc" },
+          select: { id: true, name: true, nameBn: true },
+        })
+      : [];
+
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title={label}
+        description={`AI generated${output.type ? ` · ${output.type}` : ""} · ${
+          questions.length
+        } question${questions.length === 1 ? "" : "s"} · ${createdAt}${
+          job.createdBy?.name ? ` by ${job.createdBy.name}` : ""
+        }${job.model ? ` · ${job.model}` : ""}`}
+        actions={
+          <>
+            <Button asChild variant="outline">
+              <Link href="/add?tab=generate">
+                <ArrowLeft />
+                Back to Add
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link href="/library">
+                <Sparkles />
+                My Library
+              </Link>
+            </Button>
+          </>
+        }
+      />
+
+      {justCommitted ? (
+        <div className="flex items-center gap-2 rounded-2xl bg-[#e8f2e2] px-4 py-3 text-sm text-[#1d4a00]">
+          <CheckCircle2 className="size-4 shrink-0" />
+          {`${justCommitted} question${justCommitted === "1" ? "" : "s"} added to your library${
+            output.skipped
+              ? ` · ${output.skipped} skipped as duplicate${output.skipped === 1 ? "" : "s"}`
+              : ""
+          }. They are ready to use in a paper.`}
+        </div>
+      ) : null}
+
+      {denial ? (
+        <div className="rounded-2xl bg-[#fbe9e9] px-4 py-3 text-sm text-[#8a1f1f]">
+          {denial} You can still read and edit this run, but adding its
+          questions is turned off.
+        </div>
+      ) : null}
+
+      {job.error ? (
+        <div className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {job.error}
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Badge variant={meta.variant}>{meta.label}</Badge>
+        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+          {job.provider ? <span>{job.provider}</span> : null}
+          {ready > 0 ? <span>{ready} ready to add</span> : null}
+          {needsWork > 0 ? <span>{needsWork} incomplete</span> : null}
+          {added > 0 ? <span>{added} in your library</span> : null}
+          {job.tokensUsed ? <span>{job.tokensUsed} tokens</span> : null}
+        </div>
+      </div>
+
+      {questions.length === 0 ? (
+        <EmptyState
+          icon={Sparkles}
+          title="No questions were generated"
+          description="Try fewer chapters or a lower amount, or check that the chapters still hold text."
+        />
+      ) : (
+        <ExtractionReviewForm
+          jobId={job.id}
+          questions={questions}
+          classes={classes}
+          alreadyCommitted={committed}
+          commit={commitInstitutionGeneration}
+          setAnswer={setInstitutionGenerationAnswer}
+          updateQuestion={setInstitutionGenerationQuestion}
+          taxonomyUrl="/api/taxonomy"
+          submitTarget="library"
+          initialTaxonomy={
+            output.classId && output.classSubjectId
+              ? {
+                  classId: output.classId,
+                  classSubjectId: output.classSubjectId,
+                }
+              : undefined
+          }
+          editableTypes={["CQ", "MCQ"]}
+        />
+      )}
+    </div>
+  );
+}
