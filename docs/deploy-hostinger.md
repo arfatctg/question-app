@@ -104,6 +104,21 @@ Trigger the first build from the panel, or push to `master` if automatic
 deployment is enabled. When it finishes, open the domain and sign in with the
 seeded super admin.
 
+**Uploading an archive instead of connecting the repository.** Some setups only
+offer "Upload your app files" (`.zip`, `.tar.gz`, `.tgz`). Build one from tracked
+files so `.env`, `node_modules`, `.next`, `storage/` and `public/uploads` never
+leave your machine:
+
+```bash
+git ls-files -z --cached --others --exclude-standard \
+  -- ':(exclude)question-app.tar.gz' | tar --null -T - -czf question-app.tar.gz
+```
+
+`git ls-files` (not `git archive HEAD`) so uncommitted fixes such as
+`next.config.ts` are included, and `--others` so untracked-but-needed files such
+as `src/app/fonts/*.woff2` are not silently left out. The exclude keeps the
+archive from adding itself. Re-upload and rebuild after every change.
+
 ```bash
 curl -s https://yourdomain.com/api/health
 ```
@@ -136,6 +151,34 @@ degrades the health check.
   in memory. A 120 MB source plus one eight-page slice is fine on 3 GB; on a
   smaller plan, expect the request to be killed rather than an error to be
   shown.
-- **HTTPS on temporary domains.** Hostinger does not issue certificates for the
-  temporary preview hostname, so `APP_URL` and auth cookies need the real domain
-  connected before you test sign-in.
+- **HTTPS on temporary domains.** Hostinger does issue certificates for the
+  temporary preview hostname (`https://<name>.hostingersite.com`), so use that
+  `https://` URL for `APP_URL` while you are still on the temporary domain —
+  auth cookies are `Secure` in production and will not work over `http://`.
+- **`next/font` errors: `Cannot read properties of null (reading '1')`.** The
+  build host has no outbound network, so `next/font/google` cannot fetch a font
+  and the build dies. Both families are vendored in `src/app/fonts/` and loaded
+  with `next/font/local`. Adding a new Google font to a screen will break the
+  build again — vendor the `.woff2` into the repo instead.
+- **Prerender errors during the build** — e.g.
+  `Error occurred prerendering page "/master/plans"` with
+  `Authentication failed against database server ... credentials for '(not available)'`.
+  The build host does not have the runtime environment, so any page that queries
+  Postgres must not be prerendered. `src/app/layout.tsx` sets
+  `export const dynamic = "force-dynamic"`, which applies to every screen below
+  it, so `next build` never opens a database connection. Do not remove it, and do
+  not add `generateStaticParams` to a database-backed route.
+- **Database auth failures at runtime** (health check returns 503). Re-paste
+  `DATABASE_URL` in hPanel: no surrounding quotes, the full
+  `postgresql://user:password@host/db?sslmode=require` on one line. If it still
+  fails, drop `&channel_binding=require` from the end — Prisma does not need it
+  and some driver versions reject it.
+- **`EAGAIN` / "can't spawn worker thread" during the build.** The build reaches
+  "Collecting page data" and dies with
+  `OS can't spawn worker thread: Resource temporarily unavailable (os error 11)`
+  or `spawn ... node EAGAIN`, sometimes followed by `kill EPERM`. This is the
+  shared plan's per-account process/thread cap, not memory: Next.js starts one
+  worker per CPU to generate pages. `next.config.ts` sets
+  `experimental.cpus: 1` to keep that to a single worker. If a build still hits
+  it, add `experimental.workerThreads: true` beside it so workers become threads
+  in one process instead of separate processes.

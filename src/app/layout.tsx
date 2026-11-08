@@ -1,17 +1,26 @@
 import type { Metadata } from "next";
-import { Inter, Noto_Sans_Bengali } from "next/font/google";
+import localFont from "next/font/local";
 import { Toaster } from "@/components/ui/toaster";
 import "./globals.css";
 
-const inter = Inter({
-  subsets: ["latin"],
+// Every screen reads a session and tenant-scoped rows, so none of them may be
+// prerendered: a build-time render would need the database and would bake one
+// tenant's data into the output.
+export const dynamic = "force-dynamic";
+
+// Vendored rather than fetched from Google: the production build host has no
+// outbound network, and next/font/google fails the build there. Both files are
+// the variable-font subsets Google serves at weights 400-700.
+const inter = localFont({
+  src: "./fonts/inter-latin-var.woff2",
+  weight: "400 700",
   variable: "--font-inter",
   display: "swap",
 });
 
-const notoSansBengali = Noto_Sans_Bengali({
-  subsets: ["bengali", "latin"],
-  weight: ["400", "500", "600", "700"],
+const notoSansBengali = localFont({
+  src: "./fonts/noto-sans-bengali-var.woff2",
+  weight: "400 700",
   variable: "--font-bengali",
   display: "swap",
 });
