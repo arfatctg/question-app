@@ -19,6 +19,12 @@ export const RATE_LIMITS = {
     bookPage: { limit: 300, windowMs: 60 * 60 * 1000 },
     /** A generation run reads up to 90k characters and writes many questions. */
     generation: { limit: 6, windowMs: 60 * 60 * 1000 },
+    /** A platform backup walks every institution; three an hour is plenty. */
+    backupStart: { limit: 3, windowMs: 60 * 60 * 1000 },
+    /** A restore replaces rows; two an hour per admin. */
+    restoreStart: { limit: 2, windowMs: 60 * 60 * 1000 },
+    /** A step writes a chunk, so polling must not hammer the database. */
+    transferStep: { limit: 20, windowMs: 60 * 1000 },
 } satisfies Record<string, RateLimitRule>;
 
 export type RateLimitResult =

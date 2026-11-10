@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Building2, CreditCard, Users } from "lucide-react";
+import {
+  ArrowRight,
+  Building2,
+  CreditCard,
+  DatabaseBackup,
+  Users,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
 import { PERMISSIONS } from "@/lib/permissions";
@@ -54,6 +60,7 @@ function SettingsCard({
 export default async function SettingsPage() {
   const tenant = await requireTenant();
   const canManageStaff = can(tenant, PERMISSIONS.staffManage);
+  const canManageSettings = can(tenant, PERMISSIONS.settingsManage);
   const canViewInstitution = can(tenant, PERMISSIONS.institutionView);
   const canViewSubscription = can(tenant, PERMISSIONS.subscriptionView);
   const summary = canViewSubscription
@@ -135,6 +142,20 @@ export default async function SettingsPage() {
             ) : (
               <Badge variant="warning">No active plan</Badge>
             )}
+          </SettingsCard>
+        ) : null}
+
+        {canManageSettings ? (
+          <SettingsCard
+            href="/settings/backup"
+            icon={DatabaseBackup}
+            title="Backup & restore"
+            description="Take a copy of your questions, exams, papers, staff and settings — or bring one back."
+            action="Open backup"
+          >
+            <p className="text-sm text-muted-foreground">
+              Restore replaces the categories you choose and never duplicates them.
+            </p>
           </SettingsCard>
         ) : null}
       </div>

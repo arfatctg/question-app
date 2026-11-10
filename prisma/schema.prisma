@@ -208,6 +208,7 @@ model Institution {
   auditLogs      AuditLog[]
   bookReports    BookPageReport[]
   aiGenerationGrant AiGenerationGrant?
+  dataTransferJobs DataTransferJob[]
 
   @@index([status])
   @@index([subscriptionEndsAt])
@@ -252,6 +253,7 @@ model User {
   booksCreated     Book[]               @relation("BookCreator")
   bookReportsFiled BookPageReport[]  @relation("BookReportReporter")
   bookReportsFixed BookPageReport[]  @relation("BookReportResolver")
+  dataTransferJobs DataTransferJob[] @relation("DataTransferActor")
 
   @@index([status])
   @@index([platformRoleId])
@@ -1041,6 +1043,19 @@ enum BookChunkStatus {
   SKIPPED
 }
 
+enum DataTransferKind {
+  BACKUP
+  RESTORE
+}
+
+enum DataTransferStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
 model Book {
   id               String           @id @default(cuid())
   classSubjectId   String
@@ -1195,4 +1210,37 @@ model BookExtractionChunk {
 
   @@unique([jobId, index])
   @@map("book_extraction_chunks")
+}
+
+/// One in-app backup or restore. `phase` + `cursor` let a restore resume after
+/// a restart; a backup is always restarted from the beginning.
+model DataTransferJob {
+  id            String             @id @default(cuid())
+  kind          DataTransferKind
+  status        DataTransferStatus @default(QUEUED)
+  /// "PLATFORM" or "INSTITUTION"
+  scope         String
+  institutionId String?
+  categories    Json               @default("[]")
+  phase         String             @default("queued")
+  totalSteps    Int                @default(0)
+  doneSteps     Int                @default(0)
+  cursor        Json?
+  rowCounts     Json               @default("{}")
+  fileName      String?
+  filePath      String?
+  fileSize      Int?
+  error         String?
+  actorId       String?
+  meta          Json               @default("{}")
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  finishedAt    DateTime?
+
+  institution Institution? @relation(fields: [institutionId], references: [id], onDelete: SetNull)
+  actor       User?        @relation("DataTransferActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([institutionId, kind, createdAt])
+  @@index([status, updatedAt])
+  @@map("data_transfer_jobs")
 }
