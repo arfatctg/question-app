@@ -32,6 +32,7 @@ export type BackupModelKey =
   | "paperTemplate"
   | "role"
   | "membership"
+  | "teachingAssignment"
   | "invitation"
   | "institution"
   | "examType"

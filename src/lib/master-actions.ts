@@ -120,6 +120,7 @@ const hexColor = z
 
 const institutionSchema = z.object({
   name: z.string().trim().min(2, "Enter the institution name.").max(120),
+  nameBn: z.string().trim().max(120).optional(),
   type: z.enum(["SCHOOL", "COACHING_CENTER"]),
   brandColor: hexColor,
   email: z
@@ -144,6 +145,7 @@ export async function createInstitution(
   const planIdInput = text(formData, "planId");
   const parsed = institutionSchema.safeParse({
     name: text(formData, "name"),
+    nameBn: text(formData, "nameBn"),
     type: text(formData, "type"),
     brandColor: text(formData, "brandColor") || "#276500",
     email: text(formData, "email"),
@@ -171,6 +173,7 @@ export async function createInstitution(
       institution = await db.institution.create({
         data: {
           name: parsed.data.name,
+          nameBn: parsed.data.nameBn || null,
           slug: slug === slugify(parsed.data.name) ? slug : `${slug}-${attempt}`,
           code: await nextInstitutionCode(),
           type: parsed.data.type,
@@ -265,6 +268,7 @@ export async function updateInstitution(
 
   const parsed = profileSchema.safeParse({
     name: text(formData, "name"),
+    nameBn: text(formData, "nameBn"),
     type: text(formData, "type"),
     brandColor: text(formData, "brandColor") || "#276500",
     email: text(formData, "email"),
@@ -284,6 +288,7 @@ export async function updateInstitution(
     where: { id: institutionId },
     data: {
       name: parsed.data.name,
+      nameBn: parsed.data.nameBn || null,
       type: parsed.data.type,
       brandColor: parsed.data.brandColor,
       email: parsed.data.email || null,

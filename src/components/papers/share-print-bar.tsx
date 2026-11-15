@@ -1,0 +1,93 @@
+"use client";
+
+import { useState } from "react";
+import { Download, Loader2, Printer } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+
+function fileNameFromHeader(header: string | null) {
+  const encoded = header?.match(/filename\*=UTF-8''([^;]+)/i);
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded[1]);
+    } catch {
+      // fall through to the plain name
+    }
+  }
+  const plain = header?.match(/filename="([^"]+)"/i);
+  return plain?.[1] || "question-paper.pdf";
+}
+
+export function SharePrintBar({
+  token,
+  title,
+}: {
+  token: string;
+  title: string;
+}) {
+  const [busy, setBusy] = useState(false);
+
+  async function handleDownload() {
+    setBusy(true);
+    try {
+      const response = await fetch(
+        `/api/share/papers/${encodeURIComponent(token)}/pdf`,
+      );
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        throw new Error(body?.error ?? "The PDF could not be generated.");
+      }
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileNameFromHeader(
+        response.headers.get("content-disposition"),
+      );
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      toast.success("PDF downloaded.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "The PDF could not be generated.",
+        { description: "You can still use the Print button instead." },
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="sticky top-0 z-30 border-b border-border bg-white/90 backdrop-blur print:hidden">
+      <div className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-3 px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold">{title}</p>
+          <p className="text-xs text-muted-foreground">
+            Print-ready copy · A4 · answers not included
+          </p>
+        </div>
+
+        <Button variant="outline" size="sm" onClick={() => window.print()}>
+          <Printer />
+          Print
+        </Button>
+        <Button
+          variant="brand"
+          size="sm"
+          onClick={handleDownload}
+          disabled={busy}
+        >
+          {busy ? <Loader2 className="animate-spin" /> : <Download />}
+          {busy ? "Preparing…" : "Download PDF"}
+        </Button>
+      </div>
+    </div>
+  );
+}

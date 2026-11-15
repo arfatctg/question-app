@@ -1,0 +1,43 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+
+import { PrintSheet } from "@/components/papers/print-sheet";
+import { SharePrintBar } from "@/components/papers/share-print-bar";
+import { db } from "@/lib/db";
+import { defaultPrintOptions, printPageCss } from "@/lib/pdf/print-options";
+import { getPaperPrintData } from "@/lib/paper-print";
+
+export const metadata: Metadata = {
+  title: "Question paper",
+  robots: { index: false, follow: false },
+};
+
+export default async function SharedPaperPage({
+  params,
+}: {
+  params: Promise<{ token: string }>;
+}) {
+  const { token } = await params;
+
+  const record = await db.paper.findFirst({
+    where: { shareToken: token, deletedAt: null },
+    select: { id: true },
+  });
+  if (!record) notFound();
+
+  const paper = await getPaperPrintData(record.id, { versionId: null });
+  if (!paper) notFound();
+
+  const options = {
+    ...defaultPrintOptions,
+    watermark: paper.status !== "FINALIZED",
+  };
+
+  return (
+    <>
+      <style>{printPageCss(options)}</style>
+      <SharePrintBar token={token} title={paper.title} />
+      <PrintSheet paper={paper} options={options} />
+    </>
+  );
+}

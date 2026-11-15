@@ -7,6 +7,7 @@ import {
   Plus,
   Settings2,
   Trash2,
+  Users,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,11 +24,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { db } from "@/lib/db";
-import {
-  canAccessExam,
-  resolveExamScope,
-  type ExamViewer,
-} from "@/lib/exam-access";
+import { canAccessExam, resolveExamScope } from "@/lib/exam-access";
 import {
   dateInputValue,
   deriveExamStatus,
@@ -37,8 +34,7 @@ import {
   slotTargets,
 } from "@/lib/exam-status";
 import { PERMISSIONS } from "@/lib/permissions";
-import { can, requirePermission, requireTenant } from "@/lib/tenant";
-import { AssignExamForm } from "./assign-exam-form";
+import { can, requirePermission, requireTenant, tenantViewer } from "@/lib/tenant";
 import { SlotTargetsDialog } from "./slot-targets-dialog";
 import { DeleteExamDialog } from "../delete-exam-dialog";
 import { ExamDialog, type ExamDialogValues } from "../exam-dialog";
@@ -85,11 +81,7 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
 
   const { id } = await params;
   const institutionId = tenant.institution.id;
-  const viewer: ExamViewer = {
-    userId: tenant.user.id,
-    institutionId,
-    isPlatformAdmin: tenant.user.isPlatformAdmin,
-  };
+  const viewer = tenantViewer(tenant);
 
   const viewScope = resolveExamScope(
     viewer,
@@ -113,6 +105,7 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
       id: true,
       institutionId: true,
       name: true,
+      nameBn: true,
       description: true,
       status: true,
       statusOverride: true,
@@ -121,9 +114,7 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
       examTypeId: true,
       academicYear: true,
       createdById: true,
-      assigneeId: true,
       examType: { select: { name: true } },
-      assignee: { select: { name: true } },
       createdBy: { select: { name: true } },
       slots: {
         orderBy: [
@@ -145,6 +136,8 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
             select: {
               id: true,
               title: true,
+              setName: true,
+              setNameBn: true,
               status: true,
               _count: { select: { items: true } },
             },
@@ -159,18 +152,17 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
   const canEdit = canAccessExam(viewer, updateScope, exam);
   const canDelete = canAccessExam(viewer, deleteScope, exam);
   const canCreatePaper = can(tenant, PERMISSIONS.paperCreate);
+  const canManageTeam = can(tenant, PERMISSIONS.staffManage);
 
-  const [members, classes, subjects, pairs, examTypes] = await Promise.all([
-    canEdit
-      ? db.membership.findMany({
-          where: { institutionId, status: "ACTIVE" },
-          orderBy: { createdAt: "asc" },
-          select: {
-            user: { select: { id: true, name: true } },
-            role: { select: { name: true } },
-          },
-        })
-      : Promise.resolve([]),
+  const [teachers, classes, subjects, pairs, examTypes] = await Promise.all([
+    db.membership.findMany({
+      where: { institutionId, status: "ACTIVE" },
+      orderBy: { createdAt: "asc" },
+      select: {
+        user: { select: { name: true } },
+        teachingAssignments: { select: { classId: true, subjectId: true } },
+      },
+    }),
     db.class.findMany({
       where: { isActive: true },
       orderBy: { level: "asc" },
@@ -202,9 +194,21 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
     return slotProgress(selected, slotTargets(slot).count).complete;
   }).length;
 
+  const teachersByPair = new Map<string, string[]>();
+  for (const member of teachers) {
+    for (const assignment of member.teachingAssignments) {
+      const key = `${assignment.classId}:${assignment.subjectId}`;
+      teachersByPair.set(key, [
+        ...(teachersByPair.get(key) ?? []),
+        member.user.name,
+      ]);
+    }
+  }
+
   const editValues: ExamDialogValues = {
     id: exam.id,
     name: exam.name,
+    nameBn: exam.nameBn,
     description: exam.description,
     examTypeId: exam.examTypeId,
     academicYear: exam.academicYear,
@@ -280,9 +284,6 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
             : "No dates set"}
         </span>
         {exam.academicYear ? <span>· {exam.academicYear}</span> : null}
-        <span>
-          · {exam.assignee ? `Assigned to ${exam.assignee.name}` : "Unassigned"}
-        </span>
         {exam.createdBy ? (
           <span>· Created by {exam.createdBy.name}</span>
         ) : null}
@@ -294,24 +295,54 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
         <StatCard label="Slots complete" value={completedSlots} />
       </div>
 
-      {canEdit ? (
-        <Card className="p-5">
-          <h2 className="text-lg font-semibold">Assigned teacher</h2>
-          <p className="mt-1 mb-3 text-sm text-muted-foreground">
-            The assignee sees this exam in their own exam list and can work on
-            its papers.
-          </p>
-          <AssignExamForm
-            examId={exam.id}
-            currentAssigneeId={exam.assigneeId}
-            members={members.map((member) => ({
-              id: member.user.id,
-              name: member.user.name,
-              role: member.role?.name ?? null,
-            }))}
-          />
-        </Card>
-      ) : null}
+      <Card className="p-5">
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">Subject teachers</h2>
+            <p className="text-sm text-muted-foreground">
+              Teachers see and build the papers for the classes and subjects
+              assigned to them in team settings.
+            </p>
+          </div>
+          {canManageTeam ? (
+            <Button asChild variant="outline" size="sm">
+              <Link href="/settings/team">
+                Manage in team settings
+                <Users />
+              </Link>
+            </Button>
+          ) : null}
+        </div>
+        {exam.slots.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No subjects in this exam yet.</p>
+        ) : (
+          <ul className="divide-y divide-border/60 text-sm">
+            {exam.slots.map((slot) => {
+              const names =
+                teachersByPair.get(`${slot.classId}:${slot.subjectId}`) ?? [];
+              return (
+                <li
+                  key={slot.id}
+                  className="flex flex-wrap items-center justify-between gap-2 py-2"
+                >
+                  <span>
+                    {slot.class.name} · {slot.subject.name}
+                  </span>
+                  <span
+                    className={
+                      names.length
+                        ? "text-foreground"
+                        : "text-muted-foreground"
+                    }
+                  >
+                    {names.length ? names.join(", ") : "No teacher assigned"}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
 
       <Card className="p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 px-1">
@@ -354,7 +385,6 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
                     0,
                   );
                   const progress = slotProgress(selected, targets.count);
-                  const paper = slot.papers[0];
                   return (
                     <TableRow key={slot.id}>
                       <TableCell className="whitespace-nowrap font-medium">
@@ -383,14 +413,25 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
                         </div>
                       </TableCell>
                       <TableCell>
-                        {paper ? (
+                        {slot.papers.length ? (
                           <div className="flex flex-col gap-1">
-                            <Badge variant={paperStatusBadge[paper.status]}>
-                              {PAPER_STATUS_LABEL[paper.status]}
-                            </Badge>
-                            <span className="max-w-40 truncate text-xs text-muted-foreground">
-                              {paper.title}
-                            </span>
+                            {slot.papers.map((item) => (
+                              <Link
+                                key={item.id}
+                                href={`/papers/${item.id}/edit`}
+                                className="flex items-center gap-2 hover:underline"
+                              >
+                                <Badge variant={paperStatusBadge[item.status]}>
+                                  {PAPER_STATUS_LABEL[item.status]}
+                                </Badge>
+                                <span className="max-w-40 truncate text-xs">
+                                  {item.setName || item.setNameBn || item.title}
+                                </span>
+                                <span className="text-xs text-muted-foreground tabular-nums">
+                                  {item._count.items}
+                                </span>
+                              </Link>
+                            ))}
                           </div>
                         ) : (
                           <span className="text-xs text-muted-foreground">
@@ -418,17 +459,10 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
                               }
                             />
                           ) : null}
-                          {paper ? (
+                          {canCreatePaper ? (
                             <Button asChild size="sm" variant="outline">
-                              <Link href={`/papers/${paper.id}/edit`}>
-                                Open
-                                <Pencil />
-                              </Link>
-                            </Button>
-                          ) : canCreatePaper ? (
-                            <Button asChild size="sm" variant="brand">
                               <Link href={`/create?slot=${slot.id}`}>
-                                Create
+                                New set
                                 <Plus />
                               </Link>
                             </Button>

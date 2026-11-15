@@ -1,16 +1,19 @@
 import type { PermissionScope } from "@prisma/client";
 import { PERMISSIONS, permissionScope } from "@/lib/permissions";
 
+export type TeachingPair = { classId: string; subjectId: string };
+
 export type ExamViewer = {
   userId: string;
   institutionId: string;
   isPlatformAdmin: boolean;
+  assignments?: TeachingPair[];
 };
 
 export type ExamOwnership = {
   institutionId: string;
   createdById: string | null;
-  assigneeId: string | null;
+  slots?: TeachingPair[];
 };
 
 export type ExamPermissionKey =
@@ -28,9 +31,22 @@ export function resolveExamScope(
   return permissionScope(permissions, key);
 }
 
+function assignedPairs(viewer: ExamViewer) {
+  return viewer.assignments ?? [];
+}
+
+function teaches(viewer: ExamViewer, pair: TeachingPair) {
+  return assignedPairs(viewer).some(
+    (item) => item.classId === pair.classId && item.subjectId === pair.subjectId,
+  );
+}
+
 /**
  * Tenant membership is checked first so a tenant filter can never be skipped
  * by a scope that happens to match.
+ *
+ * ASSIGNED means "teaches one of this exam's class+subject pairs"; the creator
+ * always keeps access to what they made.
  */
 export function canAccessExam(
   viewer: ExamViewer,
@@ -40,8 +56,9 @@ export function canAccessExam(
   if (!scope) return false;
   if (exam.institutionId !== viewer.institutionId) return false;
   if (scope === "ALL") return true;
-  if (scope === "OWN") return exam.createdById === viewer.userId;
-  return exam.assigneeId === viewer.userId;
+  if (exam.createdById === viewer.userId) return true;
+  if (scope === "OWN") return false;
+  return (exam.slots ?? []).some((slot) => teaches(viewer, slot));
 }
 
 /** Where clause for the viewer's exam scope; caller adds institutionId. */
@@ -53,8 +70,10 @@ export function examScopeWhere(
   if (scope === "OWN") return { createdById: viewer.userId };
   return {
     OR: [
-      { assigneeId: viewer.userId },
       { createdById: viewer.userId },
+      ...assignedPairs(viewer).map((pair) => ({
+        slots: { some: { classId: pair.classId, subjectId: pair.subjectId } },
+      })),
     ],
   };
 }

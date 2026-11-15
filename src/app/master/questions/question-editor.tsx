@@ -711,7 +711,11 @@ export function QuestionEditor({
             </DialogDescription>
           </DialogHeader>
           {previewPayload ? (
-            <QuestionBody payload={previewPayload} showAnswers />
+            <QuestionBody
+              payload={previewPayload}
+              showAnswers
+              language={language}
+            />
           ) : null}
           <DialogFooter>
             <Button

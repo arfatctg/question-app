@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { buildFingerprint } from "@/lib/question-fingerprint";
 import {
+  cqPartLabel,
   emptyDraft,
   isCqPayload,
   parseQuestionPayload,
@@ -45,6 +46,36 @@ describe("sanitizeRichHtml", () => {
 
   it("preserves Bengali text", () => {
     expect(sanitizeRichHtml("<p>নদী ও প্রকৃতি</p>")).toBe("<p>নদী ও প্রকৃতি</p>");
+  });
+
+  it("keeps an inline question image and rebuilds it without other attributes", () => {
+    expect(
+      sanitizeRichHtml(
+        '<p>See the figure</p><figure><img src="/uploads/questions/lx1-a2b3.png" onerror="alert(1)" alt="River"></figure>',
+      ),
+    ).toBe(
+      '<p>See the figure</p><img src="/uploads/questions/lx1-a2b3.png" alt="River">',
+    );
+  });
+
+  it("strips images from anywhere but our own question uploads", () => {
+    for (const src of [
+      "https://evil.test/x.png",
+      "/uploads/books/x.png",
+      "/uploads/questions/../secret.png",
+      "/uploads/questions/x.svg",
+      "javascript:alert(1)",
+    ]) {
+      expect(sanitizeRichHtml(`<p>a</p><img src="${src}">`)).toBe("<p>a</p>");
+    }
+  });
+});
+
+describe("cqPartLabel", () => {
+  it("uses Bengali letters only for Bengali questions", () => {
+    expect(cqPartLabel("a", true)).toBe("ক");
+    expect(cqPartLabel("c", true)).toBe("গ");
+    expect(cqPartLabel("a", false)).toBe("a");
   });
 });
 

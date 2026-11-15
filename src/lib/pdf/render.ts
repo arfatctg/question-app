@@ -71,7 +71,10 @@ const FOOTER_TEMPLATE = `<div style="width:100%;padding:0 14mm;font-family:Arial
 <span>Page <span class="pageNumber"></span> / <span class="totalPages"></span></span>
 </div>`;
 
-export async function renderPaperPdf(url: string): Promise<Uint8Array> {
+export async function renderPaperPdf(
+  url: string,
+  options: { landscape?: boolean } = {},
+): Promise<Uint8Array> {
   const browser = await getBrowser();
   const page = await browser.newPage();
 
@@ -98,10 +101,12 @@ export async function renderPaperPdf(url: string): Promise<Uint8Array> {
 
     const pdf = await page.pdf({
       format: "A4",
+      landscape: options.landscape === true,
       printBackground: true,
       displayHeaderFooter: true,
       headerTemplate: "<div></div>",
       footerTemplate: FOOTER_TEMPLATE,
+      // Keep in step with PRINT_PAGE_MARGIN in print-options.ts.
       margin: { top: "16mm", bottom: "18mm", left: "14mm", right: "14mm" },
       timeout: 60_000,
     });

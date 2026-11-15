@@ -6,16 +6,22 @@ import { parseVersionSnapshot, type PaperBuilderItem } from "@/lib/paper-types";
 export type PaperPrintData = {
   id: string;
   title: string;
+  setName: string | null;
+  setNameBn: string | null;
   paperType: PaperType;
   status: PaperStatus;
   totalMarks: number;
   durationMin: number | null;
   instructions: string | null;
   className: string;
+  classNameBn: string | null;
   subjectName: string;
+  subjectNameBn: string | null;
   examName: string | null;
+  examNameBn: string | null;
   institution: {
     name: string;
+    nameBn: string | null;
     logoUrl: string | null;
     address: string | null;
     phone: string | null;
@@ -30,7 +36,8 @@ export type PaperPrintData = {
   ownership: {
     institutionId: string;
     createdById: string | null;
-    exam: { assigneeId: string | null; createdById: string | null } | null;
+    classId: string;
+    subjectId: string;
   };
 };
 
@@ -44,7 +51,11 @@ export async function getPaperPrintData(
       id: true,
       institutionId: true,
       createdById: true,
+      classId: true,
+      subjectId: true,
       title: true,
+      setName: true,
+      setNameBn: true,
       paperType: true,
       status: true,
       totalMarks: true,
@@ -53,6 +64,7 @@ export async function getPaperPrintData(
       institution: {
         select: {
           name: true,
+          nameBn: true,
           logoUrl: true,
           address: true,
           phone: true,
@@ -61,11 +73,9 @@ export async function getPaperPrintData(
           brandColor: true,
         },
       },
-      exam: {
-        select: { name: true, assigneeId: true, createdById: true },
-      },
-      class: { select: { name: true } },
-      subject: { select: { name: true } },
+      exam: { select: { name: true, nameBn: true } },
+      class: { select: { name: true, nameBn: true } },
+      subject: { select: { name: true, nameBn: true } },
       items: {
         orderBy: { position: "asc" },
         select: {
@@ -116,6 +126,8 @@ export async function getPaperPrintData(
   return {
     id: paper.id,
     title: snapshot?.paper.title ?? paper.title,
+    setName: snapshot?.paper.setName ?? paper.setName,
+    setNameBn: snapshot?.paper.setNameBn ?? paper.setNameBn,
     paperType: paper.paperType,
     status: paper.status,
     totalMarks: snapshot?.paper.totalMarks ?? paper.totalMarks,
@@ -124,9 +136,12 @@ export async function getPaperPrintData(
     instructions:
       snapshot !== null ? snapshot.paper.instructions : paper.instructions,
     className: snapshot?.paper.className || paper.class.name,
+    classNameBn: snapshot?.paper.classNameBn || paper.class.nameBn,
     subjectName: snapshot?.paper.subjectName || paper.subject.name,
+    subjectNameBn: snapshot?.paper.subjectNameBn || paper.subject.nameBn,
     examName:
       snapshot !== null ? snapshot.paper.examName : (paper.exam?.name ?? null),
+    examNameBn: snapshot?.paper.examNameBn || paper.exam?.nameBn || null,
     institution: paper.institution,
     items: snapshot ? snapshot.items : toBuilderItems(paper.items),
     version: version?.version ?? null,
@@ -135,7 +150,8 @@ export async function getPaperPrintData(
     ownership: {
       institutionId: paper.institutionId,
       createdById: paper.createdById,
-      exam: paper.exam,
+      classId: paper.classId,
+      subjectId: paper.subjectId,
     },
   };
 }

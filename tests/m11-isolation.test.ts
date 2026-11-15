@@ -6,6 +6,7 @@ import {
   examScopeWhere,
   resolveExamScope,
   type ExamViewer,
+  type TeachingPair,
 } from "@/lib/exam-access";
 import { libraryWhere } from "@/lib/library-queries";
 import {
@@ -34,9 +35,14 @@ const state: {
   classId: string;
   subjectId: string;
   classSubjectId: string;
+  membershipA1Id: string;
+  membershipA2Id: string;
+  otherClassId: string;
+  otherSubjectId: string;
   paperA1Id: string;
   paperA2Id: string;
   paperAssignedId: string;
+  paperMathId: string;
   paperBId: string;
   examAId: string;
   examAssignedId: string;
@@ -51,8 +57,12 @@ const state: {
   exportBId: string;
 } = {} as never;
 
-function viewer(userId: string, institutionId: string): PaperViewer & ExamViewer {
-  return { userId, institutionId, isPlatformAdmin: false };
+function viewer(
+  userId: string,
+  institutionId: string,
+  assignments: TeachingPair[] = [],
+): PaperViewer & ExamViewer {
+  return { userId, institutionId, isPlatformAdmin: false, assignments };
 }
 
 beforeAll(async () => {
@@ -161,7 +171,6 @@ beforeAll(async () => {
         institutionId: schoolA.id,
         name: `M11 Exam Assigned ${suffix}`,
         createdById: userA1.id,
-        assigneeId: userA2.id,
       },
     }),
     db.exam.create({
@@ -173,13 +182,33 @@ beforeAll(async () => {
     }),
   ]);
 
+  await db.examSlot.create({
+    data: {
+      examId: examAssigned.id,
+      classId: taxonomy.classId,
+      subjectId: taxonomy.subjectId,
+      paperType: "MCQ",
+    },
+  });
+
   const paperBase = {
     classId: taxonomy.classId,
     subjectId: taxonomy.subjectId,
     paperType: "MCQ" as const,
   };
 
-  const [paperA1, paperA2, paperAssigned, paperB] = await Promise.all([
+  const [otherClass, otherSubject] = await Promise.all([
+    db.class.findFirstOrThrow({
+      where: { id: { not: taxonomy.classId } },
+      select: { id: true },
+    }),
+    db.subject.findFirstOrThrow({
+      where: { id: { not: taxonomy.subjectId } },
+      select: { id: true },
+    }),
+  ]);
+
+  const [paperA1, paperA2, paperAssigned, paperMath, paperB] = await Promise.all([
     db.paper.create({
       data: {
         ...paperBase,
@@ -209,6 +238,17 @@ beforeAll(async () => {
     }),
     db.paper.create({
       data: {
+        classId: otherClass.id,
+        subjectId: otherSubject.id,
+        paperType: "MCQ",
+        institutionId: schoolA.id,
+        examId: examA.id,
+        title: `M11 Paper Other subject ${suffix}`,
+        createdById: userA1.id,
+      },
+    }),
+    db.paper.create({
+      data: {
         ...paperBase,
         institutionId: schoolB.id,
         examId: examB.id,
@@ -217,6 +257,31 @@ beforeAll(async () => {
       },
     }),
   ]);
+
+  const [membershipA1, membershipA2] = await Promise.all([
+    db.membership.create({
+      data: {
+        userId: userA1.id,
+        institutionId: schoolA.id,
+        status: "ACTIVE",
+      },
+    }),
+    db.membership.create({
+      data: {
+        userId: userA2.id,
+        institutionId: schoolA.id,
+        status: "ACTIVE",
+      },
+    }),
+  ]);
+
+  await db.teachingAssignment.create({
+    data: {
+      membershipId: membershipA2.id,
+      classId: taxonomy.classId,
+      subjectId: taxonomy.subjectId,
+    },
+  });
 
   const [exportA, exportB] = await Promise.all([
     db.paperExport.create({
@@ -246,9 +311,14 @@ beforeAll(async () => {
     classId: taxonomy.classId,
     subjectId: taxonomy.subjectId,
     classSubjectId: taxonomy.id,
+    membershipA1Id: membershipA1.id,
+    membershipA2Id: membershipA2.id,
+    otherClassId: otherClass.id,
+    otherSubjectId: otherSubject.id,
     paperA1Id: paperA1.id,
     paperA2Id: paperA2.id,
     paperAssignedId: paperAssigned.id,
+    paperMathId: paperMath.id,
     paperBId: paperB.id,
     examAId: examA.id,
     examAssignedId: examAssigned.id,
@@ -286,6 +356,12 @@ afterAll(async () => {
     await db.paper.deleteMany({
       where: { institutionId: { in: institutionIds } },
     });
+    await db.teachingAssignment.deleteMany({
+      where: { membership: { institutionId: { in: institutionIds } } },
+    });
+    await db.membership.deleteMany({
+      where: { institutionId: { in: institutionIds } },
+    });
   }
   if (examIds.length) {
     await db.exam.deleteMany({ where: { id: { in: examIds } } });
@@ -303,23 +379,34 @@ afterAll(async () => {
   await db.$disconnect();
 });
 
+const paperSelect = {
+  institutionId: true,
+  createdById: true,
+  classId: true,
+  subjectId: true,
+} as const;
+
 function paperOwnership(paper: {
   institutionId: string;
   createdById: string | null;
-  exam: { assigneeId: string | null; createdById: string | null } | null;
+  classId: string;
+  subjectId: string;
 }): PaperOwnership {
   return paper;
+}
+
+async function assignmentsOf(membershipId: string): Promise<TeachingPair[]> {
+  return db.teachingAssignment.findMany({
+    where: { membershipId },
+    select: { classId: true, subjectId: true },
+  });
 }
 
 describe("paper access", () => {
   it("denies another institution's paper even with ALL scope", async () => {
     const foreign = await db.paper.findUniqueOrThrow({
       where: { id: state.paperBId },
-      select: {
-        institutionId: true,
-        createdById: true,
-        exam: { select: { assigneeId: true, createdById: true } },
-      },
+      select: paperSelect,
     });
 
     expect(
@@ -331,19 +418,11 @@ describe("paper access", () => {
     const [own, other] = await Promise.all([
       db.paper.findUniqueOrThrow({
         where: { id: state.paperA1Id },
-        select: {
-          institutionId: true,
-          createdById: true,
-          exam: { select: { assigneeId: true, createdById: true } },
-        },
+        select: paperSelect,
       }),
       db.paper.findUniqueOrThrow({
         where: { id: state.paperA2Id },
-        select: {
-          institutionId: true,
-          createdById: true,
-          exam: { select: { assigneeId: true, createdById: true } },
-        },
+        select: paperSelect,
       }),
     ]);
 
@@ -352,20 +431,67 @@ describe("paper access", () => {
     expect(canAccessPaper(asA1, OWN, paperOwnership(other))).toBe(false);
   });
 
-  it("lets ASSIGNED scope reach a paper through the exam assignee", async () => {
+  it("lets ASSIGNED scope reach the subjects a teacher is assigned", async () => {
     const assigned = await db.paper.findUniqueOrThrow({
       where: { id: state.paperAssignedId },
-      select: {
-        institutionId: true,
-        createdById: true,
-        exam: { select: { assigneeId: true, createdById: true } },
-      },
+      select: paperSelect,
     });
+    const assignments = await assignmentsOf(state.membershipA2Id);
 
-    const asA2 = viewer(state.userA2Id, state.schoolAId);
+    const asA2 = viewer(state.userA2Id, state.schoolAId, assignments);
     expect(canAccessPaper(asA2, ASSIGNED, paperOwnership(assigned))).toBe(true);
     const asA1 = viewer(state.userA1Id, state.schoolAId);
     expect(canAccessPaper(asA1, ASSIGNED, paperOwnership(assigned))).toBe(true);
+    expect(
+      canAccessPaper(
+        viewer(state.userA2Id, state.schoolAId, []),
+        ASSIGNED,
+        paperOwnership(assigned),
+      ),
+    ).toBe(false);
+  });
+
+  it("hides another subject's paper from an assigned teacher", async () => {
+    const math = await db.paper.findUniqueOrThrow({
+      where: { id: state.paperMathId },
+      select: paperSelect,
+    });
+    const assignments = await assignmentsOf(state.membershipA2Id);
+
+    const asA2 = viewer(state.userA2Id, state.schoolAId, assignments);
+    expect(asA2.assignments).toEqual([
+      { classId: state.classId, subjectId: state.subjectId },
+    ]);
+    expect(canAccessPaper(asA2, ASSIGNED, paperOwnership(math))).toBe(false);
+  });
+
+  it("lets two teachers on the same subject reach each other's papers", async () => {
+    const pair = [{ classId: state.classId, subjectId: state.subjectId }];
+    const [paperA1, paperA2] = await Promise.all([
+      db.paper.findUniqueOrThrow({
+        where: { id: state.paperA1Id },
+        select: paperSelect,
+      }),
+      db.paper.findUniqueOrThrow({
+        where: { id: state.paperA2Id },
+        select: paperSelect,
+      }),
+    ]);
+
+    expect(
+      canAccessPaper(
+        viewer(state.userA2Id, state.schoolAId, pair),
+        ASSIGNED,
+        paperOwnership(paperA1),
+      ),
+    ).toBe(true);
+    expect(
+      canAccessPaper(
+        viewer(state.userA1Id, state.schoolAId, pair),
+        ASSIGNED,
+        paperOwnership(paperA2),
+      ),
+    ).toBe(true);
   });
 
   it("keeps the paper list inside the tenant for every scope", async () => {
@@ -378,7 +504,7 @@ describe("paper access", () => {
     });
     const ownIds = ownRows.map((row) => row.id);
     expect(ownIds.sort()).toEqual(
-      [state.paperA1Id, state.paperAssignedId].sort(),
+      [state.paperA1Id, state.paperAssignedId, state.paperMathId].sort(),
     );
     expect(ownIds).not.toContain(state.paperA2Id);
 
@@ -409,11 +535,7 @@ describe("paper access", () => {
 
     const foreign = await db.paper.findUniqueOrThrow({
       where: { id: state.paperBId },
-      select: {
-        institutionId: true,
-        createdById: true,
-        exam: { select: { assigneeId: true, createdById: true } },
-      },
+      select: paperSelect,
     });
     expect(canAccessPaper(platformAdmin, ALL, foreign)).toBe(false);
   });
@@ -433,7 +555,11 @@ describe("exam access", () => {
   it("denies another institution's exam regardless of scope", async () => {
     const foreign = await db.exam.findUniqueOrThrow({
       where: { id: state.examBId },
-      select: { institutionId: true, createdById: true, assigneeId: true },
+      select: {
+        institutionId: true,
+        createdById: true,
+        slots: { select: { classId: true, subjectId: true } },
+      },
     });
 
     expect(
@@ -443,7 +569,11 @@ describe("exam access", () => {
 
   it("scopes exams to the viewer's ownership or assignment", async () => {
     const institutionId = state.schoolAId;
-    const asA2 = viewer(state.userA2Id, institutionId);
+    const asA2 = viewer(
+      state.userA2Id,
+      institutionId,
+      await assignmentsOf(state.membershipA2Id),
+    );
 
     const ownRows = await db.exam.findMany({
       where: { institutionId, ...examScopeWhere(asA2, OWN) },
@@ -478,7 +608,7 @@ describe("exam access", () => {
       canAccessExam(
         viewer(state.userA1Id, state.schoolAId),
         null,
-        { institutionId: state.schoolAId, createdById: state.userA1Id, assigneeId: null },
+        { institutionId: state.schoolAId, createdById: state.userA1Id, slots: [] },
       ),
     ).toBe(false);
   });

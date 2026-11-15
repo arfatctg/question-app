@@ -1,11 +1,10 @@
 "use server";
 
-import { headers } from "next/headers";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
-import { env } from "@/lib/env";
 import { canAccessPaper, resolvePaperScope } from "@/lib/paper-access";
 import { getPaperPrintData } from "@/lib/paper-print";
+import { safeFileName } from "@/lib/pdf/file-name";
 import {
   defaultPrintOptions,
   normalizePrintOptions,
@@ -15,7 +14,8 @@ import { renderPaperPdf } from "@/lib/pdf/render";
 import { exportStorageKey, writeExportFile } from "@/lib/pdf/storage";
 import { createSignedToken } from "@/lib/pdf/tokens";
 import { PERMISSIONS } from "@/lib/permissions";
-import { getTenantContext } from "@/lib/tenant";
+import { resolveBaseUrl } from "@/lib/request-url";
+import { getTenantContext, tenantViewer } from "@/lib/tenant";
 import { logger } from "@/lib/logger";
 
 const DOWNLOAD_TTL_SECONDS = 10 * 60;
@@ -42,34 +42,12 @@ export type ListPaperExportsResult =
   | { ok: true; exports: PaperExportEntry[] }
   | { ok: false; error: string };
 
-function safeFileName(title: string, version: number | null) {
-  const slug = title
-    .replace(/[^\p{L}\p{N}]+/gu, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
-  const suffix = version ? `-v${version}` : "";
-  return `${slug || "question-paper"}${suffix}.pdf`;
-}
-
 function downloadPath(exportId: string) {
   const token = createSignedToken(
     { kind: "download", exportId },
     DOWNLOAD_TTL_SECONDS,
   );
   return `/api/papers/exports/${exportId}/download?t=${encodeURIComponent(token)}`;
-}
-
-async function resolveBaseUrl() {
-  const requestHeaders = await headers();
-  const host =
-    requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
-  if (!host) return env().APP_URL.replace(/\/$/, "");
-  const proto =
-    requestHeaders.get("x-forwarded-proto") ??
-    (host.startsWith("localhost") || host.startsWith("127.0.0.1")
-      ? "http"
-      : "https");
-  return `${proto}://${host}`;
 }
 
 export async function exportPaperPdf(input: {
@@ -81,11 +59,7 @@ export async function exportPaperPdf(input: {
     return { ok: false, error: "Your session expired. Sign in again." };
   }
 
-  const viewer = {
-    userId: tenant.user.id,
-    institutionId: tenant.institution.id,
-    isPlatformAdmin: tenant.user.isPlatformAdmin,
-  };
+  const viewer = tenantViewer(tenant);
   const exportScope = resolvePaperScope(
     viewer,
     tenant.membership?.permissions,
@@ -105,9 +79,10 @@ export async function exportPaperPdf(input: {
       id: true,
       institutionId: true,
       createdById: true,
+      classId: true,
+      subjectId: true,
       title: true,
       status: true,
-      exam: { select: { assigneeId: true, createdById: true } },
     },
   });
   if (!paper || !canAccessPaper(viewer, exportScope, paper)) {
@@ -160,7 +135,9 @@ export async function exportPaperPdf(input: {
     );
     const url = `${await resolveBaseUrl()}/papers/${paper.id}/preview?pdf=1&t=${encodeURIComponent(printToken)}&${printOptionsToQuery(options)}`;
 
-    const pdf = await renderPaperPdf(url);
+    const pdf = await renderPaperPdf(url, {
+      landscape: options.orientation === "landscape",
+    });
     await writeExportFile(storageKey, pdf);
 
     await db.paperExport.update({
@@ -227,11 +204,7 @@ export async function listPaperExports(
     return { ok: false, error: "Your session expired. Sign in again." };
   }
 
-  const viewer = {
-    userId: tenant.user.id,
-    institutionId: tenant.institution.id,
-    isPlatformAdmin: tenant.user.isPlatformAdmin,
-  };
+  const viewer = tenantViewer(tenant);
   const viewScope = resolvePaperScope(
     viewer,
     tenant.membership?.permissions,
@@ -248,7 +221,8 @@ export async function listPaperExports(
       id: true,
       institutionId: true,
       createdById: true,
-      exam: { select: { assigneeId: true, createdById: true } },
+      classId: true,
+      subjectId: true,
     },
   });
   if (!paper || !canAccessPaper(viewer, viewScope, paper)) {

@@ -14,12 +14,13 @@ import type { ActionState } from "@/lib/form-state";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requireWriteAccess } from "@/lib/subscription-access";
 import { assertTenantOwned } from "@/lib/tenant-scope";
-import { can, requireTenant } from "@/lib/tenant";
+import { can, requireTenant, tenantViewer } from "@/lib/tenant";
 
 const examStatusOverride = z.enum(["AUTO", "SCHEDULED", "RUNNING", "COMPLETED"]);
 
 const examSchema = z.object({
   name: z.string().trim().min(2, "Enter an exam name.").max(140),
+  nameBn: z.string().trim().max(140).optional(),
   description: z.string().trim().max(400).optional(),
   examTypeId: z.string().trim().optional(),
   academicYear: z.string().trim().max(20).optional(),
@@ -65,11 +66,7 @@ function parseDate(value: string) {
 }
 
 function viewerOf(tenant: Awaited<ReturnType<typeof requireTenant>>): ExamViewer {
-  return {
-    userId: tenant.user.id,
-    institutionId: tenant.institution.id,
-    isPlatformAdmin: tenant.user.isPlatformAdmin,
-  };
+  return tenantViewer(tenant);
 }
 
 async function lapsedPlan(institutionId: string) {
@@ -133,6 +130,7 @@ export async function createExam(
 
   const parsed = examSchema.safeParse({
     name: text(formData, "name"),
+    nameBn: text(formData, "nameBn"),
     description: text(formData, "description"),
     examTypeId: text(formData, "examTypeId"),
     academicYear: text(formData, "academicYear"),
@@ -174,6 +172,7 @@ export async function createExam(
     data: {
       institutionId: tenant.institution.id,
       name: parsed.data.name,
+      nameBn: parsed.data.nameBn || null,
       description: parsed.data.description || null,
       examTypeId: parsed.data.examTypeId || null,
       academicYear: parsed.data.academicYear || null,
@@ -231,6 +230,13 @@ export async function updateExam(
   const exam = examId
     ? await db.exam.findFirst({
         where: { id: examId, institutionId: tenant.institution.id, deletedAt: null },
+        select: {
+          id: true,
+          name: true,
+          institutionId: true,
+          createdById: true,
+          slots: { select: { classId: true, subjectId: true } },
+        },
       })
     : null;
   if (!exam) return { error: "Exam not found." };
@@ -240,6 +246,7 @@ export async function updateExam(
 
   const parsed = examSchema.safeParse({
     name: text(formData, "name"),
+    nameBn: text(formData, "nameBn"),
     description: text(formData, "description"),
     examTypeId: text(formData, "examTypeId"),
     academicYear: text(formData, "academicYear"),
@@ -320,6 +327,7 @@ export async function updateExam(
       where: { id: exam.id },
       data: {
         name: parsed.data.name,
+        nameBn: parsed.data.nameBn || null,
         description: parsed.data.description || null,
         examTypeId: parsed.data.examTypeId || null,
         academicYear: parsed.data.academicYear || null,
@@ -366,6 +374,13 @@ export async function deleteExam(
   const exam = examId
     ? await db.exam.findFirst({
         where: { id: examId, institutionId: tenant.institution.id, deletedAt: null },
+        select: {
+          id: true,
+          name: true,
+          institutionId: true,
+          createdById: true,
+          slots: { select: { classId: true, subjectId: true } },
+        },
       })
     : null;
   if (!exam) return { error: "Exam not found." };
@@ -391,61 +406,6 @@ export async function deleteExam(
   return { success: "Exam deleted." };
 }
 
-export async function assignExam(
-  _state: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
-  const tenant = await requireTenant();
-  const lapsed = await lapsedPlan(tenant.institution.id);
-  if (lapsed) return { error: lapsed };
-  const viewer = viewerOf(tenant);
-  const updateScope = resolveExamScope(
-    viewer,
-    tenant.membership?.permissions,
-    PERMISSIONS.examUpdate,
-  );
-
-  const examId = text(formData, "examId");
-  const assigneeId = text(formData, "assigneeId") || null;
-
-  const exam = examId
-    ? await db.exam.findFirst({
-        where: { id: examId, institutionId: tenant.institution.id, deletedAt: null },
-      })
-    : null;
-  if (!exam) return { error: "Exam not found." };
-  if (!canAccessExam(viewer, updateScope, exam)) {
-    return { error: "You cannot assign this exam." };
-  }
-
-  if (assigneeId) {
-    const membership = await db.membership.findFirst({
-      where: { userId: assigneeId, institutionId: tenant.institution.id, status: "ACTIVE" },
-      select: { id: true },
-    });
-    if (!membership) {
-      return { error: "Choose an active member of this institution." };
-    }
-  }
-
-  await db.exam.update({
-    where: { id: exam.id },
-    data: { assigneeId },
-  });
-
-  await recordAudit({
-    action: "exam.assigned",
-    entityType: "Exam",
-    entityId: exam.id,
-    institutionId: tenant.institution.id,
-    actorId: tenant.user.id,
-    metadata: { assigneeId },
-  });
-
-  refreshExam(exam.id);
-  return { success: assigneeId ? "Exam assigned." : "Exam unassigned." };
-}
-
 export async function updateSlotTargets(
   _state: ActionState,
   formData: FormData,
@@ -468,7 +428,11 @@ export async function updateSlotTargets(
           id: true,
           examId: true,
           exam: {
-            select: { institutionId: true, createdById: true, assigneeId: true },
+            select: {
+              institutionId: true,
+              createdById: true,
+              slots: { select: { classId: true, subjectId: true } },
+            },
           },
         },
       })

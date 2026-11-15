@@ -1,18 +1,10 @@
 import { db } from "@/lib/db";
+import { contentDisposition } from "@/lib/pdf/file-name";
 import { readExportFile } from "@/lib/pdf/storage";
 import { verifySignedToken, type DownloadTokenPayload } from "@/lib/pdf/tokens";
 import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
-
-function contentDisposition(fileName: string) {
-  const fallback =
-    fileName
-      .replace(/[^\x20-\x7e]+/g, "")
-      .replace(/["\\]/g, "")
-      .trim() || "question-paper.pdf";
-  return `attachment; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
-}
 
 export async function GET(
   request: Request,

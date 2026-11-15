@@ -32,6 +32,7 @@ export type ExamOption = { id: string; name: string };
 export type ExamDialogValues = {
   id: string;
   name: string;
+  nameBn: string | null;
   description: string | null;
   examTypeId: string | null;
   academicYear: string | null;
@@ -251,6 +252,16 @@ function ExamForm({
               defaultValue={exam?.name ?? ""}
               placeholder="Annual Examination 2026"
               required
+              maxLength={140}
+            />
+          </Field>
+
+          <Field label="Exam name in Bangla" htmlFor="exam-name-bn">
+            <Input
+              id="exam-name-bn"
+              name="nameBn"
+              defaultValue={exam?.nameBn ?? ""}
+              placeholder="বার্ষিক পরীক্ষা ২০২৬"
               maxLength={140}
             />
           </Field>

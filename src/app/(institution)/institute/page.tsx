@@ -50,6 +50,7 @@ export default async function InstitutePage() {
     select: {
       id: true,
       name: true,
+      nameBn: true,
       code: true,
       type: true,
       brandColor: true,
@@ -110,6 +111,18 @@ export default async function InstitutePage() {
                       name="name"
                       defaultValue={institution.name}
                       required
+                      maxLength={120}
+                    />
+                  </Field>
+                  <Field
+                    label="Institution name in Bangla"
+                    htmlFor="profile-name-bn"
+                  >
+                    <Input
+                      id="profile-name-bn"
+                      name="nameBn"
+                      defaultValue={institution.nameBn ?? ""}
+                      placeholder="বাংলায় প্রতিষ্ঠানের নাম"
                       maxLength={120}
                     />
                   </Field>
@@ -201,6 +214,7 @@ export default async function InstitutePage() {
           </div>
 
           <dl className="mt-2 grid gap-x-8 sm:grid-cols-2">
+            <Detail label="Bangla name" value={institution.nameBn} />
             <Detail label="Type" value={TYPE_LABEL[institution.type]} />
             <Detail label="Contact email" value={institution.email} />
             <Detail label="Phone" value={institution.phone} />

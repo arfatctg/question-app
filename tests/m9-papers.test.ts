@@ -9,6 +9,7 @@ import {
 } from "@/lib/paper-list-filters";
 import {
   defaultPrintOptions,
+  formatPrintDuration,
   formatPrintNumber,
   normalizePrintOptions,
   parsePrintOptions,
@@ -126,6 +127,22 @@ describe("Bengali numerals", () => {
   });
 });
 
+describe("duration labels", () => {
+  it("splits minutes into hours and minutes", () => {
+    expect(formatPrintDuration(90, "en", "en")).toBe("1 hour 30 minutes");
+    expect(formatPrintDuration(120, "en", "en")).toBe("2 hours");
+    expect(formatPrintDuration(45, "en", "en")).toBe("45 minutes");
+    expect(formatPrintDuration(1, "en", "en")).toBe("1 minute");
+    expect(formatPrintDuration(0, "en", "en")).toBe("0 minutes");
+  });
+
+  it("uses Bengali words and digits", () => {
+    expect(formatPrintDuration(90, "bn", "bn")).toBe("১ ঘণ্টা ৩০ মিনিট");
+    expect(formatPrintDuration(45, "bn", "bn")).toBe("৪৫ মিনিট");
+    expect(formatPrintDuration(120, "bn", "bn")).toBe("২ ঘণ্টা");
+  });
+});
+
 describe("print options", () => {
   it("defaults to English labels, English numerals, no answers, watermark on", () => {
     expect(defaultPrintOptions).toEqual({
@@ -133,6 +150,10 @@ describe("print options", () => {
       labels: "en",
       numerals: "en",
       watermark: true,
+      columns: 1,
+      answerSheet: false,
+      orientation: "portrait",
+      pages: 0,
     });
   });
 
@@ -143,13 +164,27 @@ describe("print options", () => {
         labels: "bn",
         numerals: "bn",
         watermark: "0",
+        columns: "2",
+        answerSheet: "1",
+        orientation: "landscape",
+        pages: "2",
       }),
     ).toEqual({
       answers: "separate",
       labels: "bn",
       numerals: "bn",
       watermark: false,
+      columns: 2,
+      answerSheet: true,
+      orientation: "landscape",
+      pages: 2,
     });
+  });
+
+  it("rejects out-of-range layout values", () => {
+    expect(
+      parsePrintOptions({ columns: "9", pages: "8", orientation: "diagonal" }),
+    ).toMatchObject({ columns: 1, pages: 0, orientation: "portrait" });
   });
 
   it("falls back for invalid values", () => {
@@ -190,6 +225,10 @@ describe("print options", () => {
       labels: "bn" as const,
       numerals: "bn" as const,
       watermark: false,
+      columns: 3 as const,
+      answerSheet: true,
+      orientation: "landscape" as const,
+      pages: 1 as const,
     };
     const params = new URLSearchParams(printOptionsToQuery(options));
     expect(parsePrintOptions(Object.fromEntries(params))).toEqual(options);

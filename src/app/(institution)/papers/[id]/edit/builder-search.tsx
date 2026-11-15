@@ -1,12 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { AlertTriangle, Check, Loader2, Plus, Search } from "lucide-react";
+import { AlertTriangle, Check, Eye, Loader2, Plus, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { QUESTION_LANGUAGES, type QuestionTypeValue } from "@/lib/questions";
+import { QUESTION_LANGUAGES } from "@/lib/questions";
 import type {
   PaperQuestionSearchItem,
   PaperQuestionSearchResponse,
@@ -16,22 +16,21 @@ import { cn } from "@/lib/utils";
 
 export function BuilderSearch({
   paperId,
-  paperType,
+  chapters,
   addedIds,
   limitReached,
   onAdd,
   onPreview,
 }: {
   paperId: string;
-  paperType: QuestionTypeValue;
+  chapters: { id: string; title: string; titleBn: string | null }[];
   addedIds: Set<string>;
   limitReached: boolean;
   onAdd: (item: PaperQuestionSearchItem) => void;
   onPreview: (item: PaperQuestionSearchItem) => void;
 }) {
   const [query, setQuery] = React.useState("");
-  const [typeFilter, setTypeFilter] = React.useState<"paper" | "all">("paper");
-  const [allSubjects, setAllSubjects] = React.useState(false);
+  const [chapterId, setChapterId] = React.useState("");
   const [items, setItems] = React.useState<PaperQuestionSearchItem[]>([]);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -49,8 +48,7 @@ export function BuilderSearch({
       setError(null);
       const params = new URLSearchParams();
       if (query.trim()) params.set("q", query.trim());
-      params.set("type", typeFilter === "all" ? "all" : paperType);
-      if (allSubjects) params.set("scope", "all");
+      if (chapterId) params.set("chapterId", chapterId);
       if (cursor) params.set("cursor", cursor);
       try {
         const response = await fetch(
@@ -85,7 +83,7 @@ export function BuilderSearch({
         }
       }
     },
-    [allSubjects, paperId, paperType, query, typeFilter],
+    [chapterId, paperId, query],
   );
 
   React.useEffect(() => {
@@ -136,28 +134,19 @@ export function BuilderSearch({
             <Loader2 className="absolute right-2.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
           ) : null}
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-          <label className="flex cursor-pointer items-center gap-1.5">
-            <input
-              type="checkbox"
-              className="accent-brand"
-              checked={typeFilter === "all"}
-              onChange={(event) =>
-                setTypeFilter(event.target.checked ? "all" : "paper")
-              }
-            />
-            MCQ and CQ
-          </label>
-          <label className="flex cursor-pointer items-center gap-1.5">
-            <input
-              type="checkbox"
-              className="accent-brand"
-              checked={allSubjects}
-              onChange={(event) => setAllSubjects(event.target.checked)}
-            />
-            All subjects
-          </label>
-        </div>
+        <select
+          aria-label="Filter by chapter"
+          value={chapterId}
+          onChange={(event) => setChapterId(event.target.value)}
+          className="w-full rounded-xl border border-border bg-surface px-2.5 py-1.5 text-xs"
+        >
+          <option value="">All chapters</option>
+          {chapters.map((chapter) => (
+            <option key={chapter.id} value={chapter.id}>
+              {chapter.titleBn || chapter.title}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="max-h-[min(62vh,640px)] overflow-y-auto">
@@ -192,7 +181,9 @@ export function BuilderSearch({
           <div className="px-4 py-10 text-center text-sm text-muted-foreground">
             {query.trim()
               ? "No questions match that search."
-              : "No questions in this class and subject yet."}
+              : chapterId
+                ? "No questions in this chapter yet."
+                : "No questions in this class and subject yet."}
           </div>
         ) : (
           <ul className="divide-y divide-border/60">
@@ -200,15 +191,27 @@ export function BuilderSearch({
               const added = addedIds.has(item.id);
               return (
                 <li key={item.id} className="p-3">
-                  <button
-                    type="button"
-                    onClick={() => onPreview(item)}
-                    className="block w-full text-left"
-                  >
-                    <p className="line-clamp-2 text-sm leading-relaxed">
-                      {item.excerpt || "Untitled question"}
-                    </p>
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => onPreview(item)}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <p className="truncate text-sm leading-relaxed">
+                        {item.excerpt || "Untitled question"}
+                      </p>
+                    </button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      title="Preview question"
+                      aria-label="Preview question"
+                      onClick={() => onPreview(item)}
+                    >
+                      <Eye />
+                    </Button>
+                  </div>
                   <div className="mt-1.5 flex items-center justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                       <Badge variant="outline">{item.type}</Badge>

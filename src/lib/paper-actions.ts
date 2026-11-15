@@ -13,18 +13,24 @@ import {
   resolveQuestionScope,
   type PaperPermissionKey,
 } from "@/lib/paper-access";
-import { buildQuestionSnapshot, questionVisibilityWhere } from "@/lib/paper-queries";
+import {
+  buildQuestionSnapshot,
+  questionVisibilityWhere,
+  toBuilderItems,
+} from "@/lib/paper-queries";
 import {
   clampItemMarks,
   findDuplicateQuestionIds,
   MAX_PAPER_ITEMS,
 } from "@/lib/paper-utils";
 import {
+  parseEditDraft,
   parsePaperSnapshot,
   parseVersionSnapshot,
   type PaperAutosavePayload,
   type PaperAutosaveResult,
   type PaperBuilderItem,
+  type PaperItemEdit,
   type PaperQuestionSnapshot,
   type PaperVersionSnapshot,
 } from "@/lib/paper-types";
@@ -39,7 +45,7 @@ import {
 } from "@/lib/questions";
 import { buildFingerprint } from "@/lib/question-fingerprint";
 import { requireWriteAccess } from "@/lib/subscription-access";
-import { can, getTenantContext, type TenantContext } from "@/lib/tenant";
+import { can, getTenantContext, type TenantContext, tenantViewer } from "@/lib/tenant";
 
 const paperSelect = {
   id: true,
@@ -55,7 +61,9 @@ const paperSelect = {
   durationMin: true,
   instructions: true,
   createdById: true,
-  exam: { select: { id: true, name: true, assigneeId: true, createdById: true } },
+  setName: true,
+  setNameBn: true,
+  exam: { select: { id: true, name: true } },
 } satisfies Prisma.PaperSelect;
 
 type PaperRow = Prisma.PaperGetPayload<{ select: typeof paperSelect }>;
@@ -75,11 +83,7 @@ async function openPaper(
   if (!tenant) {
     return { ok: false, error: "Your session expired. Sign in again." };
   }
-  const viewer: ExamViewer = {
-    userId: tenant.user.id,
-    institutionId: tenant.institution.id,
-    isPlatformAdmin: tenant.user.isPlatformAdmin,
-  };
+  const viewer = tenantViewer(tenant);
   const scope = resolvePaperScope(viewer, tenant.membership?.permissions, key);
   const paper = await db.paper.findFirst({
     where: {
@@ -116,11 +120,7 @@ export async function createPaperFromSlot(
   const slotId = String(formData.get("slotId") ?? "").trim();
   if (!slotId) return { error: "Choose a paper slot first." };
 
-  const viewer: ExamViewer = {
-    userId: tenant.user.id,
-    institutionId: tenant.institution.id,
-    isPlatformAdmin: tenant.user.isPlatformAdmin,
-  };
+  const viewer = tenantViewer(tenant);
   const examScope = resolveExamScope(
     viewer,
     tenant.membership?.permissions,
@@ -150,7 +150,7 @@ export async function createPaperFromSlot(
           institutionId: true,
           deletedAt: true,
           createdById: true,
-          assigneeId: true,
+          slots: { select: { classId: true, subjectId: true } },
         },
       },
     },
@@ -160,20 +160,16 @@ export async function createPaperFromSlot(
     return { error: "That paper slot is unavailable." };
   }
 
-  const existing = await db.paper.findFirst({
-    where: {
-      institutionId: tenant.institution.id,
-      slotId: slot.id,
-      deletedAt: null,
-    },
-    orderBy: { createdAt: "asc" },
-    select: { id: true },
-  });
-  if (existing) redirect(`/papers/${existing.id}/edit`);
+  const setName = String(formData.get("setName") ?? "").trim().slice(0, 40);
+  const setNameBn = String(formData.get("setNameBn") ?? "").trim().slice(0, 40);
+  if (!setName && !setNameBn) {
+    return { error: "Name this question set, for example Set A." };
+  }
 
   const capacity = await paperCapacity(tenant.institution.id);
   if (!capacity.ok) return { error: capacity.error };
 
+  const label = setName || setNameBn;
   const paper = await db.paper.create({
     data: {
       institutionId: tenant.institution.id,
@@ -182,7 +178,9 @@ export async function createPaperFromSlot(
       classId: slot.classId,
       subjectId: slot.subjectId,
       paperType: slot.paperType,
-      title: `${slot.class.name} ${slot.subject.name} — ${slot.paperType}`,
+      setName: setName || null,
+      setNameBn: setNameBn || null,
+      title: `${slot.class.name} ${slot.subject.name} — ${slot.paperType} · ${label}`,
       status: "DRAFT",
       totalMarks: 0,
       createdById: tenant.user.id,
@@ -196,7 +194,7 @@ export async function createPaperFromSlot(
     entityId: paper.id,
     institutionId: tenant.institution.id,
     actorId: tenant.user.id,
-    metadata: { slotId: slot.id, examId: slot.exam.id },
+    metadata: { slotId: slot.id, examId: slot.exam.id, setName: label },
   });
 
   revalidatePath("/papers");
@@ -213,14 +211,22 @@ export async function autosavePaper(
   if (!access.ok) return { ok: false, error: access.error };
   const { tenant, viewer, paper } = access.session;
 
-  const requested: { questionId: string; marks: number }[] = [];
+  const requested: {
+    questionId: string;
+    marks: number;
+    edit: PaperItemEdit | null;
+  }[] = [];
   const seen = new Set<string>();
   const incomingItems = Array.isArray(payload?.items) ? payload.items : [];
   for (const entry of incomingItems.slice(0, MAX_PAPER_ITEMS)) {
     const questionId = typeof entry?.questionId === "string" ? entry.questionId : "";
     if (!questionId || seen.has(questionId)) continue;
     seen.add(questionId);
-    requested.push({ questionId, marks: clampItemMarks(entry.marks) });
+    requested.push({
+      questionId,
+      marks: clampItemMarks(entry.marks),
+      edit: parseEditDraft(entry?.edit),
+    });
   }
 
   const existingItems = await db.paperItem.findMany({
@@ -285,9 +291,28 @@ export async function autosavePaper(
 
   const items: PaperBuilderItem[] = [];
   for (const item of requested) {
-    const snapshot = snapshots.get(item.questionId);
-    if (!snapshot) continue;
-    items.push({ questionId: item.questionId, marks: item.marks, snapshot });
+    const base = snapshots.get(item.questionId);
+    if (!base) continue;
+    if (!item.edit) {
+      items.push({ questionId: item.questionId, marks: item.marks, snapshot: base });
+      continue;
+    }
+    const validated = validateQuestionDraft(item.edit.draft);
+    if (!validated.ok) {
+      return { ok: false, error: validated.error };
+    }
+    items.push({
+      questionId: item.questionId,
+      marks: item.marks,
+      snapshot: {
+        ...base,
+        language: item.edit.language,
+        payload: validated.payload,
+        marks: validated.marks,
+        editedInPaper: true,
+        capturedAt: new Date().toISOString(),
+      },
+    });
   }
 
   const totalMarks = items.reduce((sum, item) => sum + item.marks, 0);
@@ -295,6 +320,14 @@ export async function autosavePaper(
     typeof payload.title === "string" && payload.title.trim()
       ? payload.title.trim().slice(0, 160)
       : paper.title;
+  const setName =
+    typeof payload.setName === "string"
+      ? payload.setName.trim().slice(0, 40) || null
+      : paper.setName;
+  const setNameBn =
+    typeof payload.setNameBn === "string"
+      ? payload.setNameBn.trim().slice(0, 40) || null
+      : paper.setNameBn;
   const instructions =
     typeof payload.instructions === "string" && payload.instructions.trim()
       ? payload.instructions.trim().slice(0, 4000)
@@ -332,10 +365,13 @@ export async function autosavePaper(
       where: { id: paper.id },
       data: {
         title,
+        setName,
+        setNameBn,
         instructions,
         durationMin,
         totalMarks,
         status: nextStatus,
+        updatedById: tenant.user.id,
       },
     });
   });
@@ -397,9 +433,9 @@ export async function finalizePaper(input: {
     db.paper.findUniqueOrThrow({
       where: { id: paper.id },
       select: {
-        class: { select: { name: true } },
-        subject: { select: { name: true } },
-        exam: { select: { name: true } },
+        class: { select: { name: true, nameBn: true } },
+        subject: { select: { name: true, nameBn: true } },
+        exam: { select: { name: true, nameBn: true } },
       },
     }),
   ]);
@@ -429,10 +465,15 @@ export async function finalizePaper(input: {
   const snapshot: PaperVersionSnapshot = {
     paper: {
       title: paper.title,
+      setName: paper.setName,
+      setNameBn: paper.setNameBn,
       paperType: paper.paperType,
       className: meta.class.name,
+      classNameBn: meta.class.nameBn,
       subjectName: meta.subject.name,
+      subjectNameBn: meta.subject.nameBn,
       examName: meta.exam?.name ?? null,
+      examNameBn: meta.exam?.nameBn ?? null,
       totalMarks,
       durationMin: paper.durationMin,
       instructions: paper.instructions,
@@ -774,11 +815,7 @@ export async function loadPaperVersion(versionId: string): Promise<VersionResult
   const tenant = await getTenantContext();
   if (!tenant) return { ok: false, error: "Your session expired. Sign in again." };
 
-  const viewer: ExamViewer = {
-    userId: tenant.user.id,
-    institutionId: tenant.institution.id,
-    isPlatformAdmin: tenant.user.isPlatformAdmin,
-  };
+  const viewer = tenantViewer(tenant);
   const scope = resolvePaperScope(viewer, tenant.membership?.permissions, PERMISSIONS.paperView);
 
   const version = await db.paperVersion.findFirst({
@@ -792,7 +829,8 @@ export async function loadPaperVersion(versionId: string): Promise<VersionResult
         select: {
           institutionId: true,
           createdById: true,
-          exam: { select: { assigneeId: true, createdById: true } },
+          classId: true,
+          subjectId: true,
         },
       },
     },
@@ -805,4 +843,264 @@ export async function loadPaperVersion(versionId: string): Promise<VersionResult
   const snapshot = parseVersionSnapshot(version.snapshot);
   if (!snapshot) return { ok: false, error: "That version could not be read." };
   return { ok: true, snapshot };
+}
+
+type CopyContentResult =
+  | { ok: true; items: PaperBuilderItem[]; totalMarks: number }
+  | { ok: false; error: string };
+
+/**
+ * Replaces the target set's questions with the ones a finalised set was built
+ * from. The target stays editable; the source is never modified.
+ */
+export async function copyPaperContent(input: {
+  targetPaperId: string;
+  sourcePaperId: string;
+}): Promise<CopyContentResult> {
+  const access = await openPaper(
+    input.targetPaperId,
+    PERMISSIONS.paperUpdate,
+    false,
+  );
+  if (!access.ok) return { ok: false, error: access.error };
+  const { tenant, viewer, paper: target } = access.session;
+
+  if (input.sourcePaperId === target.id) {
+    return { ok: false, error: "Choose a different set to copy from." };
+  }
+
+  const source = await db.paper.findFirst({
+    where: {
+      id: input.sourcePaperId,
+      institutionId: tenant.institution.id,
+      deletedAt: null,
+      status: "FINALIZED",
+    },
+    select: {
+      id: true,
+      institutionId: true,
+      createdById: true,
+      classId: true,
+      subjectId: true,
+      paperType: true,
+      versions: {
+        orderBy: { version: "desc" },
+        take: 1,
+        select: { snapshot: true },
+      },
+    },
+  });
+  const viewScope = resolvePaperScope(
+    viewer,
+    tenant.membership?.permissions,
+    PERMISSIONS.paperView,
+  );
+  if (!source || !canAccessPaper(viewer, viewScope, source)) {
+    return { ok: false, error: "That set is unavailable." };
+  }
+  if (
+    source.classId !== target.classId ||
+    source.subjectId !== target.subjectId ||
+    source.paperType !== target.paperType
+  ) {
+    return {
+      ok: false,
+      error: "That set is for a different class, subject or question type.",
+    };
+  }
+
+  const version = source.versions[0]
+    ? parseVersionSnapshot(source.versions[0].snapshot)
+    : null;
+  let items: PaperBuilderItem[] = (version?.items ?? []).slice(
+    0,
+    MAX_PAPER_ITEMS,
+  );
+
+  if (items.length === 0) {
+    const rows = await db.paperItem.findMany({
+      where: { paperId: source.id },
+      orderBy: { position: "asc" },
+      select: {
+        questionId: true,
+        marks: true,
+        snapshot: true,
+        question: {
+          select: {
+            id: true,
+            type: true,
+            language: true,
+            marks: true,
+            payload: true,
+            fingerprint: true,
+            source: true,
+            version: true,
+            classId: true,
+            subjectId: true,
+            classSubjectId: true,
+            chapterId: true,
+            lessonId: true,
+            institutionId: true,
+            createdById: true,
+          },
+        },
+      },
+    });
+    items = toBuilderItems(rows).slice(0, MAX_PAPER_ITEMS);
+  }
+
+  if (items.length === 0) {
+    return { ok: false, error: "That set has no questions to copy." };
+  }
+
+  const totalMarks = items.reduce((sum, item) => sum + item.marks, 0);
+
+  await db.$transaction(async (tx) => {
+    await tx.paperItem.deleteMany({ where: { paperId: target.id } });
+    await tx.paperItem.createMany({
+      data: items.map((item, index) => ({
+        paperId: target.id,
+        questionId: item.questionId,
+        position: index,
+        marks: item.marks,
+        snapshot: item.snapshot as unknown as Prisma.InputJsonValue,
+      })),
+    });
+    await tx.paper.update({
+      where: { id: target.id },
+      data: {
+        totalMarks,
+        status: "IN_PROGRESS",
+        updatedById: tenant.user.id,
+      },
+    });
+  });
+
+  await recordAudit({
+    action: "paper.copied",
+    entityType: "Paper",
+    entityId: target.id,
+    institutionId: tenant.institution.id,
+    actorId: tenant.user.id,
+    metadata: { sourcePaperId: source.id, count: items.length, totalMarks },
+  });
+
+  revalidatePath("/papers");
+  revalidatePath(`/papers/${target.id}/edit`);
+  if (target.examId) revalidatePath(`/exams/${target.examId}`);
+
+  return { ok: true, items, totalMarks };
+}
+
+type SaveFromPaperResult =
+  | {
+      ok: true;
+      questionId: string;
+      existed: boolean;
+      snapshot: PaperQuestionSnapshot;
+    }
+  | { ok: false; error: string };
+
+/** Copies a paper's (possibly edited) question into the institution library. */
+export async function savePaperItemToLibrary(input: {
+  paperId: string;
+  questionId: string;
+}): Promise<SaveFromPaperResult> {
+  const access = await openPaper(input.paperId, PERMISSIONS.paperView);
+  if (!access.ok) return { ok: false, error: access.error };
+  const { tenant, paper } = access.session;
+
+  if (!can(tenant, PERMISSIONS.questionCreate)) {
+    return { ok: false, error: "You do not have permission to add questions." };
+  }
+
+  const item = await db.paperItem.findFirst({
+    where: { paperId: paper.id, questionId: input.questionId },
+    select: { snapshot: true },
+  });
+  const snapshot = item ? parsePaperSnapshot(item.snapshot) : null;
+  if (!snapshot) {
+    return { ok: false, error: "That question's content could not be read." };
+  }
+
+  const fingerprint = buildFingerprint(snapshot.type, snapshot.payload);
+  const questionFields = {
+    id: true,
+    type: true,
+    language: true,
+    marks: true,
+    payload: true,
+    fingerprint: true,
+    source: true,
+    version: true,
+    classId: true,
+    subjectId: true,
+    classSubjectId: true,
+    chapterId: true,
+    lessonId: true,
+    institutionId: true,
+    createdById: true,
+  } as const;
+
+  const existing = await db.question.findFirst({
+    where: {
+      institutionId: tenant.institution.id,
+      fingerprint,
+      deletedAt: null,
+    },
+    select: questionFields,
+  });
+  if (existing) {
+    const saved = buildQuestionSnapshot(existing);
+    if (saved) {
+      return {
+        ok: true,
+        questionId: existing.id,
+        existed: true,
+        snapshot: saved,
+      };
+    }
+  }
+
+  const capacity = await questionCapacity(tenant.institution.id);
+  if (!capacity.ok) return { ok: false, error: capacity.error };
+
+  const created = await db.question.create({
+    data: {
+      institutionId: tenant.institution.id,
+      classId: snapshot.classId,
+      subjectId: snapshot.subjectId,
+      classSubjectId: snapshot.classSubjectId,
+      chapterId: snapshot.chapterId,
+      lessonId: snapshot.lessonId,
+      type: snapshot.type,
+      status: "DRAFT",
+      language: snapshot.language,
+      marks: snapshot.marks,
+      payload: snapshot.payload as unknown as Prisma.InputJsonValue,
+      searchText: buildSearchText(snapshot.type, snapshot.payload),
+      fingerprint,
+      source: "Saved from paper",
+      createdById: tenant.user.id,
+    },
+    select: questionFields,
+  });
+
+  await recordAudit({
+    action: "question.saved_from_paper",
+    entityType: "Question",
+    entityId: created.id,
+    institutionId: tenant.institution.id,
+    actorId: tenant.user.id,
+    metadata: { paperId: paper.id, sourceQuestionId: snapshot.questionId },
+  });
+
+  revalidatePath("/library");
+  revalidatePath("/papers");
+
+  const saved = buildQuestionSnapshot(created);
+  if (!saved) {
+    return { ok: false, error: "The copy was saved but could not be read." };
+  }
+  return { ok: true, questionId: created.id, existed: false, snapshot: saved };
 }

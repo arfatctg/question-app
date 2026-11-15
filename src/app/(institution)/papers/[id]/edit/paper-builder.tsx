@@ -9,6 +9,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Copy,
   Eye,
   GripVertical,
   History,
@@ -16,6 +17,8 @@ import {
   Plus,
   Printer,
   Save,
+  Share2,
+  Shuffle,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -28,11 +31,13 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   QUESTION_LANGUAGES,
   questionExcerpt,
+  validateQuestionDraft,
   type QuestionTypeValue,
 } from "@/lib/questions";
 import { autosavePaper, finalizePaper } from "@/lib/paper-actions";
 import type {
   PaperBuilderItem,
+  PaperItemEdit,
   PaperQuestionSearchItem,
   PaperQuestionSnapshot,
   PaperVersionMeta,
@@ -44,9 +49,11 @@ import {
 } from "@/lib/paper-utils";
 import { cn } from "@/lib/utils";
 import { BuilderSearch } from "./builder-search";
+import { CopyFromSetDialog, type CopySource } from "./copy-from-set-dialog";
 import { FinalizeDialog } from "./finalize-dialog";
 import { PreviewDialog } from "./preview-dialog";
 import { QuestionModal } from "./question-modal";
+import { ShareLinkDialog } from "./share-link-dialog";
 import { VersionsDialog } from "./versions-dialog";
 
 export type BuilderPaper = {
@@ -57,6 +64,8 @@ export type BuilderPaper = {
   statusLabel: string;
   className: string;
   subjectName: string;
+  setName: string;
+  setNameBn: string;
   examId: string | null;
   examName: string | null;
   durationMin: number | null;
@@ -68,6 +77,7 @@ export type BuilderPaper = {
 type ModalQuestion = {
   snapshot: PaperQuestionSnapshot;
   inPaper: boolean;
+  marks: number;
 };
 
 function snapshotFromSearch(item: PaperQuestionSearchItem): PaperQuestionSnapshot {
@@ -100,8 +110,12 @@ export function PaperBuilder({
   initialItems,
   liveQuestionIds,
   versions,
+  chapters,
+  finalizedSets,
   canEdit,
   canFinalize,
+  canShare,
+  initialShareUrl,
   canAddQuestions,
   canFork,
   questionScope,
@@ -112,8 +126,12 @@ export function PaperBuilder({
   initialItems: PaperBuilderItem[];
   liveQuestionIds: string[];
   versions: PaperVersionMeta[];
+  chapters: { id: string; title: string; titleBn: string | null }[];
+  finalizedSets: CopySource[];
   canEdit: boolean;
   canFinalize: boolean;
+  canShare: boolean;
+  initialShareUrl: string | null;
   canAddQuestions: boolean;
   canFork: boolean;
   questionScope: "ALL" | "OWN" | "ASSIGNED" | null;
@@ -126,6 +144,9 @@ export function PaperBuilder({
   const editable = canEdit && !readOnly;
 
   const [title, setTitle] = React.useState(paper.title);
+  const [setName, setSetName] = React.useState(paper.setName);
+  const [setNameBn, setSetNameBn] = React.useState(paper.setNameBn);
+  const [copyOpen, setCopyOpen] = React.useState(false);
   const [instructions, setInstructions] = React.useState(paper.instructions);
   const [duration, setDuration] = React.useState(
     paper.durationMin != null ? String(paper.durationMin) : "",
@@ -135,6 +156,7 @@ export function PaperBuilder({
   const [modal, setModal] = React.useState<ModalQuestion | null>(null);
   const [previewOpen, setPreviewOpen] = React.useState(false);
   const [versionsOpen, setVersionsOpen] = React.useState(false);
+  const [shareOpen, setShareOpen] = React.useState(false);
   const [finalizeOpen, setFinalizeOpen] = React.useState(false);
   const [dirty, setDirty] = React.useState(false);
   const [saveState, setSaveState] = React.useState<
@@ -147,6 +169,8 @@ export function PaperBuilder({
     const parsedDuration = Number.parseFloat(duration);
     return {
       title: title.trim(),
+      setName: setName.trim(),
+      setNameBn: setNameBn.trim(),
       instructions: instructions.trim(),
       durationMin:
         Number.isFinite(parsedDuration) && parsedDuration > 0
@@ -155,9 +179,10 @@ export function PaperBuilder({
       items: items.map((item) => ({
         questionId: item.questionId,
         marks: item.marks,
+        ...(item.edit ? { edit: item.edit } : {}),
       })),
     };
-  }, [title, instructions, duration, items]);
+  }, [title, setName, setNameBn, instructions, duration, items]);
   const signature = React.useMemo(() => JSON.stringify(payload), [payload]);
 
   const payloadRef = React.useRef(payload);
@@ -375,7 +400,67 @@ export function PaperBuilder({
     );
   }
 
-  const modalCanEdit = Boolean(
+  function handlePaperEdited(questionId: string, edit: PaperItemEdit) {
+    const validation = validateQuestionDraft(edit.draft);
+    if (!validation.ok) {
+      toast.error(validation.error);
+      return;
+    }
+    const apply = (snapshot: PaperQuestionSnapshot): PaperQuestionSnapshot => ({
+      ...snapshot,
+      language: edit.language,
+      payload: validation.payload,
+      marks: validation.marks,
+      editedInPaper: true,
+      capturedAt: new Date().toISOString(),
+    });
+    setItems((prev) =>
+      prev.map((item) =>
+        item.questionId === questionId
+          ? {
+              ...item,
+              marks: clampItemMarks(validation.marks),
+              edit,
+              snapshot: apply(item.snapshot),
+            }
+          : item,
+      ),
+    );
+    setModal((current) =>
+      current && current.snapshot.questionId === questionId
+        ? {
+            ...current,
+            marks: clampItemMarks(validation.marks),
+            snapshot: apply(current.snapshot),
+          }
+        : current,
+    );
+  }
+
+  function randomize() {
+    if (!editable || items.length < 2) return;
+    setItems((prev) => {
+      const next = [...prev];
+      for (let index = next.length - 1; index > 0; index -= 1) {
+        const swap = Math.floor(Math.random() * (index + 1));
+        [next[index], next[swap]] = [next[swap], next[index]];
+      }
+      return next;
+    });
+    toast.success("Question order randomized.");
+  }
+
+  function applyCopied(next: PaperBuilderItem[]) {
+    setItems(next);
+    setCopyOpen(false);
+    for (const item of next) {
+      if (!item.snapshot.institutionId) {
+        setLiveIds((prev) => new Set(prev).add(item.questionId));
+      }
+    }
+  }
+
+  const modalCanEditBank = Boolean(
     modal &&
       editable &&
       liveIds.has(modal.snapshot.questionId) &&
@@ -385,6 +470,8 @@ export function PaperBuilder({
   const modalInPaper = modal
     ? items.some((item) => item.questionId === modal.snapshot.questionId)
     : false;
+  const modalCanEditInPaper = Boolean(modal && editable && modalInPaper);
+  const modalCanEditQuestion = modalCanEditBank || modalCanEditInPaper;
 
   const saveLabel = (() => {
     if (saveState === "saving") return "Saving…";
@@ -425,6 +512,16 @@ export function PaperBuilder({
               Print
             </Link>
           </Button>
+          {canShare ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShareOpen(true)}
+            >
+              <Share2 />
+              Share
+            </Button>
+          ) : null}
           <Button
             variant="outline"
             size="sm"
@@ -438,6 +535,33 @@ export function PaperBuilder({
               </span>
             ) : null}
           </Button>
+          {editable ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCopyOpen(true)}
+              disabled={finalizedSets.length === 0}
+              title={
+                finalizedSets.length === 0
+                  ? "Finalise another set of this subject to copy from it"
+                  : undefined
+              }
+            >
+              <Copy />
+              Copy from set
+            </Button>
+          ) : null}
+          {editable ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={randomize}
+              disabled={items.length < 2}
+            >
+              <Shuffle />
+              Randomize
+            </Button>
+          ) : null}
           {editable ? (
             <Button
               variant="outline"
@@ -515,6 +639,34 @@ export function PaperBuilder({
         ) : (
           <h1 className="py-1 text-2xl font-semibold">{title}</h1>
         )}
+        {editable ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              aria-label="Set name"
+              placeholder="Set A"
+              value={setName}
+              maxLength={40}
+              onChange={(event) => setSetName(event.target.value)}
+              className="h-8 w-32 text-sm"
+            />
+            <Input
+              aria-label="Set name in Bangla"
+              placeholder="ক সেট"
+              value={setNameBn}
+              maxLength={40}
+              onChange={(event) => setSetNameBn(event.target.value)}
+              className="h-8 w-32 text-sm"
+            />
+            <span className="text-xs text-muted-foreground">
+              Set name printed on the paper
+            </span>
+          </div>
+        ) : paper.setName || paper.setNameBn ? (
+          <p className="text-sm text-muted-foreground">
+            {paper.setNameBn || paper.setName}
+            {paper.setName && paper.setNameBn ? ` · ${paper.setName}` : ""}
+          </p>
+        ) : null}
         {readOnly ? (
           <p className="text-sm text-muted-foreground">
             This paper is finalised and read-only. Open a version to see exactly
@@ -679,7 +831,11 @@ export function PaperBuilder({
                         <button
                           type="button"
                           onClick={() =>
-                            setModal({ snapshot: item.snapshot, inPaper: true })
+                            setModal({
+                              snapshot: item.snapshot,
+                              inPaper: true,
+                              marks: item.marks,
+                            })
                           }
                           className="block w-full text-left"
                         >
@@ -761,7 +917,7 @@ export function PaperBuilder({
         {editable && canAddQuestions ? (
           <BuilderSearch
             paperId={paper.id}
-            paperType={paper.paperType}
+            chapters={chapters}
             addedIds={addedIds}
             limitReached={limitReached}
             onAdd={(item) =>
@@ -771,6 +927,7 @@ export function PaperBuilder({
               setModal({
                 snapshot: snapshotFromSearch(item),
                 inPaper: addedIds.has(item.id),
+                marks: clampItemMarks(item.marks),
               })
             }
           />
@@ -779,10 +936,12 @@ export function PaperBuilder({
 
       <QuestionModal
         question={modal}
+        paperId={paper.id}
         inPaper={modalInPaper}
-        canEditQuestion={modalCanEdit}
+        canEditQuestion={modalCanEditQuestion}
+        canEditInPaper={modalCanEditInPaper}
         canForkQuestion={Boolean(
-          modal && canFork && modal.snapshot.institutionId === null,
+          modal && canFork && (modal.snapshot.institutionId === null || modal.snapshot.editedInPaper),
         )}
         canAdd={editable && !limitReached}
         onClose={() => setModal(null)}
@@ -797,6 +956,7 @@ export function PaperBuilder({
             : null
         }
         onUpdated={handleUpdated}
+        onPaperEdited={handlePaperEdited}
         onForked={handleForked}
       />
 
@@ -809,6 +969,7 @@ export function PaperBuilder({
           className: paper.className,
           subjectName: paper.subjectName,
           examName: paper.examName,
+          setLabel: payload.setNameBn || payload.setName || null,
           totalMarks,
           durationMin: payload.durationMin,
           instructions: payload.instructions || null,
@@ -816,10 +977,26 @@ export function PaperBuilder({
         items={items}
       />
 
+      <CopyFromSetDialog
+        open={copyOpen}
+        onOpenChange={setCopyOpen}
+        paperId={paper.id}
+        sources={finalizedSets}
+        currentCount={items.length}
+        onCopied={applyCopied}
+      />
+
       <VersionsDialog
         open={versionsOpen}
         onOpenChange={setVersionsOpen}
         versions={versions}
+      />
+
+      <ShareLinkDialog
+        paperId={paper.id}
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        initialUrl={initialShareUrl}
       />
 
       <FinalizeDialog

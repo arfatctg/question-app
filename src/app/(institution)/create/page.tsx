@@ -15,11 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { db } from "@/lib/db";
-import {
-  examScopeWhere,
-  resolveExamScope,
-  type ExamViewer,
-} from "@/lib/exam-access";
+import { examScopeWhere, resolveExamScope } from "@/lib/exam-access";
 import {
   slotProgress,
   slotTargets,
@@ -29,8 +25,8 @@ import {
   resolvePaperScope,
 } from "@/lib/paper-access";
 import { PERMISSIONS } from "@/lib/permissions";
-import { can, requirePermission, requireTenant } from "@/lib/tenant";
-import { StartPaperButton } from "./start-paper-button";
+import { can, requirePermission, requireTenant, tenantViewer } from "@/lib/tenant";
+import { NewSetForm } from "./new-set-form";
 
 export const metadata: Metadata = {
   title: "Create",
@@ -45,11 +41,7 @@ export default async function CreatePage({
   requirePermission(tenant, PERMISSIONS.paperView);
 
   const { slot: slotId } = await searchParams;
-  const viewer: ExamViewer = {
-    userId: tenant.user.id,
-    institutionId: tenant.institution.id,
-    isPlatformAdmin: tenant.user.isPlatformAdmin,
-  };
+  const viewer = tenantViewer(tenant);
   const viewScope = resolveExamScope(
     viewer,
     tenant.membership?.permissions,
@@ -228,7 +220,7 @@ export default async function CreatePage({
     tenant.membership?.permissions,
     PERMISSIONS.paperView,
   );
-  const existingPaper = await db.paper.findFirst({
+  const sets = await db.paper.findMany({
     where: {
       institutionId: tenant.institution.id,
       slotId: slot.id,
@@ -236,7 +228,15 @@ export default async function CreatePage({
       ...paperScopeWhere(viewer, paperViewScope),
     },
     orderBy: { createdAt: "asc" },
-    select: { id: true },
+    select: {
+      id: true,
+      title: true,
+      setName: true,
+      setNameBn: true,
+      status: true,
+      totalMarks: true,
+      _count: { select: { items: true } },
+    },
   });
   return (
     <div className="flex flex-col gap-5">
@@ -271,32 +271,83 @@ export default async function CreatePage({
         </div>
       </Card>
 
-      <Card className="flex flex-col items-center gap-3 p-8 text-center">
-        <span className="grid size-12 place-items-center rounded-full bg-brand/10 text-brand">
-          <SquarePen className="size-5" />
-        </span>
-        <div className="space-y-1">
-          <p className="text-sm font-medium">
-            {existingPaper
-              ? "This slot already has a paper"
-              : "Build the paper for this slot"}
-          </p>
-          <p className="mx-auto max-w-sm text-xs text-muted-foreground">
-            {existingPaper
-              ? "Open it to add questions, reorder them, and finalise when it is ready."
-              : "Search your question bank, add questions with marks, then finalise to lock a printable version."}
-          </p>
+      <Card className="p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
+          <div>
+            <h2 className="text-lg font-semibold">Question sets</h2>
+            <p className="text-xs text-muted-foreground">
+              One exam slot can have several sets — Set A, Set B and so on —
+              each built separately.
+            </p>
+          </div>
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {sets.length} set{sets.length === 1 ? "" : "s"}
+          </span>
         </div>
-        {existingPaper ? (
-          <Button asChild variant="brand">
-            <Link href={`/papers/${existingPaper.id}/edit`}>
-              Open paper builder
-            </Link>
-          </Button>
-        ) : canCreate ? (
-          <StartPaperButton slotId={slot.id} />
+
+        {sets.length === 0 ? (
+          <p className="px-1 pb-2 text-sm text-muted-foreground">
+            No set yet. Create the first one below.
+          </p>
         ) : (
-          <p className="text-xs text-muted-foreground">
+          <ul className="flex flex-col gap-2">
+            {sets.map((set) => (
+              <li
+                key={set.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/60 px-3 py-2.5"
+              >
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                    <span className="truncate">
+                      {set.setNameBn || set.setName || set.title}
+                    </span>
+                    <Badge
+                      variant={
+                        set.status === "FINALIZED"
+                          ? "success"
+                          : set.status === "IN_PROGRESS"
+                            ? "warning"
+                            : "muted"
+                      }
+                    >
+                      {set.status === "FINALIZED"
+                        ? "Finalised"
+                        : set.status === "IN_PROGRESS"
+                          ? "In progress"
+                          : "Draft"}
+                    </Badge>
+                  </p>
+                  <p className="text-xs text-muted-foreground tabular-nums">
+                    {set._count.items} question
+                    {set._count.items === 1 ? "" : "s"} · {set.totalMarks} marks
+                  </p>
+                </div>
+                <Button asChild size="sm" variant="outline">
+                  <Link href={`/papers/${set.id}/edit`}>
+                    Open
+                    <ArrowRight />
+                  </Link>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <Card className="p-5">
+        {canCreate ? (
+          <>
+            <div className="mb-3 px-1">
+              <h2 className="text-lg font-semibold">New question set</h2>
+              <p className="text-xs text-muted-foreground">
+                Name the set, then add questions and finalise it like any other
+                paper.
+              </p>
+            </div>
+            <NewSetForm slotId={slot.id} />
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">
             You do not have permission to create papers for this exam.
           </p>
         )}

@@ -25,6 +25,8 @@ export const RATE_LIMITS = {
     restoreStart: { limit: 2, windowMs: 60 * 60 * 1000 },
     /** A step writes a chunk, so polling must not hammer the database. */
     transferStep: { limit: 20, windowMs: 60 * 1000 },
+    /** Every shared PDF launches Chrome; a print shop needs only a couple. */
+    sharePdf: { limit: 5, windowMs: 60 * 1000 },
 } satisfies Record<string, RateLimitRule>;
 
 export type RateLimitResult =

@@ -19,8 +19,21 @@ export const MCQ_OPTION_KEYS = ["A", "B", "C", "D"] as const;
 export const CQ_PART_KEYS = ["a", "b", "c", "d"] as const;
 export const CQ_PART_ALPHABET = "abcdefghijklmnopqrstuvwxyz";
 
+/** Bengali letters for CQ parts: (ক), (খ), (গ) … */
+export const CQ_PART_LABELS_BN = [
+  "ক", "খ", "গ", "ঘ", "ঙ", "চ", "ছ", "জ", "ঝ", "ঞ",
+  "ট", "ঠ", "ড", "ঢ", "ণ", "ত", "থ", "দ", "ধ", "ন",
+  "প", "ফ", "ব", "ভ", "ম", "য", "র", "ল",
+] as const;
+
 export function cqPartKey(index: number) {
   return CQ_PART_ALPHABET[Math.min(Math.max(index, 0), CQ_PART_ALPHABET.length - 1)];
+}
+
+export function cqPartLabel(key: string, bengali: boolean) {
+  if (!bengali) return key;
+  const index = CQ_PART_ALPHABET.indexOf(key.toLowerCase());
+  return CQ_PART_LABELS_BN[index] ?? key;
 }
 
 export function romanOptionKey(index: number) {
@@ -102,6 +115,7 @@ const ALLOWED_TAGS = new Set([
   "sup",
   "sub",
   "blockquote",
+  "img",
 ]);
 
 const TAG_ALIASES: Record<string, string> = {
@@ -119,9 +133,11 @@ const TAG_ALIASES: Record<string, string> = {
   h6: "p",
 };
 
-const VOID_TAGS = new Set(["br"]);
+const VOID_TAGS = new Set(["br", "img"]);
 const TAG_PATTERN = /^<\/?([a-zA-Z][a-zA-Z0-9]*)\b[^>]*>/;
 const MAX_HTML_LENGTH = 20000;
+
+const IMAGE_SRC = /^\/uploads\/questions\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:png|jpe?g|webp|gif)$/i;
 
 export function escapeText(text: string) {
   return text
@@ -131,6 +147,24 @@ export function escapeText(text: string) {
     )
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
+}
+
+function attribute(raw: string, name: string) {
+  const match = new RegExp(
+    `\\s${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`,
+    "i",
+  ).exec(raw);
+  return match ? (match[2] ?? match[3] ?? match[4] ?? "") : "";
+}
+
+/** Only our own uploaded question images, rebuilt from scratch with `src` and `alt`. */
+function questionImage(raw: string) {
+  const src = attribute(raw, "src");
+  if (!IMAGE_SRC.test(src) || src.includes("..")) return "";
+  const alt = escapeText(attribute(raw, "alt"))
+    .replace(/"/g, "&quot;")
+    .slice(0, 200);
+  return `<img src="${src}" alt="${alt}">`;
 }
 
 /**
@@ -165,7 +199,9 @@ export function sanitizeHtml(input: string, allowedTags: Set<string>) {
     const canonical = allowedTags.has(name) ? name : TAG_ALIASES[name];
 
     if (canonical) {
-      if (VOID_TAGS.has(canonical)) {
+      if (canonical === "img") {
+        if (!closing) output += questionImage(raw);
+      } else if (VOID_TAGS.has(canonical)) {
         if (!closing) output += `<${canonical}>`;
       } else {
         output += closing ? `</${canonical}>` : `<${canonical}>`;

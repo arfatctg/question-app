@@ -4,13 +4,15 @@ import { db } from "@/lib/db";
 import { PAPER_STATUS_LABEL, slotTargets } from "@/lib/exam-status";
 import {
   canAccessPaper,
+  paperScopeWhere,
   resolvePaperScope,
   resolveQuestionScope,
 } from "@/lib/paper-access";
 import { toBuilderItems } from "@/lib/paper-queries";
 import { parseVersionSnapshot, type PaperVersionMeta } from "@/lib/paper-types";
 import { PERMISSIONS } from "@/lib/permissions";
-import { can, requireTenant } from "@/lib/tenant";
+import { resolveBaseUrl } from "@/lib/request-url";
+import { can, requireTenant, tenantViewer } from "@/lib/tenant";
 import { PaperBuilder } from "./paper-builder";
 
 export const metadata: Metadata = {
@@ -25,11 +27,7 @@ export default async function PaperBuilderPage({
   const tenant = await requireTenant();
   const { id } = await params;
 
-  const viewer = {
-    userId: tenant.user.id,
-    institutionId: tenant.institution.id,
-    isPlatformAdmin: tenant.user.isPlatformAdmin,
-  };
+  const viewer = tenantViewer(tenant);
   const permissions = tenant.membership?.permissions;
 
   const paper = await db.paper.findFirst({
@@ -48,11 +46,15 @@ export default async function PaperBuilderPage({
       durationMin: true,
       instructions: true,
       createdById: true,
+      updatedBy: { select: { name: true } },
       classId: true,
       subjectId: true,
+      setName: true,
+      setNameBn: true,
+      shareToken: true,
       class: { select: { name: true } },
       subject: { select: { name: true } },
-      exam: { select: { id: true, name: true, assigneeId: true, createdById: true } },
+      exam: { select: { id: true, name: true } },
       slot: { select: { id: true, paperType: true, targetCount: true, targetMarks: true } },
       items: {
         orderBy: { position: "asc" },
@@ -99,6 +101,40 @@ export default async function PaperBuilderPage({
   const viewScope = resolvePaperScope(viewer, permissions, PERMISSIONS.paperView);
   if (!paper || !canAccessPaper(viewer, viewScope, paper)) notFound();
 
+  const [chapters, finalizedSets] = await Promise.all([
+    db.chapter.findMany({
+      where: {
+        classSubject: { classId: paper.classId, subjectId: paper.subjectId },
+      },
+      orderBy: { order: "asc" },
+      select: { id: true, title: true, titleBn: true },
+    }),
+    db.paper.findMany({
+      where: {
+        institutionId: tenant.institution.id,
+        deletedAt: null,
+        paperType: paper.paperType,
+        classId: paper.classId,
+        subjectId: paper.subjectId,
+        status: "FINALIZED",
+        id: { not: paper.id },
+        ...paperScopeWhere(viewer, viewScope),
+      },
+      orderBy: { finalizedAt: "desc" },
+      take: 20,
+      select: {
+        id: true,
+        title: true,
+        setName: true,
+        setNameBn: true,
+        totalMarks: true,
+        finalizedAt: true,
+        _count: { select: { items: true } },
+        createdBy: { select: { name: true } },
+      },
+    }),
+  ]);
+
   const updateScope = resolvePaperScope(viewer, permissions, PERMISSIONS.paperUpdate);
   const finalizeScope = resolvePaperScope(
     viewer,
@@ -106,8 +142,12 @@ export default async function PaperBuilderPage({
     PERMISSIONS.paperFinalize,
   );
   const readOnly = paper.status === "FINALIZED";
-  const canEdit =
-    !readOnly && Boolean(updateScope) && canAccessPaper(viewer, updateScope, paper);
+  const canShare =
+    Boolean(updateScope) && canAccessPaper(viewer, updateScope, paper);
+  const canEdit = !readOnly && canShare;
+  const initialShareUrl = paper.shareToken
+    ? `${await resolveBaseUrl()}/share/papers/${paper.shareToken}`
+    : null;
   const canFinalize =
     !readOnly &&
     Boolean(finalizeScope) &&
@@ -150,6 +190,8 @@ export default async function PaperBuilderPage({
         statusLabel: PAPER_STATUS_LABEL[paper.status],
         className: paper.class.name,
         subjectName: paper.subject.name,
+        setName: paper.setName ?? "",
+        setNameBn: paper.setNameBn ?? "",
         examId: paper.exam?.id ?? null,
         examName: paper.exam?.name ?? null,
         durationMin: paper.durationMin,
@@ -160,8 +202,19 @@ export default async function PaperBuilderPage({
       initialItems={items}
       liveQuestionIds={liveQuestionIds}
       versions={versions}
+      chapters={chapters}
+      finalizedSets={finalizedSets.map((set) => ({
+        id: set.id,
+        label: set.setName || set.setNameBn || set.title,
+        itemCount: set._count.items,
+        totalMarks: set.totalMarks,
+        finalizedAt: set.finalizedAt?.toISOString() ?? null,
+        authorName: set.createdBy?.name ?? null,
+      }))}
       canEdit={canEdit}
       canFinalize={canFinalize}
+      canShare={canShare}
+      initialShareUrl={initialShareUrl}
       canAddQuestions={can(tenant, PERMISSIONS.questionView)}
       canFork={can(tenant, PERMISSIONS.questionCreate)}
       questionScope={questionScope}

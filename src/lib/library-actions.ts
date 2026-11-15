@@ -25,7 +25,7 @@ import {
 } from "@/lib/questions";
 import { buildFingerprint } from "@/lib/question-fingerprint";
 import { requireWriteAccess } from "@/lib/subscription-access";
-import { can, getTenantContext } from "@/lib/tenant";
+import { can, getTenantContext, tenantViewer } from "@/lib/tenant";
 import type { ExamViewer } from "@/lib/exam-access";
 
 async function openLibrary(permission: "questionUpdate" | "questionDelete") {
@@ -35,11 +35,7 @@ async function openLibrary(permission: "questionUpdate" | "questionDelete") {
   }
   const write = await requireWriteAccess(tenant.institution.id);
   if (!write.ok) return { ok: false as const, error: write.error };
-  const viewer: ExamViewer = {
-    userId: tenant.user.id,
-    institutionId: tenant.institution.id,
-    isPlatformAdmin: tenant.user.isPlatformAdmin,
-  };
+  const viewer = tenantViewer(tenant);
   const key =
     permission === "questionUpdate"
       ? PERMISSIONS.questionUpdate
@@ -463,11 +459,7 @@ export async function loadLibraryPaperTargets(
   );
   if (ids.length === 0) return { ok: false, error: "Select at least one question." };
 
-  const viewer: ExamViewer = {
-    userId: tenant.user.id,
-    institutionId: tenant.institution.id,
-    isPlatformAdmin: tenant.user.isPlatformAdmin,
-  };
+  const viewer = tenantViewer(tenant);
   const questionScope = resolveQuestionScope(viewer, tenant.membership?.permissions);
 
   const questions = await db.question.findMany({
@@ -599,11 +591,7 @@ export async function addLibraryQuestionsToPapers(
   const write = await requireWriteAccess(tenant.institution.id);
   if (!write.ok) return { ok: false, error: write.error };
 
-  const viewer: ExamViewer = {
-    userId: tenant.user.id,
-    institutionId: tenant.institution.id,
-    isPlatformAdmin: tenant.user.isPlatformAdmin,
-  };
+  const viewer = tenantViewer(tenant);
   const paperUpdateScope = resolvePaperScope(
     viewer,
     tenant.membership?.permissions,
@@ -695,7 +683,8 @@ export async function addLibraryQuestionsToPapers(
           totalMarks: true,
           institutionId: true,
           createdById: true,
-          exam: { select: { assigneeId: true, createdById: true } },
+          classId: true,
+          subjectId: true,
         },
       });
       if (!paper || !canAccessPaper(viewer, paperUpdateScope, paper)) {
@@ -726,7 +715,12 @@ export async function addLibraryQuestionsToPapers(
             institutionId: tenant.institution.id,
             deletedAt: null,
           },
-          select: { id: true, institutionId: true, createdById: true, assigneeId: true },
+          select: {
+            id: true,
+            institutionId: true,
+            createdById: true,
+            slots: { select: { classId: true, subjectId: true } },
+          },
         });
         if (!exam || !canAccessExam(viewer, examScope, exam)) {
           return { ok: false, error: "That exam is unavailable." };

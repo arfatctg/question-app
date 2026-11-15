@@ -482,6 +482,8 @@ export function LibraryWorkspace({
                             <Badge variant="brand">Global</Badge>
                           ) : item.originQuestionId ? (
                             <Badge variant="success">Custom copy</Badge>
+                          ) : item.source === "Saved from paper" ? (
+                            <Badge variant="muted">Saved from paper</Badge>
                           ) : null}
                           {item.paperCount > 0 ? (
                             <span className="text-xs text-muted-foreground">

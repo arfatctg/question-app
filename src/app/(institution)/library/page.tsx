@@ -7,7 +7,7 @@ import {
 } from "@/lib/library-queries";
 import { resolveQuestionScope } from "@/lib/paper-access";
 import { PERMISSIONS } from "@/lib/permissions";
-import { can, requireTenant } from "@/lib/tenant";
+import { can, requireTenant, tenantViewer } from "@/lib/tenant";
 import { db } from "@/lib/db";
 import { LibraryWorkspace } from "./library-workspace";
 
@@ -25,11 +25,7 @@ export default async function LibraryPage({
     redirect("/home?denied=1");
   }
 
-  const viewer = {
-    userId: tenant.user.id,
-    institutionId: tenant.institution.id,
-    isPlatformAdmin: tenant.user.isPlatformAdmin,
-  };
+  const viewer = tenantViewer(tenant);
   const questionScope = resolveQuestionScope(viewer, tenant.membership?.permissions);
 
   const search = await searchParams;

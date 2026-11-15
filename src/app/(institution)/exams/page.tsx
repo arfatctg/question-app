@@ -35,7 +35,6 @@ import {
   canAccessExam,
   examScopeWhere,
   resolveExamScope,
-  type ExamViewer,
 } from "@/lib/exam-access";
 import {
   dateInputValue,
@@ -43,7 +42,7 @@ import {
   EXAM_STATUS_LABEL,
 } from "@/lib/exam-status";
 import { PERMISSIONS } from "@/lib/permissions";
-import { can, requirePermission, requireTenant } from "@/lib/tenant";
+import { can, requirePermission, requireTenant, tenantViewer } from "@/lib/tenant";
 import { DeleteExamDialog } from "./delete-exam-dialog";
 import { ExamDialog, type ExamDialogValues } from "./exam-dialog";
 
@@ -87,11 +86,7 @@ export default async function ExamsPage({
 
   const { q = "", status = "all", type = "all" } = await searchParams;
   const institutionId = tenant.institution.id;
-  const viewer: ExamViewer = {
-    userId: tenant.user.id,
-    institutionId,
-    isPlatformAdmin: tenant.user.isPlatformAdmin,
-  };
+  const viewer = tenantViewer(tenant);
 
   const viewScope = resolveExamScope(
     viewer,
@@ -123,6 +118,7 @@ export default async function ExamsPage({
         id: true,
         institutionId: true,
         name: true,
+        nameBn: true,
         description: true,
         status: true,
         statusOverride: true,
@@ -131,9 +127,7 @@ export default async function ExamsPage({
         examTypeId: true,
         academicYear: true,
         createdById: true,
-        assigneeId: true,
         examType: { select: { name: true } },
-        assignee: { select: { name: true } },
         _count: { select: { slots: true, papers: true } },
         slots: {
           select: { classId: true, subjectId: true, paperType: true },
@@ -315,6 +309,7 @@ export default async function ExamsPage({
                   const values: ExamDialogValues = {
                     id: exam.id,
                     name: exam.name,
+                    nameBn: exam.nameBn,
                     description: exam.description,
                     examTypeId: exam.examTypeId,
                     academicYear: exam.academicYear,
@@ -343,7 +338,6 @@ export default async function ExamsPage({
                             exam.examType?.name,
                             exam.academicYear,
                             `${exam._count.papers}/${exam._count.slots} papers`,
-                            exam.assignee ? `Assigned to ${exam.assignee.name}` : null,
                           ]
                             .filter(Boolean)
                             .join(" · ")}

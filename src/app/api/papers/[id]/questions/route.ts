@@ -7,7 +7,7 @@ import {
 } from "@/lib/paper-access";
 import { searchPaperQuestions } from "@/lib/paper-queries";
 import { PERMISSIONS } from "@/lib/permissions";
-import { can, getTenantContext } from "@/lib/tenant";
+import { can, getTenantContext, tenantViewer } from "@/lib/tenant";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -21,11 +21,7 @@ export async function GET(request: Request, context: RouteContext) {
   }
 
   const { id } = await context.params;
-  const viewer = {
-    userId: tenant.user.id,
-    institutionId: tenant.institution.id,
-    isPlatformAdmin: tenant.user.isPlatformAdmin,
-  };
+  const viewer = tenantViewer(tenant);
 
   const paper = await db.paper.findFirst({
     where: {
@@ -39,7 +35,6 @@ export async function GET(request: Request, context: RouteContext) {
       subjectId: true,
       paperType: true,
       createdById: true,
-      exam: { select: { assigneeId: true, createdById: true } },
     },
   });
 
@@ -54,15 +49,21 @@ export async function GET(request: Request, context: RouteContext) {
 
   const url = new URL(request.url);
   const q = url.searchParams.get("q") ?? "";
-  const typeParam = url.searchParams.get("type") ?? "paper";
-  const type =
-    typeParam === "MCQ" || typeParam === "CQ"
-      ? typeParam
-      : typeParam === "all"
-        ? "all"
-        : undefined;
   const cursor = url.searchParams.get("cursor");
-  const scopeParam = url.searchParams.get("scope");
+  const chapterId = url.searchParams.get("chapterId") || null;
+
+  if (chapterId) {
+    const chapter = await db.chapter.findFirst({
+      where: {
+        id: chapterId,
+        classSubject: { classId: paper.classId, subjectId: paper.subjectId },
+      },
+      select: { id: true },
+    });
+    if (!chapter) {
+      return NextResponse.json({ error: "Unknown chapter" }, { status: 400 });
+    }
+  }
 
   const result = await searchPaperQuestions({
     viewer,
@@ -72,8 +73,7 @@ export async function GET(request: Request, context: RouteContext) {
     paperSubjectId: paper.subjectId,
     paperType: paper.paperType,
     q,
-    type: type ?? paper.paperType,
-    subjectOnly: scopeParam !== "all",
+    chapterId,
     cursor,
   });
 

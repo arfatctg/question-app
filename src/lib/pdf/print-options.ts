@@ -1,16 +1,26 @@
 export const PRINT_ANSWER_MODES = ["none", "inline", "separate"] as const;
 export const PRINT_LOCALES = ["en", "bn"] as const;
 export const PRINT_NUMERALS = ["en", "bn"] as const;
+export const PRINT_COLUMNS = [1, 2, 3] as const;
+export const PRINT_ORIENTATIONS = ["portrait", "landscape"] as const;
+export const PRINT_PAGE_TARGETS = [0, 1, 2, 3] as const;
 
 export type PrintAnswerMode = (typeof PRINT_ANSWER_MODES)[number];
 export type PrintLocale = (typeof PRINT_LOCALES)[number];
 export type PrintNumeralStyle = (typeof PRINT_NUMERALS)[number];
+export type PrintColumns = (typeof PRINT_COLUMNS)[number];
+export type PrintOrientation = (typeof PRINT_ORIENTATIONS)[number];
+export type PrintPageTarget = (typeof PRINT_PAGE_TARGETS)[number];
 
 export type PaperPrintOptions = {
   answers: PrintAnswerMode;
   labels: PrintLocale;
   numerals: PrintNumeralStyle;
   watermark: boolean;
+  columns: PrintColumns;
+  answerSheet: boolean;
+  orientation: PrintOrientation;
+  pages: PrintPageTarget;
 };
 
 export const defaultPrintOptions: PaperPrintOptions = {
@@ -18,7 +28,20 @@ export const defaultPrintOptions: PaperPrintOptions = {
   labels: "en",
   numerals: "en",
   watermark: true,
+  columns: 1,
+  answerSheet: false,
+  orientation: "portrait",
+  pages: 0,
 };
+
+// Chrome honours the CSS `@page` margin over `page.pdf()`'s margin, so this box
+// must stay identical to the one in renderPaperPdf() or the export loses it.
+export const PRINT_PAGE_MARGIN = "16mm 14mm 18mm";
+
+export function printPageCss(options: PaperPrintOptions) {
+  const size = options.orientation === "landscape" ? "A4 landscape" : "A4";
+  return `@page { size: ${size}; margin: ${PRINT_PAGE_MARGIN}; }`;
+}
 
 export const PRINT_LABELS = {
   en: {
@@ -27,13 +50,19 @@ export const PRINT_LABELS = {
     exam: "Exam",
     totalMarks: "Total marks",
     time: "Time",
+    hour: "hour",
+    hours: "hours",
+    minute: "minute",
     minutes: "minutes",
     instructions: "Instructions",
     marks: "Marks",
     answer: "Answer",
     explanation: "Explanation",
     answerKey: "Answer key",
-    end: "— End of paper —",
+    mcqTitle: "Multiple Choice Question",
+    cqTitle: "Question Paper",
+    studentName: "Student name",
+    rollNumber: "Roll number",
     draft: "DRAFT",
   },
   bn: {
@@ -42,16 +71,27 @@ export const PRINT_LABELS = {
     exam: "পরীক্ষা",
     totalMarks: "মোট নম্বর",
     time: "সময়",
+    hour: "ঘণ্টা",
+    hours: "ঘণ্টা",
+    minute: "মিনিট",
     minutes: "মিনিট",
     instructions: "নির্দেশনা",
     marks: "নম্বর",
     answer: "উত্তর",
     explanation: "ব্যাখ্যা",
     answerKey: "উত্তরপত্র",
-    end: "— প্রশ্নপত্র সমাপ্ত —",
+    mcqTitle: "বহুনির্বাচনি প্রশ্ন",
+    cqTitle: "রচনামূলক প্রশ্ন",
+    studentName: "শিক্ষার্থীর নাম",
+    rollNumber: "ক্রমিক নম্বর",
     draft: "খসড়া",
   },
 } as const;
+
+export const PRINT_OPTION_KEYS: Record<PrintLocale, readonly string[]> = {
+  en: ["A", "B", "C", "D"],
+  bn: ["ক", "খ", "গ", "ঘ"],
+};
 
 const BENGALI_DIGITS = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
 
@@ -66,12 +106,54 @@ export function formatPrintNumber(
   return numerals === "bn" ? toBengaliDigits(value) : String(value);
 }
 
+/** 90 → "1 hour 30 minutes", 45 → "45 minutes", 120 → "2 hours". */
+export function formatPrintDuration(
+  minutes: number,
+  locale: PrintLocale,
+  numerals: PrintNumeralStyle,
+) {
+  const labels = PRINT_LABELS[locale];
+  const total = Math.max(0, Math.round(minutes));
+  const hours = Math.floor(total / 60);
+  const rest = total % 60;
+  const parts: string[] = [];
+
+  if (hours > 0) {
+    parts.push(
+      `${formatPrintNumber(hours, numerals)} ${hours === 1 ? labels.hour : labels.hours}`,
+    );
+  }
+  if (rest > 0) {
+    parts.push(
+      `${formatPrintNumber(rest, numerals)} ${rest === 1 ? labels.minute : labels.minutes}`,
+    );
+  }
+  if (parts.length === 0) {
+    parts.push(`${formatPrintNumber(0, numerals)} ${labels.minutes}`);
+  }
+  return parts.join(" ");
+}
+
 function firstValue(value: unknown): string {
   if (Array.isArray(value)) return firstValue(value[0]);
   if (typeof value === "string") return value;
   if (typeof value === "boolean") return value ? "1" : "0";
   if (typeof value === "number") return String(value);
   return "";
+}
+
+function parseChoice<T extends number>(
+  raw: string,
+  allowed: readonly T[],
+  fallback: T,
+): T {
+  const parsed = Number(raw);
+  return (allowed as readonly number[]).includes(parsed) ? (parsed as T) : fallback;
+}
+
+function parseFlag(raw: string, fallback: boolean) {
+  if (raw === "") return fallback;
+  return !["0", "false", "off"].includes(raw.toLowerCase());
 }
 
 export function parsePrintOptions(
@@ -81,7 +163,7 @@ export function parsePrintOptions(
   const answers = firstValue(input?.answers);
   const labels = firstValue(input?.labels);
   const numerals = firstValue(input?.numerals);
-  const watermark = firstValue(input?.watermark);
+  const orientation = firstValue(input?.orientation);
 
   return {
     answers: (PRINT_ANSWER_MODES as readonly string[]).includes(answers)
@@ -93,10 +175,16 @@ export function parsePrintOptions(
     numerals: (PRINT_NUMERALS as readonly string[]).includes(numerals)
       ? (numerals as PrintNumeralStyle)
       : fallback.numerals,
-    watermark:
-      watermark === ""
-        ? fallback.watermark
-        : !["0", "false", "off"].includes(watermark.toLowerCase()),
+    watermark: parseFlag(firstValue(input?.watermark), fallback.watermark),
+    columns: parseChoice(firstValue(input?.columns), PRINT_COLUMNS, fallback.columns),
+    answerSheet: parseFlag(
+      firstValue(input?.answerSheet),
+      fallback.answerSheet,
+    ),
+    orientation: (PRINT_ORIENTATIONS as readonly string[]).includes(orientation)
+      ? (orientation as PrintOrientation)
+      : fallback.orientation,
+    pages: parseChoice(firstValue(input?.pages), PRINT_PAGE_TARGETS, fallback.pages),
   };
 }
 
@@ -118,5 +206,9 @@ export function printOptionsToQuery(options: PaperPrintOptions) {
   params.set("labels", options.labels);
   params.set("numerals", options.numerals);
   params.set("watermark", options.watermark ? "1" : "0");
+  params.set("columns", String(options.columns));
+  params.set("answerSheet", options.answerSheet ? "1" : "0");
+  params.set("orientation", options.orientation);
+  params.set("pages", String(options.pages));
   return params.toString();
 }

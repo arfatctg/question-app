@@ -151,6 +151,7 @@ export function VersionsDialog({
                       <QuestionBody
                         payload={item.snapshot.payload}
                         showAnswers={showAnswers}
+                        language={item.snapshot.language}
                       />
                       <p className="mt-1 text-right text-xs text-muted-foreground tabular-nums">
                         {item.marks} {item.marks === 1 ? "mark" : "marks"}

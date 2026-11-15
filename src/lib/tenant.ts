@@ -24,6 +24,11 @@ export type TenantInstitution = {
   logoUrl: string | null;
 };
 
+export type TeachingAssignmentPair = {
+  classId: string;
+  subjectId: string;
+};
+
 export type TenantContext = {
   user: {
     id: string;
@@ -35,6 +40,7 @@ export type TenantContext = {
   membership: SessionMembership | null;
   institution: TenantInstitution;
   isSupport: boolean;
+  teachingAssignments: TeachingAssignmentPair[];
 };
 
 const institutionSelect = {
@@ -75,6 +81,7 @@ export const getTenantContext = cache(
             membership: null,
             institution,
             isSupport: true,
+            teachingAssignments: [],
           };
         }
       }
@@ -88,14 +95,20 @@ export const getTenantContext = cache(
       memberships.find((item) => item.institutionId === activeId) ??
       memberships[0];
 
-    const institution = await db.institution.findFirst({
-      where: {
-        id: preferred.institutionId,
-        status: "ACTIVE",
-        deletedAt: null,
-      },
-      select: institutionSelect,
-    });
+    const [institution, teachingAssignments] = await Promise.all([
+      db.institution.findFirst({
+        where: {
+          id: preferred.institutionId,
+          status: "ACTIVE",
+          deletedAt: null,
+        },
+        select: institutionSelect,
+      }),
+      db.teachingAssignment.findMany({
+        where: { membershipId: preferred.id },
+        select: { classId: true, subjectId: true },
+      }),
+    ]);
 
     if (!institution) return null;
 
@@ -105,9 +118,23 @@ export const getTenantContext = cache(
       membership: preferred,
       institution,
       isSupport: false,
+      teachingAssignments,
     };
   },
 );
+
+/**
+ * The one way to build an access viewer. Every scope decision for exams and
+ * papers depends on these teaching assignments, so they must never be dropped.
+ */
+export function tenantViewer(tenant: TenantContext) {
+  return {
+    userId: tenant.user.id,
+    institutionId: tenant.institution.id,
+    isPlatformAdmin: tenant.user.isPlatformAdmin,
+    assignments: tenant.teachingAssignments,
+  };
+}
 
 export async function requireTenant() {
   const tenant = await getTenantContext();

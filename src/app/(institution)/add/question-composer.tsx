@@ -2,8 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { Loader2, Trash2, Upload } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,7 +41,6 @@ import {
   type QuestionLanguageValue,
   type QuestionPayload,
   type QuestionTypeValue,
-  type UploadedQuestionMedia,
 } from "@/lib/questions";
 import {
   createInstitutionQuestion,
@@ -73,8 +71,6 @@ type ChapterOption = {
 const SELECT_CLASS =
   "h-11 w-full rounded-full border border-transparent bg-surface px-4 text-sm text-foreground outline-none transition focus-visible:border-border focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50";
 
-const MAX_MEDIA = 12;
-
 function labelFor(title: string, titleBn: string | null) {
   return titleBn && titleBn !== title ? `${titleBn} · ${title}` : title;
 }
@@ -104,13 +100,10 @@ export function QuestionComposer({
   const [parts, setParts] = React.useState<CqPartRow[]>(() =>
     CQ_PART_KEYS.map((key) => newCqPart(key)),
   );
-  const [media, setMedia] = React.useState<UploadedQuestionMedia[]>([]);
-  const [uploading, setUploading] = React.useState(false);
   const [previewPayload, setPreviewPayload] =
     React.useState<QuestionPayload | null>(null);
 
   const formRef = React.useRef<HTMLFormElement>(null);
-  const fileRef = React.useRef<HTMLInputElement>(null);
   const [state, formAction, pending] = React.useActionState(
     createInstitutionQuestion,
     emptyActionState,
@@ -195,29 +188,12 @@ export function QuestionComposer({
     setLessonId("");
   }
 
-  async function handleUpload(file: File | undefined) {
-    if (!file) return;
-    if (media.length >= MAX_MEDIA) {
-      toast.error(`You can attach up to ${MAX_MEDIA} images.`);
-      return;
-    }
-    setUploading(true);
-    try {
-      const data = new FormData();
-      data.append("file", file);
-      const result = await uploadInstitutionMedia(data);
-      if (!result.ok) {
-        toast.error(result.error);
-        return;
-      }
-      setMedia((current) => [...current, result.media]);
-      toast.success("Image attached.");
-    } catch {
-      toast.error("The image could not be uploaded.");
-    } finally {
-      setUploading(false);
-      if (fileRef.current) fileRef.current.value = "";
-    }
+  async function uploadInlineImage(file: File) {
+    const data = new FormData();
+    data.append("file", file);
+    const result = await uploadInstitutionMedia(data);
+    if (!result.ok) throw new Error(result.error);
+    return result.media.url;
   }
 
   function handlePreview() {
@@ -277,7 +253,7 @@ export function QuestionComposer({
           <CardContent>
             <Field
               label="Question text"
-              hint="Type, or tap Voice to dictate in Bangla or English."
+              hint="Type, dictate with Voice, or add a picture inside the text."
             >
               <RichTextEditor
                 name="stem"
@@ -286,6 +262,7 @@ export function QuestionComposer({
                 minHeight={150}
                 voiceLanguage={language}
                 voiceFallbackEnabled={voiceEnabled}
+                imageUpload={uploadInlineImage}
               />
             </Field>
           </CardContent>
@@ -525,74 +502,6 @@ export function QuestionComposer({
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle>Images</CardTitle>
-            <CardDescription>
-              Attach diagrams or scans. Up to {MAX_MEDIA} images.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            {media.length ? (
-              <ul className="grid grid-cols-3 gap-2">
-                {media.map((item) => (
-                  <li
-                    key={item.id}
-                    className="group relative aspect-square overflow-hidden rounded-2xl bg-surface"
-                  >
-                    <Image
-                      src={item.url}
-                      alt="Question attachment"
-                      fill
-                      sizes="120px"
-                      className="object-cover"
-                    />
-                    <input type="hidden" name="mediaId" value={item.id} />
-                    <button
-                      type="button"
-                      aria-label="Remove image"
-                      onClick={() =>
-                        setMedia((current) =>
-                          current.filter((entry) => entry.id !== item.id),
-                        )
-                      }
-                      className="absolute top-1 right-1 flex size-7 items-center justify-center rounded-full bg-black/60 text-white transition hover:bg-black/80"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                No images attached yet.
-              </p>
-            )}
-
-            <input
-              ref={fileRef}
-              type="file"
-              aria-label="Attach image"
-              accept="image/png,image/jpeg,image/webp,image/gif"
-              className="sr-only"
-              onChange={(event) => handleUpload(event.target.files?.[0])}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={uploading || media.length >= MAX_MEDIA}
-              onClick={() => fileRef.current?.click()}
-            >
-              {uploading ? <Loader2 className="animate-spin" /> : <Upload />}
-              {uploading ? "Uploading…" : "Attach image"}
-            </Button>
-            <p className="text-xs text-muted-foreground">
-              PNG, JPEG, WEBP or GIF up to 10 MB.
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
           <CardContent className="flex flex-col gap-3 pt-6">
             {state.error ? (
               <div className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
@@ -614,7 +523,7 @@ export function QuestionComposer({
               type="submit"
               variant="brand"
               size="lg"
-              disabled={pending || uploading || capacityFull}
+              disabled={pending || capacityFull}
             >
               {pending ? <Loader2 className="animate-spin" /> : null}
               Add to library
@@ -648,7 +557,11 @@ export function QuestionComposer({
             </DialogDescription>
           </DialogHeader>
           {previewPayload ? (
-            <QuestionBody payload={previewPayload} showAnswers />
+            <QuestionBody
+              payload={previewPayload}
+              showAnswers
+              language={language}
+            />
           ) : null}
           <DialogFooter>
             <Button

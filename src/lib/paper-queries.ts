@@ -156,11 +156,9 @@ export async function searchPaperQuestions(input: {
   paperSubjectId: string;
   paperType: QuestionType;
   q?: string;
-  type?: QuestionType | "all";
-  subjectOnly?: boolean;
+  chapterId?: string | null;
   cursor?: string | null;
 }): Promise<PaperQuestionSearchResponse> {
-  const type = input.type && input.type !== "all" ? input.type : input.paperType;
   const needle = input.q?.trim().slice(0, 120) ?? "";
   const cursor = input.cursor ? decodeQuestionCursor(input.cursor) : null;
 
@@ -179,10 +177,10 @@ export async function searchPaperQuestions(input: {
   const rows = await db.question.findMany({
     where: {
       deletedAt: null,
-      type,
-      ...(input.subjectOnly === false
-        ? {}
-        : { classId: input.paperClassId, subjectId: input.paperSubjectId }),
+      type: input.paperType,
+      classId: input.paperClassId,
+      subjectId: input.paperSubjectId,
+      ...(input.chapterId ? { chapterId: input.chapterId } : {}),
       ...(needle ? { searchText: { contains: needle, mode: "insensitive" } } : {}),
       AND: filters,
     },

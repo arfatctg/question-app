@@ -5,7 +5,7 @@ import {
 } from "@/lib/library-queries";
 import { resolveQuestionScope } from "@/lib/paper-access";
 import { PERMISSIONS } from "@/lib/permissions";
-import { can, getTenantContext } from "@/lib/tenant";
+import { can, getTenantContext, tenantViewer } from "@/lib/tenant";
 
 export async function GET(request: Request) {
   const tenant = await getTenantContext();
@@ -25,11 +25,7 @@ export async function GET(request: Request) {
     search[key] = value;
   });
 
-  const viewer = {
-    userId: tenant.user.id,
-    institutionId: tenant.institution.id,
-    isPlatformAdmin: tenant.user.isPlatformAdmin,
-  };
+  const viewer = tenantViewer(tenant);
 
   const page = await listLibraryQuestions({
     institutionId: tenant.institution.id,

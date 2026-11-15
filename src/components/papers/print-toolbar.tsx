@@ -40,7 +40,7 @@ import {
   listPaperExports,
   type PaperExportEntry,
 } from "@/lib/paper-export-actions";
-import type { PaperStatus } from "@prisma/client";
+import type { PaperStatus, PaperType } from "@prisma/client";
 
 type BadgeTone =
   | "default"
@@ -72,6 +72,7 @@ function formatSize(bytes: number | null) {
 export function PrintToolbar({
   paperId,
   paperTitle,
+  paperType,
   status,
   options,
   canExport,
@@ -79,6 +80,7 @@ export function PrintToolbar({
 }: {
   paperId: string;
   paperTitle: string;
+  paperType: PaperType;
   status: PaperStatus;
   options: PaperPrintOptions;
   canExport: boolean;
@@ -154,7 +156,9 @@ export function PrintToolbar({
             ) : null}
           </div>
           <p className="text-xs text-muted-foreground">
-            Print preview · A4{status === "FINALIZED" ? " · finalised version" : ""}
+            Print preview · A4{" "}
+            {options.orientation === "landscape" ? "landscape" : "portrait"}
+            {status === "FINALIZED" ? " · finalised version" : ""}
           </p>
         </div>
 
@@ -165,7 +169,7 @@ export function PrintToolbar({
               updateOptions({ answers: value as PaperPrintOptions["answers"] })
             }
           >
-            <SelectTrigger className="h-9 w-[150px] text-xs" aria-label="Answers">
+            <SelectTrigger className="h-9 w-[150px] shrink-0 text-xs" aria-label="Answers">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -181,7 +185,7 @@ export function PrintToolbar({
               updateOptions({ labels: value as PaperPrintOptions["labels"] })
             }
           >
-            <SelectTrigger className="h-9 w-[120px] text-xs" aria-label="Labels">
+            <SelectTrigger className="h-9 w-[120px] shrink-0 text-xs" aria-label="Labels">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -196,7 +200,7 @@ export function PrintToolbar({
               updateOptions({ numerals: value as PaperPrintOptions["numerals"] })
             }
           >
-            <SelectTrigger className="h-9 w-[130px] text-xs" aria-label="Numerals">
+            <SelectTrigger className="h-9 w-[130px] shrink-0 text-xs" aria-label="Numerals">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -204,6 +208,76 @@ export function PrintToolbar({
               <SelectItem value="bn">০ ১ ২</SelectItem>
             </SelectContent>
           </Select>
+
+          <Select
+            value={String(options.columns)}
+            onValueChange={(value) =>
+              updateOptions({
+                columns: Number(value) as PaperPrintOptions["columns"],
+              })
+            }
+          >
+            <SelectTrigger className="h-9 w-[120px] shrink-0 text-xs" aria-label="Columns">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="1">1 column</SelectItem>
+              <SelectItem value="2">2 columns</SelectItem>
+              <SelectItem value="3">3 columns</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={options.orientation}
+            onValueChange={(value) =>
+              updateOptions({
+                orientation: value as PaperPrintOptions["orientation"],
+              })
+            }
+          >
+            <SelectTrigger
+              className="h-9 w-[120px] shrink-0 text-xs"
+              aria-label="Orientation"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="portrait">Portrait</SelectItem>
+              <SelectItem value="landscape">Landscape</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={String(options.pages)}
+            onValueChange={(value) =>
+              updateOptions({
+                pages: Number(value) as PaperPrintOptions["pages"],
+              })
+            }
+          >
+            <SelectTrigger className="h-9 w-[120px] shrink-0 text-xs" aria-label="Pages">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="0">Auto pages</SelectItem>
+              <SelectItem value="1">Fit 1 page</SelectItem>
+              <SelectItem value="2">Fit 2 pages</SelectItem>
+              <SelectItem value="3">Fit 3 pages</SelectItem>
+            </SelectContent>
+          </Select>
+
+          {paperType === "MCQ" ? (
+            <label className="flex h-9 items-center gap-2 rounded-full bg-surface px-3 text-xs">
+              <Checkbox
+                checked={options.answerSheet}
+                onCheckedChange={(checked) =>
+                  updateOptions({ answerSheet: checked === true })
+                }
+                aria-label="Student name and roll number row"
+              />
+              Answer sheet
+            </label>
+          ) : null}
 
           <label className="flex h-9 items-center gap-2 rounded-full bg-surface px-3 text-xs">
             <Checkbox

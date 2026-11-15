@@ -1,10 +1,12 @@
 import { Badge } from "@/components/ui/badge";
 import {
+  cqPartLabel,
   isCqPayload,
   isMcqPayload,
   MCQ_OPTION_KEYS,
   romanOptionKey,
   sanitizeRichHtml,
+  type QuestionLanguageValue,
   type QuestionPayload,
 } from "@/lib/questions";
 import { cn } from "@/lib/utils";
@@ -21,12 +23,17 @@ function Rich({ html, className }: { html: string; className?: string }) {
 export function QuestionBody({
   payload,
   showAnswers = false,
+  language = "EN",
   className,
 }: {
   payload: QuestionPayload;
   showAnswers?: boolean;
+  /** Bengali and mixed questions number their CQ parts (ক), (খ), (গ) … */
+  language?: QuestionLanguageValue;
   className?: string;
 }) {
+  const bengali = language !== "EN";
+
   return (
     <div className={cn("flex flex-col gap-4", className)}>
       <Rich html={payload.stem} className="text-base leading-relaxed" />
@@ -64,7 +71,7 @@ export function QuestionBody({
             <div key={part.key} className="rounded-2xl bg-surface/70 px-3 py-2">
               <div className="flex items-start gap-3 text-sm">
                 <span className="font-medium text-muted-foreground">
-                  ({part.key})
+                  ({cqPartLabel(part.key, bengali)})
                 </span>
                 <Rich html={part.text} className="min-w-0 flex-1" />
                 <span className="shrink-0 text-xs text-muted-foreground tabular-nums">

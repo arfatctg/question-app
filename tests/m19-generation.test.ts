@@ -65,6 +65,7 @@ function tenantFor(
       logoUrl: null,
     },
     isSupport: false,
+    teachingAssignments: [],
   };
 }
 

@@ -237,7 +237,11 @@ export function LibraryQuestionModal({
 
         {mode === "view" ? (
           <div className="flex flex-col gap-4">
-            <QuestionBody payload={payload} showAnswers={showAnswers} />
+            <QuestionBody
+              payload={payload}
+              showAnswers={showAnswers}
+              language={current.language}
+            />
 
             {current.media.length > 0 ? (
               <div className="flex flex-wrap gap-3">

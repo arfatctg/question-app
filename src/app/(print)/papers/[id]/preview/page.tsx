@@ -10,11 +10,12 @@ import { getPaperPrintData } from "@/lib/paper-print";
 import {
   defaultPrintOptions,
   parsePrintOptions,
+  printPageCss,
   type PaperPrintOptions,
 } from "@/lib/pdf/print-options";
 import { verifySignedToken, type PrintTokenPayload } from "@/lib/pdf/tokens";
 import { PERMISSIONS } from "@/lib/permissions";
-import { getTenantContext } from "@/lib/tenant";
+import { getTenantContext, tenantViewer } from "@/lib/tenant";
 
 export const metadata: Metadata = {
   title: "Print preview",
@@ -50,13 +51,7 @@ export default async function PaperPrintPreviewPage({
   });
   if (!paper) notFound();
 
-  const viewer = tenant
-    ? {
-        userId: tenant.user.id,
-        institutionId: tenant.institution.id,
-        isPlatformAdmin: tenant.user.isPlatformAdmin,
-      }
-    : null;
+  const viewer = tenant ? tenantViewer(tenant) : null;
 
   let canExport = false;
 
@@ -88,15 +83,14 @@ export default async function PaperPrintPreviewPage({
     ? printToken.options
     : parsePrintOptions(query, fallback);
 
-  const pageMargin = isPdf ? "0" : "16mm 14mm 18mm";
-
   return (
     <>
-      <style>{`@page { size: A4; margin: ${pageMargin}; }`}</style>
+      <style>{printPageCss(options)}</style>
       {!isPdf && !printToken ? (
         <PrintToolbar
           paperId={paper.id}
           paperTitle={paper.title}
+          paperType={paper.paperType}
           status={paper.status}
           options={options}
           canExport={canExport}

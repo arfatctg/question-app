@@ -147,7 +147,7 @@ export function RichTextEditor({
             <input
               ref={fileRef}
               type="file"
-              accept="image/png,image/jpeg,image/webp"
+              accept="image/png,image/jpeg,image/webp,image/gif"
               className="hidden"
               onChange={(event) => {
                 const file = event.target.files?.[0];

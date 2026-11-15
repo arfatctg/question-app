@@ -41,6 +41,7 @@ export async function ProfileTab({ institutionId }: { institutionId: string }) {
     select: {
       id: true,
       name: true,
+      nameBn: true,
       type: true,
       brandColor: true,
       email: true,
@@ -85,6 +86,14 @@ export async function ProfileTab({ institutionId }: { institutionId: string }) {
                   name="name"
                   defaultValue={institution.name}
                   required
+                />
+              </Field>
+              <Field label="Institution name in Bangla" htmlFor="edit-name-bn">
+                <Input
+                  id="edit-name-bn"
+                  name="nameBn"
+                  defaultValue={institution.nameBn ?? ""}
+                  placeholder="বাংলায় প্রতিষ্ঠানের নাম"
                 />
               </Field>
               <Field label="Type" htmlFor="edit-type">
@@ -170,6 +179,7 @@ export async function ProfileTab({ institutionId }: { institutionId: string }) {
         </div>
 
         <dl className="mt-2 grid gap-x-8 sm:grid-cols-2">
+          <Detail label="Bangla name" value={institution.nameBn} />
           <Detail label="Type" value={typeLabel[institution.type]} />
           <Detail label="Contact email" value={institution.email} />
           <Detail label="Phone" value={institution.phone} />

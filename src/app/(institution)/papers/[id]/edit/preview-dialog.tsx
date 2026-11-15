@@ -26,6 +26,7 @@ export function PreviewDialog({
     className: string;
     subjectName: string;
     examName: string | null;
+    setLabel?: string | null;
     totalMarks: number;
     durationMin: number | null;
     instructions: string | null;
@@ -42,6 +43,7 @@ export function PreviewDialog({
           <DialogDescription>
             {paper.examName ? `${paper.examName} · ` : ""}
             {paper.className} · {paper.subjectName}
+            {paper.setLabel ? ` · ${paper.setLabel}` : ""}
           </DialogDescription>
         </DialogHeader>
 
@@ -88,6 +90,7 @@ export function PreviewDialog({
                   <QuestionBody
                     payload={item.snapshot.payload}
                     showAnswers={showAnswers}
+                    language={item.snapshot.language}
                   />
                   <p className="mt-1 text-right text-xs text-muted-foreground tabular-nums">
                     {item.marks} {item.marks === 1 ? "mark" : "marks"}

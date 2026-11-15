@@ -168,6 +168,7 @@ enum MessageStatus {
 model Institution {
   id                 String            @id @default(cuid())
   name               String
+  nameBn             String?
   slug               String            @unique
   code               String            @unique
   type               InstitutionType
@@ -240,9 +241,9 @@ model User {
   importJobs       ImportJob[]          @relation("ImportCreator")
   aiJobs           AiJob[]              @relation("AiJobCreator")
   examsCreated     Exam[]               @relation("ExamCreator")
-  examsAssigned    Exam[]               @relation("ExamAssignee")
   papersCreated    Paper[]              @relation("PaperCreator")
   papersFinalized  Paper[]              @relation("PaperFinalizer")
+  papersUpdated    Paper[]              @relation("PaperUpdater")
   paperVersions    PaperVersion[]       @relation("PaperVersionCreator")
   paperExports     PaperExport[]        @relation("PaperExportRequester")
   subscriptions    Subscription[]       @relation("SubscriptionCreator")
@@ -319,14 +320,31 @@ model Membership {
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
-  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
-  role        Role?       @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  institution         Institution          @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  role                Role?                @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  teachingAssignments TeachingAssignment[]
 
   @@unique([userId, institutionId])
   @@index([institutionId, status])
   @@index([roleId])
   @@map("memberships")
+}
+
+model TeachingAssignment {
+  id           String   @id @default(cuid())
+  membershipId String
+  classId      String
+  subjectId    String
+  createdAt    DateTime @default(now())
+
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  class      Class      @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subject    Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([membershipId, classId, subjectId])
+  @@index([classId, subjectId])
+  @@map("teaching_assignments")
 }
 
 model Invitation {
@@ -402,10 +420,11 @@ model Class {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  subjects  ClassSubject[]
-  questions Question[]
-  examSlots ExamSlot[]
-  papers    Paper[]
+  subjects            ClassSubject[]
+  questions           Question[]
+  examSlots           ExamSlot[]
+  papers              Paper[]
+  teachingAssignments TeachingAssignment[]
 
   @@map("classes")
 }
@@ -419,10 +438,11 @@ model Subject {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  classes   ClassSubject[]
-  questions Question[]
-  examSlots ExamSlot[]
-  papers    Paper[]
+  classes             ClassSubject[]
+  questions           Question[]
+  examSlots           ExamSlot[]
+  papers              Paper[]
+  teachingAssignments TeachingAssignment[]
 
   @@map("subjects")
 }
@@ -666,6 +686,7 @@ model Exam {
   institutionId  String
   examTypeId     String?
   name           String
+  nameBn         String?
   description    String?
   status         ExamStatus @default(SCHEDULED)
   statusOverride Boolean    @default(false)
@@ -673,7 +694,6 @@ model Exam {
   endDate        DateTime?
   academicYear   String?
   createdById    String?
-  assigneeId     String?
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
   deletedAt      DateTime?
@@ -681,13 +701,11 @@ model Exam {
   institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
   examType    ExamType?   @relation(fields: [examTypeId], references: [id], onDelete: SetNull)
   createdBy   User?       @relation("ExamCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  assignee    User?       @relation("ExamAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
   slots       ExamSlot[]
   papers      Paper[]
 
   @@index([institutionId, status])
   @@index([institutionId, startDate])
-  @@index([institutionId, assigneeId])
   @@map("exams")
 }
 
@@ -736,14 +754,18 @@ model Paper {
   classId       String
   subjectId     String
   title         String
+  setName       String?
+  setNameBn     String?
   paperType     PaperType
   status        PaperStatus @default(DRAFT)
   totalMarks    Float       @default(0)
   durationMin   Int?
   instructions  String?
   createdById   String?
+  updatedById   String?
   finalizedById String?
   finalizedAt   DateTime?
+  shareToken    String?     @unique
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
   deletedAt     DateTime?
@@ -754,6 +776,7 @@ model Paper {
   class       Class          @relation(fields: [classId], references: [id], onDelete: Restrict)
   subject     Subject        @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   createdBy   User?          @relation("PaperCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy   User?          @relation("PaperUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
   finalizedBy User?          @relation("PaperFinalizer", fields: [finalizedById], references: [id], onDelete: SetNull)
   sections    PaperSection[]
   items       PaperItem[]
@@ -762,6 +785,7 @@ model Paper {
 
   @@index([institutionId, status, paperType])
   @@index([examId])
+  @@index([slotId])
   @@map("papers")
 }
 

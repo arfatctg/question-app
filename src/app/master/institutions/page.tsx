@@ -144,6 +144,13 @@ export default async function InstitutionsPage({
                   required
                 />
               </Field>
+              <Field label="Institution name in Bangla" htmlFor="institution-name-bn">
+                <Input
+                  id="institution-name-bn"
+                  name="nameBn"
+                  placeholder="বাংলায় প্রতিষ্ঠানের নাম"
+                />
+              </Field>
               <Field label="Type" htmlFor="institution-type">
                 <Select name="type" defaultValue="SCHOOL">
                   <SelectTrigger id="institution-type">

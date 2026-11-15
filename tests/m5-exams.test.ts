@@ -143,26 +143,28 @@ describe("slotProgress", () => {
 });
 
 describe("exam permissions", () => {
+  const pair = { classId: "class-bn", subjectId: "subject-bn" };
   const viewer: ExamViewer = {
     userId: "user-1",
     institutionId: "inst-a",
     isPlatformAdmin: false,
+    assignments: [pair],
   };
 
   const ownExam = {
     institutionId: "inst-a",
     createdById: "user-1",
-    assigneeId: null,
+    slots: [],
   };
   const assignedExam = {
     institutionId: "inst-a",
     createdById: "user-2",
-    assigneeId: "user-1",
+    slots: [pair],
   };
   const foreignExam = {
     institutionId: "inst-b",
     createdById: "user-1",
-    assigneeId: "user-1",
+    slots: [pair],
   };
 
   it("gives platform admins full scope", () => {
@@ -183,11 +185,21 @@ describe("exam permissions", () => {
     expect(canAccessExam(viewer, "OWN", foreignExam)).toBe(false);
   });
 
-  it("scopes OWN to the creator and ASSIGNED to the assignee", () => {
+  it("scopes OWN to the creator and ASSIGNED to the taught subject", () => {
     expect(canAccessExam(viewer, "ALL", ownExam)).toBe(true);
     expect(canAccessExam(viewer, "OWN", ownExam)).toBe(true);
     expect(canAccessExam(viewer, "OWN", assignedExam)).toBe(false);
     expect(canAccessExam(viewer, "ASSIGNED", assignedExam)).toBe(true);
+    expect(
+      canAccessExam(
+        viewer,
+        "ASSIGNED",
+        { ...assignedExam, slots: [{ classId: "class-math", subjectId: "subject-math" }] },
+      ),
+    ).toBe(false);
+    expect(canAccessExam({ ...viewer, assignments: [] }, "ASSIGNED", assignedExam)).toBe(
+      false,
+    );
     expect(canAccessExam(viewer, null, ownExam)).toBe(false);
   });
 
@@ -196,7 +208,10 @@ describe("exam permissions", () => {
     expect(examScopeWhere(viewer, null)).toEqual({});
     expect(examScopeWhere(viewer, "OWN")).toEqual({ createdById: "user-1" });
     expect(examScopeWhere(viewer, "ASSIGNED")).toEqual({
-      OR: [{ assigneeId: "user-1" }, { createdById: "user-1" }],
+      OR: [
+        { createdById: "user-1" },
+        { slots: { some: { classId: "class-bn", subjectId: "subject-bn" } } },
+      ],
     });
   });
 });

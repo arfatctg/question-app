@@ -24,32 +24,41 @@ import {
   isMcqPayload,
   readDraftFromForm,
   romanOptionKey,
+  validateQuestionDraft,
 } from "@/lib/questions";
 import {
   forkQuestionToInstitution,
   saveInstitutionQuestion,
+  savePaperItemToLibrary,
 } from "@/lib/paper-actions";
-import type { PaperQuestionSnapshot } from "@/lib/paper-types";
+import type { PaperItemEdit, PaperQuestionSnapshot } from "@/lib/paper-types";
 
 type ModalQuestion = {
   snapshot: PaperQuestionSnapshot;
   inPaper: boolean;
+  /** The paper row's current marks, so editing starts from what the paper uses. */
+  marks: number;
 };
 
 export function QuestionModal({
   question,
+  paperId,
   inPaper,
   canEditQuestion,
+  canEditInPaper,
   canForkQuestion,
   canAdd,
   onClose,
   onAdd,
   onUpdated,
+  onPaperEdited,
   onForked,
 }: {
   question: ModalQuestion | null;
+  paperId: string;
   inPaper: boolean;
   canEditQuestion: boolean;
+  canEditInPaper: boolean;
   canForkQuestion: boolean;
   canAdd: boolean;
   onClose: () => void;
@@ -64,6 +73,7 @@ export function QuestionModal({
       fingerprint: string;
     },
   ) => void;
+  onPaperEdited: (questionId: string, edit: PaperItemEdit) => void;
   onForked: (sourceId: string, snapshot: PaperQuestionSnapshot) => void;
 }) {
   const router = useRouter();
@@ -99,6 +109,21 @@ export function QuestionModal({
     const draft = readDraftFromForm(new FormData(form));
     setBusy("save");
     setError(null);
+    if (canEditInPaper) {
+      const validation = validateQuestionDraft(draft);
+      setBusy(null);
+      if (!validation.ok) {
+        setError(validation.error);
+        return;
+      }
+      onPaperEdited(snapshot.questionId, {
+        language: draft.language,
+        draft,
+      });
+      setMode("view");
+      toast.success("Question changed in this paper only.");
+      return;
+    }
     try {
       const result = await saveInstitutionQuestion({
         questionId: snapshot.questionId,
@@ -136,10 +161,27 @@ export function QuestionModal({
     }
   }
 
-  async function handleFork() {
+  async function handleSaveToLibrary() {
     setBusy("fork");
     setError(null);
     try {
+      if (inPaper) {
+        const saved = await savePaperItemToLibrary({
+          paperId,
+          questionId: snapshot.questionId,
+        });
+        if (!saved.ok) {
+          setError(saved.error);
+          return;
+        }
+        toast.success(
+          saved.existed
+            ? "Your library already has this question."
+            : "Saved to your institution's question bank.",
+        );
+        router.refresh();
+        return;
+      }
       const result = await forkQuestionToInstitution(snapshot.questionId);
       if (!result.ok) {
         setError(result.error);
@@ -176,20 +218,29 @@ export function QuestionModal({
             ) : (
               <Badge variant="muted">Institution</Badge>
             )}
+            {snapshot.editedInPaper ? (
+              <Badge variant="warning">Edited in paper</Badge>
+            ) : null}
             <span className="text-xs font-normal text-muted-foreground">
               v{snapshot.version}
             </span>
           </DialogTitle>
           <DialogDescription>
             {mode === "edit"
-              ? "Editing the bank question updates new papers. This paper keeps its saved copy until you edit it here."
+              ? canEditInPaper
+                ? "Changes stay inside this paper. The question library is not updated."
+                : "Editing the bank question updates new papers. This paper keeps its saved copy until you edit it here."
               : "Preview the full question before adding it."}
           </DialogDescription>
         </DialogHeader>
 
         {mode === "view" ? (
           <div className="flex flex-col gap-3">
-            <QuestionBody payload={payload} showAnswers={showAnswers} />
+            <QuestionBody
+              payload={payload}
+              showAnswers={showAnswers}
+              language={snapshot.language}
+            />
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
               <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
                 <input
@@ -224,7 +275,23 @@ export function QuestionModal({
             className="flex flex-col gap-4"
           >
             <input type="hidden" name="type" value={snapshot.type} />
-            {isMcq || (cq?.parts.length ?? 0) > 0 ? (
+            {canEditInPaper ? (
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="modal-marks" className="text-xs font-medium">
+                  Marks in this paper
+                </label>
+                <Input
+                  id="modal-marks"
+                  name="marks"
+                  type="number"
+                  min={0.5}
+                  max={100}
+                  step={0.5}
+                  defaultValue={question.marks ?? snapshot.marks ?? 1}
+                  className="h-9 w-24"
+                />
+              </div>
+            ) : isMcq || (cq?.parts.length ?? 0) > 0 ? (
               <input type="hidden" name="marks" value={snapshot.marks ?? 1} />
             ) : (
               <div className="flex flex-col gap-1.5">
@@ -475,10 +542,10 @@ export function QuestionModal({
             </>
           ) : (
             <>
-              {canForkQuestion ? (
+              {!inPaper && canForkQuestion ? (
                 <Button
                   variant="outline"
-                  onClick={() => void handleFork()}
+                  onClick={() => void handleSaveToLibrary()}
                   disabled={busy !== null}
                 >
                   {busy === "fork" ? (
@@ -489,7 +556,23 @@ export function QuestionModal({
                   Save to my library
                 </Button>
               ) : null}
-              {canEditQuestion ? (
+              {inPaper &&
+              (snapshot.institutionId === null || snapshot.editedInPaper) &&
+              canForkQuestion ? (
+                <Button
+                  variant="outline"
+                  onClick={() => void handleSaveToLibrary()}
+                  disabled={busy !== null}
+                >
+                  {busy === "fork" ? (
+                    <Loader2 className="animate-spin" />
+                  ) : (
+                    <Copy />
+                  )}
+                  Save to my library
+                </Button>
+              ) : null}
+              {canEditQuestion || canEditInPaper ? (
                 <Button
                   variant="outline"
                   onClick={() => {

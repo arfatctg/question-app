@@ -7,6 +7,11 @@ import {
   resolveQuestionScope,
   type PaperViewer,
 } from "@/lib/paper-access";
+import {
+  parseEditDraft,
+  parsePaperSnapshot,
+  parseVersionSnapshot,
+} from "@/lib/paper-types";
 import { clampItemMarks, findDuplicateQuestionIds, MAX_PAPER_ITEMS } from "@/lib/paper-utils";
 import { PERMISSIONS } from "@/lib/permissions";
 import { tenantWhere } from "@/lib/tenant-scope";
@@ -77,14 +82,100 @@ describe("paper limits", () => {
   });
 });
 
+describe("paper snapshots", () => {
+  const snapshot = {
+    questionId: "q1",
+    type: "MCQ",
+    language: "BN",
+    marks: 1,
+    payload: { stem: "প্রশ্ন", options: ["ক", "খ", "গ", "ঘ"], correctIndex: 0 },
+    fingerprint: "fp",
+    source: null,
+    version: 2,
+    classId: "class-1",
+    subjectId: "subject-1",
+    classSubjectId: "pair-1",
+    chapterId: null,
+    lessonId: null,
+    institutionId: null,
+    createdById: null,
+    capturedAt: "2026-01-01T00:00:00.000Z",
+  };
+
+  it("keeps the edited-in-paper flag", () => {
+    expect(parsePaperSnapshot(snapshot)?.editedInPaper).toBeUndefined();
+    expect(
+      parsePaperSnapshot({ ...snapshot, editedInPaper: true })?.editedInPaper,
+    ).toBe(true);
+    expect(
+      parsePaperSnapshot({ ...snapshot, editedInPaper: "yes" })?.editedInPaper,
+    ).toBeUndefined();
+  });
+
+  it("keeps both set names on a saved version", () => {
+    const parsed = parseVersionSnapshot({
+      paper: {
+        title: "Class 6 Bengali",
+        setName: "Set A",
+        setNameBn: "ক সেট",
+        paperType: "CQ",
+      },
+      items: [],
+      savedAt: "2026-01-01T00:00:00.000Z",
+    });
+    expect(parsed?.paper.setName).toBe("Set A");
+    expect(parsed?.paper.setNameBn).toBe("ক সেট");
+  });
+});
+
+describe("parseEditDraft", () => {
+  it("keeps a well-formed draft", () => {
+    const parsed = parseEditDraft({
+      language: "BN",
+      draft: {
+        type: "CQ",
+        language: "BN",
+        stem: "লিখ",
+        marks: 10,
+        parts: [{ key: "a", text: "ক", marks: 5, kind: "text" }],
+        source: "",
+      },
+    });
+
+    expect(parsed?.language).toBe("BN");
+    expect(parsed?.draft.type).toBe("CQ");
+    expect(parsed?.draft.parts).toHaveLength(1);
+    expect(parsed?.draft.parts[0].marks).toBe(5);
+  });
+
+  it("rejects malformed drafts", () => {
+    expect(parseEditDraft(null)).toBeNull();
+    expect(parseEditDraft("draft")).toBeNull();
+    expect(parseEditDraft({ draft: { type: "ESSAY" } })).toBeNull();
+    expect(parseEditDraft({})).toBeNull();
+  });
+
+  it("keeps the shape when fields are missing", () => {
+    const parsed = parseEditDraft({ draft: { type: "MCQ" } });
+    expect(parsed?.draft.stem).toBe("");
+    expect(parsed?.draft.options).toEqual([]);
+    expect(parsed?.draft.marks).toBeNull();
+  });
+});
+
 describe("paper permissions", () => {
   const viewer: PaperViewer = {
     userId: "user-1",
     institutionId: "inst-a",
     isPlatformAdmin: false,
+    assignments: [{ classId: "class-bn", subjectId: "subject-bn" }],
   };
 
-  const base = { createdById: null, exam: null };
+  const base = {
+    createdById: null,
+    classId: "class-bn",
+    subjectId: "subject-bn",
+  };
 
   it("gives platform admins full scope", () => {
     expect(
@@ -114,26 +205,24 @@ describe("paper permissions", () => {
 
   it("never allows a paper from another institution", () => {
     const foreign = {
+      ...base,
       institutionId: "inst-b",
       createdById: viewer.userId,
-      exam: { assigneeId: viewer.userId, createdById: viewer.userId },
     };
     expect(canAccessPaper(viewer, "ALL", foreign)).toBe(false);
     expect(canAccessPaper(viewer, "OWN", foreign)).toBe(false);
+    expect(canAccessPaper(viewer, "ASSIGNED", foreign)).toBe(false);
   });
 
-  it("scopes OWN to the creator and ASSIGNED to the exam assignee", () => {
+  it("scopes OWN to the creator and ASSIGNED to the taught subject", () => {
     const own = { ...base, institutionId: "inst-a", createdById: "user-1" };
-    const assigned = {
-      ...base,
-      institutionId: "inst-a",
-      exam: { assigneeId: "user-1", createdById: "user-2" },
-    };
+    const assigned = { ...base, institutionId: "inst-a", createdById: "user-2" };
     const someoneElses = {
       ...base,
       institutionId: "inst-a",
       createdById: "user-2",
-      exam: { assigneeId: "user-3", createdById: "user-2" },
+      classId: "class-math",
+      subjectId: "subject-math",
     };
 
     expect(canAccessPaper(viewer, "ALL", someoneElses)).toBe(true);
@@ -144,13 +233,20 @@ describe("paper permissions", () => {
     expect(canAccessPaper(viewer, null, own)).toBe(false);
   });
 
+  it("gives no ASSIGNED access without teaching assignments", () => {
+    const assigned = { ...base, institutionId: "inst-a", createdById: "user-2" };
+    expect(
+      canAccessPaper({ ...viewer, assignments: [] }, "ASSIGNED", assigned),
+    ).toBe(false);
+  });
+
   it("builds the list filter for each scope", () => {
     expect(paperScopeWhere(viewer, "ALL")).toEqual({});
     expect(paperScopeWhere(viewer, "OWN")).toEqual({ createdById: "user-1" });
     expect(paperScopeWhere(viewer, "ASSIGNED")).toEqual({
       OR: [
         { createdById: "user-1" },
-        { exam: { assigneeId: "user-1" } },
+        { classId: "class-bn", subjectId: "subject-bn" },
       ],
     });
     expect(paperScopeWhere(viewer, null)).toEqual({ id: { in: [] } });

@@ -32,7 +32,7 @@ import {
   parsePaperListFilters,
 } from "@/lib/paper-list-filters";
 import { PERMISSIONS } from "@/lib/permissions";
-import { requirePermission, requireTenant } from "@/lib/tenant";
+import { requirePermission, requireTenant, tenantViewer } from "@/lib/tenant";
 
 export const metadata: Metadata = {
   title: "Question Papers",
@@ -59,11 +59,7 @@ async function loadPapers(filters: ReturnType<typeof parsePaperListFilters>) {
   const tenant = await requireTenant();
   requirePermission(tenant, PERMISSIONS.paperView);
 
-  const viewer = {
-    userId: tenant.user.id,
-    institutionId: tenant.institution.id,
-    isPlatformAdmin: tenant.user.isPlatformAdmin,
-  };
+  const viewer = tenantViewer(tenant);
   const scope = resolvePaperScope(
     viewer,
     tenant.membership?.permissions,
@@ -81,6 +77,8 @@ async function loadPapers(filters: ReturnType<typeof parsePaperListFilters>) {
       select: {
         id: true,
         title: true,
+        setName: true,
+        setNameBn: true,
         paperType: true,
         status: true,
         totalMarks: true,
@@ -152,6 +150,9 @@ function PaperList({
     <ul className="flex flex-col gap-2">
       {papers.map((paper) => {
         const targets = paper.slot ? slotTargets(paper.slot) : null;
+        const setLabel = [paper.setName, paper.setNameBn]
+          .filter(Boolean)
+          .join(" / ");
         return (
           <li key={paper.id}>
             <Card className="p-0">
@@ -168,6 +169,9 @@ function PaperList({
                       <p className="truncate text-sm font-medium">
                         {paper.title}
                       </p>
+                      {setLabel ? (
+                        <Badge variant="outline">{setLabel}</Badge>
+                      ) : null}
                       <Badge variant={STATUS_VARIANT[paper.status]}>
                         {PAPER_STATUS_LABEL[paper.status]}
                       </Badge>
