@@ -31,6 +31,7 @@ import {
   saveInstitutionQuestion,
   savePaperItemToLibrary,
 } from "@/lib/paper-actions";
+import { instituteQuestionSource } from "@/lib/question-source";
 import type { PaperItemEdit, PaperQuestionSnapshot } from "@/lib/paper-types";
 
 type ModalQuestion = {
@@ -101,6 +102,10 @@ export function QuestionModal({
   const mcq = isMcqPayload(payload) ? payload : null;
   const cq = isCqPayload(payload) ? payload : null;
   const isMcq = snapshot.type === "MCQ";
+  const storedSource = snapshot.source ?? "";
+  // Institutes never see the "AI generated" marker; the full string is kept
+  // when the source field is saved unchanged.
+  const visibleSource = instituteQuestionSource(storedSource) ?? "";
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -134,7 +139,7 @@ export function QuestionModal({
         explanation: draft.explanation,
         parts: draft.parts,
         marks: draft.marks,
-        source: draft.source,
+        source: draft.source === visibleSource ? storedSource : draft.source,
       });
       if (!result.ok) {
         setError(result.error);
@@ -257,11 +262,11 @@ export function QuestionModal({
                     (entry) => entry.value === snapshot.language,
                   )?.label ?? snapshot.language}
                 </span>
-                {snapshot.source ? (
+                {visibleSource ? (
                   <>
                     <span aria-hidden>·</span>
                     <span className="max-w-[220px] truncate">
-                      {snapshot.source}
+                      {visibleSource}
                     </span>
                   </>
                 ) : null}
@@ -339,9 +344,9 @@ export function QuestionModal({
                 <Input
                   id="modal-source"
                   name="source"
-                  defaultValue={snapshot.source ?? ""}
+                  defaultValue={visibleSource}
                   maxLength={200}
-                  placeholder="e.g. Textbook"
+                  placeholder="e.g. Dhaka Board 2025"
                 />
               </div>
             </div>

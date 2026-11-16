@@ -31,6 +31,7 @@ import {
   deleteLibraryQuestion,
   saveLibraryQuestion,
 } from "@/lib/library-actions";
+import { instituteQuestionSource } from "@/lib/question-source";
 import type { LibraryQuestionItem } from "@/lib/library-queries";
 import type { QuestionDifficulty } from "@prisma/client";
 
@@ -102,6 +103,10 @@ export function LibraryQuestionModal({
   const isMcq = current.type === "MCQ";
   const status = QUESTION_STATUS_META[current.status];
   const canEditThis = canEdit && (current.isGlobal ? canCreate : true);
+  const storedSource = current.source ?? "";
+  // Institutes never see the "AI generated" marker; the full string is kept
+  // when the source field is saved unchanged.
+  const visibleSource = instituteQuestionSource(storedSource) ?? "";
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -116,6 +121,8 @@ export function LibraryQuestionModal({
       difficultyRaw === "HARD"
         ? (difficultyRaw as QuestionDifficulty)
         : "";
+    const submittedSource =
+      draft.source === visibleSource ? storedSource : draft.source;
 
     setBusy("save");
     setError(null);
@@ -129,7 +136,7 @@ export function LibraryQuestionModal({
         explanation: draft.explanation,
         parts: draft.parts,
         marks: draft.marks,
-        source: draft.source,
+        source: submittedSource,
         difficulty,
       });
       if (!result.ok) {
@@ -155,7 +162,8 @@ export function LibraryQuestionModal({
         marks: result.marks,
         difficulty: result.difficulty,
         version: result.version,
-        source: draft.source.trim() || (forked ? "Global bank copy" : null),
+        source:
+          submittedSource.trim() || (forked ? "Global bank copy" : null),
         updatedAt: new Date().toISOString(),
       };
       setCurrent(next);
@@ -282,7 +290,7 @@ export function LibraryQuestionModal({
                 Used in {current.paperCount}{" "}
                 {current.paperCount === 1 ? "paper" : "papers"}
               </span>
-              {current.source ? <span>Source: {current.source}</span> : null}
+              {visibleSource ? <span>Source: {visibleSource}</span> : null}
               {current.createdByName ? (
                 <span>Created by {current.createdByName}</span>
               ) : null}
@@ -357,9 +365,9 @@ export function LibraryQuestionModal({
                 <Input
                   id="library-source"
                   name="source"
-                  defaultValue={current.source ?? ""}
+                  defaultValue={visibleSource}
                   maxLength={200}
-                  placeholder="e.g. Textbook"
+                  placeholder="e.g. Dhaka Board 2025"
                 />
               </div>
             </div>

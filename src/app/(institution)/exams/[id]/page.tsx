@@ -133,6 +133,7 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
           class: { select: { name: true } },
           subject: { select: { name: true } },
           papers: {
+            where: { deletedAt: null },
             orderBy: { createdAt: "asc" },
             select: {
               id: true,
@@ -314,7 +315,7 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
         {exam.slots.length === 0 ? (
           <p className="text-sm text-muted-foreground">No subjects in this exam yet.</p>
         ) : (
-          <ul className="divide-y divide-border/60 text-sm">
+          <ul className="max-h-80 divide-y divide-border/60 overflow-y-auto pr-1 text-sm">
             {exam.slots.map((slot) => {
               const names =
                 teachersByPair.get(`${slot.classId}:${slot.subjectId}`) ?? [];

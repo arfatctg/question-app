@@ -129,7 +129,12 @@ export default async function ExamsPage({
         academicYear: true,
         createdById: true,
         examType: { select: { name: true } },
-        _count: { select: { slots: true, papers: true } },
+        _count: {
+          select: {
+            slots: true,
+            papers: { where: { deletedAt: null } },
+          },
+        },
         slots: {
           select: { classId: true, subjectId: true, paperType: true },
         },

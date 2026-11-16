@@ -152,6 +152,13 @@ export default async function PaperBuilderPage({
     Boolean(finalizeScope) &&
     canAccessPaper(viewer, finalizeScope, paper) &&
     can(tenant, PERMISSIONS.paperUpdate);
+  const deleteScope = resolvePaperScope(
+    viewer,
+    permissions,
+    PERMISSIONS.paperDelete,
+  );
+  const canDelete =
+    Boolean(deleteScope) && canAccessPaper(viewer, deleteScope, paper);
   const questionScope = resolveQuestionScope(viewer, permissions);
 
   const items = toBuilderItems(paper.items);
@@ -212,6 +219,7 @@ export default async function PaperBuilderPage({
       }))}
       canEdit={canEdit}
       canFinalize={canFinalize}
+      canDelete={canDelete}
       canAddQuestions={can(tenant, PERMISSIONS.questionView)}
       canFork={can(tenant, PERMISSIONS.questionCreate)}
       questionScope={questionScope}

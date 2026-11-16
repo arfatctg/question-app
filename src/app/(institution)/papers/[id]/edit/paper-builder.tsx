@@ -34,6 +34,7 @@ import {
   type QuestionTypeValue,
 } from "@/lib/questions";
 import { autosavePaper, finalizePaper } from "@/lib/paper-actions";
+import { DeletePaperDialog } from "../../delete-paper-dialog";
 import type {
   PaperBuilderItem,
   PaperItemEdit,
@@ -112,6 +113,7 @@ export function PaperBuilder({
   finalizedSets,
   canEdit,
   canFinalize,
+  canDelete,
   canAddQuestions,
   canFork,
   questionScope,
@@ -126,6 +128,7 @@ export function PaperBuilder({
   finalizedSets: CopySource[];
   canEdit: boolean;
   canFinalize: boolean;
+  canDelete: boolean;
   canAddQuestions: boolean;
   canFork: boolean;
   questionScope: "ALL" | "OWN" | "ASSIGNED" | null;
@@ -565,6 +568,18 @@ export function PaperBuilder({
               <Check />
               Finalise
             </Button>
+          ) : null}
+          {canDelete ? (
+            <DeletePaperDialog
+              paperId={paper.id}
+              paperTitle={title || paper.title}
+              redirectTo={paper.examId ? `/exams/${paper.examId}` : "/papers"}
+              trigger={
+                <Button variant="ghost" size="sm" aria-label="Delete paper">
+                  <Trash2 className="text-destructive" />
+                </Button>
+              }
+            />
           ) : null}
         </div>
       </div>

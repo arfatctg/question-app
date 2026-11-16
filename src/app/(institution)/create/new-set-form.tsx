@@ -36,8 +36,8 @@ export function NewSetForm({ slotId }: { slotId: string }) {
         </Field>
       </div>
       <p className="text-xs text-muted-foreground">
-        Fill at least one. The name is printed on the paper so students and
-        teachers can tell the sets apart.
+        Optional — leave both blank for a single paper with no set. A name is
+        printed on the paper so students and teachers can tell sets apart.
       </p>
       {state.error ? (
         <p className="text-xs text-danger" role="alert">

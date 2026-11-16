@@ -163,14 +163,13 @@ export async function createPaperFromSlot(
 
   const setName = String(formData.get("setName") ?? "").trim().slice(0, 40);
   const setNameBn = String(formData.get("setNameBn") ?? "").trim().slice(0, 40);
-  if (!setName && !setNameBn) {
-    return { error: "Name this question set, for example Set A." };
-  }
 
   const capacity = await paperCapacity(tenant.institution.id);
   if (!capacity.ok) return { error: capacity.error };
 
+  // A single paper for the slot needs no set name; only print one when given.
   const label = setName || setNameBn;
+  const title = `${slot.class.name} ${slot.subject.name} — ${slot.paperType}`;
   const paper = await db.paper.create({
     data: {
       institutionId: tenant.institution.id,
@@ -181,7 +180,7 @@ export async function createPaperFromSlot(
       paperType: slot.paperType,
       setName: setName || null,
       setNameBn: setNameBn || null,
-      title: `${slot.class.name} ${slot.subject.name} — ${slot.paperType} · ${label}`,
+      title: label ? `${title} · ${label}` : title,
       status: "DRAFT",
       totalMarks: 0,
       createdById: tenant.user.id,
@@ -195,7 +194,7 @@ export async function createPaperFromSlot(
     entityId: paper.id,
     institutionId: tenant.institution.id,
     actorId: tenant.user.id,
-    metadata: { slotId: slot.id, examId: slot.exam.id, setName: label },
+    metadata: { slotId: slot.id, examId: slot.exam.id, setName: label || null },
   });
 
   revalidatePath("/papers");

@@ -32,7 +32,8 @@ import {
   parsePaperListFilters,
 } from "@/lib/paper-list-filters";
 import { PERMISSIONS } from "@/lib/permissions";
-import { requirePermission, requireTenant, tenantViewer } from "@/lib/tenant";
+import { can, requirePermission, requireTenant, tenantViewer } from "@/lib/tenant";
+import { DeletePaperDialog } from "./delete-paper-dialog";
 
 export const metadata: Metadata = {
   title: "Question Papers",
@@ -113,17 +114,25 @@ async function loadPapers(filters: ReturnType<typeof parsePaperListFilters>) {
     ),
   ).sort((a, b) => b.localeCompare(a));
 
-  return { papers, classes, exams, years };
+  return {
+    papers,
+    classes,
+    exams,
+    years,
+    canDeletePaper: can(tenant, PERMISSIONS.paperDelete),
+  };
 }
 
 function PaperList({
   papers,
   type,
   filtered,
+  canDelete,
 }: {
   papers: PaperRow[];
   type: "CQ" | "MCQ";
   filtered: boolean;
+  canDelete: boolean;
 }) {
   if (papers.length === 0) {
     return (
@@ -214,6 +223,12 @@ function PaperList({
                       <ArrowUpRight />
                     </Link>
                   </Button>
+                  {canDelete ? (
+                    <DeletePaperDialog
+                      paperId={paper.id}
+                      paperTitle={paper.title}
+                    />
+                  ) : null}
                 </div>
               </div>
             </Card>
@@ -231,7 +246,8 @@ export default async function PapersPage({
 }) {
   const filters = parsePaperListFilters(await searchParams);
   const filtered = hasPaperListFilters(filters);
-  const { papers, classes, exams, years } = await loadPapers(filters);
+  const { papers, classes, exams, years, canDeletePaper } =
+    await loadPapers(filters);
 
   const cq = papers.filter((paper) => paper.paperType === "CQ");
   const mcq = papers.filter((paper) => paper.paperType === "MCQ");
@@ -341,10 +357,20 @@ export default async function PapersPage({
           <TabsTrigger value="mcq">MCQ · {mcq.length}</TabsTrigger>
         </TabsList>
         <TabsContent value="cq">
-          <PaperList papers={cq} type="CQ" filtered={filtered} />
+          <PaperList
+            papers={cq}
+            type="CQ"
+            filtered={filtered}
+            canDelete={canDeletePaper}
+          />
         </TabsContent>
         <TabsContent value="mcq">
-          <PaperList papers={mcq} type="MCQ" filtered={filtered} />
+          <PaperList
+            papers={mcq}
+            type="MCQ"
+            filtered={filtered}
+            canDelete={canDeletePaper}
+          />
         </TabsContent>
       </Tabs>
     </div>
