@@ -17,7 +17,6 @@ import {
   Plus,
   Printer,
   Save,
-  Share2,
   Shuffle,
   Trash2,
 } from "lucide-react";
@@ -53,7 +52,6 @@ import { CopyFromSetDialog, type CopySource } from "./copy-from-set-dialog";
 import { FinalizeDialog } from "./finalize-dialog";
 import { PreviewDialog } from "./preview-dialog";
 import { QuestionModal } from "./question-modal";
-import { ShareLinkDialog } from "./share-link-dialog";
 import { VersionsDialog } from "./versions-dialog";
 
 export type BuilderPaper = {
@@ -114,8 +112,6 @@ export function PaperBuilder({
   finalizedSets,
   canEdit,
   canFinalize,
-  canShare,
-  initialShareUrl,
   canAddQuestions,
   canFork,
   questionScope,
@@ -130,8 +126,6 @@ export function PaperBuilder({
   finalizedSets: CopySource[];
   canEdit: boolean;
   canFinalize: boolean;
-  canShare: boolean;
-  initialShareUrl: string | null;
   canAddQuestions: boolean;
   canFork: boolean;
   questionScope: "ALL" | "OWN" | "ASSIGNED" | null;
@@ -156,7 +150,6 @@ export function PaperBuilder({
   const [modal, setModal] = React.useState<ModalQuestion | null>(null);
   const [previewOpen, setPreviewOpen] = React.useState(false);
   const [versionsOpen, setVersionsOpen] = React.useState(false);
-  const [shareOpen, setShareOpen] = React.useState(false);
   const [finalizeOpen, setFinalizeOpen] = React.useState(false);
   const [dirty, setDirty] = React.useState(false);
   const [saveState, setSaveState] = React.useState<
@@ -512,16 +505,6 @@ export function PaperBuilder({
               Print
             </Link>
           </Button>
-          {canShare ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShareOpen(true)}
-            >
-              <Share2 />
-              Share
-            </Button>
-          ) : null}
           <Button
             variant="outline"
             size="sm"
@@ -990,13 +973,6 @@ export function PaperBuilder({
         open={versionsOpen}
         onOpenChange={setVersionsOpen}
         versions={versions}
-      />
-
-      <ShareLinkDialog
-        paperId={paper.id}
-        open={shareOpen}
-        onOpenChange={setShareOpen}
-        initialUrl={initialShareUrl}
       />
 
       <FinalizeDialog

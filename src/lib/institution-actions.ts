@@ -8,6 +8,7 @@ import type { ActionState } from "@/lib/form-state";
 import { PERMISSIONS } from "@/lib/permissions";
 import { storeUpload } from "@/lib/storage";
 import { requireWriteAccess } from "@/lib/subscription-access";
+import { classSubjectPairs } from "@/lib/taxonomy-alias";
 import { can, requirePermission, requireTenant } from "@/lib/tenant";
 
 const hexColor = z
@@ -244,14 +245,7 @@ async function offeredPairs(cells: { classId: string; subjectId: string }[]) {
       where: { id: { in: [...new Set(cells.map((c) => c.subjectId))] }, isActive: true },
       select: { id: true },
     }),
-    db.classSubject.findMany({
-      where: {
-        classId: { in: [...new Set(cells.map((c) => c.classId))] },
-        subjectId: { in: [...new Set(cells.map((c) => c.subjectId))] },
-        isActive: true,
-      },
-      select: { classId: true, subjectId: true },
-    }),
+    classSubjectPairs(),
   ]);
 
   const validClasses = new Set(classes.map((item) => item.id));

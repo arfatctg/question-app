@@ -6,9 +6,11 @@ import {
 import { readDrafts } from "@/lib/ai/extract";
 import {
     clampGenerationAmount,
+    type DifficultyChoice,
     type GenerationType,
 } from "@/lib/generation-request";
 import type {
+    QuestionDifficultyValue,
     QuestionDraft,
     QuestionLanguageValue,
 } from "@/lib/questions";
@@ -30,6 +32,8 @@ export type GenerateResult =
           provider: string;
           model: string;
           tokensUsed: number | null;
+          webSearchUsed?: boolean;
+          notice?: string;
       }
     | { ok: false; error: string; provider?: string; model?: string };
 
@@ -40,24 +44,33 @@ const LANGUAGE_RULE: Record<QuestionLanguageValue, string> = {
         "Write every question in the same mix of Bangla and English the chapters use. Keep technical terms in the language the chapter uses.",
 };
 
-const CQ_SAMPLE = `{"type":"CQ","language":"BN","stem":"the passage, data, picture reference or instruction for the question","options":[],"correctIndex":0,"parts":[{"key":"a","text":"first part","marks":1,"answer":"","options":[],"correctIndex":-1},{"key":"b","text":"second part","marks":2,"answer":"","options":[],"correctIndex":-1}],"marks":10}`;
+const CQ_SAMPLE = `{"type":"CQ","language":"BN","difficulty":"MEDIUM","stem":"the passage, data, picture reference or instruction for the question","options":[],"correctIndex":0,"parts":[{"key":"a","text":"first part","marks":1,"answer":"","options":[],"correctIndex":-1},{"key":"b","text":"second part","marks":2,"answer":"","options":[],"correctIndex":-1}],"marks":10}`;
 
-const MCQ_SAMPLE = `{"type":"MCQ","language":"BN","stem":"the question","options":["first option","second option","third option","fourth option"],"correctIndex":0,"explanation":"","parts":[],"marks":1}`;
+const MCQ_SAMPLE = `{"type":"MCQ","language":"BN","difficulty":"EASY","stem":"the question","options":["first option","second option","third option","fourth option"],"correctIndex":0,"explanation":"","parts":[],"marks":1}`;
+
+const DIFFICULTY_RULE: Record<DifficultyChoice, string> = {
+    AUTO: 'Give every question a "difficulty" of "EASY", "MEDIUM" or "HARD" by how hard it is to answer, and mix the levels across the set so the batch gives a spread.',
+    EASY: 'Set "difficulty" to "EASY" on every question: recall and simple understanding.',
+    MEDIUM: 'Set "difficulty" to "MEDIUM" on every question: understanding and application.',
+    HARD: 'Set "difficulty" to "HARD" on every question: analysis and higher-order thinking.',
+};
+
+function typeRules(type: GenerationType) {
+    return type === "MCQ"
+        ? `- Each question has exactly four options, all four filled in, and exactly one of them is correct. Set "correctIndex" to 0, 1, 2 or 3 for the correct option.
+- The three wrong options must be plausible and similar in length to the correct one, and must not be correct for the question.
+- Never use "all of the above", "none of the above", "both A and B" or any option that refers to the other options.
+- Leave "parts" empty and leave "explanation" empty.`
+        : `- Each question has a stem (a passage, a table, a picture reference or an instruction) and 1 to 4 lettered parts a, b, c, d.
+- The marks of all parts must add up to 10. Give the easier parts 1 or 2 marks and the hardest part 3 or 4.
+- Never write an answer, solution or hint for any part. Leave every "answer" empty and leave "options" empty.
+- Set "correctIndex" to -1.`;
+}
 
 export function buildGenerationPrompt(input: GenerationInput) {
     const type = input.type;
     const amount = clampGenerationAmount(input.amount);
-
-    const rules =
-        type === "MCQ"
-            ? `- Each question has exactly four options, all four filled in, and exactly one of them is correct. Set "correctIndex" to 0, 1, 2 or 3 for the correct option.
-- The three wrong options must be plausible and similar in length to the correct one, and must not be true according to the chapters.
-- Never use "all of the above", "none of the above", "both A and B" or any option that refers to the other options.
-- Leave "parts" empty and leave "explanation" empty.`
-            : `- Each question has a stem (a passage, a table, a picture reference or an instruction) and 1 to 4 lettered parts a, b, c, d.
-- The marks of all parts must add up to 10. Give the easier parts 1 or 2 marks and the hardest part 3 or 4.
-- Never write an answer, solution or hint for any part. Leave every "answer" empty and leave "options" empty.
-- Set "correctIndex" to -1.`;
+    const rules = typeRules(type);
 
     return `You write practice questions for a Bangladeshi school question bank. The chapters below are the complete source: base every question on them and on nothing else.
 
@@ -81,6 +94,221 @@ ${input.chapters
             `=== Chapter: ${chapter.title} ===\n${chapter.text}`,
     )
     .join("\n\n")}`;
+}
+
+const CURRICULUM_LANGUAGE_RULE: Record<QuestionLanguageValue, string> = {
+    BN: "Write every question in Bangla, the language of the Bangladeshi curriculum.",
+    EN: "Write every question in English.",
+    MIXED: "Write every question in Bangla, keeping technical terms in English as the textbooks do.",
+};
+
+export type CurriculumGenerationInput = {
+    className: string;
+    classNameBn?: string | null;
+    subjectName: string;
+    subjectNameBn?: string | null;
+    chapters: { title: string; titleBn?: string | null; lessons?: string[] }[];
+    type: GenerationType;
+    amount: number;
+    language: QuestionLanguageValue;
+    webSearch: boolean;
+    /** Omitted means "AUTO": label each question and mix the levels. */
+    difficulty?: DifficultyChoice;
+};
+
+function bothNames(name: string, nameBn?: string | null) {
+    const secondary = nameBn?.trim();
+    return secondary && secondary !== name ? `${name} (${secondary})` : name;
+}
+
+export function buildCurriculumPrompt(
+    input: CurriculumGenerationInput,
+    avoid: string[] = [],
+) {
+    const type = input.type;
+    const amount = clampGenerationAmount(input.amount);
+    const rules = typeRules(type);
+
+    const chapterList = input.chapters
+        .map((chapter, index) => {
+            const title = bothNames(chapter.title, chapter.titleBn);
+            const lessons = (chapter.lessons ?? [])
+                .map((lesson) => lesson.trim())
+                .filter(Boolean);
+            return `${index + 1}. ${title}${lessons.length ? ` — lessons: ${lessons.join("; ")}` : ""}`;
+        })
+        .join("\n");
+
+    return `You write practice questions for a Bangladeshi school question bank. The questions are for ${bothNames(`Class ${input.className}`, input.classNameBn && `Class ${input.classNameBn}`)}, subject ${bothNames(input.subjectName, input.subjectNameBn)}, following the National Curriculum and Textbook Board (NCTB) syllabus of Bangladesh.
+
+Return one JSON object and nothing else:
+{"questions":[${type === "MCQ" ? MCQ_SAMPLE : CQ_SAMPLE}]}
+
+Write exactly ${amount} ${type === "MCQ" ? "multiple-choice (MCQ)" : "creative (CQ)"} question${amount === 1 ? "" : "s"} covering only these chapters:
+${chapterList}
+${avoid.length > 0 ? `\nQuestions already written for this same class, subject and chapters — write ${amount} more that test different facts and repeat none of them:\n${avoid.map((stem, index) => `${index + 1}. ${stem.replace(/\s+/g, " ").slice(0, 200)}`).join("\n")}\n` : ""}
+Rules:
+- The "questions" array must hold exactly ${amount} question object${amount === 1 ? "" : "s"}. Count them before you reply and do not stop early.
+- Cover only the chapters listed above; do not ask about other chapters of the subject.
+- Write the questions from your own knowledge of the NCTB syllabus for this class and subject.${input.webSearch ? "\n- Use the web search tool to check any fact, date, name, number or recent development you are not fully sure about, so the questions are correct and current." : ""}
+- ${CURRICULUM_LANGUAGE_RULE[input.language]}
+- ${DIFFICULTY_RULE[input.difficulty ?? "AUTO"]}
+- Spread the questions across the listed chapters. No two questions may test the same fact.
+${rules}
+- Do not ask about page numbers, chapter numbers, figure numbers or anything that only makes sense while looking at a printed page.
+- Use plain text. Write subscripts and superscripts as <sub>...</sub> and <sup>...</sup>.
+- Set "type" to "${type}" and "language" to "${input.language}" on every question.`;
+}
+
+function draftKey(draft: QuestionDraft) {
+    return draft.stem.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+function uniqueDrafts(drafts: QuestionDraft[]) {
+    const seen = new Set<string>();
+    return drafts.filter((draft) => {
+        const key = draftKey(draft);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    });
+}
+
+function mergeNotice(current: string | undefined, next: string | undefined) {
+    if (!next) return current;
+    return current ? `${current} ${next}` : next;
+}
+
+const DIFFICULTY_LEVELS: QuestionDifficultyValue[] = ["EASY", "MEDIUM", "HARD"];
+
+/**
+ * A fixed choice wins over whatever the model said. AUTO keeps the model's
+ * labels and spreads the ones it left out across the three levels.
+ */
+function withDifficulty(
+    drafts: QuestionDraft[],
+    choice: DifficultyChoice,
+): QuestionDraft[] {
+    if (choice !== "AUTO") {
+        return drafts.map((draft) => ({ ...draft, difficulty: choice }));
+    }
+    return drafts.map((draft, index) =>
+        draft.difficulty
+            ? draft
+            : {
+                  ...draft,
+                  difficulty: DIFFICULTY_LEVELS[index % DIFFICULTY_LEVELS.length],
+              },
+    );
+}
+
+export async function generateCurriculumQuestions(
+    input: CurriculumGenerationInput,
+): Promise<GenerateResult> {
+    const loaded = await loadAiConfig();
+    if (!loaded.ok) return { ok: false, error: loaded.error };
+
+    const { config } = loaded;
+    const amount = clampGenerationAmount(input.amount);
+
+    let text: string;
+    let tokensUsed: number | null;
+    let webSearchUsed = false;
+    let notice: string | undefined;
+    try {
+        const call = await callProvider(config, {
+            prompt: buildCurriculumPrompt({ ...input, amount }),
+            webSearch: input.webSearch,
+        });
+        if (!call.ok) {
+            return {
+                ok: false,
+                error: call.error,
+                provider: config.provider,
+                model: config.model,
+            };
+        }
+        text = call.text;
+        tokensUsed = call.tokensUsed;
+        webSearchUsed = call.webSearchUsed === true;
+        notice = call.notice;
+    } catch (error) {
+        return {
+            ok: false,
+            error: describeTransportError(error),
+            provider: config.provider,
+            model: config.model,
+        };
+    }
+
+    const parsed = readDrafts(text, input.language);
+    if (!parsed) {
+        return {
+            ok: false,
+            error: "The AI reply was not valid JSON. Try the same chapters again.",
+            provider: config.provider,
+            model: config.model,
+        };
+    }
+
+    let drafts = uniqueDrafts(
+        parsed.filter((draft) => draft.type === input.type),
+    ).slice(0, amount);
+    if (drafts.length === 0) {
+        return {
+            ok: false,
+            error: `The AI reply did not contain any ${input.type} questions. Try again with fewer chapters.`,
+            provider: config.provider,
+            model: config.model,
+        };
+    }
+
+    if (drafts.length < amount) {
+        const missing = amount - drafts.length;
+        try {
+            const extra = await callProvider(config, {
+                prompt: buildCurriculumPrompt(
+                    { ...input, amount: missing },
+                    drafts.map((draft) => draft.stem),
+                ),
+                webSearch: input.webSearch,
+            });
+            if (extra.ok) {
+                if (extra.tokensUsed !== null || tokensUsed !== null) {
+                    tokensUsed = (tokensUsed ?? 0) + (extra.tokensUsed ?? 0);
+                }
+                webSearchUsed = webSearchUsed || extra.webSearchUsed === true;
+                notice = mergeNotice(notice, extra.notice);
+                const extraDrafts = readDrafts(extra.text, input.language);
+                if (extraDrafts) {
+                    drafts = uniqueDrafts([
+                        ...drafts,
+                        ...extraDrafts.filter((draft) => draft.type === input.type),
+                    ]).slice(0, amount);
+                }
+            }
+        } catch {
+            // The first batch is still usable; a failed top-up only leaves the run short.
+        }
+        if (drafts.length < amount) {
+            notice = mergeNotice(
+                notice,
+                `The AI wrote ${drafts.length} of the ${amount} questions you asked for. Generate again for the rest.`,
+            );
+        }
+    }
+
+    drafts = withDifficulty(drafts, input.difficulty ?? "AUTO");
+
+    return {
+        ok: true,
+        drafts,
+        provider: config.provider,
+        model: config.model,
+        tokensUsed,
+        webSearchUsed,
+        notice,
+    };
 }
 
 export async function generateQuestions(

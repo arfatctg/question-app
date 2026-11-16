@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { resolveClassSubjectForWrite } from "@/lib/taxonomy-alias";
 
 export function formText(formData: FormData, key: string) {
   const value = formData.get(key);
@@ -20,11 +21,8 @@ export async function resolveQuestionTaxonomy(formData: FormData) {
     return { ok: false as const, error: "Choose a class, subject and lesson bank." };
   }
 
-  const link = await db.classSubject.findUnique({
-    where: { id: classSubjectId },
-    select: { id: true, classId: true, subjectId: true },
-  });
-  if (!link || link.classId !== classId || link.subjectId !== subjectId) {
+  const resolved = await resolveClassSubjectForWrite(classId, classSubjectId);
+  if (!resolved.ok || resolved.link.subjectId !== subjectId) {
     return {
       ok: false as const,
       error: "That class and subject combination is not available.",
@@ -63,7 +61,13 @@ export async function resolveQuestionTaxonomy(formData: FormData) {
 
   return {
     ok: true as const,
-    data: { classId, subjectId, classSubjectId, chapterId: chapter, lessonId: lesson },
+    data: {
+      classId: resolved.link.classId,
+      subjectId,
+      classSubjectId,
+      chapterId: chapter,
+      lessonId: lesson,
+    },
   };
 }
 

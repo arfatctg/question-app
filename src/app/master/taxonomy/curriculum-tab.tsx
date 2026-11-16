@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { ActionDialog } from "@/components/master/action-dialog";
 import { ActionForm } from "@/components/master/action-form";
+import { CurriculumImportDialog } from "@/components/master/curriculum-import-dialog";
 import { Field, FormGrid } from "@/components/master/form-fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import {
   updateChapter,
   updateLesson,
 } from "@/lib/master-actions";
+import { resolveClassSubject } from "@/lib/taxonomy-alias";
 
 export async function CurriculumTab({
   classId,
@@ -28,7 +30,14 @@ export async function CurriculumTab({
   const [classes, subjects] = await Promise.all([
     db.class.findMany({
       orderBy: { level: "asc" },
-      select: { id: true, name: true, nameBn: true, isActive: true },
+      select: {
+        id: true,
+        name: true,
+        nameBn: true,
+        isActive: true,
+        curriculumClassId: true,
+        curriculumOwner: { select: { name: true } },
+      },
     }),
     db.subject.findMany({
       orderBy: { name: "asc" },
@@ -52,15 +61,13 @@ export async function CurriculumTab({
     );
   }
 
-  const mapping = await db.classSubject.findUnique({
-    where: {
-      classId_subjectId: {
-        classId: selectedClass.id,
-        subjectId: selectedSubject.id,
-      },
-    },
-    select: { id: true, isActive: true },
-  });
+  // An alias class reads the owner's mapping and chapters; only the owner's
+  // copy can be edited.
+  const sharedOwner = selectedClass.curriculumOwner?.name ?? null;
+  const mapping = await resolveClassSubject(
+    selectedClass.id,
+    selectedSubject.id,
+  );
 
   const chapters = mapping
     ? await db.chapter.findMany({
@@ -144,11 +151,19 @@ export async function CurriculumTab({
           </Badge>
           <p className="min-w-0 flex-1 text-sm">
             {selectedClass.name} · {selectedSubject.name}
-            {mapping
-              ? ` — ${chapters.length} chapter${chapters.length === 1 ? "" : "s"}`
-              : " — pick a subject for this class to start its syllabus"}
+            {sharedOwner
+              ? mapping
+                ? ` — uses ${sharedOwner}'s curriculum, ${chapters.length} chapter${chapters.length === 1 ? "" : "s"}`
+                : ` — uses ${sharedOwner}'s curriculum; map this subject on ${sharedOwner}`
+              : mapping
+                ? ` — ${chapters.length} chapter${chapters.length === 1 ? "" : "s"}`
+                : " — pick a subject for this class to start its syllabus"}
           </p>
-          {mapping ? (
+          {sharedOwner ? (
+            <p className="text-sm text-muted-foreground">
+              Chapters and lessons are edited on {sharedOwner}.
+            </p>
+          ) : mapping ? (
             <ActionForm
               action={setClassSubject}
               values={{
@@ -185,32 +200,42 @@ export async function CurriculumTab({
         <Card className="gap-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-lg font-medium">Chapters</h3>
-            <ActionDialog
-              trigger={
-                <Button>
-                  <Plus />
-                  Add chapter
-                </Button>
-              }
-              title={`Add a chapter to ${selectedClass.name} ${selectedSubject.name}`}
-              action={createChapter}
-              submitLabel="Add chapter"
-            >
-              <input type="hidden" name="classSubjectId" value={mapping.id} />
-              <FormGrid>
-                <Field label="English title" htmlFor="chapter-title">
-                  <Input id="chapter-title" name="title" placeholder="Chapter 1" required />
-                </Field>
-                <Field label="Bangla title" htmlFor="chapter-title-bn">
-                  <Input
-                    id="chapter-title-bn"
-                    name="titleBn"
-                    placeholder="প্রথম অধ্যায়"
-                    className="font-bengali"
-                  />
-                </Field>
-              </FormGrid>
-            </ActionDialog>
+            {sharedOwner ? null : (
+              <div className="flex flex-wrap items-center gap-2">
+                <CurriculumImportDialog
+                  classSubjectId={mapping.id}
+                  className={selectedClass.name}
+                  subjectName={selectedSubject.name}
+                  existingTitles={chapters.map((chapter) => chapter.title)}
+                />
+                <ActionDialog
+                  trigger={
+                    <Button>
+                      <Plus />
+                      Add chapter
+                    </Button>
+                  }
+                  title={`Add a chapter to ${selectedClass.name} ${selectedSubject.name}`}
+                  action={createChapter}
+                  submitLabel="Add chapter"
+                >
+                  <input type="hidden" name="classSubjectId" value={mapping.id} />
+                  <FormGrid>
+                    <Field label="English title" htmlFor="chapter-title">
+                      <Input id="chapter-title" name="title" placeholder="Chapter 1" required />
+                    </Field>
+                    <Field label="Bangla title" htmlFor="chapter-title-bn">
+                      <Input
+                        id="chapter-title-bn"
+                        name="titleBn"
+                        placeholder="প্রথম অধ্যায়"
+                        className="font-bengali"
+                      />
+                    </Field>
+                  </FormGrid>
+                </ActionDialog>
+              </div>
+            )}
           </div>
 
           {chapters.length === 0 ? (
@@ -246,68 +271,70 @@ export async function CurriculumTab({
                         </Badge>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1">
-                      <ActionForm
-                        action={moveChapter}
-                        values={{ chapterId: chapter.id, direction: "up" }}
-                        variant="ghost"
-                        disabled={index === 0}
-                      >
-                        <ChevronUp />
-                        <span className="sr-only">Move up</span>
-                      </ActionForm>
-                      <ActionForm
-                        action={moveChapter}
-                        values={{ chapterId: chapter.id, direction: "down" }}
-                        variant="ghost"
-                        disabled={index === chapters.length - 1}
-                      >
-                        <ChevronDown />
-                        <span className="sr-only">Move down</span>
-                      </ActionForm>
-                      <ActionDialog
-                        trigger={
-                          <Button variant="ghost" size="sm">
-                            <Pencil />
-                            Rename
-                          </Button>
-                        }
-                        title={`Rename “${chapter.title}”`}
-                        action={updateChapter}
-                        submitLabel="Save chapter"
-                      >
-                        <input type="hidden" name="chapterId" value={chapter.id} />
-                        <FormGrid>
-                          <Field label="English title" htmlFor={`ct-${chapter.id}`}>
-                            <Input
-                              id={`ct-${chapter.id}`}
-                              name="title"
-                              defaultValue={chapter.title}
-                              required
-                            />
-                          </Field>
-                          <Field label="Bangla title" htmlFor={`ctbn-${chapter.id}`}>
-                            <Input
-                              id={`ctbn-${chapter.id}`}
-                              name="titleBn"
-                              defaultValue={chapter.titleBn ?? ""}
-                              className="font-bengali"
-                            />
-                          </Field>
-                        </FormGrid>
-                      </ActionDialog>
-                      {chapter._count.questions === 0 ? (
+                    {sharedOwner ? null : (
+                      <div className="flex items-center gap-1">
                         <ActionForm
-                          action={deleteChapter}
-                          values={{ chapterId: chapter.id }}
+                          action={moveChapter}
+                          values={{ chapterId: chapter.id, direction: "up" }}
                           variant="ghost"
-                          confirm={`Delete “${chapter.title}” and its ${chapter._count.lessons} lesson(s)? This cannot be undone.`}
+                          disabled={index === 0}
                         >
-                          <Trash2 />
-                          <span className="sr-only">Delete chapter</span>
+                          <ChevronUp />
+                          <span className="sr-only">Move up</span>
                         </ActionForm>
-                      ) : null}
-                    </div>
+                        <ActionForm
+                          action={moveChapter}
+                          values={{ chapterId: chapter.id, direction: "down" }}
+                          variant="ghost"
+                          disabled={index === chapters.length - 1}
+                        >
+                          <ChevronDown />
+                          <span className="sr-only">Move down</span>
+                        </ActionForm>
+                        <ActionDialog
+                          trigger={
+                            <Button variant="ghost" size="sm">
+                              <Pencil />
+                              Rename
+                            </Button>
+                          }
+                          title={`Rename “${chapter.title}”`}
+                          action={updateChapter}
+                          submitLabel="Save chapter"
+                        >
+                          <input type="hidden" name="chapterId" value={chapter.id} />
+                          <FormGrid>
+                            <Field label="English title" htmlFor={`ct-${chapter.id}`}>
+                              <Input
+                                id={`ct-${chapter.id}`}
+                                name="title"
+                                defaultValue={chapter.title}
+                                required
+                              />
+                            </Field>
+                            <Field label="Bangla title" htmlFor={`ctbn-${chapter.id}`}>
+                              <Input
+                                id={`ctbn-${chapter.id}`}
+                                name="titleBn"
+                                defaultValue={chapter.titleBn ?? ""}
+                                className="font-bengali"
+                              />
+                            </Field>
+                          </FormGrid>
+                        </ActionDialog>
+                        {chapter._count.questions === 0 ? (
+                          <ActionForm
+                            action={deleteChapter}
+                            values={{ chapterId: chapter.id }}
+                            variant="ghost"
+                            confirm={`Delete “${chapter.title}” and its ${chapter._count.lessons} lesson(s)? This cannot be undone.`}
+                          >
+                            <Trash2 />
+                            <span className="sr-only">Delete chapter</span>
+                          </ActionForm>
+                        ) : null}
+                      </div>
+                    )}
                   </div>
 
                   <div className="mt-3 rounded-xl bg-card p-3">
@@ -315,36 +342,38 @@ export async function CurriculumTab({
                       <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                         Lessons
                       </p>
-                      <ActionDialog
-                        trigger={
-                          <Button variant="ghost" size="sm">
-                            <Plus />
-                            Add lesson
-                          </Button>
-                        }
-                        title={`Add a lesson to “${chapter.title}”`}
-                        action={createLesson}
-                        submitLabel="Add lesson"
-                      >
-                        <input type="hidden" name="chapterId" value={chapter.id} />
-                        <FormGrid>
-                          <Field label="English title" htmlFor={`lt-${chapter.id}`}>
-                            <Input
-                              id={`lt-${chapter.id}`}
-                              name="title"
-                              placeholder="Lesson 1"
-                              required
-                            />
-                          </Field>
-                          <Field label="Bangla title" htmlFor={`ltbn-${chapter.id}`}>
-                            <Input
-                              id={`ltbn-${chapter.id}`}
-                              name="titleBn"
-                              className="font-bengali"
-                            />
-                          </Field>
-                        </FormGrid>
-                      </ActionDialog>
+                      {sharedOwner ? null : (
+                        <ActionDialog
+                          trigger={
+                            <Button variant="ghost" size="sm">
+                              <Plus />
+                              Add lesson
+                            </Button>
+                          }
+                          title={`Add a lesson to “${chapter.title}”`}
+                          action={createLesson}
+                          submitLabel="Add lesson"
+                        >
+                          <input type="hidden" name="chapterId" value={chapter.id} />
+                          <FormGrid>
+                            <Field label="English title" htmlFor={`lt-${chapter.id}`}>
+                              <Input
+                                id={`lt-${chapter.id}`}
+                                name="title"
+                                placeholder="Lesson 1"
+                                required
+                              />
+                            </Field>
+                            <Field label="Bangla title" htmlFor={`ltbn-${chapter.id}`}>
+                              <Input
+                                id={`ltbn-${chapter.id}`}
+                                name="titleBn"
+                                className="font-bengali"
+                              />
+                            </Field>
+                          </FormGrid>
+                        </ActionDialog>
+                      )}
                     </div>
 
                     {chapter.lessons.length === 0 ? (
@@ -375,44 +404,46 @@ export async function CurriculumTab({
                               <span className="mr-1 text-xs text-muted-foreground tabular-nums">
                                 {lesson._count.questions} q
                               </span>
-                              <ActionDialog
-                                trigger={
-                                  <Button variant="ghost" size="sm">
-                                    <Pencil />
-                                    <span className="sr-only">Rename lesson</span>
-                                  </Button>
-                                }
-                                title={`Rename “${lesson.title}”`}
-                                action={updateLesson}
-                                submitLabel="Save lesson"
-                              >
-                                <input type="hidden" name="lessonId" value={lesson.id} />
-                                <FormGrid>
-                                  <Field
-                                    label="English title"
-                                    htmlFor={`ltitle-${lesson.id}`}
-                                  >
-                                    <Input
-                                      id={`ltitle-${lesson.id}`}
-                                      name="title"
-                                      defaultValue={lesson.title}
-                                      required
-                                    />
-                                  </Field>
-                                  <Field
-                                    label="Bangla title"
-                                    htmlFor={`ltitlebn-${lesson.id}`}
-                                  >
-                                    <Input
-                                      id={`ltitlebn-${lesson.id}`}
-                                      name="titleBn"
-                                      defaultValue={lesson.titleBn ?? ""}
-                                      className="font-bengali"
-                                    />
-                                  </Field>
-                                </FormGrid>
-                              </ActionDialog>
-                              {lesson._count.questions === 0 ? (
+                              {sharedOwner ? null : (
+                                <ActionDialog
+                                  trigger={
+                                    <Button variant="ghost" size="sm">
+                                      <Pencil />
+                                      <span className="sr-only">Rename lesson</span>
+                                    </Button>
+                                  }
+                                  title={`Rename “${lesson.title}”`}
+                                  action={updateLesson}
+                                  submitLabel="Save lesson"
+                                >
+                                  <input type="hidden" name="lessonId" value={lesson.id} />
+                                  <FormGrid>
+                                    <Field
+                                      label="English title"
+                                      htmlFor={`ltitle-${lesson.id}`}
+                                    >
+                                      <Input
+                                        id={`ltitle-${lesson.id}`}
+                                        name="title"
+                                        defaultValue={lesson.title}
+                                        required
+                                      />
+                                    </Field>
+                                    <Field
+                                      label="Bangla title"
+                                      htmlFor={`ltitlebn-${lesson.id}`}
+                                    >
+                                      <Input
+                                        id={`ltitlebn-${lesson.id}`}
+                                        name="titleBn"
+                                        defaultValue={lesson.titleBn ?? ""}
+                                        className="font-bengali"
+                                      />
+                                    </Field>
+                                  </FormGrid>
+                                </ActionDialog>
+                              )}
+                              {!sharedOwner && lesson._count.questions === 0 ? (
                                 <ActionForm
                                   action={deleteLesson}
                                   values={{ lessonId: lesson.id }}

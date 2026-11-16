@@ -21,6 +21,7 @@ import { buildFingerprint } from "@/lib/question-fingerprint";
 import { validateQuestionDraft } from "@/lib/questions";
 import { canMaster } from "@/lib/session";
 import { storeUpload } from "@/lib/storage";
+import { resolveClassSubjectForWrite } from "@/lib/taxonomy-alias";
 
 /** AI extraction writes to the global bank only; institutionId stays null. */
 const EXTRACTION_SCOPE = { institutionId: null } as const;
@@ -186,21 +187,13 @@ export async function commitExtraction(
     return { error: "Choose the class and subject for these questions." };
   }
 
-  const link = await db.classSubject.findFirst({
-    where: {
-      id: classSubjectId,
-      classId,
-      isActive: true,
-      class: { isActive: true },
-      subject: { isActive: true },
-    },
-    select: { subjectId: true },
-  });
-  if (!link) return { error: "That class and subject pairing is not available." };
+  const resolved = await resolveClassSubjectForWrite(classId, classSubjectId);
+  if (!resolved.ok) return { error: resolved.error };
+  const link = resolved.link;
 
   if (chapterId) {
     const chapter = await db.chapter.findFirst({
-      where: { id: chapterId, classSubjectId },
+      where: { id: chapterId, classSubjectId: link.id },
       select: { id: true },
     });
     if (!chapter) return { error: "That chapter does not belong to the chosen subject." };
@@ -216,7 +209,7 @@ export async function commitExtraction(
   }
 
   const existing = await db.question.findMany({
-    where: { institutionId: null, classSubjectId, deletedAt: null },
+    where: { institutionId: null, classSubjectId: link.id, deletedAt: null },
     select: { type: true, fingerprint: true },
   });
   const taken = new Set(
@@ -251,8 +244,8 @@ export async function commitExtraction(
           const question = await tx.question.create({
             data: {
               institutionId: null,
-              classId,
-              classSubjectId,
+              classId: link.classId,
+              classSubjectId: link.id,
               subjectId: link.subjectId,
               chapterId: chapterId || null,
               lessonId: lessonId || null,

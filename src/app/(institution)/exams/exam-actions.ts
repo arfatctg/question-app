@@ -13,6 +13,7 @@ import { SLOT_DEFAULTS } from "@/lib/exam-status";
 import type { ActionState } from "@/lib/form-state";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requireWriteAccess } from "@/lib/subscription-access";
+import { classSubjectPairs } from "@/lib/taxonomy-alias";
 import { assertTenantOwned } from "@/lib/tenant-scope";
 import { can, requireTenant, tenantViewer } from "@/lib/tenant";
 
@@ -93,14 +94,7 @@ async function validateCells(cells: { classId: string; subjectId: string }[]) {
       where: { id: { in: subjectIds }, isActive: true },
       select: { id: true },
     }),
-    db.classSubject.findMany({
-      where: {
-        classId: { in: classIds },
-        subjectId: { in: subjectIds },
-        isActive: true,
-      },
-      select: { classId: true, subjectId: true },
-    }),
+    classSubjectPairs(),
   ]);
 
   const pairKeys = new Set(pairs.map((pair) => `${pair.classId}:${pair.subjectId}`));

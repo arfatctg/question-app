@@ -5,6 +5,8 @@ type StoredGeneration = {
   label?: string;
   type?: "CQ" | "MCQ";
   questions?: unknown[];
+  source?: string;
+  webSearchUsed?: boolean;
 };
 
 /** The picker's "Recent runs" list, already formatted for the client. */
@@ -23,7 +25,7 @@ export async function listRecentGenerations(
     const output = (job.output ?? {}) as StoredGeneration;
     return {
       id: job.id,
-      label: output.label ?? "Textbook chapters",
+      label: output.label ?? "Questions",
       type: output.type ?? "CQ",
       questions: Array.isArray(output.questions) ? output.questions.length : 0,
       status:
@@ -34,6 +36,8 @@ export async function listRecentGenerations(
         dateStyle: "medium",
         timeStyle: "short",
       }).format(job.createdAt),
+      source: output.source === "curriculum" ? "curriculum" : "book",
+      webSearch: output.webSearchUsed === true,
     };
   });
 }

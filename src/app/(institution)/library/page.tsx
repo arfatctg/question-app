@@ -43,7 +43,7 @@ export default async function LibraryPage({
     db.class.findMany({
       where: { isActive: true },
       orderBy: { level: "asc" },
-      select: { id: true, name: true },
+      select: { id: true, name: true, curriculumClassId: true },
     }),
     db.classSubject.findMany({
       where: { isActive: true, subject: { isActive: true } },
@@ -57,12 +57,31 @@ export default async function LibraryPage({
     }),
   ]);
 
+  // A class that shares another class's curriculum has no links of its own;
+  // show the owner's subjects and chapters under the shared class.
+  const sharedLinks = classes.flatMap((row) =>
+    row.curriculumClassId
+      ? links
+          .filter((link) => link.classId === row.curriculumClassId)
+          .map((link) => ({ ...link, classId: row.id }))
+      : [],
+  );
+  const classSubjects = [
+    ...links.map((link) => ({
+      id: link.id,
+      classId: link.classId,
+      subjectId: link.subjectId,
+      subject: link.subject,
+    })),
+    ...sharedLinks,
+  ];
+
   return (
     <LibraryWorkspace
       initial={initial}
       initialFilters={filters}
-      classes={classes}
-      classSubjects={links}
+      classes={classes.map((row) => ({ id: row.id, name: row.name }))}
+      classSubjects={classSubjects}
       permissions={{
         canEdit: can(tenant, PERMISSIONS.questionUpdate),
         canDelete: can(tenant, PERMISSIONS.questionDelete),

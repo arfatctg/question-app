@@ -2,10 +2,15 @@
 
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
 
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { canAccessPaper, resolvePaperScope } from "@/lib/paper-access";
+import {
+  normalizePrintOptions,
+  type PaperPrintOptions,
+} from "@/lib/pdf/print-options";
 import { PERMISSIONS } from "@/lib/permissions";
 import { resolveBaseUrl } from "@/lib/request-url";
 import { getTenantContext, tenantViewer } from "@/lib/tenant";
@@ -65,19 +70,35 @@ async function authorize(paperId: string) {
 
 export async function createPaperShareLink(
   paperId: string,
+  options: PaperPrintOptions,
 ): Promise<PaperShareLinkResult> {
   const auth = await authorize(paperId);
   if (!auth.ok) return { ok: false, error: auth.error };
 
+  const frozen = normalizePrintOptions(options);
   let token = auth.paper.shareToken;
 
-  if (!token) {
+  if (token) {
+    await db.paper.update({
+      where: { id: auth.paper.id },
+      data: { shareOptions: frozen },
+    });
+
+    await recordAudit({
+      action: "paper.share_link_updated",
+      entityType: "Paper",
+      entityId: auth.paper.id,
+      institutionId: auth.tenant.institution.id,
+      actorId: auth.tenant.user.id,
+      metadata: { ...frozen },
+    });
+  } else {
     for (let attempt = 0; attempt < 3 && !token; attempt += 1) {
       const candidate = newShareToken();
       try {
         await db.paper.update({
           where: { id: auth.paper.id },
-          data: { shareToken: candidate },
+          data: { shareToken: candidate, shareOptions: frozen },
         });
         token = candidate;
       } catch (error) {
@@ -96,11 +117,11 @@ export async function createPaperShareLink(
       institutionId: auth.tenant.institution.id,
       actorId: auth.tenant.user.id,
       // The token itself is a bearer credential — never store it in the log.
-      metadata: {},
+      metadata: { ...frozen },
     });
   }
 
-  revalidatePath(`/papers/${auth.paper.id}/edit`);
+  revalidatePath(`/papers/${auth.paper.id}/preview`);
   return {
     ok: true,
     url: `${await resolveBaseUrl()}/share/papers/${token}`,
@@ -116,7 +137,7 @@ export async function revokePaperShareLink(
   if (auth.paper.shareToken) {
     await db.paper.update({
       where: { id: auth.paper.id },
-      data: { shareToken: null },
+      data: { shareToken: null, shareOptions: Prisma.DbNull },
     });
     await recordAudit({
       action: "paper.share_link_revoked",
@@ -128,6 +149,6 @@ export async function revokePaperShareLink(
     });
   }
 
-  revalidatePath(`/papers/${auth.paper.id}/edit`);
+  revalidatePath(`/papers/${auth.paper.id}/preview`);
   return { ok: true };
 }

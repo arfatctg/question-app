@@ -85,6 +85,7 @@ async function loadTaxonomy(): Promise<TaxonomyIndex> {
     entry.subjects.push({
       classSubjectId: link.id,
       subjectId: link.subjectId,
+      classId: link.class.id,
       keys: nameKeys(link.subject.name, link.subject.nameBn),
       chapters: link.chapters.map((chapter) => ({
         id: chapter.id,
@@ -94,6 +95,25 @@ async function loadTaxonomy(): Promise<TaxonomyIndex> {
           keys: nameKeys(lesson.title, lesson.titleBn),
         })),
       })),
+    });
+  }
+
+  // A class that shares another class's curriculum can be named in the sheet;
+  // its rows are stored against the owner's class and links.
+  const aliases = await db.class.findMany({
+    where: { isActive: true, curriculumClassId: { not: null } },
+    orderBy: { level: "asc" },
+    select: { id: true, name: true, nameBn: true, curriculumClassId: true },
+  });
+
+  for (const alias of aliases) {
+    if (!alias.curriculumClassId || classes.has(alias.id)) continue;
+    const owner = classes.get(alias.curriculumClassId);
+    if (!owner) continue;
+    classes.set(alias.id, {
+      id: alias.id,
+      keys: nameKeys(alias.name, alias.nameBn),
+      subjects: owner.subjects,
     });
   }
 

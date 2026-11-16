@@ -36,6 +36,7 @@ import {
 } from "@/lib/quota";
 import { storeUpload } from "@/lib/storage";
 import { requireWriteAccess } from "@/lib/subscription-access";
+import { resolveClassSubjectForWrite } from "@/lib/taxonomy-alias";
 import { can, getTenantContext, requireTenant } from "@/lib/tenant";
 
 const AUDIO_TYPES = new Set([
@@ -414,17 +415,9 @@ export async function commitInstitutionExtraction(
     return { error: "Choose the class and subject for these questions." };
   }
 
-  const link = await db.classSubject.findFirst({
-    where: {
-      id: classSubjectId,
-      classId,
-      isActive: true,
-      class: { isActive: true },
-      subject: { isActive: true },
-    },
-    select: { subjectId: true },
-  });
-  if (!link) return { error: "That class and subject pairing is not available." };
+  const resolved = await resolveClassSubjectForWrite(classId, classSubjectId);
+  if (!resolved.ok) return { error: resolved.error };
+  const link = resolved.link;
 
   if (chapterId) {
     const chapter = await db.chapter.findFirst({
@@ -486,7 +479,7 @@ export async function commitInstitutionExtraction(
           const question = await tx.question.create({
             data: {
               institutionId: tenant.institution.id,
-              classId,
+              classId: link.classId,
               classSubjectId,
               subjectId: link.subjectId,
               chapterId: chapterId || null,

@@ -15,7 +15,7 @@ import {
   updateGenerationQuestion,
 } from "@/lib/generation-actions";
 import { PERMISSIONS } from "@/lib/permissions";
-import { requireMasterAccess } from "@/lib/session";
+import { canMaster, requireMasterAccess } from "@/lib/session";
 
 export const metadata: Metadata = {
   title: "Generation review",
@@ -31,9 +31,16 @@ const STATUS_META = {
 type GenerationOutput = ExtractionOutput & {
   classId?: string;
   classSubjectId?: string;
+  chapterIds?: string[];
+  lessonIds?: string[];
+  difficulty?: "AUTO" | "EASY" | "MEDIUM" | "HARD";
+  published?: number;
   label?: string;
   type?: "CQ" | "MCQ";
   amount?: number;
+  source?: string;
+  webSearchUsed?: boolean;
+  notice?: string;
 };
 
 function first(value: string | string[] | undefined) {
@@ -47,7 +54,8 @@ export default async function GenerationReviewPage({
   params: Promise<{ jobId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireMasterAccess(PERMISSIONS.questionGenerate);
+  const session = await requireMasterAccess(PERMISSIONS.questionGenerate);
+  const canPublish = canMaster(session, PERMISSIONS.questionPublish);
   const { jobId } = await params;
   const query = await searchParams;
 
@@ -71,7 +79,7 @@ export default async function GenerationReviewPage({
   const questions: ExtractedQuestion[] = Array.isArray(output.questions)
     ? output.questions
     : [];
-  const label = output.label ?? output.fileName ?? "Textbook chapters";
+  const label = output.label ?? output.fileName ?? "Questions";
   const committed = Boolean(output.committedAt);
   const ready = committed
     ? 0
@@ -99,11 +107,18 @@ export default async function GenerationReviewPage({
     <div className="flex flex-col gap-5">
       <PageHeader
         title={label}
-        description={`AI generated${output.type ? ` · ${output.type}` : ""} · ${
-          questions.length
-        } question${questions.length === 1 ? "" : "s"} · ${createdAt}${
-          job.createdBy?.name ? ` by ${job.createdBy.name}` : ""
-        }${job.model ? ` · ${job.model}` : ""}`}
+        description={[
+          "AI generated",
+          output.source === "curriculum" ? "curriculum" : null,
+          output.webSearchUsed ? "web search" : null,
+          output.type ?? null,
+          `${questions.length} question${questions.length === 1 ? "" : "s"}`,
+          createdAt,
+          job.createdBy?.name ? `by ${job.createdBy.name}` : null,
+          job.model ?? null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         actions={
           <>
             <Button asChild variant="outline">
@@ -125,7 +140,9 @@ export default async function GenerationReviewPage({
       {justCommitted ? (
         <div className="flex items-center gap-2 rounded-2xl bg-[#e8f2e2] px-4 py-3 text-sm text-[#1d4a00]">
           <CheckCircle2 className="size-4 shrink-0" />
-          {`${justCommitted} question${justCommitted === "1" ? "" : "s"} added to the global bank as drafts${
+          {`${justCommitted} question${justCommitted === "1" ? "" : "s"} ${
+            output.published ? "published in" : "added to"
+          } the global bank${output.published ? "" : " as drafts"}${
             output.skipped
               ? ` · ${output.skipped} skipped as duplicate${output.skipped === 1 ? "" : "s"}`
               : ""
@@ -137,6 +154,10 @@ export default async function GenerationReviewPage({
         <div className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
           {job.error}
         </div>
+      ) : null}
+
+      {output.notice ? (
+        <p className="text-sm text-muted-foreground">{output.notice}</p>
       ) : null}
 
       <div className="flex flex-wrap items-center gap-3">
@@ -154,7 +175,11 @@ export default async function GenerationReviewPage({
         <EmptyState
           icon={Sparkles}
           title="No questions were generated"
-          description="Try fewer chapters or a lower amount, or check that the chapters still hold text."
+          description={
+            output.source === "curriculum"
+              ? "Try fewer chapters or a lower amount, then run it again."
+              : "Try fewer chapters or a lower amount, or check that the chapters still hold text."
+          }
         />
       ) : (
         <ExtractionReviewForm
@@ -172,10 +197,20 @@ export default async function GenerationReviewPage({
               ? {
                   classId: output.classId,
                   classSubjectId: output.classSubjectId,
+                  chapterId:
+                    output.chapterIds?.length === 1
+                      ? output.chapterIds[0]
+                      : null,
+                  lessonId:
+                    output.chapterIds?.length === 1 &&
+                    output.lessonIds?.length === 1
+                      ? output.lessonIds[0]
+                      : null,
                 }
               : undefined
           }
           editableTypes={["CQ", "MCQ"]}
+          canPublish={canPublish}
         />
       )}
     </div>

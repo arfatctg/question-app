@@ -11,7 +11,7 @@ const MAX_BYTES = 120 * 1024 * 1024;
 const LARGE_JOB_PAGES = 150;
 
 type Readiness =
-  | { ok: true; model: string; capability: "native" | "ocr" | "none" }
+  | { ok: true; model: string; capability: "image" | "none" }
   | { ok: false; error: string };
 
 type UploadPanelProps = {
@@ -69,7 +69,7 @@ export function BookUploadPanel({
 
   const pages = uploadedPages ?? pageCount;
   const sourced = hasSource || uploadedPages !== null;
-  const ready = readiness.ok && readiness.capability === "native";
+  const ready = readiness.ok && readiness.capability === "image";
   const canUpload = blockCount === 0;
 
   async function upload() {
@@ -91,7 +91,11 @@ export function BookUploadPanel({
         setProgress,
       );
       if (!result.ok) {
-        setError(result.data?.error ?? "The upload failed. Try again.");
+        setError(
+          result.status === 413
+            ? "The server rejected this file as too large. Split the PDF and upload a smaller one."
+            : (result.data?.error ?? "The upload failed. Try again."),
+        );
         return;
       }
       setUploadedPages(result.data?.pageCount ?? null);
@@ -140,31 +144,35 @@ export function BookUploadPanel({
         <div>
           <h2 className="text-lg font-medium">Source PDF</h2>
           <p className="text-sm text-muted-foreground">
-            The PDF stays private. Institutions only ever read the extracted text.
+            The PDF is deleted from the server once extraction finishes.
+            Institutions only ever read the extracted text.
           </p>
         </div>
         {sourced ? (
           <Badge variant="success">
             {pages ? `${pages} pages` : "Uploaded"}
           </Badge>
+        ) : blockCount > 0 ? (
+          <Badge variant="muted">Deleted after extraction</Badge>
         ) : (
           <Badge variant="muted">Not uploaded</Badge>
         )}
       </div>
 
       {readiness.ok ? (
-        readiness.capability === "native" ? (
+        readiness.capability === "image" ? (
           <p className="rounded-2xl bg-surface px-4 py-3 text-sm">
-            <span className="font-medium">{readiness.model}</span> reads PDF pages
-            natively, so cover pages, headings and bold text are handled without OCR.
+            <span className="font-medium">{readiness.model}</span> reads page images,
+            so each page is rendered to an image before it is sent. Cover pages,
+            headings and bold text are handled without OCR.
           </p>
         ) : (
           <p className="flex items-start gap-2 rounded-2xl bg-[#fbf0dc] px-4 py-3 text-sm text-[#7a4a00]">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             <span>
-              <span className="font-medium">{readiness.model}</span> cannot read PDF
-              pages itself, so extraction is blocked to protect the layout. Choose a
-              PDF-capable model in Settings.
+              <span className="font-medium">{readiness.model}</span> cannot read image
+              input, so extraction is blocked. Choose an image-capable model in
+              Settings.
             </span>
           </p>
         )
@@ -246,7 +254,8 @@ export function BookUploadPanel({
             {starting ? "Starting…" : "Extract chapters with AI"}
           </Button>
           <span className="text-sm text-muted-foreground">
-            Reads the contents page, then every page in batches of eight.
+            Renders the pages to images, reads the contents page, then every page
+            in batches of eight.
           </span>
         </div>
       ) : null}

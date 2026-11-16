@@ -1,5 +1,7 @@
+import Image from "next/image";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
+import { getBranding } from "@/lib/branding";
 
 const highlights = [
   "Class → subject → lesson question banks",
@@ -7,11 +9,12 @@ const highlights = [
   "CQ and MCQ papers, ready to export",
 ];
 
-export default function AuthLayout({
+export default async function AuthLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const branding = await getBranding();
   return (
     <div className="min-h-screen p-3 sm:p-4 lg:p-6">
       <div className="mx-auto flex min-h-[calc(100vh-1.5rem)] w-full max-w-[1440px] gap-4 sm:min-h-[calc(100vh-2rem)] lg:gap-6">
@@ -26,11 +29,20 @@ export default function AuthLayout({
           />
 
           <div className="relative">
+            {/* The wordmark is dark, so it sits on its own white chip. */}
             <Link
               href="/login"
-              className="text-[2rem] leading-tight font-semibold tracking-tight"
+              className="inline-flex items-center rounded-2xl bg-white px-4 py-2.5"
             >
-              Question Paper
+              <Image
+                src={branding.logoUrl}
+                alt={branding.name}
+                width={198}
+                height={42}
+                unoptimized
+                priority
+                className="h-9 w-auto max-w-[210px] object-contain"
+              />
             </Link>
             <p className="mt-14 text-4xl leading-[1.15] font-semibold tracking-tight xl:text-5xl">
               Every exam paper,
@@ -59,11 +71,15 @@ export default function AuthLayout({
         <main className="flex min-w-0 flex-1 items-center justify-center rounded-panel bg-surface px-5 py-10 sm:px-10 sm:py-14">
           <div className="w-full max-w-[430px]">
             <div className="mb-8 lg:hidden">
-              <Link
-                href="/login"
-                className="text-2xl font-semibold tracking-tight"
-              >
-                Question Paper
+              <Link href="/login" className="inline-flex items-center">
+                <Image
+                  src={branding.logoUrl}
+                  alt={branding.name}
+                  width={198}
+                  height={42}
+                  unoptimized
+                  className="h-8 w-auto max-w-[190px] object-contain"
+                />
               </Link>
             </div>
             {children}

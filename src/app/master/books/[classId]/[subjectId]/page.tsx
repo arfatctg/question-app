@@ -137,16 +137,16 @@ export default async function SubjectBooksPage({ params }: Params) {
         </FormGrid>
         <div className="rounded-2xl bg-surface px-4 py-3 text-sm">
           {readiness.ok ? (
-            readiness.capability === "native" ? (
+            readiness.capability === "image" ? (
               <p>
-                <span className="font-medium">{readiness.model}</span> reads PDF pages
-                natively, so headings and bold text are preserved.
+                <span className="font-medium">{readiness.model}</span> reads page
+                images, so headings and bold text are preserved.
               </p>
             ) : (
               <p className="text-[#7a4a00]">
-                <span className="font-medium">{readiness.model}</span> would read PDFs
-                through OCR ({readiness.capability === "none" ? "unsupported, so extraction is blocked" : "text only, losing bold and headings"}). Pick a
-                PDF-capable model in Settings before extracting.
+                <span className="font-medium">{readiness.model}</span> cannot read
+                image input, so extraction is blocked. Pick an image-capable model in
+                Settings before extracting.
               </p>
             )
           ) : (

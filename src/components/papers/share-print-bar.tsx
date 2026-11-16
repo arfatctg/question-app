@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Download, Loader2, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import type { PaperPrintOptions } from "@/lib/pdf/print-options";
 
 function fileNameFromHeader(header: string | null) {
   const encoded = header?.match(/filename\*=UTF-8''([^;]+)/i);
@@ -18,12 +19,23 @@ function fileNameFromHeader(header: string | null) {
   return plain?.[1] || "question-paper.pdf";
 }
 
+function describe(options: PaperPrintOptions) {
+  const parts = [
+    options.orientation === "landscape" ? "A4 landscape" : "A4",
+    `${options.columns} ${options.columns === 1 ? "column" : "columns"}`,
+    options.answers === "none" ? "answers not included" : "answer key included",
+  ];
+  return parts.join(" · ");
+}
+
 export function SharePrintBar({
   token,
   title,
+  options,
 }: {
   token: string;
   title: string;
+  options: PaperPrintOptions;
 }) {
   const [busy, setBusy] = useState(false);
 
@@ -31,7 +43,7 @@ export function SharePrintBar({
     setBusy(true);
     try {
       const response = await fetch(
-        `/api/share/papers/${encodeURIComponent(token)}/pdf`,
+        `/api/share/papers/${encodeURIComponent(token)}`,
       );
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as {
@@ -70,7 +82,7 @@ export function SharePrintBar({
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{title}</p>
           <p className="text-xs text-muted-foreground">
-            Print-ready copy · A4 · answers not included
+            Print-ready copy · {describe(options)}
           </p>
         </div>
 

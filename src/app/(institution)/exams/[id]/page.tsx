@@ -34,6 +34,7 @@ import {
   slotTargets,
 } from "@/lib/exam-status";
 import { PERMISSIONS } from "@/lib/permissions";
+import { classSubjectPairs } from "@/lib/taxonomy-alias";
 import { can, requirePermission, requireTenant, tenantViewer } from "@/lib/tenant";
 import { SlotTargetsDialog } from "./slot-targets-dialog";
 import { DeleteExamDialog } from "../delete-exam-dialog";
@@ -173,10 +174,7 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
-    db.classSubject.findMany({
-      where: { isActive: true },
-      select: { classId: true, subjectId: true },
-    }),
+    classSubjectPairs(),
     db.examType.findMany({
       where: { isActive: true },
       orderBy: { order: "asc" },

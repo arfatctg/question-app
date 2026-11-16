@@ -7,6 +7,7 @@ import {
   type QuestionPayload,
 } from "@/lib/questions";
 import { clampItemMarks } from "@/lib/paper-utils";
+import { curriculumClassIds } from "@/lib/taxonomy-alias";
 import {
   parsePaperSnapshot,
   type PaperBuilderItem,
@@ -161,6 +162,9 @@ export async function searchPaperQuestions(input: {
 }): Promise<PaperQuestionSearchResponse> {
   const needle = input.q?.trim().slice(0, 120) ?? "";
   const cursor = input.cursor ? decodeQuestionCursor(input.cursor) : null;
+  // Questions of a class that shares its curriculum are stored against the
+  // owner, so search the whole group.
+  const classIds = await curriculumClassIds(input.paperClassId);
 
   const filters: Prisma.QuestionWhereInput[] = [
     questionVisibilityWhere(input.viewer, input.questionScope, input.institutionId),
@@ -178,7 +182,7 @@ export async function searchPaperQuestions(input: {
     where: {
       deletedAt: null,
       type: input.paperType,
-      classId: input.paperClassId,
+      classId: { in: classIds },
       subjectId: input.paperSubjectId,
       ...(input.chapterId ? { chapterId: input.chapterId } : {}),
       ...(needle ? { searchText: { contains: needle, mode: "insensitive" } } : {}),

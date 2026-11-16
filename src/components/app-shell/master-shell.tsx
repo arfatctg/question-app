@@ -1,23 +1,32 @@
 import type { Session } from "next-auth";
+import { getBranding } from "@/lib/branding";
+import { getBooksEnabled } from "@/lib/platform-settings";
 import { canMaster } from "@/lib/session";
 import { AppShell } from "./app-shell";
 import { masterNav } from "./navigation";
 
-export function MasterShell({
+export async function MasterShell({
   session,
   children,
 }: {
   session: Session;
   children: React.ReactNode;
 }) {
+  const [branding, booksEnabled] = await Promise.all([
+    getBranding(),
+    getBooksEnabled(),
+  ]);
   const nav = masterNav.filter(
-    (item) => !item.permission || canMaster(session, item.permission),
+    (item) =>
+      (!item.permission || canMaster(session, item.permission)) &&
+      (booksEnabled || item.href !== "/master/books"),
   );
 
   return (
     <AppShell
       nav={nav}
-      brandName="Question Paper"
+      brandName={branding.name}
+      brandLogoUrl={branding.logoUrl}
       badge={session.user.platformAccess?.roleName ?? "Master"}
       searchPlaceholder="Search institutions, questions…"
       variant="master"

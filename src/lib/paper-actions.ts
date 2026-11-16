@@ -45,6 +45,7 @@ import {
 } from "@/lib/questions";
 import { buildFingerprint } from "@/lib/question-fingerprint";
 import { requireWriteAccess } from "@/lib/subscription-access";
+import { curriculumClassIds } from "@/lib/taxonomy-alias";
 import { can, getTenantContext, type TenantContext, tenantViewer } from "@/lib/tenant";
 
 const paperSelect = {
@@ -898,8 +899,12 @@ export async function copyPaperContent(input: {
   if (!source || !canAccessPaper(viewer, viewScope, source)) {
     return { ok: false, error: "That set is unavailable." };
   }
+  const [sourceClasses, targetClasses] = await Promise.all([
+    curriculumClassIds(source.classId),
+    curriculumClassIds(target.classId),
+  ]);
   if (
-    source.classId !== target.classId ||
+    !sourceClasses.some((id) => targetClasses.includes(id)) ||
     source.subjectId !== target.subjectId ||
     source.paperType !== target.paperType
   ) {

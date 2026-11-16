@@ -1,5 +1,6 @@
 export type QuestionTypeValue = "MCQ" | "CQ";
 export type QuestionLanguageValue = "BN" | "EN" | "MIXED";
+export type QuestionDifficultyValue = "EASY" | "MEDIUM" | "HARD";
 
 export const QUESTION_TYPES: { value: QuestionTypeValue; label: string }[] = [
   { value: "MCQ", label: "Multiple choice (MCQ)" },
@@ -14,6 +15,21 @@ export const QUESTION_LANGUAGES: {
   { value: "EN", label: "English" },
   { value: "MIXED", label: "Mixed" },
 ];
+
+export const QUESTION_DIFFICULTIES: {
+  value: QuestionDifficultyValue;
+  label: string;
+}[] = [
+  { value: "EASY", label: "Easy" },
+  { value: "MEDIUM", label: "Medium" },
+  { value: "HARD", label: "Hard" },
+];
+
+export function questionDifficultyLabel(
+  value: QuestionDifficultyValue | null | undefined,
+) {
+  return QUESTION_DIFFICULTIES.find((entry) => entry.value === value)?.label ?? null;
+}
 
 export const MCQ_OPTION_KEYS = ["A", "B", "C", "D"] as const;
 export const CQ_PART_KEYS = ["a", "b", "c", "d"] as const;
@@ -94,6 +110,8 @@ export type QuestionPayload = McqPayload | CqPayload;
 export type QuestionDraft = {
   type: QuestionTypeValue;
   language: QuestionLanguageValue;
+  /** Set by the generator; hand-written and imported questions leave it out. */
+  difficulty?: QuestionDifficultyValue | null;
   stem: string;
   options: string[];
   correctIndex: number;

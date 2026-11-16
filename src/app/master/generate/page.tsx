@@ -4,24 +4,60 @@ import { BookOpen } from "lucide-react";
 import { GeneratePanel } from "@/components/generation/generate-panel";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { startGeneration } from "@/lib/generation-actions";
+import { loadAiConfig } from "@/lib/ai/extract";
+import { webCapability } from "@/lib/ai/provider";
+import {
+  startCurriculumGeneration,
+  startGeneration,
+} from "@/lib/generation-actions";
 import { listRecentGenerations } from "@/lib/generation-history";
 import { PERMISSIONS } from "@/lib/permissions";
+import { getBooksEnabled } from "@/lib/platform-settings";
 import { requireMasterAccess } from "@/lib/session";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Generate questions",
 };
 
-export default async function MasterGeneratePage() {
+const SOURCE_TABS = [
+  { key: "curriculum", label: "From curriculum", href: "/master/generate" },
+  {
+    key: "book",
+    label: "From textbooks",
+    href: "/master/generate?source=book",
+  },
+] as const;
+
+export default async function MasterGeneratePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await requireMasterAccess(PERMISSIONS.questionGenerate);
-  const recent = await listRecentGenerations(null);
+
+  const [booksEnabled, query, recent, ai] = await Promise.all([
+    getBooksEnabled(),
+    searchParams,
+    listRecentGenerations(null),
+    loadAiConfig(),
+  ]);
+
+  const source =
+    booksEnabled && query.source === "book" ? "book" : "curriculum";
+  const web = ai.ok
+    ? webCapability(ai.config)
+    : { supported: false, reason: "AI is not set up on this platform yet." };
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Generate questions"
-        description="Pick a class, subject and chapters from the published books. The AI writes new questions from that text; you review and edit every one before it enters the global bank."
+        description={
+          source === "book"
+            ? "Pick a class, subject and chapters from the published books. The AI writes new questions from that text; you review and edit every one before it enters the global bank."
+            : "Pick a class, subject and chapters from the curriculum. The AI writes new questions from its own knowledge of the syllabus, online when you ask; you review and edit every one before it enters the global bank."
+        }
         actions={
           <Button asChild variant="outline">
             <Link href="/master/questions">
@@ -32,13 +68,53 @@ export default async function MasterGeneratePage() {
         }
       />
 
-      <GeneratePanel
-        sourcesUrl="/api/master/generate/sources"
-        action={startGeneration}
-        reviewBase="/master/generate"
-        quota={null}
-        recent={recent}
-      />
+      {booksEnabled ? (
+        <nav
+          aria-label="Question source"
+          className="flex w-fit flex-wrap gap-1 rounded-full bg-surface p-1"
+        >
+          {SOURCE_TABS.map((item) => {
+            const isActive = item.key === source;
+            return (
+              <Link
+                key={item.key}
+                href={item.href}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  "rounded-full px-4 py-2 text-sm transition",
+                  isActive
+                    ? "bg-white font-medium text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+      ) : null}
+
+      {source === "book" ? (
+        <GeneratePanel
+          mode="book"
+          sourcesUrl="/api/master/generate/sources"
+          action={startGeneration}
+          reviewBase="/master/generate"
+          quota={null}
+          recent={recent.filter((run) => run.source === "book")}
+        />
+      ) : (
+        <GeneratePanel
+          mode="curriculum"
+          sourcesUrl="/api/master/generate/curriculum"
+          action={startCurriculumGeneration}
+          reviewBase="/master/generate"
+          quota={null}
+          recent={recent.filter((run) => run.source === "curriculum")}
+          webSearchAvailable={web.supported}
+          webSearchReason={web.reason}
+        />
+      )}
     </div>
   );
 }

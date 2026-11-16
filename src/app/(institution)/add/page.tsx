@@ -5,10 +5,12 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { loadAiConfig } from "@/lib/ai/extract";
 import { generationDenial } from "@/lib/ai/generation-grant";
+import { webCapability } from "@/lib/ai/provider";
 import { loadVoiceConfig } from "@/lib/ai/voice";
 import { db } from "@/lib/db";
 import { listRecentGenerations } from "@/lib/generation-history";
 import { PERMISSIONS } from "@/lib/permissions";
+import { getBooksEnabled } from "@/lib/platform-settings";
 import { questionCapacity, QUOTA, readQuota } from "@/lib/quota";
 import { can, requirePermission, requireTenant } from "@/lib/tenant";
 import { AddWorkspace } from "./add-workspace";
@@ -41,6 +43,7 @@ export default async function AddQuestionPage({
     generationRecent,
     ai,
     voice,
+    booksEnabled,
   ] = await Promise.all([
     db.class.findMany({
       where: { isActive: true },
@@ -56,6 +59,7 @@ export default async function AddQuestionPage({
     listRecentGenerations(tenant.institution.id),
     loadAiConfig(),
     loadVoiceConfig(),
+    getBooksEnabled(),
   ]);
 
   const voiceAvailable =
@@ -70,6 +74,9 @@ export default async function AddQuestionPage({
   }).format(generationRunQuota.periodEnd);
   const canGenerate = generationIssue === null;
   const justSaved = first(query.saved) === "1";
+  const web = ai.ok
+    ? webCapability(ai.config)
+    : { supported: false, reason: "AI is not set up on this platform yet." };
 
   return (
     <div className="flex flex-col gap-5">
@@ -119,6 +126,9 @@ export default async function AddQuestionPage({
           resetsOn: generationResetsOn,
         }}
         generationRecent={generationRecent}
+        booksEnabled={booksEnabled}
+        webSearchAvailable={web.supported}
+        webSearchReason={web.reason}
         initialTab={first(query.tab) === "generate" ? "generate" : undefined}
       />
     </div>

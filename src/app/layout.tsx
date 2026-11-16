@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Toaster } from "@/components/ui/toaster";
+import { getBranding } from "@/lib/branding";
 import "./globals.css";
 
 // Every screen reads a session and tenant-scoped rows, so none of them may be
@@ -25,15 +26,23 @@ const notoSansBengali = localFont({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: "Question Paper",
-    template: "%s · Question Paper",
-  },
-  description:
-    "Create, organise and print question papers — built for schools and coaching centres in Bangladesh.",
-  applicationName: "Question Paper",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const branding = await getBranding();
+  return {
+    title: {
+      default: branding.name,
+      template: `%s · ${branding.name}`,
+    },
+    description:
+      "Create, organise and print question papers — built for schools and coaching centres in Bangladesh.",
+    applicationName: branding.name,
+    icons: {
+      icon: branding.faviconUrl,
+      shortcut: branding.faviconUrl,
+      apple: branding.faviconUrl,
+    },
+  };
+}
 
 export default function RootLayout({
   children,

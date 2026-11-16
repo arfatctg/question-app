@@ -6,6 +6,7 @@ import {
 } from "@/lib/pdf/file-name";
 import {
   defaultPrintOptions,
+  normalizePrintOptions,
   printOptionsToQuery,
 } from "@/lib/pdf/print-options";
 import { renderPaperPdf } from "@/lib/pdf/render";
@@ -30,7 +31,7 @@ export async function GET(
 
   const paper = await db.paper.findFirst({
     where: { shareToken: token, deletedAt: null },
-    select: { id: true, title: true, status: true },
+    select: { id: true, title: true, status: true, shareOptions: true },
   });
 
   if (!paper) {
@@ -51,10 +52,10 @@ export async function GET(
     );
   }
 
-  const options = {
+  const options = normalizePrintOptions(paper.shareOptions, {
     ...defaultPrintOptions,
     watermark: paper.status !== "FINALIZED",
-  };
+  });
 
   try {
     const printToken = createSignedToken(

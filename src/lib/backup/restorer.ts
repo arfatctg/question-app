@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { once } from "node:events";
 import { createWriteStream, type WriteStream } from "node:fs";
 import path from "node:path";
@@ -183,6 +183,12 @@ function mediaKey(jobId: string) {
 
 function manifestKey(jobId: string) {
   return `${restoreRoot(jobId)}/manifest.json`;
+}
+
+/** Class rows land before their owner is guaranteed to exist, so the alias
+ *  self-reference is applied once every class in the restore is written. */
+function classAliasKey(jobId: string) {
+  return `${restoreRoot(jobId)}/class-aliases.jsonl`;
 }
 
 function userMapKey(jobId: string) {
@@ -1073,6 +1079,19 @@ async function writeChunk(
       await refreshInvitationTokens(values);
     }
 
+    const classAliases: { id: string; curriculumClassId: string }[] = [];
+    if (model === "class") {
+      // The self-reference may point at a class later in the file, so insert
+      // every class without it and apply the links once the write phase ends.
+      for (const value of values) {
+        const ownerId = value.curriculumClassId;
+        if (typeof ownerId === "string" && ownerId.length > 0) {
+          classAliases.push({ id: String(value.id), curriculumClassId: ownerId });
+        }
+        value.curriculumClassId = null;
+      }
+    }
+
     await db.$transaction(
       async (tx) => {
         const target = delegateOn(tx, spec.delegate);
@@ -1161,6 +1180,14 @@ async function writeChunk(
       },
       { timeout: 60_000, maxWait: 10_000 },
     );
+
+    if (classAliases.length > 0) {
+      await appendFile(
+        resolveBackupPath(classAliasKey(job.id)),
+        classAliases.map((row) => `${JSON.stringify(row)}\n`).join(""),
+        "utf8",
+      );
+    }
   }
 
   return {
@@ -1331,7 +1358,48 @@ async function writeMediaChunk(
   };
 }
 
+/**
+ * Applies shared-curriculum links recorded during the write phase. Both ends
+ * must exist on this server, and aliases that would form a chain are dropped.
+ */
+async function applyClassAliases(job: DataTransferJob) {
+  let raw: string;
+  try {
+    raw = await readFile(resolveBackupPath(classAliasKey(job.id)), "utf8");
+  } catch {
+    return;
+  }
+
+  const desired = new Map<string, string>();
+  for (const line of raw.split("\n")) {
+    if (!line.trim()) continue;
+    try {
+      const row = JSON.parse(line) as { id?: unknown; curriculumClassId?: unknown };
+      if (typeof row.id === "string" && typeof row.curriculumClassId === "string") {
+        desired.set(row.id, row.curriculumClassId);
+      }
+    } catch {
+      continue;
+    }
+  }
+  if (desired.size === 0) return;
+
+  const ids = [...new Set([...desired.keys(), ...desired.values()])];
+  const present = await existingIds("class", ids);
+  for (const [id, ownerId] of desired) {
+    if (id === ownerId) continue;
+    if (!present.has(id) || !present.has(ownerId)) continue;
+    // An owner that is itself linked would create a chain the app never allows.
+    if (desired.has(ownerId)) continue;
+    await db.class.update({
+      where: { id },
+      data: { curriculumClassId: ownerId },
+    });
+  }
+}
+
 async function finishRestore(job: DataTransferJob, cursor: RestoreCursor) {
+  await applyClassAliases(job);
   const meta = metaOf(job);
   const finished = await db.dataTransferJob.update({
     where: { id: job.id },

@@ -121,7 +121,7 @@ export async function storeImportFile(
 
 export async function storeUpload(
   file: File,
-  folder: "questions" | "extractions" | "institutions",
+  folder: "questions" | "extractions" | "institutions" | "platform",
   options: { allowPdf?: boolean; maxBytes?: number } = {},
 ): Promise<{ ok: true; file: StoredFile } | { ok: false; error: string }> {
   if (!file || file.size === 0) {
@@ -287,4 +287,9 @@ export async function deleteBookSource(bookId: string) {
     recursive: true,
     force: true,
   });
+}
+
+/** Removes one stored PDF by the key a job recorded, leaving the rest alone. */
+export async function deleteStoredPdf(key: string) {
+  await rm(path.join(process.cwd(), key), { force: true });
 }

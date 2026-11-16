@@ -7,6 +7,11 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { auth } from "@/auth";
 import { recordAudit } from "@/lib/audit";
+import {
+  DEFAULT_BRAND_NAME,
+  getBranding,
+  PLATFORM_DEFAULTS_KEY,
+} from "@/lib/branding";
 import { db } from "@/lib/db";
 import { sendMail } from "@/lib/mailer";
 import { hashPassword } from "@/lib/password";
@@ -14,6 +19,9 @@ import { PERMISSIONS, type PermissionKey } from "@/lib/permissions";
 import { staffCapacity } from "@/lib/quota";
 import { encryptSecret } from "@/lib/secrets";
 import { canMaster } from "@/lib/session";
+import { storeUpload } from "@/lib/storage";
+import { validateCurriculumAlias } from "@/lib/taxonomy-alias";
+import { chapterKey, parseChapterImport } from "@/lib/taxonomy-import";
 import { createOpaqueToken, hashOpaqueToken } from "@/lib/tokens";
 import type { ActionState } from "@/lib/form-state";
 
@@ -470,7 +478,7 @@ export async function inviteInstitutionStaff(
   await sendMail({
     to: email,
     subject: `You are invited to ${institution.name}`,
-    text: `You have been invited to join ${institution.name} on Question Paper as ${role.name}.\n\nAccept the invitation here (valid for 7 days):\n${inviteUrl}`,
+    text: `You have been invited to join ${institution.name} on ${(await getBranding()).name} as ${role.name}.\n\nAccept the invitation here (valid for 7 days):\n${inviteUrl}`,
     institutionId,
   });
 
@@ -1089,19 +1097,28 @@ export async function updateClass(
   const level = int(formData, "level", 0);
   if (!name || !nameBn) return { error: "Enter both English and Bangla names." };
 
+  const alias = await validateCurriculumAlias(
+    classId,
+    text(formData, "curriculumClassId") || null,
+  );
+  if (!alias.ok) return { error: alias.error };
+
   const clash = await db.class.findFirst({
     where: { level, NOT: { id: classId } },
     select: { id: true },
   });
   if (clash) return { error: `Level ${level} is already used.` };
 
-  await db.class.update({ where: { id: classId }, data: { name, nameBn, level } });
+  await db.class.update({
+    where: { id: classId },
+    data: { name, nameBn, level, curriculumClassId: alias.ownerId },
+  });
   await recordAudit({
     action: "taxonomy.class_updated",
     entityType: "Class",
     entityId: classId,
     actorId: session.user.id,
-    metadata: { name, level },
+    metadata: { name, level, curriculumClassId: alias.ownerId },
   });
 
   refresh();
@@ -1148,7 +1165,14 @@ export async function deleteClass(
     select: {
       id: true,
       name: true,
-      _count: { select: { questions: true, papers: true, examSlots: true } },
+      _count: {
+        select: {
+          questions: true,
+          papers: true,
+          examSlots: true,
+          curriculumAliases: true,
+        },
+      },
     },
   });
   if (!classroom) return { error: "Class not found." };
@@ -1167,6 +1191,11 @@ export async function deleteClass(
   }
   if (classroom._count.examSlots > 0) {
     blockers.push(`${classroom._count.examSlots} exam slot(s)`);
+  }
+  if (classroom._count.curriculumAliases > 0) {
+    blockers.push(
+      `${classroom._count.curriculumAliases} class(es) sharing its curriculum`,
+    );
   }
   if (chapters > 0) blockers.push(`${chapters} curriculum chapter(s)`);
   if (books > 0) blockers.push(`${books} textbook(s)`);
@@ -1421,6 +1450,17 @@ export async function setClassSubject(
   const active = text(formData, "active") === "true";
   if (!classId || !subjectId) return { error: "Choose a class and a subject." };
 
+  const classroom = await db.class.findUnique({
+    where: { id: classId },
+    select: { curriculumClassId: true },
+  });
+  if (classroom?.curriculumClassId) {
+    return {
+      error:
+        "This class shares another class's curriculum. Map the subject on the class it shares from.",
+    };
+  }
+
   const mapped = await db.classSubject.findUnique({
     where: { classId_subjectId: { classId, subjectId } },
     select: { id: true },
@@ -1482,6 +1522,118 @@ export async function createChapter(
 
   refresh();
   return { success: `Chapter “${title}” added.` };
+}
+
+export async function bulkCreateChapters(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireMaster(PERMISSIONS.taxonomyManage);
+  const classSubjectId = text(formData, "classSubjectId");
+  if (!classSubjectId) return { error: "Choose a class and subject first." };
+
+  const mapping = await db.classSubject.findUnique({
+    where: { id: classSubjectId },
+    select: {
+      isActive: true,
+      class: { select: { isActive: true } },
+      subject: { select: { isActive: true } },
+    },
+  });
+  if (!mapping?.isActive || !mapping.class.isActive || !mapping.subject.isActive) {
+    return {
+      error: "This class and subject are not active, so chapters cannot be added.",
+    };
+  }
+
+  const parsed = parseChapterImport(text(formData, "chapters"));
+  if (!parsed.ok) return { error: parsed.error };
+
+  const [existing, last] = await Promise.all([
+    db.chapter.findMany({
+      where: { classSubjectId },
+      select: { title: true },
+    }),
+    db.chapter.findFirst({
+      where: { classSubjectId },
+      orderBy: { order: "desc" },
+      select: { order: true },
+    }),
+  ]);
+
+  const taken = new Set(existing.map((chapter) => chapterKey(chapter.title)));
+  const fresh = parsed.chapters.filter((chapter) => {
+    const key = chapterKey(chapter.title);
+    if (taken.has(key)) return false;
+    taken.add(key);
+    return true;
+  });
+  const skipped = parsed.chapters.length - fresh.length;
+  if (fresh.length === 0) {
+    return {
+      error: "Every chapter in this list already exists here. Nothing was added.",
+    };
+  }
+
+  const start = (last?.order ?? 0) + 1;
+  try {
+    await db.$transaction(
+      async (tx) => {
+        for (let index = 0; index < fresh.length; index += 1) {
+          const chapter = fresh[index];
+          await tx.chapter.create({
+            data: {
+              classSubjectId,
+              title: chapter.title,
+              titleBn: chapter.titleBn,
+              order: start + index,
+              lessons: {
+                create: chapter.lessons.map((lesson, lessonIndex) => ({
+                  title: lesson.title,
+                  titleBn: lesson.titleBn,
+                  order: lessonIndex + 1,
+                })),
+              },
+            },
+          });
+        }
+      },
+      { timeout: 30_000 },
+    );
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return {
+        error: "Someone else added chapters at the same time. Reload and try again.",
+      };
+    }
+    throw error;
+  }
+
+  const lessons = fresh.reduce(
+    (total, chapter) => total + chapter.lessons.length,
+    0,
+  );
+  await recordAudit({
+    action: "taxonomy.chapters_imported",
+    entityType: "ClassSubject",
+    entityId: classSubjectId,
+    actorId: session.user.id,
+    metadata: { chapters: fresh.length, lessons, skipped },
+  });
+
+  refresh();
+  const added = `Added ${fresh.length} chapter${fresh.length === 1 ? "" : "s"}${
+    lessons > 0 ? ` and ${lessons} lesson${lessons === 1 ? "" : "s"}` : ""
+  }.`;
+  return {
+    success:
+      skipped > 0
+        ? `${added} Skipped ${skipped} duplicate${skipped === 1 ? "" : "s"}.`
+        : added,
+  };
 }
 
 export async function updateChapter(
@@ -2020,9 +2172,38 @@ export async function deletePlatformRole(
 /* Platform settings                                                   */
 /* ------------------------------------------------------------------ */
 
-const DEFAULTS_KEY = "platform.defaults";
+const DEFAULTS_KEY = PLATFORM_DEFAULTS_KEY;
 const AI_KEY = "platform.ai";
 const VOICE_KEY = "platform.voice";
+
+/** The stored `platform.defaults` object, whatever shape it is in. */
+function defaultsObject(value: Prisma.JsonValue | undefined): Prisma.InputJsonObject {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Prisma.InputJsonObject)
+    : {};
+}
+
+/** Replaces only the given keys, so the rest of `platform.defaults` survives. */
+async function writePlatformDefaults(
+  patch: Prisma.InputJsonObject,
+  createName = DEFAULT_BRAND_NAME,
+) {
+  const existing = await db.platformSetting.findUnique({
+    where: { key: DEFAULTS_KEY },
+    select: { value: true },
+  });
+  const value: Prisma.InputJsonObject = {
+    platformName: createName,
+    ...defaultsObject(existing?.value),
+    ...patch,
+  };
+
+  await db.platformSetting.upsert({
+    where: { key: DEFAULTS_KEY },
+    create: { key: DEFAULTS_KEY, value },
+    update: { value },
+  });
+}
 
 export async function savePlatformSettings(
   _state: ActionState,
@@ -2030,15 +2211,14 @@ export async function savePlatformSettings(
 ): Promise<ActionState> {
   const session = await requireMaster(PERMISSIONS.settingsManage);
 
-  const platformName = text(formData, "platformName");
   const supportEmail = text(formData, "supportEmail");
   const defaultBrandColor = text(formData, "defaultBrandColor") || "#276500";
   const timezone = text(formData, "timezone") || "Asia/Dhaka";
   const locale = text(formData, "locale") || "bn";
   const defaultTrialDays = int(formData, "defaultTrialDays", 0);
   const defaultPlanId = optionalText(formData, "defaultPlanId");
+  const booksEnabled = formData.get("booksEnabled") === "on";
 
-  if (platformName.length < 2) return { error: "Enter the platform name." };
   if (supportEmail && !z.string().email().safeParse(supportEmail).success) {
     return { error: "Enter a valid support email." };
   }
@@ -2049,31 +2229,14 @@ export async function savePlatformSettings(
     return { error: "Default trial must be between 0 and 365 days." };
   }
 
-  await db.platformSetting.upsert({
-    where: { key: DEFAULTS_KEY },
-    create: {
-      key: DEFAULTS_KEY,
-      value: {
-        platformName,
-        supportEmail,
-        defaultBrandColor,
-        timezone,
-        locale,
-        defaultTrialDays,
-        defaultPlanId,
-      },
-    },
-    update: {
-      value: {
-        platformName,
-        supportEmail,
-        defaultBrandColor,
-        timezone,
-        locale,
-        defaultTrialDays,
-        defaultPlanId,
-      },
-    },
+  await writePlatformDefaults({
+    supportEmail,
+    defaultBrandColor,
+    timezone,
+    locale,
+    defaultTrialDays,
+    defaultPlanId,
+    booksEnabled,
   });
 
   await recordAudit({
@@ -2081,11 +2244,59 @@ export async function savePlatformSettings(
     entityType: "PlatformSetting",
     entityId: DEFAULTS_KEY,
     actorId: session.user.id,
-    metadata: { platformName, defaultTrialDays, defaultPlanId },
+    metadata: { supportEmail, defaultTrialDays, defaultPlanId, booksEnabled },
   });
 
   refresh();
   return { success: "Platform defaults saved." };
+}
+
+const MAX_BRAND_IMAGE_BYTES = 1024 * 1024;
+
+export async function saveBrandingSettings(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireMaster(PERMISSIONS.settingsManage);
+
+  const platformName = text(formData, "platformName");
+  if (platformName.length < 2) return { error: "Enter the platform name." };
+  if (platformName.length > 60) {
+    return { error: "The platform name must be 60 characters or fewer." };
+  }
+
+  const patch: Record<string, Prisma.InputJsonValue | null> = { platformName };
+
+  // A new file wins over the remove checkbox when both are sent.
+  const images = [
+    { input: "logo", key: "logoUrl", remove: "removeLogo" },
+    { input: "favicon", key: "faviconUrl", remove: "removeFavicon" },
+  ] as const;
+  for (const image of images) {
+    const upload = formData.get(image.input);
+    if (upload instanceof File && upload.size > 0) {
+      const stored = await storeUpload(upload, "platform", {
+        maxBytes: MAX_BRAND_IMAGE_BYTES,
+      });
+      if (!stored.ok) return { error: stored.error };
+      patch[image.key] = stored.file.url;
+    } else if (formData.get(image.remove) === "on") {
+      patch[image.key] = "";
+    }
+  }
+
+  await writePlatformDefaults(patch);
+
+  await recordAudit({
+    action: "settings.branding_updated",
+    entityType: "PlatformSetting",
+    entityId: DEFAULTS_KEY,
+    actorId: session.user.id,
+    metadata: { platformName, ...patch },
+  });
+
+  refresh();
+  return { success: "Branding saved." };
 }
 
 export async function saveAiSettings(

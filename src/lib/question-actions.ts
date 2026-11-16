@@ -14,6 +14,10 @@ import {
   syncQuestionMedia,
 } from "@/lib/question-form";
 import {
+  buildGlobalQuestionWhere,
+  readGlobalQuestionFilters,
+} from "@/lib/question-bank-query";
+import {
   readDraftFromForm,
   type MediaUploadResult,
   validateQuestionDraft,
@@ -206,6 +210,81 @@ export async function deleteGlobalQuestion(
 
   revalidatePath("/master", "layout");
   return { success: "Question deleted from the global bank." };
+}
+
+const MAX_BULK_PUBLISH = 500;
+const MAX_SELECT_ALL = 1000;
+const UNPUBLISHED = { institutionId: null, deletedAt: null, status: "DRAFT" } as const;
+
+export async function publishGlobalQuestions(questionIds: string[]) {
+  const session = await requireQuestionAccess(PERMISSIONS.questionPublish);
+  const ids = Array.from(
+    new Set(
+      questionIds.filter(
+        (id): id is string => typeof id === "string" && id.length > 0,
+      ),
+    ),
+  ).slice(0, MAX_BULK_PUBLISH);
+  if (ids.length === 0) return { error: "Select at least one draft question." };
+
+  const result = await db.question.updateMany({
+    where: { ...UNPUBLISHED, id: { in: ids } },
+    data: { status: "PUBLISHED" },
+  });
+
+  if (result.count === 0) {
+    return { error: "None of the selected questions are still drafts." };
+  }
+
+  await recordAudit({
+    action: "question.bulk_published",
+    entityType: "Question",
+    actorId: session.user.id,
+    metadata: { requested: ids.length, published: result.count },
+  });
+
+  revalidatePath("/master", "layout");
+  return {
+    success: `Published ${result.count} question${result.count === 1 ? "" : "s"} to every institution.`,
+  };
+}
+
+export async function publishAllGlobalDrafts() {
+  const session = await requireQuestionAccess(PERMISSIONS.questionPublish);
+
+  const result = await db.question.updateMany({
+    where: UNPUBLISHED,
+    data: { status: "PUBLISHED" },
+  });
+
+  if (result.count === 0) return { error: "There are no draft questions left." };
+
+  await recordAudit({
+    action: "question.drafts_published_all",
+    entityType: "Question",
+    actorId: session.user.id,
+    metadata: { published: result.count },
+  });
+
+  revalidatePath("/master", "layout");
+  return {
+    success: `Published every draft: ${result.count} question${result.count === 1 ? "" : "s"}.`,
+  };
+}
+
+/** Draft ids behind the current filters, for "select all matching". */
+export async function listGlobalQuestionIds(
+  filters: Record<string, string | undefined>,
+) {
+  await requireQuestionAccess(PERMISSIONS.questionView);
+  const where = await buildGlobalQuestionWhere(readGlobalQuestionFilters(filters));
+  const rows = await db.question.findMany({
+    where: { ...where, status: "DRAFT" },
+    orderBy: { updatedAt: "desc" },
+    take: MAX_SELECT_ALL,
+    select: { id: true },
+  });
+  return rows.map((row) => row.id);
 }
 
 export async function uploadQuestionMedia(

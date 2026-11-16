@@ -8,6 +8,7 @@ import type { ReportSnapshot } from "@/lib/books";
 import { publishedBookWhere } from "@/lib/books/visibility";
 import type { ActionState } from "@/lib/form-state";
 import { PERMISSIONS } from "@/lib/permissions";
+import { getBooksEnabled } from "@/lib/platform-settings";
 import {
     RATE_LIMITS,
     checkRateLimit,
@@ -35,6 +36,9 @@ export async function createBookReport(
     formData: FormData,
 ): Promise<ActionState> {
     const tenant = await requireTenant();
+    if (!(await getBooksEnabled())) {
+        return { error: "Textbooks are turned off." };
+    }
     if (!can(tenant, PERMISSIONS.bookReport)) {
         return { error: "You do not have permission to report textbook content." };
     }

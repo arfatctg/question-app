@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Bot, Mic, Palette, Plug, Trash2 } from "lucide-react";
+import Image from "next/image";
+import { Bot, ImageIcon, Mic, Palette, Plug, Trash2 } from "lucide-react";
 import { ActionForm } from "@/components/master/action-form";
 import { Field, FormGrid } from "@/components/master/form-fields";
 import { Badge } from "@/components/ui/badge";
@@ -13,12 +14,15 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import { readBranding } from "@/lib/branding";
 import { db } from "@/lib/db";
 import { bdt } from "@/lib/master-labels";
+import { readBooksEnabled } from "@/lib/platform-settings";
 import {
     clearAiKey,
     clearVoiceKey,
     saveAiSettings,
+    saveBrandingSettings,
     savePlatformSettings,
     saveVoiceSettings,
 } from "@/lib/master-actions";
@@ -81,6 +85,9 @@ type Defaults = {
     locale: string;
     defaultTrialDays: number;
     defaultPlanId: string;
+    booksEnabled: boolean;
+    logoUrl?: string;
+    faviconUrl?: string;
 };
 
 type AiSettings = {
@@ -113,14 +120,21 @@ export default async function MasterSettingsPage() {
     ]);
 
     const stored = (defaultsRow?.value ?? {}) as Partial<Defaults>;
+    const branding = readBranding(stored);
+    const hasUploadedLogo =
+        typeof stored.logoUrl === "string" && stored.logoUrl.length > 0;
+    const hasUploadedFavicon =
+        typeof stored.faviconUrl === "string" && stored.faviconUrl.length > 0;
+
     const defaults: Defaults = {
-        platformName: stored.platformName ?? "Question Paper",
+        platformName: branding.name,
         supportEmail: stored.supportEmail ?? "",
         defaultBrandColor: stored.defaultBrandColor ?? "#276500",
         timezone: stored.timezone ?? "Asia/Dhaka",
         locale: stored.locale ?? "bn",
         defaultTrialDays: stored.defaultTrialDays ?? 14,
         defaultPlanId: stored.defaultPlanId ?? "",
+        booksEnabled: readBooksEnabled(stored),
     };
 
     const aiStored = (aiRow?.value ?? {}) as Partial<
@@ -168,6 +182,119 @@ export default async function MasterSettingsPage() {
                 <Card className="gap-4 p-5 xl:col-span-2">
                     <div className="flex items-start gap-3">
                         <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand">
+                            <ImageIcon className="size-5" />
+                        </div>
+                        <div>
+                            <h2 className="text-lg font-medium">Branding</h2>
+                            <p className="text-sm text-muted-foreground">
+                                The name and artwork shown in the sidebar, on the
+                                sign-in page and in the browser tab.
+                            </p>
+                        </div>
+                    </div>
+
+                    <SettingsForm
+                        action={saveBrandingSettings}
+                        submitLabel="Save branding"
+                    >
+                        <FormGrid>
+                            <Field
+                                label="Platform name"
+                                htmlFor="platformName"
+                                hint="Replaces the product name across the app and in the page title."
+                                className="sm:col-span-2"
+                            >
+                                <Input
+                                    id="platformName"
+                                    name="platformName"
+                                    defaultValue={defaults.platformName}
+                                    maxLength={60}
+                                    required
+                                />
+                            </Field>
+
+                            <Field
+                                label="Logo"
+                                htmlFor="logo"
+                                hint="Shown in the sidebar and on the sign-in page. PNG, JPEG or WebP, up to 1 MB. A wide image with the name already in it works best."
+                                className="sm:col-span-2"
+                            >
+                                <div className="flex flex-wrap items-center gap-4">
+                                    <div className="flex h-16 w-[200px] shrink-0 items-center justify-center rounded-2xl bg-surface p-2">
+                                        <Image
+                                            src={branding.logoUrl}
+                                            alt={`${defaults.platformName} logo`}
+                                            width={198}
+                                            height={42}
+                                            unoptimized
+                                            className="h-full w-full object-contain"
+                                        />
+                                    </div>
+                                    <div className="flex min-w-0 flex-col gap-2">
+                                        <input
+                                            id="logo"
+                                            name="logo"
+                                            type="file"
+                                            accept="image/png,image/jpeg,image/webp"
+                                            className="text-sm file:mr-3 file:cursor-pointer file:rounded-full file:border-0 file:bg-surface-alt file:px-4 file:py-2 file:text-sm file:font-medium"
+                                        />
+                                        {hasUploadedLogo ? (
+                                            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                                                <input
+                                                    type="checkbox"
+                                                    name="removeLogo"
+                                                />
+                                                Use the shipped logo instead
+                                            </label>
+                                        ) : null}
+                                    </div>
+                                </div>
+                            </Field>
+
+                            <Field
+                                label="Browser tab icon"
+                                htmlFor="favicon"
+                                hint="A square PNG works best, at least 64 × 64 and up to 1 MB."
+                                className="sm:col-span-2"
+                            >
+                                <div className="flex flex-wrap items-center gap-4">
+                                    <div className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-surface p-2">
+                                        <Image
+                                            src={branding.faviconUrl}
+                                            alt=""
+                                            width={48}
+                                            height={48}
+                                            unoptimized
+                                            className="size-12 object-contain"
+                                        />
+                                    </div>
+                                    <div className="flex min-w-0 flex-col gap-2">
+                                        <input
+                                            id="favicon"
+                                            name="favicon"
+                                            type="file"
+                                            accept="image/png,image/jpeg,image/webp"
+                                            className="text-sm file:mr-3 file:cursor-pointer file:rounded-full file:border-0 file:bg-surface-alt file:px-4 file:py-2 file:text-sm file:font-medium"
+                                        />
+                                        {hasUploadedFavicon ? (
+                                            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                                                <input
+                                                    type="checkbox"
+                                                    name="removeFavicon"
+                                                />
+                                                Use the shipped icon instead
+                                            </label>
+                                        ) : null}
+                                    </div>
+                                </div>
+                            </Field>
+                        </FormGrid>
+                    </SettingsForm>
+                </Card>
+
+                <Card className="gap-4 p-5 xl:col-span-2">
+                    <div className="flex items-start gap-3">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand">
                             <Palette className="size-5" />
                         </div>
                         <div>
@@ -188,14 +315,6 @@ export default async function MasterSettingsPage() {
                         submitLabel="Save defaults"
                     >
                         <FormGrid>
-                            <Field label="Platform name" htmlFor="platformName">
-                                <Input
-                                    id="platformName"
-                                    name="platformName"
-                                    defaultValue={defaults.platformName}
-                                    required
-                                />
-                            </Field>
                             <Field
                                 label="Support email"
                                 htmlFor="supportEmail"
@@ -303,6 +422,23 @@ export default async function MasterSettingsPage() {
                                         </option>
                                     ))}
                                 </select>
+                            </Field>
+
+                            <Field
+                                label="Textbooks"
+                                htmlFor="booksEnabled"
+                                hint="Hides the Books section and the textbook-based generator from everyone. Nothing is deleted, so ticking this again brings it all back."
+                                className="sm:col-span-2"
+                            >
+                                <label className="flex items-center gap-2 text-sm">
+                                    <input
+                                        id="booksEnabled"
+                                        type="checkbox"
+                                        name="booksEnabled"
+                                        defaultChecked={defaults.booksEnabled}
+                                    />
+                                    Enable books and textbook-based generation
+                                </label>
                             </Field>
                         </FormGrid>
                     </SettingsForm>

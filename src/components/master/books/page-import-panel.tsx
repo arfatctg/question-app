@@ -25,7 +25,7 @@ const MAX_PDF_BYTES = 120 * 1024 * 1024;
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 type Readiness =
-  | { ok: true; model: string; capability: "native" | "ocr" | "none" }
+  | { ok: true; model: string; capability: "image" | "none" }
   | { ok: false; error: string };
 
 type RowStatus = "queued" | "uploading" | "done" | "empty" | "error";
@@ -184,7 +184,7 @@ function ChapterImport({
   const start = Number.parseInt(firstPage, 10);
   const first = Number.isInteger(start) && start > 0 ? start : null;
   const ready = readiness.ok;
-  const pdfReady = readiness.ok && readiness.capability === "native";
+  const pdfReady = readiness.ok && readiness.capability === "image";
 
   function pageOf(index: number) {
     return first === null ? null : first + index;
@@ -510,16 +510,16 @@ function ChapterImport({
           From a chapter PDF
         </h3>
         <p className="text-sm text-muted-foreground">
-          Upload a PDF that holds only this chapter. Every page is read and added to
-          “{chapterTitle}”.
+          Upload a PDF that holds only this chapter. Its pages are rendered to images,
+          read, and added to “{chapterTitle}”. The PDF is deleted when it finishes.
         </p>
 
         {readiness.ok && !pdfReady ? (
           <p className="flex items-start gap-2 rounded-2xl bg-[#fbf0dc] px-4 py-3 text-sm text-[#7a4a00]">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             <span>
-              <span className="font-medium">{readiness.model}</span> cannot read PDF
-              pages itself. Use page images, or choose a PDF-capable model in Settings.
+              <span className="font-medium">{readiness.model}</span> cannot read image
+              input. Use page images, or choose an image-capable model in Settings.
             </span>
           </p>
         ) : null}

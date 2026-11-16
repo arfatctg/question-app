@@ -25,8 +25,8 @@ import {
 } from "@/lib/questions";
 import { buildFingerprint } from "@/lib/question-fingerprint";
 import { requireWriteAccess } from "@/lib/subscription-access";
+import { curriculumClassIds } from "@/lib/taxonomy-alias";
 import { can, getTenantContext, tenantViewer } from "@/lib/tenant";
-import type { ExamViewer } from "@/lib/exam-access";
 
 async function openLibrary(permission: "questionUpdate" | "questionDelete") {
   const tenant = await getTenantContext();
@@ -442,6 +442,7 @@ export type LibraryTargetsResult =
 
 export async function loadLibraryPaperTargets(
   questionIds: string[],
+  classId?: string,
 ): Promise<LibraryTargetsResult> {
   const tenant = await getTenantContext();
   if (!tenant) return { ok: false, error: "Your session expired. Sign in again." };
@@ -483,7 +484,21 @@ export async function loadLibraryPaperTargets(
     return { ok: false, error: "Those questions are no longer available." };
   }
 
-  const classIds = Array.from(new Set(questions.map((row) => row.classId)));
+  // Questions stored against a curriculum owner belong to every class that
+  // shares it, so a Class 10 user files them under Class 10's papers.
+  const hintClass = classId
+    ? await db.class.findUnique({
+        where: { id: classId },
+        select: { id: true, name: true },
+      })
+    : null;
+  const hintGroup = hintClass ? await curriculumClassIds(hintClass.id) : [];
+  const groupClassIdOf = (storedId: string) =>
+    hintClass && hintGroup.includes(storedId) ? hintClass.id : storedId;
+
+  const classIds = Array.from(
+    new Set(questions.map((row) => groupClassIdOf(row.classId))),
+  );
   const subjectIds = Array.from(new Set(questions.map((row) => row.subjectId)));
 
   const [papers, exams] = await Promise.all([
@@ -516,13 +531,17 @@ export async function loadLibraryPaperTargets(
 
   const groups = new Map<string, LibraryTargetGroup>();
   for (const row of questions) {
-    const key = `${row.classId}:${row.subjectId}:${row.type}`;
+    const groupClassId = groupClassIdOf(row.classId);
+    const key = `${groupClassId}:${row.subjectId}:${row.type}`;
     let group = groups.get(key);
     if (!group) {
       group = {
         key,
-        classId: row.classId,
-        className: row.class.name,
+        classId: groupClassId,
+        className:
+          hintClass && groupClassId === hintClass.id
+            ? hintClass.name
+            : row.class.name,
         subjectId: row.subjectId,
         subjectName: row.subject.name,
         type: row.type,
@@ -569,6 +588,8 @@ export type AddToPapersTarget = {
 export type AddToPapersInput = {
   questionIds: string[];
   targets: AddToPapersTarget[];
+  /** The class being browsed; shared questions are filed under it. */
+  classId?: string | null;
 };
 
 export type AddToPapersResult =
@@ -635,17 +656,32 @@ export async function addLibraryQuestionsToPapers(
     return { ok: false, error: "Some selected questions are no longer available." };
   }
 
+  const hintClass = input.classId
+    ? await db.class.findUnique({
+        where: { id: input.classId },
+        select: { id: true, name: true },
+      })
+    : null;
+  const hintGroup = hintClass ? await curriculumClassIds(hintClass.id) : [];
+
   const targets = new Map<string, AddToPapersTarget>();
   for (const target of input.targets ?? []) {
     if (target && typeof target.key === "string") targets.set(target.key, target);
   }
 
-  const grouped = new Map<string, typeof questions>();
+  const grouped = new Map<
+    string,
+    { classId: string; questions: typeof questions }
+  >();
   for (const question of questions) {
-    const key = `${question.classId}:${question.subjectId}:${question.type}`;
-    const list = grouped.get(key) ?? [];
-    list.push(question);
-    grouped.set(key, list);
+    const groupClassId =
+      hintClass && hintGroup.includes(question.classId)
+        ? hintClass.id
+        : question.classId;
+    const key = `${groupClassId}:${question.subjectId}:${question.type}`;
+    const group = grouped.get(key) ?? { classId: groupClassId, questions: [] };
+    group.questions.push(question);
+    grouped.set(key, group);
   }
 
   const examScope = resolveExamScope(
@@ -656,12 +692,18 @@ export async function addLibraryQuestionsToPapers(
 
   const results: { paperId: string; title: string; added: number; skipped: number }[] = [];
 
-  for (const [key, groupQuestions] of grouped) {
+  for (const [key, group] of grouped) {
+    const groupQuestions = group.questions;
+    const groupClassId = group.classId;
     const target = targets.get(key);
     if (!target) {
       return { ok: false, error: "Choose a paper for every group of questions." };
     }
     const first = groupQuestions[0];
+    const classLabel =
+      hintClass && groupClassId === hintClass.id
+        ? hintClass.name
+        : first.class.name;
 
     let paperId = target.paperId ?? null;
     let paperTitle = "";
@@ -672,7 +714,7 @@ export async function addLibraryQuestionsToPapers(
           id: paperId,
           institutionId: tenant.institution.id,
           deletedAt: null,
-          classId: first.classId,
+          classId: groupClassId,
           subjectId: first.subjectId,
           paperType: first.type,
         },
@@ -705,7 +747,7 @@ export async function addLibraryQuestionsToPapers(
         typeof target.createTitle === "string" ? target.createTitle.trim() : "";
       const title =
         requestedTitle.slice(0, 160) ||
-        `${first.class.name} ${first.subject.name} — ${first.type}`;
+        `${classLabel} ${first.subject.name} — ${first.type}`;
 
       let examId: string | null = null;
       if (target.examId) {
@@ -732,7 +774,7 @@ export async function addLibraryQuestionsToPapers(
         data: {
           institutionId: tenant.institution.id,
           examId,
-          classId: first.classId,
+          classId: groupClassId,
           subjectId: first.subjectId,
           title,
           paperType: first.type,

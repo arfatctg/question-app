@@ -10,6 +10,7 @@ import {
   History,
   Loader2,
   Printer,
+  Share2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +31,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  ShareLinkDialog,
+  type ShareLinkState,
+} from "@/components/papers/share-link-dialog";
 import { PAPER_STATUS_LABEL } from "@/lib/exam-status";
 import {
   printOptionsToQuery,
@@ -76,6 +81,8 @@ export function PrintToolbar({
   status,
   options,
   canExport,
+  canShare,
+  share,
   version,
 }: {
   paperId: string;
@@ -84,12 +91,15 @@ export function PrintToolbar({
   status: PaperStatus;
   options: PaperPrintOptions;
   canExport: boolean;
+  canShare: boolean;
+  share: ShareLinkState;
   version: number | null;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
+  const [shareOpen, setShareOpen] = useState(false);
   const [exporting, startExport] = useTransition();
   const [exportsOpen, setExportsOpen] = useState(false);
   const [exportsLoading, setExportsLoading] = useState(false);
@@ -289,6 +299,26 @@ export function PrintToolbar({
             />
             Watermark
           </label>
+
+          {canShare ? (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShareOpen(true)}
+              >
+                <Share2 />
+                Share
+              </Button>
+              <ShareLinkDialog
+                paperId={paperId}
+                open={shareOpen}
+                onOpenChange={setShareOpen}
+                initial={share}
+                currentOptions={options}
+              />
+            </>
+          ) : null}
 
           <Button variant="outline" size="sm" onClick={() => window.print()}>
             <Printer />

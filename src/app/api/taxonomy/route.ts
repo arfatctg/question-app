@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
+import { curriculumOwnerClassId } from "@/lib/taxonomy-alias";
 import { can, getTenantContext } from "@/lib/tenant";
 
 export async function GET(request: Request) {
@@ -36,8 +37,10 @@ export async function GET(request: Request) {
   }
 
   if (classId) {
+    // A class that shares a curriculum lists the owner's subjects.
+    const ownerId = await curriculumOwnerClassId(classId);
     const links = await db.classSubject.findMany({
-      where: { classId, isActive: true, subject: { isActive: true } },
+      where: { classId: ownerId, isActive: true, subject: { isActive: true } },
       orderBy: { subject: { name: "asc" } },
       select: {
         id: true,

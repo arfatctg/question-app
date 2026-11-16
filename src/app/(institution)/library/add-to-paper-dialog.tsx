@@ -48,12 +48,15 @@ export function AddToPaperDialog({
   open,
   questionIds,
   preview,
+  classId,
   onClose,
   onDone,
 }: {
   open: boolean;
   questionIds: string[];
   preview: LibraryQuestionItem[];
+  /** The class being browsed, so shared questions go into its papers. */
+  classId?: string;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -72,7 +75,7 @@ export function AddToPaperDialog({
     let cancelled = false;
     setLoading(true);
     setError(null);
-    loadLibraryPaperTargets(idsKey.split(","))
+    loadLibraryPaperTargets(idsKey.split(","), classId || undefined)
       .then((result) => {
         if (cancelled) return;
         if (!result.ok) {
@@ -99,7 +102,7 @@ export function AddToPaperDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, idsKey]);
+  }, [open, idsKey, classId]);
 
   function patchChoice(key: string, update: Partial<GroupChoice>) {
     setChoices((current) => ({
@@ -127,6 +130,7 @@ export function AddToPaperDialog({
       const result = await addLibraryQuestionsToPapers({
         questionIds: idsKey.split(","),
         targets,
+        classId: classId || null,
       });
       if (!result.ok) {
         setError(result.error);

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { continueStalledJobs } from "@/lib/books/extraction-runner";
+import { getBooksEnabled } from "@/lib/platform-settings";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -26,6 +27,9 @@ export async function GET(request: Request) {
     }
     if (!authorized(request, secret)) {
         return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    }
+    if (!(await getBooksEnabled())) {
+        return NextResponse.json({ ok: true, skipped: "Textbooks are turned off." });
     }
 
     try {

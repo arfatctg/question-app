@@ -2,6 +2,7 @@ import type { Session } from "next-auth";
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { PERMISSIONS } from "@/lib/permissions";
+import { getBooksEnabled } from "@/lib/platform-settings";
 import { canMaster } from "@/lib/session";
 
 function sameOrigin(request: Request) {
@@ -58,6 +59,15 @@ export async function bookAdminRequest(
             response: NextResponse.json(
                 { error: "You cannot manage textbooks." },
                 { status: 403 },
+            ),
+        };
+    }
+    if (!(await getBooksEnabled())) {
+        return {
+            ok: false,
+            response: NextResponse.json(
+                { error: "Textbooks are turned off." },
+                { status: 404 },
             ),
         };
     }

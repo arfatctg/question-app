@@ -25,6 +25,7 @@ import { emptyActionState, type ActionState } from "@/lib/form-state";
 import {
   MAX_GENERATION_AMOUNT,
   MIN_GENERATION_AMOUNT,
+  type DifficultyChoice,
   type GenerationType,
 } from "@/lib/generation-request";
 import { cn } from "@/lib/utils";
@@ -41,9 +42,17 @@ type SourceChapter = {
   id: string;
   title: string;
   titleBn: string | null;
-  pageCount: number;
-  bookTitle: string;
+  /** Book mode only. */
+  pageCount?: number;
+  bookTitle?: string;
+  /** Curriculum mode only. */
+  lessonCount?: number;
+  lessons?: SourceLesson[];
 };
+
+type SourceLesson = { id: string; title: string; titleBn: string | null };
+
+type GenerationLanguage = "BN" | "EN" | "MIXED";
 
 export type GenerationQuotaSummary = {
   questions: { used: number; limit: number | null };
@@ -58,6 +67,8 @@ export type GenerationRunSummary = {
   questions: number;
   status: "SUCCEEDED" | "FAILED" | "PROCESSING";
   when: string;
+  source: "book" | "curriculum";
+  webSearch: boolean;
 };
 
 export type GenerateAction = (
@@ -82,6 +93,19 @@ const TYPE_OPTIONS: { value: GenerationType; label: string }[] = [
   { value: "MCQ", label: "MCQ" },
 ];
 
+const LANGUAGE_OPTIONS: { value: GenerationLanguage; label: string }[] = [
+  { value: "BN", label: "বাংলা" },
+  { value: "EN", label: "English" },
+  { value: "MIXED", label: "Mixed" },
+];
+
+const DIFFICULTY_OPTIONS: { value: DifficultyChoice; label: string }[] = [
+  { value: "AUTO", label: "Auto" },
+  { value: "EASY", label: "Easy" },
+  { value: "MEDIUM", label: "Medium" },
+  { value: "HARD", label: "Hard" },
+];
+
 function labelFor(title: string, titleBn: string | null) {
   return titleBn && titleBn !== title ? `${titleBn} · ${title}` : title;
 }
@@ -96,18 +120,29 @@ function quotaLine(quota: GenerationQuotaSummary) {
 }
 
 export function GeneratePanel({
+  mode = "book",
   sourcesUrl,
   action,
   reviewBase,
   quota,
   recent,
+  title,
+  description,
+  webSearchAvailable = false,
+  webSearchReason,
 }: {
+  mode?: "book" | "curriculum";
   sourcesUrl: string;
   action: GenerateAction;
   reviewBase: string;
   quota: GenerationQuotaSummary | null;
   recent: GenerationRunSummary[];
+  title?: string;
+  description?: string;
+  webSearchAvailable?: boolean;
+  webSearchReason?: string | null;
 }) {
+  const curriculum = mode === "curriculum";
   const [state, formAction, pending] = React.useActionState(
     action,
     emptyActionState,
@@ -119,10 +154,16 @@ export function GeneratePanel({
   const [classId, setClassId] = React.useState("");
   const [classSubjectId, setClassSubjectId] = React.useState("");
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
+  const [selectedLessons, setSelectedLessons] = React.useState<Set<string>>(
+    new Set(),
+  );
   const [type, setType] = React.useState<GenerationType>("CQ");
   const [amount, setAmount] = React.useState("10");
   const [loadingCouncils, setLoadingCouncils] = React.useState(false);
   const [loadingChapters, setLoadingChapters] = React.useState(false);
+  const [language, setLanguage] = React.useState<GenerationLanguage>("BN");
+  const [difficulty, setDifficulty] = React.useState<DifficultyChoice>("AUTO");
+  const [webSearch, setWebSearch] = React.useState(webSearchAvailable);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -185,8 +226,13 @@ export function GeneratePanel({
     };
   }, [classSubjectId, sourcesUrl]);
 
-  const enabled = chapters.filter((chapter) => chapter.pageCount > 0);
+  const enabled = curriculum
+    ? chapters
+    : chapters.filter((chapter) => (chapter.pageCount ?? 0) > 0);
   const enabledIds = enabled.map((chapter) => chapter.id);
+  const enabledLessons = curriculum
+    ? enabled.flatMap((chapter) => chapter.lessons ?? [])
+    : [];
   const selectedEnabled = enabledIds.filter((id) => selected.has(id));
   const allSelected =
     enabledIds.length > 0 && selectedEnabled.length === enabledIds.length;
@@ -201,18 +247,39 @@ export function GeneratePanel({
   const canGenerate =
     classSubjectId !== "" && selectedEnabled.length > 0 && amountValid;
 
+  function lessonsOf(chapter: SourceChapter) {
+    return curriculum ? (chapter.lessons ?? []) : [];
+  }
+
+  function chapterChecked(chapter: SourceChapter) {
+    const lessons = lessonsOf(chapter);
+    if (lessons.length === 0) return selected.has(chapter.id);
+    return lessons.every((lesson) => selectedLessons.has(lesson.id));
+  }
+
+  function chapterPartlyChecked(chapter: SourceChapter) {
+    const lessons = lessonsOf(chapter);
+    if (lessons.length === 0) return false;
+    const picked = lessons.filter((lesson) =>
+      selectedLessons.has(lesson.id),
+    ).length;
+    return picked > 0 && picked < lessons.length;
+  }
+
   function changeClass(next: string) {
     setClassId(next);
     setSubjects([]);
     setClassSubjectId("");
     setChapters([]);
     setSelected(new Set());
+    setSelectedLessons(new Set());
   }
 
   function changeSubject(next: string) {
     setClassSubjectId(next);
     setChapters([]);
     setSelected(new Set());
+    setSelectedLessons(new Set());
   }
 
   function toggle(id: string) {
@@ -224,19 +291,64 @@ export function GeneratePanel({
     });
   }
 
+  function toggleChapter(chapter: SourceChapter) {
+    const lessons = lessonsOf(chapter);
+    if (lessons.length === 0) {
+      toggle(chapter.id);
+      return;
+    }
+    const turningOff = chapterChecked(chapter);
+    const nextLessons = new Set(selectedLessons);
+    for (const lesson of lessons) {
+      if (turningOff) nextLessons.delete(lesson.id);
+      else nextLessons.add(lesson.id);
+    }
+    const nextChapters = new Set(selected);
+    if (turningOff) nextChapters.delete(chapter.id);
+    else nextChapters.add(chapter.id);
+    setSelectedLessons(nextLessons);
+    setSelected(nextChapters);
+  }
+
+  function toggleLesson(chapter: SourceChapter, lessonId: string) {
+    const nextLessons = new Set(selectedLessons);
+    if (nextLessons.has(lessonId)) nextLessons.delete(lessonId);
+    else nextLessons.add(lessonId);
+    const anyLeft = lessonsOf(chapter).some((lesson) =>
+      nextLessons.has(lesson.id),
+    );
+    const nextChapters = new Set(selected);
+    if (anyLeft) nextChapters.add(chapter.id);
+    else nextChapters.delete(chapter.id);
+    setSelectedLessons(nextLessons);
+    setSelected(nextChapters);
+  }
+
   function toggleAll() {
-    setSelected(allSelected ? new Set() : new Set(enabledIds));
+    if (allSelected) {
+      setSelected(new Set());
+      setSelectedLessons(new Set());
+      return;
+    }
+    setSelected(new Set(enabledIds));
+    setSelectedLessons(
+      new Set(enabledLessons.map((lesson) => lesson.id)),
+    );
   }
 
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
       <Card>
         <CardHeader>
-          <CardTitle>Generate from a textbook</CardTitle>
+          <CardTitle>
+            {title ??
+              (curriculum ? "Generate from the curriculum" : "Generate from a textbook")}
+          </CardTitle>
           <CardDescription>
-            The AI reads the text you already extracted from the chosen
-            chapters and writes new questions. Nothing outside that text is
-            used.
+            {description ??
+              (curriculum
+                ? "Pick a class, subject and chapters. The AI writes new questions from its own knowledge of the NCTB syllabus."
+                : "The AI reads the text you already extracted from the chosen chapters and writes new questions. Nothing outside that text is used.")}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -344,43 +456,82 @@ export function GeneratePanel({
                   </p>
                 ) : chapters.length === 0 ? (
                   <p className="px-4 py-6 text-sm text-muted-foreground">
-                    This subject has no published book chapters yet.
+                    {curriculum
+                      ? "This subject has no chapters yet. Add them in Taxonomy → Chapters & lessons."
+                      : "This subject has no published book chapters yet."}
                   </p>
                 ) : (
                   <ul className="divide-y divide-border">
                     {chapters.map((chapter) => {
-                      const available = chapter.pageCount > 0;
+                      const available = curriculum
+                        ? true
+                        : (chapter.pageCount ?? 0) > 0;
+                      const lessons = lessonsOf(chapter);
                       return (
                         <li
                           key={chapter.id}
                           className={cn(
-                            "flex items-start gap-3 px-4 py-3 transition",
+                            "px-4 py-3 transition",
                             available ? "hover:bg-surface" : "opacity-60",
                           )}
                         >
-                          <Checkbox
-                            checked={selected.has(chapter.id)}
-                            disabled={!available || pending}
-                            onCheckedChange={() => toggle(chapter.id)}
-                            aria-label={labelFor(chapter.title, chapter.titleBn)}
-                            className="mt-0.5"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => toggle(chapter.id)}
-                            disabled={!available || pending}
-                            className="flex min-w-0 flex-1 flex-col items-start text-left disabled:cursor-not-allowed"
-                          >
-                            <span className="text-sm font-medium">
-                              {labelFor(chapter.title, chapter.titleBn)}
-                            </span>
-                            <span className="text-xs text-muted-foreground">
-                              {chapter.bookTitle} ·{" "}
-                              {available
-                                ? `${chapter.pageCount} page${chapter.pageCount === 1 ? "" : "s"}`
-                                : "No text yet"}
-                            </span>
-                          </button>
+                          <div className="flex items-start gap-3">
+                            <Checkbox
+                              checked={chapterChecked(chapter)}
+                              indeterminate={chapterPartlyChecked(chapter)}
+                              disabled={!available || pending}
+                              onCheckedChange={() => toggleChapter(chapter)}
+                              aria-label={labelFor(chapter.title, chapter.titleBn)}
+                              className="mt-0.5"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => toggleChapter(chapter)}
+                              disabled={!available || pending}
+                              className="flex min-w-0 flex-1 flex-col items-start text-left disabled:cursor-not-allowed"
+                            >
+                              <span className="text-sm font-medium">
+                                {labelFor(chapter.title, chapter.titleBn)}
+                              </span>
+                              <span className="text-xs text-muted-foreground">
+                                {curriculum
+                                  ? chapter.lessonCount
+                                    ? `${chapter.lessonCount} lesson${chapter.lessonCount === 1 ? "" : "s"}`
+                                    : "No lessons yet"
+                                  : `${chapter.bookTitle} · ${
+                                      available
+                                        ? `${chapter.pageCount} page${chapter.pageCount === 1 ? "" : "s"}`
+                                        : "No text yet"
+                                    }`}
+                              </span>
+                            </button>
+                          </div>
+
+                          {lessons.length > 0 ? (
+                            <ul className="mt-2 flex flex-col gap-1.5 pl-7">
+                              {lessons.map((lesson) => (
+                                <li key={lesson.id}>
+                                  <label className="flex cursor-pointer items-start gap-2 text-sm text-muted-foreground hover:text-foreground">
+                                    <Checkbox
+                                      checked={selectedLessons.has(lesson.id)}
+                                      disabled={pending}
+                                      onCheckedChange={() =>
+                                        toggleLesson(chapter, lesson.id)
+                                      }
+                                      className="mt-0.5"
+                                      aria-label={labelFor(
+                                        lesson.title,
+                                        lesson.titleBn,
+                                      )}
+                                    />
+                                    <span>
+                                      {labelFor(lesson.title, lesson.titleBn)}
+                                    </span>
+                                  </label>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
                         </li>
                       );
                     })}
@@ -391,6 +542,9 @@ export function GeneratePanel({
                 <p className="text-xs text-muted-foreground">
                   {selectedEnabled.length} chapter
                   {selectedEnabled.length === 1 ? "" : "s"} selected
+                  {curriculum && selectedLessons.size > 0
+                    ? ` · ${selectedLessons.size} lesson${selectedLessons.size === 1 ? "" : "s"} selected`
+                    : ""}
                 </p>
               ) : null}
             </div>
@@ -453,12 +607,112 @@ export function GeneratePanel({
               </div>
             </div>
 
+            {curriculum ? (
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-medium text-foreground">
+                    Language
+                  </span>
+                  <div className="inline-flex w-fit rounded-full bg-surface p-1">
+                    {LANGUAGE_OPTIONS.map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => setLanguage(option.value)}
+                        disabled={pending}
+                        aria-pressed={language === option.value}
+                        className={cn(
+                          "rounded-full px-4 py-1.5 text-sm transition",
+                          language === option.value
+                            ? "bg-white font-medium text-foreground shadow-sm"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-medium text-foreground">
+                    Difficulty
+                  </span>
+                  <div className="inline-flex w-fit rounded-full bg-surface p-1">
+                    {DIFFICULTY_OPTIONS.map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => setDifficulty(option.value)}
+                        disabled={pending}
+                        aria-pressed={difficulty === option.value}
+                        className={cn(
+                          "rounded-full px-4 py-1.5 text-sm transition",
+                          difficulty === option.value
+                            ? "bg-white font-medium text-foreground shadow-sm"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="text-xs text-muted-foreground">
+                    {difficulty === "AUTO"
+                      ? "Auto mixes easy, medium and hard questions across the set."
+                      : `Every question is written at the ${difficulty.toLowerCase()} level.`}
+                  </span>
+                </div>
+
+                <label className="flex items-start gap-2 text-sm">
+                  <Checkbox
+                    checked={webSearch}
+                    onCheckedChange={() => setWebSearch((current) => !current)}
+                    disabled={pending || !webSearchAvailable}
+                    className="mt-0.5"
+                  />
+                  <span className="flex flex-col gap-0.5">
+                    <span className="font-medium">Use web search</span>
+                    <span className="text-xs text-muted-foreground">
+                      {webSearchAvailable
+                        ? "The AI checks current facts online before writing. Slower, and uses a little more of the provider's quota."
+                        : (webSearchReason ??
+                          "This provider cannot search the web, so the questions come from the model's own knowledge.")}
+                    </span>
+                  </span>
+                </label>
+              </div>
+            ) : null}
+
+            <input type="hidden" name="classId" value={classId} />
             <input type="hidden" name="classSubjectId" value={classSubjectId} />
             <input type="hidden" name="type" value={type} />
             <input type="hidden" name="amount" value={amount} />
+            {curriculum ? (
+              <>
+                <input type="hidden" name="language" value={language} />
+                <input type="hidden" name="difficulty" value={difficulty} />
+                <input
+                  type="hidden"
+                  name="webSearch"
+                  value={webSearch && webSearchAvailable ? "on" : ""}
+                />
+              </>
+            ) : null}
             {selectedEnabled.map((id) => (
               <input key={id} type="hidden" name="chapterIds" value={id} />
             ))}
+            {curriculum &&
+              enabledLessons
+                .filter((lesson) => selectedLessons.has(lesson.id))
+                .map((lesson) => (
+                  <input
+                    key={lesson.id}
+                    type="hidden"
+                    name="lessonIds"
+                    value={lesson.id}
+                  />
+                ))}
 
             {quota ? (
               <p className="text-xs text-muted-foreground">{quotaLine(quota)}</p>
@@ -476,7 +730,9 @@ export function GeneratePanel({
                 <Sparkles />
               )}
               {pending
-                ? "Reading the chapters and writing questions…"
+                ? curriculum
+                  ? "Writing questions…"
+                  : "Reading the chapters and writing questions…"
                 : `Generate ${amountValid ? amountNumber : ""} ${type} question${amountNumber === 1 ? "" : "s"}`}
             </Button>
 
@@ -517,7 +773,9 @@ export function GeneratePanel({
                         {STATUS_LABEL[run.status]}
                       </Badge>
                       <span>
+                        {run.source === "curriculum" ? "Curriculum" : "Textbook"} ·{" "}
                         {run.type} · {run.questions || "—"}
+                        {run.webSearch ? " · web" : ""}
                       </span>
                       <span>{run.when}</span>
                     </span>

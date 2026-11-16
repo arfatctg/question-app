@@ -9,6 +9,7 @@ import QRCode from "qrcode";
 import { z } from "zod";
 import { auth, signIn as authSignIn, signOut } from "@/auth";
 import { recordAudit } from "@/lib/audit";
+import { getBranding } from "@/lib/branding";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import type { ActionState } from "@/lib/form-state";
@@ -199,9 +200,10 @@ export async function requestPasswordReset(
     ]);
 
     const resetUrl = `${env().APP_URL}/reset-password?token=${token}`;
+    const brand = (await getBranding()).name;
     await sendMail({
       to: email,
-      subject: "Reset your Question Paper password",
+      subject: `Reset your ${brand} password`,
       text: `Hello ${user.name},\n\nReset your password with this link (valid for one hour):\n${resetUrl}\n\nIf you did not request this, you can ignore this email.`,
     });
 
@@ -585,7 +587,7 @@ export async function inviteStaff(
   await sendMail({
     to: parsed.data.email,
     subject: `You are invited to ${tenant.institution.name}`,
-    text: `You have been invited to join ${tenant.institution.name} on Question Paper as ${role.name}.\n\nAccept the invitation here (valid for 7 days):\n${inviteUrl}`,
+    text: `You have been invited to join ${tenant.institution.name} on ${(await getBranding()).name} as ${role.name}.\n\nAccept the invitation here (valid for 7 days):\n${inviteUrl}`,
     institutionId: tenant.institution.id,
   });
 

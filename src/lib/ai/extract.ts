@@ -7,6 +7,7 @@ import {
     validateQuestionDraft,
     type QuestionDraft,
     type QuestionDraftPart,
+    type QuestionDifficultyValue,
     type QuestionLanguageValue,
     type QuestionTypeValue,
 } from "@/lib/questions";
@@ -273,6 +274,14 @@ function parseLanguage(value: unknown): QuestionLanguageValue {
     return "BN";
 }
 
+function parseDifficulty(value: unknown): QuestionDifficultyValue | null {
+    const key = asText(value).toUpperCase();
+    if (key === "EASY" || key === "E") return "EASY";
+    if (key === "MEDIUM" || key === "M") return "MEDIUM";
+    if (key === "HARD" || key === "H") return "HARD";
+    return null;
+}
+
 function coerceDraft(
     raw: unknown,
     fallbackLanguage: QuestionLanguageValue = "BN",
@@ -328,6 +337,7 @@ function coerceDraft(
         return {
             type,
             language,
+            difficulty: parseDifficulty(record.difficulty),
             stem,
             options,
             correctIndex,
@@ -405,6 +415,7 @@ function coerceDraft(
     return {
         type,
         language,
+        difficulty: parseDifficulty(record.difficulty),
         stem,
         options: [],
         correctIndex: 0,

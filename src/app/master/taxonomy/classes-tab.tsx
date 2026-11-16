@@ -26,6 +26,8 @@ export async function ClassesTab() {
       nameBn: true,
       level: true,
       isActive: true,
+      curriculumClassId: true,
+      curriculumOwner: { select: { name: true } },
       _count: { select: { subjects: true, questions: true } },
     },
   });
@@ -77,6 +79,7 @@ export async function ClassesTab() {
             <TableHead className="w-16">Level</TableHead>
             <TableHead>Class</TableHead>
             <TableHead>Subjects</TableHead>
+            <TableHead>Curriculum</TableHead>
             <TableHead>Questions</TableHead>
             <TableHead>Status</TableHead>
             <TableHead className="text-right">Actions</TableHead>
@@ -93,6 +96,11 @@ export async function ClassesTab() {
                 </p>
               </TableCell>
               <TableCell className="tabular-nums">{row._count.subjects}</TableCell>
+              <TableCell className="text-sm text-muted-foreground">
+                {row.curriculumOwner
+                  ? `Uses ${row.curriculumOwner.name}`
+                  : "Own"}
+              </TableCell>
               <TableCell className="tabular-nums">{row._count.questions}</TableCell>
               <TableCell>
                 <Badge variant={row.isActive ? "success" : "muted"}>
@@ -141,6 +149,34 @@ export async function ClassesTab() {
                           defaultValue={row.level}
                           required
                         />
+                      </Field>
+                      <Field
+                        label="Shares curriculum with"
+                        htmlFor={`curriculum-${row.id}`}
+                        hint="It will use that class's subjects, chapters, lessons and questions."
+                      >
+                        <select
+                          id={`curriculum-${row.id}`}
+                          name="curriculumClassId"
+                          defaultValue={row.curriculumClassId ?? ""}
+                          className="h-11 rounded-full border border-border bg-surface px-4 text-sm text-foreground"
+                        >
+                          <option value="">Its own curriculum</option>
+                          {classes
+                            .filter((item) => item.id !== row.id)
+                            .map((item) => (
+                              <option
+                                key={item.id}
+                                value={item.id}
+                                disabled={
+                                  Boolean(item.curriculumClassId) &&
+                                  item.curriculumClassId !== row.id
+                                }
+                              >
+                                {item.name}
+                              </option>
+                            ))}
+                        </select>
                       </Field>
                     </FormGrid>
                   </ActionDialog>

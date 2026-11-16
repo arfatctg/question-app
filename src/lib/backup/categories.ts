@@ -372,7 +372,16 @@ export const MODELS: Record<BackupModelKey, BackupModelSpec> = {
     orderField: "id",
     pk: ["id"],
     required: ["id", "name", "nameBn", "level"],
-    fields: ["id", "name", "nameBn", "level", "isActive", "createdAt", "updatedAt"],
+    fields: [
+      "id",
+      "name",
+      "nameBn",
+      "level",
+      "isActive",
+      "createdAt",
+      "updatedAt",
+      "curriculumClassId",
+    ],
     hasInstitution: false,
   },
   subject: {

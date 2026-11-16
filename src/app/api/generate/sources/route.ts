@@ -5,12 +5,16 @@ import {
   listSourceClasses,
   listSourceSubjects,
 } from "@/lib/generation-sources";
+import { getBooksEnabled } from "@/lib/platform-settings";
 import { getTenantContext } from "@/lib/tenant";
 
 export async function GET(request: Request) {
   const tenant = await getTenantContext();
   if (!tenant) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  if (!(await getBooksEnabled())) {
+    return NextResponse.json({ error: "Textbooks are turned off." }, { status: 404 });
   }
 
   const denial = await generationDenial(tenant);

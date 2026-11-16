@@ -109,13 +109,13 @@ export async function renderPages(
     }
 }
 
-/** Cuts one region out of a rendered page and returns it as its own PNG. */
-export async function cropPng(
-    png: Uint8Array,
+/** Cuts one region out of a rendered page (PNG or JPEG) as its own PNG. */
+export async function cropImage(
+    imageBytes: Uint8Array,
     box: IllustrationBox,
 ): Promise<Uint8Array> {
     const { createCanvas, loadImage } = await canvasModule();
-    const image = await loadImage(Buffer.from(png));
+    const image = await loadImage(Buffer.from(imageBytes));
     const [left, top, right, bottom] = box;
 
     const x = Math.round(Math.min(left, right) * image.width);

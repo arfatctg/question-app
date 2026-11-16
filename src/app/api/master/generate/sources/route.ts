@@ -6,12 +6,16 @@ import {
   listSourceSubjects,
 } from "@/lib/generation-sources";
 import { PERMISSIONS } from "@/lib/permissions";
+import { getBooksEnabled } from "@/lib/platform-settings";
 import { canMaster } from "@/lib/session";
 
 export async function GET(request: Request) {
   const session = await auth();
   if (!canMaster(session, PERMISSIONS.questionGenerate)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  if (!(await getBooksEnabled())) {
+    return NextResponse.json({ error: "Textbooks are turned off." }, { status: 404 });
   }
 
   const url = new URL(request.url);

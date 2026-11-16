@@ -417,8 +417,13 @@ model Class {
   nameBn    String
   level     Int      @unique
   isActive  Boolean  @default(true)
+  /** When set, this class reads the owner's subjects, chapters, lessons and questions. */
+  curriculumClassId String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  curriculumOwner   Class?   @relation("CurriculumAlias", fields: [curriculumClassId], references: [id], onDelete: SetNull)
+  curriculumAliases Class[]  @relation("CurriculumAlias")
 
   subjects            ClassSubject[]
   questions           Question[]
@@ -426,6 +431,7 @@ model Class {
   papers              Paper[]
   teachingAssignments TeachingAssignment[]
 
+  @@index([curriculumClassId])
   @@map("classes")
 }
 
@@ -766,6 +772,8 @@ model Paper {
   finalizedById String?
   finalizedAt   DateTime?
   shareToken    String?     @unique
+  /// Print settings frozen when the link was created or last updated.
+  shareOptions  Json?
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
   deletedAt     DateTime?

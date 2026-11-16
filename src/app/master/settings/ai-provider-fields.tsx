@@ -61,8 +61,8 @@ export function AiProviderFields({
         htmlFor="model"
         hint={
           suggestedModel
-            ? `Default for ${selected?.label}: ${suggestedModel}. PDF files work with Anthropic and OpenRouter.`
-            : "PDF files work with Anthropic and OpenRouter; OpenAI, DeepSeek and Google read page images."
+            ? `Default for ${selected?.label}: ${suggestedModel}. It must accept image input to read book pages.`
+            : "Book pages are sent as images, so the model must accept image input."
         }
       >
         <Input

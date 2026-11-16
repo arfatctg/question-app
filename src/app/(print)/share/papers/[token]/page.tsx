@@ -4,7 +4,11 @@ import { notFound } from "next/navigation";
 import { PrintSheet } from "@/components/papers/print-sheet";
 import { SharePrintBar } from "@/components/papers/share-print-bar";
 import { db } from "@/lib/db";
-import { defaultPrintOptions, printPageCss } from "@/lib/pdf/print-options";
+import {
+  defaultPrintOptions,
+  normalizePrintOptions,
+  printPageCss,
+} from "@/lib/pdf/print-options";
 import { getPaperPrintData } from "@/lib/paper-print";
 
 export const metadata: Metadata = {
@@ -21,22 +25,22 @@ export default async function SharedPaperPage({
 
   const record = await db.paper.findFirst({
     where: { shareToken: token, deletedAt: null },
-    select: { id: true },
+    select: { id: true, shareOptions: true },
   });
   if (!record) notFound();
 
   const paper = await getPaperPrintData(record.id, { versionId: null });
   if (!paper) notFound();
 
-  const options = {
+  const options = normalizePrintOptions(record.shareOptions, {
     ...defaultPrintOptions,
     watermark: paper.status !== "FINALIZED",
-  };
+  });
 
   return (
     <>
       <style>{printPageCss(options)}</style>
-      <SharePrintBar token={token} title={paper.title} />
+      <SharePrintBar token={token} title={paper.title} options={options} />
       <PrintSheet paper={paper} options={options} />
     </>
   );

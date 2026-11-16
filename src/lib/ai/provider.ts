@@ -17,14 +17,27 @@ export type ProviderAttachment = {
 };
 
 export type ProviderCall =
-    | { ok: true; text: string; tokensUsed: number | null }
+    | {
+          ok: true;
+          text: string;
+          tokensUsed: number | null;
+          /** True only when the request that answered actually carried a search tool. */
+          webSearchUsed?: boolean;
+          /** Set when search was asked for but the provider could not run it. */
+          notice?: string;
+      }
     | { ok: false; error: string };
+
+export const WEB_SEARCH_FALLBACK_NOTICE =
+    "Web search was not available for this model, so the questions came from its own knowledge.";
 
 export type PdfEngine = "native" | "ocr";
 
 export type ProviderRequest = {
     prompt: string;
     attachment?: ProviderAttachment;
+    /** One image per page, in page order. Takes precedence over `attachment`. */
+    attachments?: ProviderAttachment[];
     maxTokens?: number;
     /** Today's `response_format: { type: "json_object" }`. */
     jsonMode?: boolean;
@@ -33,6 +46,8 @@ export type ProviderRequest = {
      * otherwise come back as flat OCR text with bold and headings gone.
      */
     pdfEngine?: PdfEngine;
+    /** Anthropic and OpenRouter can ground the answer in live web results. */
+    webSearch?: boolean;
 };
 
 export async function loadAiConfig(): Promise<
@@ -101,10 +116,10 @@ export function describeTransportError(error: unknown) {
 }
 
 /* ------------------------------------------------------------------ */
-/* PDF capability                                                      */
+/* Image capability                                                    */
 /* ------------------------------------------------------------------ */
 
-export type PdfCapability = "native" | "ocr" | "none";
+export type ImageCapability = "image" | "none";
 
 type ModelListing = {
     data?: {
@@ -115,6 +130,7 @@ type ModelListing = {
 
 let modelsCache: { at: number; models: Map<string, boolean> } | null = null;
 
+/** Model id → whether it accepts image input. */
 async function openRouterModels(): Promise<Map<string, boolean> | null> {
     if (modelsCache && Date.now() - modelsCache.at < MODELS_CACHE_MS) {
         return modelsCache.models;
@@ -132,7 +148,7 @@ async function openRouterModels(): Promise<Map<string, boolean> | null> {
             if (!entry.id) continue;
             models.set(
                 entry.id,
-                (entry.architecture?.input_modalities ?? []).includes("file"),
+                (entry.architecture?.input_modalities ?? []).includes("image"),
             );
         }
         modelsCache = { at: Date.now(), models };
@@ -143,21 +159,51 @@ async function openRouterModels(): Promise<Map<string, boolean> | null> {
 }
 
 /**
- * Whether the configured model reads PDF pages itself. `ocr` means OpenRouter
- * would fall back to a text-only parser and lose bold and heading structure.
+ * Whether the configured model reads page images. Every provider the app calls
+ * accepts image parts; OpenRouter is the one where a text-only model can refuse
+ * them, so its model listing is the only source worth asking.
  */
-export async function pdfCapability(
+export async function imageCapability(
     config: AiConfig,
-): Promise<PdfCapability> {
-    if (config.provider === "anthropic") return "native";
-    if (config.provider !== "openrouter") return "none";
+): Promise<ImageCapability> {
+    if (config.provider !== "openrouter") return "image";
 
     const models = await openRouterModels();
-    if (!models) return "native";
+    const acceptsImages = models?.get(config.model);
+    if (acceptsImages === undefined) return "image";
+    return acceptsImages ? "image" : "none";
+}
 
-    const native = models.get(config.model);
-    if (native === undefined) return "native";
-    return native ? "native" : "ocr";
+/* ------------------------------------------------------------------ */
+/* Web search capability                                               */
+/* ------------------------------------------------------------------ */
+
+export type WebCapability = { supported: boolean; reason?: string };
+
+/**
+ * Anthropic and OpenRouter both search on the server. OpenAI's chat endpoint
+ * and DeepSeek expose no search tool, so the request is never sent there.
+ */
+export function webCapability(config: AiConfig): WebCapability {
+    if (config.provider === "anthropic" || config.provider === "openrouter") {
+        return { supported: true };
+    }
+    if (config.provider === "openai") {
+        return {
+            supported: false,
+            reason: "OpenAI web search needs a different API, so the questions come from the model's own knowledge.",
+        };
+    }
+    if (config.provider === "deepseek") {
+        return {
+            supported: false,
+            reason: "DeepSeek has no web search, so the questions come from the model's own knowledge.",
+        };
+    }
+    return {
+        supported: false,
+        reason: "This provider cannot search the web, so the questions come from the model's own knowledge.",
+    };
 }
 
 /* ------------------------------------------------------------------ */
@@ -170,15 +216,19 @@ function base64(bytes: Uint8Array) {
         : Buffer.from(bytes).toString("base64");
 }
 
+function requestAttachments(request: ProviderRequest): ProviderAttachment[] {
+    if (request.attachments?.length) return request.attachments;
+    return request.attachment ? [request.attachment] : [];
+}
+
 async function callAnthropic(
     config: AiConfig,
     request: ProviderRequest,
     maxTokens: number,
 ): Promise<ProviderCall> {
-    const attachment = request.attachment;
     const content: unknown[] = [];
 
-    if (attachment) {
+    for (const attachment of requestAttachments(request)) {
         const data = base64(attachment.bytes);
         content.push(
             attachment.mimeType === "application/pdf"
@@ -202,27 +252,92 @@ async function callAnthropic(
     }
     content.push({ type: "text", text: request.prompt });
 
-    const response = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-            "content-type": "application/json",
-            "x-api-key": config.apiKey,
-            "anthropic-version": ANTHROPIC_VERSION,
-        },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        body: JSON.stringify({
-            model: config.model,
-            max_tokens: maxTokens,
-            stream: true,
-            messages: [{ role: "user", content }],
-        }),
-    });
+    return sendAnthropicAttempts(config, request, maxTokens, content);
+}
 
-    if (!response.ok || !response.body) {
-        return { ok: false, error: await describeFailure(response) };
+/** Newer models name the server tool differently; older ones keep the first form. */
+const ANTHROPIC_SEARCH_TOOLS = ["web_search_20260209", "web_search_20250305"];
+
+type AnthropicReply =
+    | { kind: "text"; text: string; tokensUsed: number | null }
+    | { kind: "error"; error: string }
+    | { kind: "paused" };
+
+/**
+ * Tries each search tool in turn, then a plain call, so an older model still
+ * answers instead of failing the whole generation.
+ */
+async function sendAnthropicAttempts(
+    config: AiConfig,
+    request: ProviderRequest,
+    maxTokens: number,
+    content: unknown[],
+): Promise<ProviderCall> {
+    const attempts: (string | null)[] = request.webSearch
+        ? [...ANTHROPIC_SEARCH_TOOLS, null]
+        : [null];
+
+    for (let index = 0; index < attempts.length; index += 1) {
+        const tool = attempts[index];
+        const response = await fetch("https://api.anthropic.com/v1/messages", {
+            method: "POST",
+            headers: {
+                "content-type": "application/json",
+                "x-api-key": config.apiKey,
+                "anthropic-version": ANTHROPIC_VERSION,
+            },
+            signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+            body: JSON.stringify({
+                model: config.model,
+                max_tokens: maxTokens,
+                stream: true,
+                messages: [{ role: "user", content }],
+                ...(tool
+                    ? { tools: [{ type: tool, name: "web_search", max_uses: 4 }] }
+                    : {}),
+            }),
+        });
+
+        if (!response.ok || !response.body) {
+            // A model that does not know this tool version answers 400; try the next form.
+            if (response.status === 400 && index < attempts.length - 1) {
+                await response.body?.cancel();
+                continue;
+            }
+            return { ok: false, error: await describeFailure(response) };
+        }
+
+        const reply = await readAnthropicStream(response);
+        if (reply.kind === "error") return { ok: false, error: reply.error };
+        if (reply.kind === "paused") {
+            // The server wants another round trip to finish its search. Fall back
+            // to a plain call rather than looping on a long search.
+            const plain = attempts.indexOf(null);
+            if (plain > index) {
+                index = plain - 1;
+                continue;
+            }
+            return {
+                ok: false,
+                error: "The web search took too long. Try again, or turn web search off.",
+            };
+        }
+
+        const call: ProviderCall = {
+            ok: true,
+            text: reply.text,
+            tokensUsed: reply.tokensUsed,
+            webSearchUsed: Boolean(tool),
+        };
+        if (request.webSearch && !tool) call.notice = WEB_SEARCH_FALLBACK_NOTICE;
+        return call;
     }
 
-    const reader = response.body.getReader();
+    return { ok: false, error: "The AI provider returned an error." };
+}
+
+async function readAnthropicStream(response: Response): Promise<AnthropicReply> {
+    const reader = response.body!.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
     let text = "";
@@ -268,7 +383,7 @@ async function callAnthropic(
                 outputTokens = event.usage?.output_tokens ?? outputTokens;
             } else if (event.type === "error") {
                 return {
-                    ok: false,
+                    kind: "error",
                     error: event.error?.message
                         ? `The AI provider returned an error: ${event.error.message}`
                         : "The AI provider returned an error.",
@@ -277,23 +392,26 @@ async function callAnthropic(
         }
     }
 
+    if (stopReason === "pause_turn") {
+        return { kind: "paused" };
+    }
     if (stopReason === "refusal") {
         return {
-            ok: false,
+            kind: "error",
             error: "The AI provider refused to read this file.",
         };
     }
     if (stopReason === "max_tokens") {
         return {
-            ok: false,
+            kind: "error",
             error: "The file holds more questions than one pass can return. Split the paper and try again.",
         };
     }
     if (!text.trim()) {
-        return { ok: false, error: "The AI provider returned an empty reply." };
+        return { kind: "error", error: "The AI provider returned an empty reply." };
     }
 
-    return { ok: true, text, tokensUsed: outputTokens };
+    return { kind: "text", text, tokensUsed: outputTokens };
 }
 
 async function callOpenAi(
@@ -301,10 +419,14 @@ async function callOpenAi(
     request: ProviderRequest,
     maxTokens: number,
 ): Promise<ProviderCall> {
-    if (request.attachment?.mimeType === "application/pdf") {
+    if (
+        requestAttachments(request).some(
+            (attachment) => attachment.mimeType === "application/pdf",
+        )
+    ) {
         return {
             ok: false,
-            error: "OpenAI extraction does not accept PDFs here. Upload page images, or use Anthropic in Settings.",
+            error: "OpenAI reads page images only, not PDFs. Choose another provider in Settings.",
         };
     }
 
@@ -336,6 +458,7 @@ async function callOpenRouter(
             imageDetail: "high",
             pdfFile: true,
             pdfEngine: request.pdfEngine,
+            webSearch: request.webSearch,
         },
     );
 }
@@ -350,10 +473,14 @@ async function callDeepSeek(
     request: ProviderRequest,
     maxTokens: number,
 ): Promise<ProviderCall> {
-    if (request.attachment?.mimeType === "application/pdf") {
+    if (
+        requestAttachments(request).some(
+            (attachment) => attachment.mimeType === "application/pdf",
+        )
+    ) {
         return {
             ok: false,
-            error: "DeepSeek extraction accepts page images only. Upload images, or use Anthropic in Settings.",
+            error: "DeepSeek reads page images only, not PDFs. Choose another provider in Settings.",
         };
     }
 
@@ -377,6 +504,8 @@ type ChatOptions = {
     headers?: Record<string, string>;
     pdfFile?: boolean;
     pdfEngine?: PdfEngine;
+    /** OpenRouter's `web` plugin; the only OpenRouter-specific caller sets it. */
+    webSearch?: boolean;
 };
 
 async function callChatCompletions(
@@ -386,13 +515,26 @@ async function callChatCompletions(
     options: ChatOptions,
 ): Promise<ProviderCall> {
     const jsonMode = request.jsonMode ?? true;
-    const body = chatBody(config, request, options, jsonMode);
+    const wantsWeb = options.webSearch === true;
+    let webSearchUsed = wantsWeb;
 
-    let response = await sendChat(url, config, options, body);
-    if (!response.ok && jsonMode && response.status === 400) {
-        // Some models reject `response_format`; `readJson` tolerates prose and fences.
-        const retry = chatBody(config, request, options, false);
-        response = await sendChat(url, config, options, retry);
+    let response = await sendChat(
+        url,
+        config,
+        options,
+        chatBody(config, request, options, jsonMode, wantsWeb),
+    );
+    if (!response.ok && response.status === 400 && (jsonMode || wantsWeb)) {
+        // Some models reject `response_format` or plugins; `readJson` tolerates
+        // prose and fences, and an unsearched answer is better than no answer.
+        await response.body?.cancel();
+        webSearchUsed = false;
+        response = await sendChat(
+            url,
+            config,
+            options,
+            chatBody(config, request, options, false, false),
+        );
     }
     if (!response.ok) {
         return { ok: false, error: await describeFailure(response) };
@@ -422,7 +564,15 @@ async function callChatCompletions(
         return { ok: false, error: "The AI provider returned an empty reply." };
     }
 
-    return { ok: true, text, tokensUsed: payload.usage?.total_tokens ?? null };
+    return {
+        ok: true,
+        text,
+        tokensUsed: payload.usage?.total_tokens ?? null,
+        webSearchUsed,
+        ...(wantsWeb && !webSearchUsed
+            ? { notice: WEB_SEARCH_FALLBACK_NOTICE }
+            : {}),
+    };
 }
 
 function sendChat(
@@ -448,11 +598,11 @@ function chatBody(
     request: ProviderRequest,
     options: ChatOptions,
     jsonMode: boolean,
+    web: boolean,
 ): Record<string, unknown> {
-    const attachment = request.attachment;
     const content: unknown[] = [{ type: "text", text: request.prompt }];
 
-    if (attachment) {
+    for (const attachment of requestAttachments(request)) {
         const dataUrl = `data:${attachment.mimeType};base64,${base64(attachment.bytes)}`;
         const isPdf = attachment.mimeType === "application/pdf" && options.pdfFile;
 
@@ -481,16 +631,19 @@ function chatBody(
         );
     }
 
-    const plugins = options.pdfEngine
-        ? [{ id: "file-parser", pdf: { engine: options.pdfEngine } }]
-        : undefined;
+    const plugins = [
+        ...(options.pdfEngine
+            ? [{ id: "file-parser", pdf: { engine: options.pdfEngine } }]
+            : []),
+        ...(web ? [{ id: "web", max_results: 5 }] : []),
+    ];
 
     return {
         model: config.model,
         ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
         messages: [{ role: "user", content }],
         ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
-        ...(plugins ? { plugins } : {}),
+        ...(plugins.length ? { plugins } : {}),
         ...options.extra,
     };
 }

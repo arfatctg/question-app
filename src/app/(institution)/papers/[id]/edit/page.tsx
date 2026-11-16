@@ -11,8 +11,8 @@ import {
 import { toBuilderItems } from "@/lib/paper-queries";
 import { parseVersionSnapshot, type PaperVersionMeta } from "@/lib/paper-types";
 import { PERMISSIONS } from "@/lib/permissions";
-import { resolveBaseUrl } from "@/lib/request-url";
 import { can, requireTenant, tenantViewer } from "@/lib/tenant";
+import { resolveClassSubject } from "@/lib/taxonomy-alias";
 import { PaperBuilder } from "./paper-builder";
 
 export const metadata: Metadata = {
@@ -51,7 +51,6 @@ export default async function PaperBuilderPage({
       subjectId: true,
       setName: true,
       setNameBn: true,
-      shareToken: true,
       class: { select: { name: true } },
       subject: { select: { name: true } },
       exam: { select: { id: true, name: true } },
@@ -101,11 +100,14 @@ export default async function PaperBuilderPage({
   const viewScope = resolvePaperScope(viewer, permissions, PERMISSIONS.paperView);
   if (!paper || !canAccessPaper(viewer, viewScope, paper)) notFound();
 
+  // A class that shares another class's curriculum reads the owner's chapters.
+  const classSubject = await resolveClassSubject(paper.classId, paper.subjectId);
+
   const [chapters, finalizedSets] = await Promise.all([
     db.chapter.findMany({
-      where: {
-        classSubject: { classId: paper.classId, subjectId: paper.subjectId },
-      },
+      where: classSubject
+        ? { classSubjectId: classSubject.id }
+        : { classSubject: { classId: paper.classId, subjectId: paper.subjectId } },
       orderBy: { order: "asc" },
       select: { id: true, title: true, titleBn: true },
     }),
@@ -142,12 +144,9 @@ export default async function PaperBuilderPage({
     PERMISSIONS.paperFinalize,
   );
   const readOnly = paper.status === "FINALIZED";
-  const canShare =
+  const canUpdate =
     Boolean(updateScope) && canAccessPaper(viewer, updateScope, paper);
-  const canEdit = !readOnly && canShare;
-  const initialShareUrl = paper.shareToken
-    ? `${await resolveBaseUrl()}/share/papers/${paper.shareToken}`
-    : null;
+  const canEdit = !readOnly && canUpdate;
   const canFinalize =
     !readOnly &&
     Boolean(finalizeScope) &&
@@ -213,8 +212,6 @@ export default async function PaperBuilderPage({
       }))}
       canEdit={canEdit}
       canFinalize={canFinalize}
-      canShare={canShare}
-      initialShareUrl={initialShareUrl}
       canAddQuestions={can(tenant, PERMISSIONS.questionView)}
       canFork={can(tenant, PERMISSIONS.questionCreate)}
       questionScope={questionScope}

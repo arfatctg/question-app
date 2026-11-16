@@ -6,6 +6,7 @@ import { auth } from "@/auth";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { PERMISSIONS, type PermissionKey } from "@/lib/permissions";
+import { getBooksEnabled } from "@/lib/platform-settings";
 import { canMaster } from "@/lib/session";
 import { plainTextOf, sanitizeBookHtml } from "@/lib/books";
 import { deletePageAssets } from "@/lib/books/assets";
@@ -22,6 +23,7 @@ async function requireMaster(permission: PermissionKey) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login?callbackUrl=/master");
   if (!canMaster(session, permission)) redirect("/master?denied=1");
+  if (!(await getBooksEnabled())) redirect("/master");
   return session;
 }
 

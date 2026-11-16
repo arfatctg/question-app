@@ -5,7 +5,7 @@ import { loadAiConfig } from "@/lib/ai/provider";
 import { recordAudit } from "@/lib/audit";
 import { storePageImage } from "@/lib/books/assets";
 import { placePictures } from "@/lib/books/pictures";
-import { cropPng } from "@/lib/books/render";
+import { cropImage } from "@/lib/books/render";
 import { bookAdminRequest } from "@/lib/books/route-guard";
 import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
@@ -203,7 +203,7 @@ export async function POST(request: Request, context: RouteContext) {
         try {
             const urls = new Map<number, string>();
             for (const illustration of value.illustrations) {
-                const png = await cropPng(bytes, illustration.box);
+                const png = await cropImage(bytes, illustration.box);
                 urls.set(
                     illustration.index,
                     await storePageImage(chapter.book.id, page.id, png),

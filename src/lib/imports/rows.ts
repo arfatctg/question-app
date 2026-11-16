@@ -12,6 +12,8 @@ export type TaxonomyIndex = {
     subjects: {
       classSubjectId: string;
       subjectId: string;
+      /** The class that owns the link; an alias class reads its subjects through this. */
+      classId: string;
       keys: string[];
       chapters: {
         id: string;
@@ -216,7 +218,7 @@ export function resolvePlacement(
   return {
     ok: true,
     placement: {
-      classId: foundClass.id,
+      classId: foundSubject.classId,
       classSubjectId: foundSubject.classSubjectId,
       subjectId: foundSubject.subjectId,
       chapterId,

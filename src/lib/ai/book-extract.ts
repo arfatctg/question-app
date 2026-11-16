@@ -19,6 +19,9 @@ export type OutlineChapter = {
 
 export type BookOutline = {
     language: BookLanguage;
+    /** The book's own name, as printed on the cover or title page. */
+    title: string;
+    titleBn: string;
     coverPages: number[];
     frontMatterPages: number[];
     tocPages: number[];
@@ -58,37 +61,39 @@ export type ExtractResult<T> =
 /* Outline                                                             */
 /* ------------------------------------------------------------------ */
 
-const OUTLINE_PROMPT = (pages: number) => `You are reading the first ${pages} pages of a textbook used in a Bangladeshi school. The PDF may have no text layer, so read the page images themselves; never guess from memory.
+const OUTLINE_PROMPT = (pages: number) => `You are reading the first ${pages} pages of a textbook used in a Bangladeshi school. They are attached as ${pages} images in page order: the first image is PDF page 1, the second is PDF page 2, and so on. Read the images themselves; never guess from memory.
 
 Return one JSON object and nothing else:
-{"language":"BN"|"EN"|"MIXED","coverPages":[],"frontMatterPages":[],"tocPages":[],"junkPages":[],"contentStartPage":1,"printedOffset":null,"chapters":[{"order":1,"label":"Chapter 1","title":"...","tocPage":9,"confidence":"high"}]}
+{"language":"BN"|"EN"|"MIXED","title":"...","titleBn":"...","coverPages":[],"frontMatterPages":[],"tocPages":[],"junkPages":[],"contentStartPage":1,"printedOffset":null,"chapters":[{"order":1,"label":"Chapter 1","title":"...","tocPage":9,"confidence":"high"}]}
 
-Every page number is a PDF page number in this file, starting at 1.
+Every page number is a PDF page number in this file, starting at 1 (the number of the image in the order it was attached).
 
 Rules:
+- title: the book's own name, copied exactly from the cover or the title page — "চারুপাঠ", "উচ্চতর গণিত", "English for Today". Never the subject name, the class name or a file name. Use "" when neither the cover nor a title page is among these images.
+- titleBn: the book's name in Bangla script when the book is Bangla ("BN"); use "" for an English book.
 - coverPages: the front cover and any full-page picture or advertisement at the very start.
 - frontMatterPages: title page, copyright page, publication details, preface, acknowledgement, instructions to teachers, a word list, and blank pages — anything before chapter 1 that is not the table of contents.
-- tocPages: the pages that list the chapters (সূচিপত্র / Contents). They usually hold chapter names beside printed page numbers.
+- tocPages: the pages that list the chapters (সূচিপত্র / সূচীপত্র / Contents). They usually hold chapter names beside printed page numbers.
 - junkPages: pages in this preview that carry no book text — stray advertisements, scanning artefacts, an entirely blank side.
-- contentStartPage: the PDF page where the first chapter's own text begins, that is the first real content page after the table of contents. If there is no table of contents, use the first page after the cover.
+- contentStartPage: the PDF page where the first chapter's own text begins. Walk past the cover, the imprint/copyright page, blank sides, advertisements and the table of contents: the content starts on the first page that shows chapter 1's heading and its body text, not on the title page and not on সূচীপত্র. It is always greater than every page in tocPages. If there is no table of contents, use the first page after the cover and any front matter.
 - printedOffset: the page number printed on that first content page minus its PDF page number (printed 4 on PDF page 12 gives -8). Use null when no page number is printed.
-- chapters: every chapter in the table of contents, in the order printed. "label" is the printed label — "Chapter One", "অধ্যায় ১", "Unit 3", "Lesson 1" — exactly as printed. "title" is the rest of that line, copied exactly. "tocPage" is the printed page number shown beside it, or null when none is printed. "confidence" is "high" when the row was clearly readable, otherwise "low".
+- chapters: every chapter in the table of contents, in the order printed. Read the names from সূচিপত্র rather than from memory. "label" is the printed label — "Chapter One", "অধ্যায় ১", "Unit 3", "Lesson 1" — exactly as printed. "title" is the rest of that line, copied exactly. "tocPage" is the printed page number shown beside it, or null when none is printed. "confidence" is "high" when the row was clearly readable, otherwise "low".
 - Copy titles exactly: Bangla stays Bangla and English stays English. Never translate, expand or renumber.
+- Never use a page number, a running head, the book title printed at the top of a page, or the word সূচিপত্র / সূচীপত্র / Contents as a chapter label or title.
 - If the contents list carries on beyond the pages you were given, return what you can see.
 - If the book has no table of contents, use the chapter headings visible on these pages as chapters, with "confidence":"low" and "tocPage":null.
 - Never list the table of contents, the cover or the preface as a chapter.`;
 
 export async function extractOutline(
     config: AiConfig,
-    attachment: ProviderAttachment,
+    attachments: ProviderAttachment[],
     previewedPages: number,
 ): Promise<ExtractResult<BookOutline>> {
     let call;
     try {
         call = await callProvider(config, {
             prompt: OUTLINE_PROMPT(previewedPages),
-            attachment,
-            pdfEngine: "native",
+            attachments,
         });
     } catch (error) {
         return { ok: false, error: describeTransportError(error) };
@@ -160,9 +165,7 @@ const CONTENT_PROMPT = (options: {
     const floor = Math.max(1, options.floorChapter);
     const floorTitle = options.chapters[floor - 1];
 
-    return `You are transcribing pages ${options.first}-${options.last} of a textbook used in a Bangladeshi school. The PDF may have no text layer, so read the page images themselves; never guess from memory.
-
-This file holds exactly ${options.last - options.first + 1} pages: page 1 of the file is book page ${options.first} and the last is book page ${options.last}.
+    return `You are transcribing pages ${options.first}-${options.last} of a textbook used in a Bangladeshi school. They are attached as ${options.last - options.first + 1} images in page order: the first image is book page ${options.first}, the last is book page ${options.last}. Read the images themselves; never guess from memory.
 
 Chapters, numbered as used in "chapterStarts":
 ${chapterList}
@@ -181,7 +184,7 @@ The batch begins inside chapter ${floor}${floorTitle ? ` (${floorTitle.label} �
 
 export async function extractContentChunk(
     config: AiConfig,
-    attachment: ProviderAttachment,
+    attachments: ProviderAttachment[],
     options: {
         first: number;
         last: number;
@@ -196,8 +199,7 @@ export async function extractContentChunk(
     try {
         call = await callProvider(config, {
             prompt: CONTENT_PROMPT(options),
-            attachment,
-            pdfEngine: "native",
+            attachments,
         });
     } catch (error) {
         return { ok: false, error: describeTransportError(error) };
@@ -285,6 +287,8 @@ export function coerceOutline(raw: unknown, previewedPages: number): BookOutline
     return {
         language:
             language === "EN" || language === "MIXED" ? language : "BN",
+        title: titleOf(record.title, 200),
+        titleBn: titleOf(record.titleBn, 200),
         coverPages: pageList(record.coverPages, previewedPages),
         frontMatterPages: pageList(record.frontMatterPages, previewedPages),
         tocPages: pageList(record.tocPages, previewedPages),

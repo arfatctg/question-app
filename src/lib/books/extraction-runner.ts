@@ -1,6 +1,11 @@
 import { Prisma, type BookChunkStatus } from "@prisma/client";
 import { db } from "@/lib/db";
-import { loadAiConfig, pdfCapability, type AiConfig } from "@/lib/ai/provider";
+import {
+    imageCapability,
+    loadAiConfig,
+    type AiConfig,
+    type ProviderAttachment,
+} from "@/lib/ai/provider";
 import {
     extractContentChunk,
     extractOutline,
@@ -14,11 +19,21 @@ import {
     MAX_BOOK_PAGES,
     planChunks,
 } from "@/lib/books/chunking";
-import { readKeyBytes, readPdfInfo, slicePdfBytes } from "@/lib/books/pdf";
-import { cropPng, renderPages, rendererAvailable } from "@/lib/books/render";
+import { readKeyBytes, readPdfInfo } from "@/lib/books/pdf";
+import {
+    CHUNK_SCALE_TO,
+    OUTLINE_SCALE_TO,
+    renderPageImages,
+    type RenderedPage,
+} from "@/lib/books/page-images";
+import { cropImage } from "@/lib/books/render";
 import { storePageImage } from "@/lib/books/assets";
 import { placePictures, stripMarkers } from "@/lib/books/pictures";
-import { bookChapterSourceKey, bookSourceKey } from "@/lib/storage";
+import {
+    bookChapterSourceKey,
+    bookSourceKey,
+    deleteStoredPdf,
+} from "@/lib/storage";
 
 /** Pages read in the single outline call. */
 export const PREVIEW_PAGES = 30;
@@ -114,11 +129,23 @@ export function forgetBookSource(bookId: string) {
 /* Start                                                               */
 /* ------------------------------------------------------------------ */
 
-async function requireNativePdf(config: AiConfig) {
-    const capability = await pdfCapability(config);
-    if (capability === "native") return null;
-    return `"${config.model}" does not read PDF pages itself, so headings and bold text would be lost. Choose a model that reads PDFs, such as google/gemini-2.5-flash, in Settings.`;
+async function requireImageModel(config: AiConfig) {
+    const capability = await imageCapability(config);
+    if (capability === "image") return null;
+    return `"${config.model}" cannot read page images, so headings and bold text would be lost. Choose an image-capable model, such as google/gemini-2.5-flash, in Settings.`;
 }
+
+/** One image attachment per rendered page, in page order. */
+function attachmentsOf(images: RenderedPage[]): ProviderAttachment[] {
+    return images.map((image) => ({
+        bytes: image.bytes,
+        mimeType: image.mimeType,
+        fileName: image.fileName,
+    }));
+}
+
+const RENDER_FAILED =
+    "The pages could not be rendered to images. Install poppler-utils (pdftoppm) on the server and try again.";
 
 export async function startBookExtraction(
     bookId: string,
@@ -137,7 +164,7 @@ export async function startBookExtraction(
     if (!loaded.ok) return { ok: false, error: loaded.error };
     const { config } = loaded;
 
-    const unsupported = await requireNativePdf(config);
+    const unsupported = await requireImageModel(config);
     if (unsupported) return { ok: false, error: unsupported };
 
     let pageCount = book.pageCount;
@@ -214,7 +241,7 @@ export async function startChapterExtraction(
     if (!loaded.ok) return { ok: false, error: loaded.error };
     const { config } = loaded;
 
-    const unsupported = await requireNativePdf(config);
+    const unsupported = await requireImageModel(config);
     if (unsupported) return { ok: false, error: unsupported };
 
     const key = bookChapterSourceKey(bookId, bookChapterId);
@@ -428,12 +455,9 @@ async function runOutlineStep(
     totalPages: number,
     config: AiConfig,
 ): Promise<StepResult> {
-    let previewed: number;
-    let bytes: Uint8Array;
+    let source: Uint8Array;
     try {
-        const source = await sourceBytes(bookId, bookSourceKey(bookId));
-        previewed = Math.min(PREVIEW_PAGES, totalPages);
-        bytes = await slicePdfBytes(source, 1, previewed);
+        source = await sourceBytes(bookId, bookSourceKey(bookId));
     } catch {
         await failJob(
             jobId,
@@ -442,11 +466,23 @@ async function runOutlineStep(
         return stateOf(jobId);
     }
 
-    const result = await extractOutline(
-        config,
-        { bytes, mimeType: "application/pdf", fileName: "book.pdf" },
-        previewed,
-    );
+    let images: RenderedPage[];
+    try {
+        images = await renderPageImages(
+            source,
+            1,
+            Math.min(PREVIEW_PAGES, totalPages),
+            { scaleTo: OUTLINE_SCALE_TO },
+        );
+    } catch {
+        images = [];
+    }
+    if (images.length === 0) {
+        await failJob(jobId, RENDER_FAILED);
+        return stateOf(jobId);
+    }
+
+    const result = await extractOutline(config, attachmentsOf(images), images.length);
 
     if (!result.ok) {
         await recordWarning(
@@ -460,6 +496,15 @@ async function runOutlineStep(
 
     const outline = result.value;
     await saveChapters(bookId, outline);
+
+    const renamed = await applyBookTitle(bookId, outline);
+    if (renamed) {
+        await recordWarning(
+            jobId,
+            `The book was renamed to “${renamed}” from its title page.`,
+            0,
+        );
+    }
 
     const chunks = planChunks(totalPages, outline.contentStartPage);
     if (chunks.length === 0) {
@@ -522,6 +567,8 @@ async function runChapterSetupStep(
 
     const outline: BookOutline = {
         language: chapter.book.language,
+        title: "",
+        titleBn: "",
         coverPages: [],
         frontMatterPages: [],
         tocPages: [],
@@ -599,6 +646,34 @@ function chapterTitle(chapter: BookOutline["chapters"][number]) {
         return title;
     }
     return `${label}: ${title}`;
+}
+
+/**
+ * The title the model read off the cover replaces the subject name the form
+ * pre-filled. Returns the new title when it changed, else null.
+ */
+async function applyBookTitle(bookId: string, outline: BookOutline) {
+    const title = outline.title.trim();
+    const titleBn = outline.titleBn.trim();
+    if (!title && !titleBn) return null;
+
+    const book = await db.book.findUnique({
+        where: { id: bookId },
+        select: { title: true, titleBn: true },
+    });
+    if (!book) return null;
+
+    // A Bangla book is named in Bangla when the model found it that way.
+    const nextTitle =
+        outline.language === "BN" ? titleBn || title : title || titleBn;
+    const nextTitleBn = titleBn || book.titleBn;
+    if (book.title === nextTitle && book.titleBn === nextTitleBn) return null;
+
+    await db.book.update({
+        where: { id: bookId },
+        data: { title: nextTitle.slice(0, 200), titleBn: nextTitleBn },
+    });
+    return nextTitle.slice(0, 200);
 }
 
 /**
@@ -771,28 +846,34 @@ async function runChunkStep(
         ? 1
         : await chapterFloor(job.bookId, jobId, chunk.index);
 
-    let slice: Uint8Array;
-    let result: ExtractResult<ChunkContent>;
+    let images: RenderedPage[] = [];
     try {
         const source = await sourceBytes(job.bookId, sourceKeyOf(job));
-        slice = await slicePdfBytes(source, chunk.pageStart, chunk.pageEnd);
-        result = await extractContentChunk(
-            config,
-            { bytes: slice, mimeType: "application/pdf", fileName: "book.pdf" },
-            {
+        images = await renderPageImages(source, chunk.pageStart, chunk.pageEnd, {
+            scaleTo: CHUNK_SCALE_TO,
+        });
+    } catch {
+        images = [];
+    }
+
+    let result: ExtractResult<ChunkContent>;
+    if (images.length === 0) {
+        result = { ok: false, error: RENDER_FAILED };
+    } else {
+        try {
+            result = await extractContentChunk(config, attachmentsOf(images), {
                 first: chunk.pageStart,
                 last: chunk.pageEnd,
                 chapters: outline.chapters,
                 contextPage,
                 floorChapter,
-            },
-        );
-    } catch {
-        result = {
-            ok: false as const,
-            error: "The page range could not be prepared. Try again.",
-        };
-        slice = new Uint8Array();
+            });
+        } catch {
+            result = {
+                ok: false,
+                error: "The page range could not be prepared. Try again.",
+            };
+        }
     }
 
     const attempts = chunk.attempts + 1;
@@ -850,8 +931,8 @@ async function runChunkStep(
         return stateOf(jobId);
     }
 
-    if (saved.some((page) => page.illustrations.length > 0) && slice.byteLength > 0) {
-        await drawIllustrations(jobId, job.bookId, slice, saved);
+    if (saved.some((page) => page.illustrations.length > 0)) {
+        await drawIllustrations(jobId, job.bookId, images, saved);
     }
 
     await db.$transaction([
@@ -930,7 +1011,7 @@ async function loadChapters(
 
 type SavedPage = {
     id: string;
-    /** 1-indexed page inside the chunk slice, for the rasteriser. */
+    /** 1-indexed position inside the image list the model was sent. */
     sliceIndex: number;
     label: string;
     html: string;
@@ -1068,44 +1149,27 @@ async function writeChunkPages(
 }
 
 /**
- * Renders each page that carries a picture from the same chunk slice the model
- * read, cuts out every box, and swaps the marker for the stored image. A page
- * that cannot be rendered loses its markers rather than failing the chunk.
+ * Cuts each picture out of the very image the model read, then swaps the marker
+ * for the stored crop. A page whose image cannot be cut loses its markers
+ * rather than failing the chunk.
  */
 async function drawIllustrations(
     jobId: string,
     bookId: string,
-    slice: Uint8Array,
+    images: RenderedPage[],
     pages: SavedPage[],
 ) {
     const pictured = pages.filter((page) => page.illustrations.length > 0);
     if (pictured.length === 0) return;
 
-    if (!(await rendererAvailable())) {
-        for (const page of pictured) {
-            await db.bookPage.update({
-                where: { id: page.id },
-                data: { html: stripMarkers(page.html) },
-            });
-        }
-        await recordWarning(
-            jobId,
-            `This server cannot render PDF pages, so the pictures on pages ${pictured
-                .map((page) => page.label)
-                .join(", ")} were left out. Add them from the page editor.`,
-            0,
-        );
-        return;
-    }
-
     for (const page of pictured) {
         try {
-            const [rendered] = await renderPages(slice, [page.sliceIndex]);
-            if (!rendered) throw new Error("Page missing from the slice.");
+            const image = images[page.sliceIndex - 1];
+            if (!image) throw new Error("Page missing from the render.");
 
             const urls = new Map<number, string>();
             for (const illustration of page.illustrations) {
-                const png = await cropPng(rendered.png, illustration.box);
+                const png = await cropImage(image.bytes, illustration.box);
                 urls.set(
                     illustration.index,
                     await storePageImage(bookId, page.id, png),
@@ -1172,6 +1236,50 @@ async function settleJob(
         where: { id: jobId, status: "EXTRACTING" },
         data: { status: "REVIEW", finishedAt: new Date() },
     });
+
+    if (failed === 0) await releaseSource(jobId);
+}
+
+/**
+ * The uploaded PDF is only needed while some range can still be read from it.
+ * Once the job is finished with nothing left to retry, the file goes, so the
+ * server never keeps a textbook it has already read. A failed range keeps the
+ * source so Retry still works.
+ */
+async function releaseSource(jobId: string) {
+    const job = await db.bookExtractionJob.findUnique({
+        where: { id: jobId },
+        select: {
+            bookId: true,
+            sourceKey: true,
+            chunks: { select: { status: true } },
+        },
+    });
+    if (!job) return;
+
+    const unfinished = job.chunks.some(
+        (chunk) =>
+            chunk.status === "FAILED" ||
+            chunk.status === "PENDING" ||
+            chunk.status === "RUNNING",
+    );
+    if (unfinished) return;
+
+    try {
+        await deleteStoredPdf(job.sourceKey ?? bookSourceKey(job.bookId));
+    } catch {
+        return;
+    }
+    forgetBookSource(job.bookId);
+
+    if (!job.sourceKey) {
+        await db.book
+            .update({
+                where: { id: job.bookId },
+                data: { sourceKey: null, sourceSize: null, sourceChecksum: null },
+            })
+            .catch(() => {});
+    }
 }
 
 async function recordWarning(

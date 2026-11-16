@@ -722,6 +722,7 @@ export function LibraryWorkspace({
         open={addOpen}
         questionIds={Array.from(selected)}
         preview={selectedItems}
+        classId={filters.classId || undefined}
         onClose={() => setAddOpen(false)}
         onDone={() => {
           setAddOpen(false);

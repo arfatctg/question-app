@@ -32,9 +32,15 @@ const STATUS_META = {
 type GenerationOutput = ExtractionOutput & {
   classId?: string;
   classSubjectId?: string;
+  chapterIds?: string[];
+  lessonIds?: string[];
+  difficulty?: "AUTO" | "EASY" | "MEDIUM" | "HARD";
   label?: string;
   type?: "CQ" | "MCQ";
   amount?: number;
+  source?: string;
+  webSearchUsed?: boolean;
+  notice?: string;
 };
 
 function first(value: string | string[] | undefined) {
@@ -79,7 +85,7 @@ export default async function TenantGenerationReviewPage({
   const questions: ExtractedQuestion[] = Array.isArray(output.questions)
     ? output.questions
     : [];
-  const label = output.label ?? "Textbook chapters";
+  const label = output.label ?? "Questions";
   const committed = Boolean(output.committedAt);
   const ready = committed
     ? 0
@@ -107,11 +113,18 @@ export default async function TenantGenerationReviewPage({
     <div className="flex flex-col gap-5">
       <PageHeader
         title={label}
-        description={`AI generated${output.type ? ` · ${output.type}` : ""} · ${
-          questions.length
-        } question${questions.length === 1 ? "" : "s"} · ${createdAt}${
-          job.createdBy?.name ? ` by ${job.createdBy.name}` : ""
-        }${job.model ? ` · ${job.model}` : ""}`}
+        description={[
+          "AI generated",
+          output.source === "curriculum" ? "curriculum" : null,
+          output.webSearchUsed ? "web search" : null,
+          output.type ?? null,
+          `${questions.length} question${questions.length === 1 ? "" : "s"}`,
+          createdAt,
+          job.createdBy?.name ? `by ${job.createdBy.name}` : null,
+          job.model ?? null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         actions={
           <>
             <Button asChild variant="outline">
@@ -154,6 +167,10 @@ export default async function TenantGenerationReviewPage({
         </div>
       ) : null}
 
+      {output.notice ? (
+        <p className="text-sm text-muted-foreground">{output.notice}</p>
+      ) : null}
+
       <div className="flex flex-wrap items-center gap-3">
         <Badge variant={meta.variant}>{meta.label}</Badge>
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
@@ -169,7 +186,11 @@ export default async function TenantGenerationReviewPage({
         <EmptyState
           icon={Sparkles}
           title="No questions were generated"
-          description="Try fewer chapters or a lower amount, or check that the chapters still hold text."
+          description={
+            output.source === "curriculum"
+              ? "Try fewer chapters or a lower amount, then run it again."
+              : "Try fewer chapters or a lower amount, or check that the chapters still hold text."
+          }
         />
       ) : (
         <ExtractionReviewForm
@@ -187,6 +208,15 @@ export default async function TenantGenerationReviewPage({
               ? {
                   classId: output.classId,
                   classSubjectId: output.classSubjectId,
+                  chapterId:
+                    output.chapterIds?.length === 1
+                      ? output.chapterIds[0]
+                      : null,
+                  lessonId:
+                    output.chapterIds?.length === 1 &&
+                    output.lessonIds?.length === 1
+                      ? output.lessonIds[0]
+                      : null,
                 }
               : undefined
           }

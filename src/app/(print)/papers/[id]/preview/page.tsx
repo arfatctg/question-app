@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { PrintSheet } from "@/components/papers/print-sheet";
 import { PrintToolbar } from "@/components/papers/print-toolbar";
+import type { ShareLinkState } from "@/components/papers/share-link-dialog";
+import { db } from "@/lib/db";
 import {
   canAccessPaper,
   resolvePaperScope,
@@ -9,12 +11,14 @@ import {
 import { getPaperPrintData } from "@/lib/paper-print";
 import {
   defaultPrintOptions,
+  normalizePrintOptions,
   parsePrintOptions,
   printPageCss,
   type PaperPrintOptions,
 } from "@/lib/pdf/print-options";
 import { verifySignedToken, type PrintTokenPayload } from "@/lib/pdf/tokens";
 import { PERMISSIONS } from "@/lib/permissions";
+import { resolveBaseUrl } from "@/lib/request-url";
 import { getTenantContext, tenantViewer } from "@/lib/tenant";
 
 export const metadata: Metadata = {
@@ -54,6 +58,7 @@ export default async function PaperPrintPreviewPage({
   const viewer = tenant ? tenantViewer(tenant) : null;
 
   let canExport = false;
+  let canShare = false;
 
   if (!printToken) {
     if (!viewer || !tenant) notFound();
@@ -72,6 +77,15 @@ export default async function PaperPrintPreviewPage({
     canExport =
       Boolean(exportScope) &&
       canAccessPaper(viewer, exportScope, paper.ownership);
+
+    const updateScope = resolvePaperScope(
+      viewer,
+      tenant.membership?.permissions,
+      PERMISSIONS.paperUpdate,
+    );
+    canShare =
+      Boolean(updateScope) &&
+      canAccessPaper(viewer, updateScope, paper.ownership);
   }
 
   const isPdf = first(query.pdf) === "1";
@@ -82,6 +96,26 @@ export default async function PaperPrintPreviewPage({
   const options = printToken
     ? printToken.options
     : parsePrintOptions(query, fallback);
+
+  let share: ShareLinkState = null;
+
+  if (canShare && tenant) {
+    const record = await db.paper.findFirst({
+      where: {
+        id: paper.id,
+        institutionId: tenant.institution.id,
+        deletedAt: null,
+      },
+      select: { shareToken: true, shareOptions: true },
+    });
+
+    if (record?.shareToken) {
+      share = {
+        url: `${await resolveBaseUrl()}/share/papers/${record.shareToken}`,
+        options: normalizePrintOptions(record.shareOptions, fallback),
+      };
+    }
+  }
 
   return (
     <>
@@ -94,6 +128,8 @@ export default async function PaperPrintPreviewPage({
           status={paper.status}
           options={options}
           canExport={canExport}
+          canShare={canShare}
+          share={share}
           version={paper.version}
         />
       ) : null}

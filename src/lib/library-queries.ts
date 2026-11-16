@@ -7,6 +7,7 @@ import type {
 } from "@prisma/client";
 import { db } from "@/lib/db";
 import { decodeQuestionCursor, encodeQuestionCursor } from "@/lib/paper-queries";
+import { curriculumClassIds } from "@/lib/taxonomy-alias";
 import {
   parseQuestionPayload,
   questionExcerpt,
@@ -143,12 +144,16 @@ function ownScopeFilter(userId: string, scope: PermissionScope | null) {
  * Library scope: the institution's own questions by default, optionally the
  * published global bank, or the institution's custom copies.
  */
-export function libraryWhere(input: {
+export type LibraryWhereInput = {
   institutionId: string;
   userId: string;
   questionScope: PermissionScope | null;
   filters: LibraryFilters;
-}): Prisma.QuestionWhereInput {
+};
+
+export function libraryWhere(
+  input: LibraryWhereInput,
+): Prisma.QuestionWhereInput {
   const { institutionId, userId, questionScope, filters } = input;
   const own = ownScopeFilter(userId, questionScope);
 
@@ -189,6 +194,21 @@ export function libraryWhere(input: {
   return where;
 }
 
+/**
+ * A class that shares another class's curriculum must see the owner's
+ * questions, so its filter expands to the whole group.
+ */
+export async function resolveLibraryWhere(
+  input: LibraryWhereInput,
+): Promise<Prisma.QuestionWhereInput> {
+  const where = libraryWhere(input);
+  if (input.filters.classId) {
+    const classIds = await curriculumClassIds(input.filters.classId);
+    if (classIds.length > 1) where.classId = { in: classIds };
+  }
+  return where;
+}
+
 function parseDay(value: string, endOfDay = false) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const date = new Date(`${value}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}Z`);
@@ -204,7 +224,7 @@ export async function listLibraryQuestions(input: {
   limit?: number;
 }): Promise<LibraryPage> {
   const limit = Math.min(Math.max(input.limit ?? LIBRARY_PAGE_SIZE, 1), 40);
-  const where = libraryWhere(input);
+  const where = await resolveLibraryWhere(input);
   const cursor = input.cursor ? decodeQuestionCursor(input.cursor) : null;
 
   const pageWhere: Prisma.QuestionWhereInput = cursor

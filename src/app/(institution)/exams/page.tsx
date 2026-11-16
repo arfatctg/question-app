@@ -42,6 +42,7 @@ import {
   EXAM_STATUS_LABEL,
 } from "@/lib/exam-status";
 import { PERMISSIONS } from "@/lib/permissions";
+import { classSubjectPairs } from "@/lib/taxonomy-alias";
 import { can, requirePermission, requireTenant, tenantViewer } from "@/lib/tenant";
 import { DeleteExamDialog } from "./delete-exam-dialog";
 import { ExamDialog, type ExamDialogValues } from "./exam-dialog";
@@ -151,10 +152,7 @@ export default async function ExamsPage({
             orderBy: { name: "asc" },
             select: { id: true, name: true },
           }),
-          db.classSubject.findMany({
-            where: { isActive: true },
-            select: { classId: true, subjectId: true },
-          }),
+          classSubjectPairs(),
         ])
       : Promise.resolve(null),
   ]);

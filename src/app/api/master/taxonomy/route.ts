@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
 import { canMaster } from "@/lib/session";
+import { curriculumOwnerClassId } from "@/lib/taxonomy-alias";
 
 export async function GET(request: Request) {
   const session = await auth();
@@ -37,8 +38,10 @@ export async function GET(request: Request) {
   }
 
   if (classId) {
+    // A class that shares a curriculum lists the owner's subjects.
+    const ownerId = await curriculumOwnerClassId(classId);
     const links = await db.classSubject.findMany({
-      where: { classId, isActive: true, subject: { isActive: true } },
+      where: { classId: ownerId, isActive: true, subject: { isActive: true } },
       orderBy: { subject: { name: "asc" } },
       select: {
         id: true,

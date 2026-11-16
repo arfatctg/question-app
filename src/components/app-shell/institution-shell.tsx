@@ -1,5 +1,7 @@
+import { getBranding } from "@/lib/branding";
 import { brandForeground } from "@/lib/color";
 import { PERMISSIONS } from "@/lib/permissions";
+import { getBooksEnabled } from "@/lib/platform-settings";
 import { loadSubscription } from "@/lib/subscription";
 import { subscriptionNotice } from "@/lib/subscription-status";
 import { can, type TenantContext } from "@/lib/tenant";
@@ -13,12 +15,18 @@ export async function InstitutionShell({
   tenant: TenantContext;
   children: React.ReactNode;
 }) {
+  const [branding, booksEnabled, subscription] = await Promise.all([
+    getBranding(),
+    getBooksEnabled(),
+    loadSubscription(tenant.institution.id),
+  ]);
   const nav = institutionNav.filter(
-    (item) => !item.permission || can(tenant, item.permission),
+    (item) =>
+      (!item.permission || can(tenant, item.permission)) &&
+      (booksEnabled || item.href !== "/books"),
   );
   const brandColor = tenant.institution.brandColor;
 
-  const subscription = await loadSubscription(tenant.institution.id);
   const notice = subscriptionNotice(subscription);
   const canViewSubscription = can(tenant, PERMISSIONS.subscriptionView);
   const shellNotice: ShellNotice | null = notice
@@ -33,7 +41,8 @@ export async function InstitutionShell({
   return (
     <AppShell
       nav={nav}
-      brandName="Question Paper"
+      brandName={branding.name}
+      brandLogoUrl={branding.logoUrl}
       badge="Institution"
       searchPlaceholder="Search questions, papers…"
       variant="institution"

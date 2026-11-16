@@ -7,7 +7,10 @@ import {
   type GenerationQuotaSummary,
   type GenerationRunSummary,
 } from "@/components/generation/generate-panel";
-import { startInstitutionGeneration } from "@/lib/generation-actions";
+import {
+  startInstitutionCurriculumGeneration,
+  startInstitutionGeneration,
+} from "@/lib/generation-actions";
 import { cn } from "@/lib/utils";
 import {
   QuestionComposer,
@@ -16,6 +19,7 @@ import {
 import { ScanPanel } from "./scan-panel";
 
 type Tab = "write" | "scan" | "generate";
+type Source = "curriculum" | "book";
 
 export function AddWorkspace({
   classes,
@@ -28,6 +32,9 @@ export function AddWorkspace({
   generateConfigured,
   generationQuota,
   generationRecent,
+  booksEnabled,
+  webSearchAvailable,
+  webSearchReason,
   initialTab,
 }: {
   classes: ComposerClass[];
@@ -45,9 +52,13 @@ export function AddWorkspace({
   generateConfigured: boolean;
   generationQuota: GenerationQuotaSummary;
   generationRecent: GenerationRunSummary[];
+  booksEnabled: boolean;
+  webSearchAvailable: boolean;
+  webSearchReason?: string;
   initialTab?: Tab;
 }) {
   const [tab, setTab] = React.useState<Tab>(initialTab ?? "write");
+  const [source, setSource] = React.useState<Source>("curriculum");
 
   const tabs: { value: Tab; label: string; icon: typeof PenLine }[] = [
     { value: "write", label: "Write a question", icon: PenLine },
@@ -111,13 +122,54 @@ export function AddWorkspace({
       {canGenerate ? (
         <div role="tabpanel" hidden={tab !== "generate"}>
           {generateConfigured ? (
-            <GeneratePanel
-              sourcesUrl="/api/generate/sources"
-              action={startInstitutionGeneration}
-              reviewBase="/add/generate"
-              quota={generationQuota}
-              recent={generationRecent}
-            />
+            <div className="flex flex-col gap-4">
+              {booksEnabled ? (
+                <div className="inline-flex w-fit rounded-full bg-surface p-1">
+                  {(
+                    [
+                      { key: "curriculum", label: "From curriculum" },
+                      { key: "book", label: "From textbooks" },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => setSource(item.key)}
+                      aria-pressed={source === item.key}
+                      className={cn(
+                        "rounded-full px-4 py-1.5 text-sm transition",
+                        source === item.key
+                          ? "bg-white font-medium text-foreground shadow-sm"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+
+              <GeneratePanel
+                mode={source}
+                sourcesUrl={
+                  source === "book"
+                    ? "/api/generate/sources"
+                    : "/api/generate/curriculum"
+                }
+                action={
+                  source === "book"
+                    ? startInstitutionGeneration
+                    : startInstitutionCurriculumGeneration
+                }
+                reviewBase="/add/generate"
+                quota={generationQuota}
+                recent={generationRecent.filter(
+                  (run) => run.source === source,
+                )}
+                webSearchAvailable={webSearchAvailable}
+                webSearchReason={webSearchReason}
+              />
+            </div>
           ) : (
             <div className="rounded-2xl border border-border/60 bg-surface px-4 py-6 text-sm text-muted-foreground">
               AI generation is not set up on this platform yet. Ask the platform

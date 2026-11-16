@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { publishedBookWhere } from "@/lib/books/visibility";
+import { curriculumOwnerClassId } from "@/lib/taxonomy-alias";
 
 /** How much book text one generation run may send to the provider. */
 export const MAX_SOURCE_CHARS = 90_000;
@@ -24,22 +25,39 @@ export type SourceChapter = {
   chapterId: string | null;
 };
 
-/** Classes that own at least one subject with a published book. */
+/**
+ * Classes whose own subjects have a published book, plus classes that share
+ * another class's curriculum where that owner does.
+ */
 export async function listSourceClasses(): Promise<SourceClass[]> {
-  const classes = await db.class.findMany({
-    where: {
-      isActive: true,
+  const rows = await db.class.findMany({
+    where: { isActive: true },
+    orderBy: { level: "asc" },
+    select: {
+      id: true,
+      name: true,
+      nameBn: true,
+      curriculumClassId: true,
       subjects: {
-        some: {
+        where: {
           isActive: true,
           books: { some: publishedBookWhere() },
         },
+        select: { id: true },
       },
     },
-    orderBy: { level: "asc" },
-    select: { id: true, name: true, nameBn: true },
   });
-  return classes;
+
+  const eligible = new Set(
+    rows.filter((row) => row.subjects.length > 0).map((row) => row.id),
+  );
+  return rows
+    .filter(
+      (row) =>
+        row.subjects.length > 0 ||
+        (row.curriculumClassId ? eligible.has(row.curriculumClassId) : false),
+    )
+    .map((row) => ({ id: row.id, name: row.name, nameBn: row.nameBn }));
 }
 
 export async function listSourceSubjects(
@@ -47,7 +65,7 @@ export async function listSourceSubjects(
 ): Promise<SourceSubject[]> {
   const links = await db.classSubject.findMany({
     where: {
-      classId,
+      classId: await curriculumOwnerClassId(classId),
       isActive: true,
       subject: { isActive: true },
       books: { some: publishedBookWhere() },
@@ -103,6 +121,100 @@ export async function listSourceChapters(
       chapterId: chapter.chapterId,
     })),
   );
+}
+
+/** Classes with at least one active subject, for question generation without books. */
+export async function listTaxonomyClasses(): Promise<SourceClass[]> {
+  const rows = await db.class.findMany({
+    where: { isActive: true },
+    orderBy: { level: "asc" },
+    select: {
+      id: true,
+      name: true,
+      nameBn: true,
+      curriculumClassId: true,
+      subjects: {
+        where: { isActive: true, subject: { isActive: true } },
+        select: { id: true },
+      },
+    },
+  });
+
+  const eligible = new Set(
+    rows.filter((row) => row.subjects.length > 0).map((row) => row.id),
+  );
+  return rows
+    .filter(
+      (row) =>
+        row.subjects.length > 0 ||
+        (row.curriculumClassId ? eligible.has(row.curriculumClassId) : false),
+    )
+    .map((row) => ({ id: row.id, name: row.name, nameBn: row.nameBn }));
+}
+
+export async function listTaxonomySubjects(
+  classId: string,
+): Promise<SourceSubject[]> {
+  const links = await db.classSubject.findMany({
+    where: {
+      classId: await curriculumOwnerClassId(classId),
+      isActive: true,
+      subject: { isActive: true },
+    },
+    orderBy: { subject: { name: "asc" } },
+    select: {
+      id: true,
+      subject: { select: { id: true, name: true, nameBn: true } },
+    },
+  });
+
+  return links.map((link) => ({
+    classSubjectId: link.id,
+    subjectId: link.subject.id,
+    name: link.subject.name,
+    nameBn: link.subject.nameBn,
+  }));
+}
+
+export type CurriculumLesson = {
+  id: string;
+  title: string;
+  titleBn: string | null;
+};
+
+export type CurriculumChapter = {
+  id: string;
+  title: string;
+  titleBn: string | null;
+  lessonCount: number;
+  /** Lessons in syllabus order, used to prompt the AI and to pick from. */
+  lessons: CurriculumLesson[];
+};
+
+export async function listTaxonomyChapters(
+  classSubjectId: string,
+): Promise<CurriculumChapter[]> {
+  const chapters = await db.chapter.findMany({
+    where: { classSubjectId },
+    orderBy: { order: "asc" },
+    select: {
+      id: true,
+      title: true,
+      titleBn: true,
+      lessons: {
+        orderBy: { order: "asc" },
+        select: { id: true, title: true, titleBn: true },
+      },
+    },
+  });
+
+  return chapters.map((chapter) => ({
+    id: chapter.id,
+    title: chapter.title,
+    titleBn: chapter.titleBn,
+    lessonCount: chapter.lessons.length,
+    lessons: chapter.lessons,
+  }));
 }
 
 /** The subset of `chapterIds` that live in a published book of this subject. */

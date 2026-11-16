@@ -76,6 +76,7 @@ type AppShellProps = {
   children: React.ReactNode;
   nav: NavItem[];
   brandName: string;
+  brandLogoUrl?: string;
   badge: string;
   searchPlaceholder: string;
   variant: "institution" | "master";
@@ -236,6 +237,7 @@ export function AppShell({
   children,
   nav,
   brandName,
+  brandLogoUrl,
   badge,
   searchPlaceholder,
   variant,
@@ -245,15 +247,16 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = React.useState(false);
-  const logoUrl = tenant?.institution.logoUrl;
+  // An institution's own logo always outranks the platform wordmark.
+  const tenantLogoUrl = tenant?.institution.logoUrl;
 
   const brandBlock = (
     <div className="flex flex-col px-6 pt-6 pb-6">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          {logoUrl ? (
+          {tenantLogoUrl ? (
             <Image
-              src={logoUrl}
+              src={tenantLogoUrl}
               alt=""
               width={40}
               height={40}
@@ -261,9 +264,20 @@ export function AppShell({
               className="size-10 shrink-0 rounded-full object-cover"
             />
           ) : null}
-          <p className="min-w-0 truncate text-[2rem] leading-tight font-semibold tracking-tight">
-            {brandName}
-          </p>
+          {tenantLogoUrl || !brandLogoUrl ? (
+            <p className="min-w-0 truncate text-[2rem] leading-tight font-semibold tracking-tight">
+              {brandName}
+            </p>
+          ) : (
+            <Image
+              src={brandLogoUrl}
+              alt={brandName}
+              width={198}
+              height={42}
+              unoptimized
+              className="h-10 w-auto max-w-[210px] object-contain"
+            />
+          )}
         </div>
       </div>
       {variant === "master" ? (
@@ -374,10 +388,33 @@ export function AppShell({
                 className="top-3 left-3 h-[calc(100dvh-1.5rem)] w-[min(320px,calc(100vw-1.5rem))] max-w-none translate-x-0 translate-y-0 gap-0 rounded-panel border-0 bg-surface p-3"
               >
                 <DialogTitle className="sr-only">Navigation</DialogTitle>
-                <div className="flex items-center justify-between px-3 pt-3 pb-2">
-                  <span className="text-2xl font-semibold tracking-tight">
-                    {brandName}
-                  </span>
+                <div className="flex items-center justify-between gap-3 px-3 pt-3 pb-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    {tenantLogoUrl ? (
+                      <Image
+                        src={tenantLogoUrl}
+                        alt=""
+                        width={32}
+                        height={32}
+                        unoptimized
+                        className="size-8 shrink-0 rounded-full object-cover"
+                      />
+                    ) : null}
+                    {tenantLogoUrl || !brandLogoUrl ? (
+                      <span className="min-w-0 truncate text-2xl font-semibold tracking-tight">
+                        {brandName}
+                      </span>
+                    ) : (
+                      <Image
+                        src={brandLogoUrl}
+                        alt={brandName}
+                        width={198}
+                        height={42}
+                        unoptimized
+                        className="h-8 w-auto max-w-[190px] object-contain"
+                      />
+                    )}
+                  </div>
                   <DialogClose asChild>
                     <Button
                       variant="ghost"

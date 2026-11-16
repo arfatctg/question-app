@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { Prisma } from "@prisma/client";
 import { auth } from "@/auth";
-import { generateQuestions } from "@/lib/ai/generate";
+import { generateCurriculumQuestions, generateQuestions } from "@/lib/ai/generate";
 import { generationDenial } from "@/lib/ai/generation-grant";
+import { webCapability } from "@/lib/ai/provider";
 import {
   loadAiConfig,
   normalizeExtractionEdit,
@@ -19,15 +20,19 @@ import { db } from "@/lib/db";
 import type { ActionState } from "@/lib/form-state";
 import {
   listSourceChapters,
+  listTaxonomyChapters,
   loadChapterText,
   MAX_SOURCE_CHARS,
   type SourceChapter,
 } from "@/lib/generation-sources";
 import {
+  parseCurriculumGenerationRequest,
   parseGenerationRequest,
+  type DifficultyChoice,
   type GenerationType,
 } from "@/lib/generation-request";
 import { PERMISSIONS } from "@/lib/permissions";
+import { getBooksEnabled } from "@/lib/platform-settings";
 import { buildFingerprint } from "@/lib/question-fingerprint";
 import {
   validateQuestionDraft,
@@ -47,6 +52,7 @@ import {
 } from "@/lib/rate-limit";
 import { canMaster } from "@/lib/session";
 import { requireWriteAccess } from "@/lib/subscription-access";
+import { resolveClassSubjectForWrite } from "@/lib/taxonomy-alias";
 import { requireTenant } from "@/lib/tenant";
 
 const GENERATION_KIND = "GENERATE_QUESTIONS" as const;
@@ -60,6 +66,17 @@ type GenerationMeta = {
   amount: number;
   language: QuestionLanguageValue;
   label: string;
+  /** Present only for curriculum runs; book runs leave it out. */
+  source?: "curriculum";
+  chapterTitles?: string[];
+  /** Lessons the run was told to cover; empty means the whole chapter. */
+  lessonIds?: string[];
+  difficulty?: DifficultyChoice;
+  webSearchRequested?: boolean;
+  webSearchUsed?: boolean;
+  notice?: string;
+  /** How many of the committed questions were published rather than drafted. */
+  published?: number;
 };
 
 type GenerationOutput = ExtractionOutput & GenerationMeta;
@@ -97,6 +114,10 @@ async function runGeneration(
   context: StartContext,
   formData: FormData,
 ): Promise<ActionState> {
+  if (!(await getBooksEnabled())) {
+    return { error: "Textbooks are turned off. Generate from the curriculum instead." };
+  }
+
   const classSubjectId = text(formData, "classSubjectId");
   if (!classSubjectId) return { error: "Choose a class and subject." };
 
@@ -281,6 +302,272 @@ async function runGeneration(
   redirect(`${context.reviewBase}/${job.id}`);
 }
 
+async function runCurriculumGeneration(
+  context: StartContext,
+  formData: FormData,
+): Promise<ActionState> {
+  const classSubjectId = text(formData, "classSubjectId");
+  if (!classSubjectId) return { error: "Choose a class and subject." };
+
+  const link = await db.classSubject.findFirst({
+    where: {
+      id: classSubjectId,
+      isActive: true,
+      class: { isActive: true },
+      subject: { isActive: true },
+    },
+    select: {
+      classId: true,
+      class: { select: { name: true, nameBn: true } },
+      subject: { select: { name: true, nameBn: true } },
+    },
+  });
+  if (!link) return { error: "That class and subject pairing is not available." };
+
+  const chapters = await listTaxonomyChapters(classSubjectId);
+  if (chapters.length === 0) {
+    return {
+      error:
+        "This subject has no chapters yet. Add them in Taxonomy → Chapters & lessons.",
+    };
+  }
+
+  const parsed = parseCurriculumGenerationRequest({
+    chapterIds: formData.getAll("chapterIds"),
+    availableChapterIds: chapters.map((chapter) => chapter.id),
+    lessonIds: formData.getAll("lessonIds"),
+    availableLessons: chapters.flatMap((chapter) =>
+      chapter.lessons.map((lesson) => ({
+        lessonId: lesson.id,
+        chapterId: chapter.id,
+      })),
+    ),
+    type: formData.get("type"),
+    amount: formData.get("amount"),
+    language: formData.get("language"),
+    webSearch: formData.get("webSearch"),
+  });
+  if (!parsed.ok) return { error: parsed.error };
+
+  const request = parsed.data;
+  const chosenIds = new Set(request.chapterIds);
+  const chosen = chapters.filter((chapter) => chosenIds.has(chapter.id));
+  const chosenLessonIds = new Set(request.lessonIds);
+  const promptChapters = chosen.map((chapter) => {
+    const picked = chapter.lessons.filter((lesson) =>
+      chosenLessonIds.has(lesson.id),
+    );
+    return {
+      title: chapter.title,
+      titleBn: chapter.titleBn,
+      lessons: (picked.length > 0 ? picked : chapter.lessons).map(
+        (lesson) => lesson.titleBn?.trim() || lesson.title,
+      ),
+    };
+  });
+
+  const ai = await loadAiConfig();
+  if (!ai.ok) return { error: ai.error };
+
+  const web = webCapability(ai.config);
+  const webSearch = request.webSearch && web.supported;
+
+  const limit = checkRateLimit(
+    `generation:${context.institutionId ?? "master"}`,
+    RATE_LIMITS.generation,
+  );
+  if (!limit.ok) {
+    const minutes = Math.max(1, Math.ceil(retryAfterSeconds(limit) / 60));
+    return {
+      error: `Too many generations started. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`,
+    };
+  }
+
+  if (context.institutionId) {
+    const run = await consumeQuota(context.institutionId, QUOTA.generationRun, 1);
+    if (!run.ok) return { error: run.error };
+
+    const questions = await consumeQuota(
+      context.institutionId,
+      QUOTA.generation,
+      request.amount,
+    );
+    if (!questions.ok) {
+      await releaseQuota(context.institutionId, QUOTA.generationRun, 1);
+      return { error: questions.error };
+    }
+  }
+
+  const titles = chosen.map((chapter) => chapter.titleBn?.trim() || chapter.title);
+  const label = `${link.subject.name}: ${titles.join(", ")}`.slice(0, 200);
+  // The browsed class is what the review page shows; questions are still
+  // stored against the curriculum owner (link.classId).
+  const browsedClassId = text(formData, "classId") || link.classId;
+  const meta: GenerationMeta = {
+    classId: browsedClassId,
+    classSubjectId,
+    chapterIds: request.chapterIds,
+    bookId: null,
+    type: request.type,
+    amount: request.amount,
+    language: request.language,
+    label,
+    source: "curriculum",
+    chapterTitles: titles,
+    lessonIds: request.lessonIds,
+    difficulty: request.difficulty,
+    webSearchRequested: request.webSearch,
+    webSearchUsed: false,
+  };
+
+  const job = await db.aiJob.create({
+    data: {
+      institutionId: context.institutionId,
+      kind: GENERATION_KIND,
+      status: "PROCESSING",
+      output: {
+        ...meta,
+        fileName: label,
+        questions: [],
+      } as unknown as Prisma.InputJsonValue,
+      createdById: context.actorId,
+    },
+    select: { id: true },
+  });
+
+  const result = await generateCurriculumQuestions({
+    className: link.class.name,
+    classNameBn: link.class.nameBn,
+    subjectName: link.subject.name,
+    subjectNameBn: link.subject.nameBn,
+    chapters: promptChapters,
+    type: request.type,
+    amount: request.amount,
+    language: request.language,
+    webSearch,
+    difficulty: request.difficulty,
+  });
+
+  if (!result.ok) {
+    if (context.institutionId) {
+      await releaseQuota(context.institutionId, QUOTA.generationRun, 1);
+      await releaseQuota(context.institutionId, QUOTA.generation, request.amount);
+    }
+    await db.aiJob.update({
+      where: { id: job.id },
+      data: {
+        status: "FAILED",
+        provider: result.provider ?? null,
+        model: result.model ?? null,
+        error: result.error.slice(0, 1000),
+        output: {
+          ...meta,
+          fileName: label,
+          questions: [],
+        } as unknown as Prisma.InputJsonValue,
+      },
+    });
+    revalidatePath(context.listPath);
+    return { error: result.error };
+  }
+
+  const questions: ExtractedQuestion[] = result.drafts.map((draft, index) =>
+    toExtractedQuestion({ id: `q${index + 1}`, draft }),
+  );
+
+  if (context.institutionId && questions.length < request.amount) {
+    await releaseQuota(
+      context.institutionId,
+      QUOTA.generation,
+      request.amount - questions.length,
+    );
+  }
+
+  const notice = result.notice ?? (request.webSearch && !web.supported ? web.reason : undefined);
+  const succeeded: GenerationMeta = {
+    ...meta,
+    webSearchUsed: result.webSearchUsed === true,
+    ...(notice ? { notice } : {}),
+  };
+
+  await db.aiJob.update({
+    where: { id: job.id },
+    data: {
+      status: "SUCCEEDED",
+      provider: result.provider,
+      model: result.model,
+      tokensUsed: result.tokensUsed,
+      output: {
+        ...succeeded,
+        fileName: label,
+        questions,
+      } as unknown as Prisma.InputJsonValue,
+    },
+  });
+
+  await recordAudit({
+    action: "question.generated",
+    entityType: "AiJob",
+    entityId: job.id,
+    institutionId: context.institutionId,
+    actorId: context.actorId,
+    metadata: {
+      type: request.type,
+      amount: request.amount,
+      produced: questions.length,
+      chapters: request.chapterIds.length,
+      lessons: request.lessonIds.length,
+      difficulty: request.difficulty,
+      label,
+      model: result.model,
+      source: "curriculum",
+      webSearchUsed: succeeded.webSearchUsed === true,
+    },
+  });
+
+  revalidatePath(context.listPath);
+  redirect(`${context.reviewBase}/${job.id}`);
+}
+
+export async function startCurriculumGeneration(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireMasterGeneration();
+  return runCurriculumGeneration(
+    {
+      actorId: session.user.id,
+      institutionId: null,
+      reviewBase: "/master/generate",
+      listPath: "/master/generate",
+    },
+    formData,
+  );
+}
+
+export async function startInstitutionCurriculumGeneration(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const tenant = await requireTenant();
+
+  const denial = await generationDenial(tenant);
+  if (denial) return { error: denial };
+
+  const write = await requireWriteAccess(tenant.institution.id);
+  if (!write.ok) return { error: write.error };
+
+  return runCurriculumGeneration(
+    {
+      actorId: tenant.user.id,
+      institutionId: tenant.institution.id,
+      reviewBase: "/add/generate",
+      listPath: "/add",
+    },
+    formData,
+  );
+}
+
 export async function startGeneration(
   _state: ActionState,
   formData: FormData,
@@ -324,6 +611,8 @@ type CommitContext = {
   actorId: string;
   institutionId: string | null;
   reviewBase: string;
+  /** Only master commits may publish straight away; institution rows always do. */
+  canPublish: boolean;
 };
 
 async function commitGeneratedQuestions(
@@ -365,6 +654,11 @@ async function commitGeneratedQuestions(
     return { error: "Select at least one ready question to add." };
   }
 
+  const publish = formData.get("publish") === "on";
+  if (publish && !context.canPublish) {
+    return { error: "You do not have permission to publish questions." };
+  }
+
   const classId = text(formData, "classId");
   const classSubjectId = text(formData, "classSubjectId");
   const chapterId = text(formData, "chapterId");
@@ -374,17 +668,9 @@ async function commitGeneratedQuestions(
     return { error: "Choose the class and subject for these questions." };
   }
 
-  const link = await db.classSubject.findFirst({
-    where: {
-      id: classSubjectId,
-      classId,
-      isActive: true,
-      class: { isActive: true },
-      subject: { isActive: true },
-    },
-    select: { subjectId: true },
-  });
-  if (!link) return { error: "That class and subject pairing is not available." };
+  const resolved = await resolveClassSubjectForWrite(classId, classSubjectId);
+  if (!resolved.ok) return { error: resolved.error };
+  const link = resolved.link;
 
   if (chapterId) {
     const chapter = await db.chapter.findFirst({
@@ -448,14 +734,16 @@ async function commitGeneratedQuestions(
           const question = await tx.question.create({
             data: {
               institutionId: context.institutionId,
-              classId,
+              classId: link.classId,
               classSubjectId,
               subjectId: link.subjectId,
               chapterId: chapterId || null,
               lessonId: lessonId || null,
               type: item.draft.type,
               language: item.draft.language,
-              status: context.institutionId ? "PUBLISHED" : "DRAFT",
+              difficulty: item.draft.difficulty ?? null,
+              status:
+                context.institutionId || publish ? "PUBLISHED" : "DRAFT",
               marks: validation.marks,
               payload: validation.payload,
               searchText: validation.searchText,
@@ -487,7 +775,7 @@ async function commitGeneratedQuestions(
 
   const nextOutput: GenerationOutput = {
     ...(output as GenerationOutput),
-    fileName: output.fileName ?? output.label ?? "Textbook chapters",
+    fileName: output.fileName ?? output.label ?? "Questions",
     questions: output.questions.map((question) => {
       const questionId = created.get(question.id);
       return questionId ? { ...question, questionId } : question;
@@ -495,6 +783,8 @@ async function commitGeneratedQuestions(
     committedAt: new Date().toISOString(),
     imported: created.size,
     skipped,
+    published:
+      context.institutionId || publish ? created.size : 0,
   };
 
   await db.aiJob.update({
@@ -513,6 +803,7 @@ async function commitGeneratedQuestions(
       skipped,
       classSubjectId,
       chapterId: chapterId || null,
+      published: context.institutionId || publish ? created.size : 0,
     },
   });
 
@@ -536,6 +827,7 @@ export async function commitGeneration(
       actorId: session.user.id,
       institutionId: null,
       reviewBase: "/master/generate",
+      canPublish: canMaster(session, PERMISSIONS.questionPublish),
     },
     formData,
   );
@@ -555,6 +847,7 @@ export async function commitInstitutionGeneration(
       actorId: tenant.user.id,
       institutionId: tenant.institution.id,
       reviewBase: "/add/generate",
+      canPublish: false,
     },
     formData,
   );
@@ -601,7 +894,7 @@ async function saveGenerationOutput(
 ) {
   const nextOutput: Partial<GenerationOutput> = {
     ...output,
-    fileName: output.fileName ?? output.label ?? "Textbook chapters",
+    fileName: output.fileName ?? output.label ?? "Questions",
     questions,
   };
 

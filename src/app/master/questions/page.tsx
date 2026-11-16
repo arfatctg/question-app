@@ -1,44 +1,27 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  BookOpenCheck,
-  CheckCircle2,
-  ImageIcon,
-  Search,
-  Upload,
-} from "lucide-react";
-import type { Prisma, QuestionStatus, QuestionType } from "@prisma/client";
-import { Badge } from "@/components/ui/badge";
+import { BookOpenCheck, CheckCircle2, Search, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
 import {
-  parseQuestionPayload,
-  questionExcerpt,
-  QUESTION_STATUS_META,
-} from "@/lib/questions";
+  buildGlobalQuestionWhere,
+  readGlobalQuestionFilters,
+} from "@/lib/question-bank-query";
+import { parseQuestionPayload, questionExcerpt } from "@/lib/questions";
 import { canMaster, requireMasterAccess } from "@/lib/session";
-import { QuestionRowActions } from "./row-actions";
+import { resolveClassSubject } from "@/lib/taxonomy-alias";
+import { QuestionTable, type QuestionTableRow } from "./question-table";
 
 export const metadata: Metadata = {
   title: "Global Question Bank",
 };
 
 const PAGE_SIZE = 20;
-const STATUS_VALUES: QuestionStatus[] = ["DRAFT", "PUBLISHED", "ARCHIVED"];
-const TYPE_VALUES: QuestionType[] = ["MCQ", "CQ"];
 
 const SELECT_CLASS =
   "h-11 w-full rounded-full border border-transparent bg-surface px-4 text-sm text-foreground outline-none transition focus-visible:border-border focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-ring/25";
@@ -59,42 +42,42 @@ export default async function GlobalQuestionsPage({
   const session = await requireMasterAccess(PERMISSIONS.questionView);
   const params = await searchParams;
 
-  const q = first(params.q);
-  const typeParam = first(params.type) as QuestionType;
-  const statusParam = first(params.status) as QuestionStatus;
-  const classId = first(params.classId);
-  const subjectId = first(params.subjectId);
-
-  const type = TYPE_VALUES.includes(typeParam) ? typeParam : undefined;
-  const status = STATUS_VALUES.includes(statusParam) ? statusParam : undefined;
-
-  const where: Prisma.QuestionWhereInput = {
-    institutionId: null,
-    deletedAt: null,
-    ...(type ? { type } : {}),
-    ...(status ? { status } : {}),
-    ...(classId ? { classId } : {}),
-    ...(subjectId ? { subjectId } : {}),
-    ...(q ? { searchText: { contains: q, mode: "insensitive" } } : {}),
-  };
+  const filters = readGlobalQuestionFilters(params);
+  const { q, type, status, classId, subjectId, chapterId } = filters;
+  const where = await buildGlobalQuestionWhere(filters);
 
   const requestedPage = Number.parseInt(first(params.page), 10);
   const page =
     Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1;
 
-  const [total, classes, subjects] = await Promise.all([
-    db.question.count({ where }),
-    db.class.findMany({
-      where: { isActive: true },
-      orderBy: { level: "asc" },
-      select: { id: true, name: true, nameBn: true },
-    }),
-    db.subject.findMany({
-      where: { isActive: true },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, nameBn: true },
-    }),
-  ]);
+  const [total, classes, subjects, draftCount, matchingDraftCount] =
+    await Promise.all([
+      db.question.count({ where }),
+      db.class.findMany({
+        where: { isActive: true },
+        orderBy: { level: "asc" },
+        select: { id: true, name: true, nameBn: true },
+      }),
+      db.subject.findMany({
+        where: { isActive: true },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true, nameBn: true },
+      }),
+      db.question.count({
+        where: { institutionId: null, deletedAt: null, status: "DRAFT" },
+      }),
+      db.question.count({ where: { ...where, status: "DRAFT" } }),
+    ]);
+
+  const classSubject =
+    classId && subjectId ? await resolveClassSubject(classId, subjectId) : null;
+  const chapters = classSubject
+    ? await db.chapter.findMany({
+        where: { classSubjectId: classSubject.id },
+        orderBy: { order: "asc" },
+        select: { id: true, title: true, titleBn: true },
+      })
+    : [];
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -121,7 +104,41 @@ export default async function GlobalQuestionsPage({
       media: { take: 1, select: { mediaId: true } },
     },
   });
-  const filtered = Boolean(q || type || status || classId || subjectId);
+  const filtered = Boolean(
+    q || type || status || classId || subjectId || chapterId,
+  );
+
+  const tableRows: QuestionTableRow[] = questions.map((item) => {
+    const payload = parseQuestionPayload(item.payload);
+    const scope: string[] = [];
+    if (item.chapter)
+      scope.push(labelFor(item.chapter.title, item.chapter.titleBn));
+    if (item.lesson)
+      scope.push(labelFor(item.lesson.title, item.lesson.titleBn));
+
+    return {
+      id: item.id,
+      type: item.type,
+      status: item.status,
+      excerpt: payload
+        ? questionExcerpt(payload.stem, 140)
+        : "(unreadable question)",
+      classLabel: labelFor(item.class.name, item.class.nameBn),
+      subjectLabel: labelFor(item.subject.name, item.subject.nameBn),
+      scope,
+      hasImage: item.media.length > 0,
+      marks: item.marks,
+    };
+  });
+
+  const tableFilters: Record<string, string> = {
+    q,
+    classId,
+    subjectId,
+    chapterId,
+    ...(type ? { type } : {}),
+    ...(status ? { status } : {}),
+  };
 
   function hrefFor(targetPage: number) {
     const query = new URLSearchParams();
@@ -130,6 +147,7 @@ export default async function GlobalQuestionsPage({
     if (status) query.set("status", status);
     if (classId) query.set("classId", classId);
     if (subjectId) query.set("subjectId", subjectId);
+    if (chapterId) query.set("chapterId", chapterId);
     if (targetPage > 1) query.set("page", String(targetPage));
     const suffix = query.toString();
     return suffix ? `/master/questions?${suffix}` : "/master/questions";
@@ -179,7 +197,7 @@ export default async function GlobalQuestionsPage({
           <form
             method="get"
             action="/master/questions"
-            className="grid gap-3 md:grid-cols-2 xl:grid-cols-6"
+            className="grid gap-3 md:grid-cols-2 xl:grid-cols-4"
           >
             <div className="relative md:col-span-2">
               <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -238,7 +256,22 @@ export default async function GlobalQuestionsPage({
                 </option>
               ))}
             </select>
-            <div className="flex items-center gap-2 md:col-span-2 xl:col-span-6">
+            {chapters.length > 0 ? (
+              <select
+                name="chapterId"
+                defaultValue={chapterId}
+                aria-label="Filter by chapter"
+                className={SELECT_CLASS}
+              >
+                <option value="">All chapters</option>
+                {chapters.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {labelFor(item.title, item.titleBn)}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            <div className="flex items-center gap-2 md:col-span-2 xl:col-span-4">
               <Button type="submit" size="sm">
                 Apply filters
               </Button>
@@ -273,78 +306,15 @@ export default async function GlobalQuestionsPage({
             </div>
           ) : (
             <>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Question</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Placement</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Marks</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {questions.map((item) => {
-                    const payload = parseQuestionPayload(item.payload);
-                    const meta = QUESTION_STATUS_META[item.status];
-                    const placement = [
-                      labelFor(item.class.name, item.class.nameBn),
-                      labelFor(item.subject.name, item.subject.nameBn),
-                    ];
-                    const scope: string[] = [];
-                    if (item.chapter)
-                      scope.push(labelFor(item.chapter.title, item.chapter.titleBn));
-                    if (item.lesson)
-                      scope.push(labelFor(item.lesson.title, item.lesson.titleBn));
-
-                    return (
-                      <TableRow key={item.id}>
-                        <TableCell className="max-w-md">
-                          <Link
-                            href={`/master/questions/${item.id}`}
-                            className="line-clamp-2 font-medium text-foreground hover:underline"
-                          >
-                            {payload ? questionExcerpt(payload.stem, 140) : "(unreadable question)"}
-                          </Link>
-                          <div className="mt-1 flex items-center gap-2 text-xs">
-                            {scope.length ? <span>{scope.join(" · ")}</span> : null}
-                            {item.media.length ? (
-                              <span className="inline-flex items-center gap-1">
-                                <ImageIcon className="size-3" />
-                                image
-                              </span>
-                            ) : null}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={item.type === "MCQ" ? "brand" : "outline"}>
-                            {item.type}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-sm">
-                          {placement.join(" · ")}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={meta.variant}>{meta.label}</Badge>
-                        </TableCell>
-                        <TableCell className="tabular-nums">
-                          {item.marks ?? "—"}
-                        </TableCell>
-                        <TableCell>
-                          <QuestionRowActions
-                            questionId={item.id}
-                            status={item.status}
-                            canUpdate={canUpdate}
-                            canPublish={canPublish}
-                            canDelete={canDelete}
-                          />
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+              <QuestionTable
+                rows={tableRows}
+                canUpdate={canUpdate}
+                canPublish={canPublish}
+                canDelete={canDelete}
+                draftCount={draftCount}
+                matchingDraftCount={matchingDraftCount}
+                filters={tableFilters}
+              />
 
               <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                 <p className="text-sm text-muted-foreground">

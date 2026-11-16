@@ -15,6 +15,7 @@ import {
 import { revokeInvitation } from "@/lib/auth-actions";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
+import { classSubjectPairs } from "@/lib/taxonomy-alias";
 import { requirePermission, requireTenant } from "@/lib/tenant";
 import { AssignMemberDialog } from "./assign-member-dialog";
 import { InviteStaffForm } from "./invite-form";
@@ -90,10 +91,7 @@ export default async function TeamPage() {
         orderBy: { name: "asc" },
         select: { id: true, name: true },
       }),
-      db.classSubject.findMany({
-        where: { isActive: true },
-        select: { classId: true, subjectId: true },
-      }),
+      classSubjectPairs(),
     ]);
 
   return (

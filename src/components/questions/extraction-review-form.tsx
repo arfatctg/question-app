@@ -22,7 +22,11 @@ import type {
   ExtractionQuestionEdit,
 } from "@/lib/ai/extract";
 import type { ActionState } from "@/lib/form-state";
-import { cqPartKey, romanOptionKey } from "@/lib/questions";
+import {
+  cqPartKey,
+  questionDifficultyLabel,
+  romanOptionKey,
+} from "@/lib/questions";
 import { cn } from "@/lib/utils";
 
 const SELECT_CLASS =
@@ -94,6 +98,7 @@ export function ExtractionReviewForm({
   submitTarget = "bank",
   initialTaxonomy,
   editableTypes = ["CQ"],
+  canPublish = false,
 }: {
   jobId: string;
   questions: ExtractedQuestion[];
@@ -110,8 +115,11 @@ export function ExtractionReviewForm({
     classId: string;
     classSubjectId: string;
     chapterId?: string | null;
+    lessonId?: string | null;
   };
   editableTypes?: ("CQ" | "MCQ")[];
+  /** Master users with the publish permission may publish instead of drafting. */
+  canPublish?: boolean;
 }) {
   const [state, formAction] = React.useActionState(commit, {
     error: undefined,
@@ -125,7 +133,10 @@ export function ExtractionReviewForm({
   const [chapterId, setChapterId] = React.useState(
     initialTaxonomy?.chapterId ?? "",
   );
-  const [lessonId, setLessonId] = React.useState("");
+  const [lessonId, setLessonId] = React.useState(
+    initialTaxonomy?.lessonId ?? "",
+  );
+  const [publish, setPublish] = React.useState(false);
   const [subjects, setSubjects] = React.useState<SubjectOption[]>([]);
   const [chapters, setChapters] = React.useState<ChapterOption[]>([]);
   const [loadingSubjects, setLoadingSubjects] = React.useState(false);
@@ -449,7 +460,31 @@ export function ExtractionReviewForm({
                 </select>
               </Field>
 
-              <SubmitButton count={selected.size} submitTarget={submitTarget} />
+              {canPublish ? (
+                <label className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    name="publish"
+                    value="on"
+                    checked={publish}
+                    onChange={(event) => setPublish(event.target.checked)}
+                    className="mt-0.5 size-4 accent-[var(--brand)]"
+                  />
+                  <span className="flex flex-col gap-0.5">
+                    <span className="font-medium">Publish now</span>
+                    <span className="text-xs text-muted-foreground">
+                      The questions go straight into the bank as published. Leave
+                      it off to keep them as drafts.
+                    </span>
+                  </span>
+                </label>
+              ) : null}
+
+              <SubmitButton
+                count={selected.size}
+                submitTarget={submitTarget}
+                publish={publish}
+              />
             </CardContent>
           </Card>
         </aside>
@@ -646,6 +681,9 @@ function QuestionCard({
             {question.draft.type}
           </Badge>
           <span>{LANGUAGE_LABEL[question.draft.language]}</span>
+          {questionDifficultyLabel(question.draft.difficulty) ? (
+            <span>{questionDifficultyLabel(question.draft.difficulty)}</span>
+          ) : null}
           {marks !== null ? <span>{marks} marks</span> : null}
           {question.questionId ? (
             <Badge variant="success">Added</Badge>
@@ -658,7 +696,9 @@ function QuestionCard({
           ) : null}
         </div>
 
-        <p className="text-sm font-medium">{question.preview}</p>
+        <p className="text-sm font-medium">
+          {plain(question.draft.stem) || question.preview}
+        </p>
 
         {question.draft.type === "MCQ" ? (
           editing ? (
@@ -1090,13 +1130,19 @@ function PartEditorRow({
 function SubmitButton({
   count,
   submitTarget,
+  publish,
 }: {
   count: number;
   submitTarget: "bank" | "library";
+  publish: boolean;
 }) {
   const { pending } = useFormStatus();
   const label = `Add ${count} question${count === 1 ? "" : "s"} ${
-    submitTarget === "library" ? "to my library" : "as drafts"
+    submitTarget === "library"
+      ? "to my library"
+      : publish
+        ? "as published"
+        : "as drafts"
   }`;
 
   return (
