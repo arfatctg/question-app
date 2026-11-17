@@ -17,8 +17,6 @@ export const RATE_LIMITS = {
     bookReport: { limit: 10, windowMs: 60 * 60 * 1000 },
     /** One AI call per uploaded page image; a whole chapter can be a hundred. */
     bookPage: { limit: 300, windowMs: 60 * 60 * 1000 },
-    /** A generation run reads up to 90k characters and writes many questions. */
-    generation: { limit: 6, windowMs: 60 * 60 * 1000 },
     /** A platform backup walks every institution; three an hour is plenty. */
     backupStart: { limit: 3, windowMs: 60 * 60 * 1000 },
     /** A restore replaces rows; two an hour per admin. */

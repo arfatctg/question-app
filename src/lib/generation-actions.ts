@@ -45,11 +45,6 @@ import {
   QUOTA,
   releaseQuota,
 } from "@/lib/quota";
-import {
-  checkRateLimit,
-  RATE_LIMITS,
-  retryAfterSeconds,
-} from "@/lib/rate-limit";
 import { canMaster } from "@/lib/session";
 import { requireWriteAccess } from "@/lib/subscription-access";
 import { resolveClassSubjectForWrite } from "@/lib/taxonomy-alias";
@@ -168,17 +163,6 @@ async function runGeneration(
 
   const ai = await loadAiConfig();
   if (!ai.ok) return { error: ai.error };
-
-  const limit = checkRateLimit(
-    `generation:${context.institutionId ?? "master"}`,
-    RATE_LIMITS.generation,
-  );
-  if (!limit.ok) {
-    const minutes = Math.max(1, Math.ceil(retryAfterSeconds(limit) / 60));
-    return {
-      error: `Too many generations started. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`,
-    };
-  }
 
   if (context.institutionId) {
     const run = await consumeQuota(context.institutionId, QUOTA.generationRun, 1);
@@ -371,17 +355,6 @@ async function runCurriculumGeneration(
 
   const web = webCapability(ai.config);
   const webSearch = request.webSearch && web.supported;
-
-  const limit = checkRateLimit(
-    `generation:${context.institutionId ?? "master"}`,
-    RATE_LIMITS.generation,
-  );
-  if (!limit.ok) {
-    const minutes = Math.max(1, Math.ceil(retryAfterSeconds(limit) / 60));
-    return {
-      error: `Too many generations started. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`,
-    };
-  }
 
   if (context.institutionId) {
     const run = await consumeQuota(context.institutionId, QUOTA.generationRun, 1);
