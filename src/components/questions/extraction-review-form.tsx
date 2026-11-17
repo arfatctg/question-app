@@ -46,6 +46,8 @@ type ChapterOption = {
   lessons: { id: string; title: string; titleBn: string | null }[];
 };
 
+type Placement = { chapterId: string; lessonId: string };
+
 const LANGUAGE_LABEL = { BN: "Bangla", EN: "English", MIXED: "Mixed" } as const;
 
 function labelFor(title: string, titleBn: string | null) {
@@ -99,6 +101,7 @@ export function ExtractionReviewForm({
   initialTaxonomy,
   editableTypes = ["CQ"],
   canPublish = false,
+  perQuestionPlacement = false,
 }: {
   jobId: string;
   questions: ExtractedQuestion[];
@@ -120,6 +123,8 @@ export function ExtractionReviewForm({
   editableTypes?: ("CQ" | "MCQ")[];
   /** Master users with the publish permission may publish instead of drafting. */
   canPublish?: boolean;
+  /** Curriculum runs: each question keeps the chapter it was generated from. */
+  perQuestionPlacement?: boolean;
 }) {
   const [state, formAction] = React.useActionState(commit, {
     error: undefined,
@@ -135,6 +140,22 @@ export function ExtractionReviewForm({
   );
   const [lessonId, setLessonId] = React.useState(
     initialTaxonomy?.lessonId ?? "",
+  );
+  const [placement, setPlacement] = React.useState<Record<string, Placement>>(
+    () => {
+      if (!perQuestionPlacement) return {};
+      const seeded: Record<string, Placement> = {};
+      for (const question of questions) {
+        const chapter = question.chapterId ?? initialTaxonomy?.chapterId ?? "";
+        seeded[question.id] = {
+          chapterId: chapter,
+          lessonId: question.chapterId
+            ? (question.lessonId ?? "")
+            : (initialTaxonomy?.lessonId ?? ""),
+        };
+      }
+      return seeded;
+    },
   );
   const [publish, setPublish] = React.useState(false);
   const [subjects, setSubjects] = React.useState<SubjectOption[]>([]);
@@ -219,6 +240,7 @@ export function ExtractionReviewForm({
     setChapterId("");
     setLessonId("");
     setChapters([]);
+    setPlacement({});
   }
 
   function changeSubject(next: string) {
@@ -226,11 +248,34 @@ export function ExtractionReviewForm({
     setChapterId("");
     setLessonId("");
     setChapters([]);
+    setPlacement({});
   }
 
   function changeChapter(next: string) {
     setChapterId(next);
     setLessonId("");
+  }
+
+  function patchPlacement(questionId: string, patch: Partial<Placement>) {
+    setPlacement((current) => ({
+      ...current,
+      [questionId]: {
+        chapterId: current[questionId]?.chapterId ?? "",
+        lessonId: current[questionId]?.lessonId ?? "",
+        ...patch,
+      },
+    }));
+  }
+
+  function applyChapterToAll(next: string) {
+    setPlacement(
+      Object.fromEntries(
+        questions.map((question) => [
+          question.id,
+          { chapterId: next, lessonId: "" },
+        ]),
+      ),
+    );
   }
 
   function toggle(id: string) {
@@ -364,6 +409,16 @@ export function ExtractionReviewForm({
               fixable={needsAnswer(question)}
               markedByReviewer={answers[question.id] !== undefined}
               saving={savingId === question.id}
+              placement={
+                perQuestionPlacement
+                  ? (placement[question.id] ?? {
+                      chapterId: "",
+                      lessonId: "",
+                    })
+                  : undefined
+              }
+              chapterOptions={perQuestionPlacement ? chapters : undefined}
+              onPlacementChange={(patch) => patchPlacement(question.id, patch)}
               onChoose={(index) => chooseAnswer(question, index)}
               onSaveEdit={(edit) => updateQuestion(jobId, question.id, edit)}
               onSaved={() =>
@@ -380,8 +435,9 @@ export function ExtractionReviewForm({
             <CardHeader>
               <CardTitle>Placement</CardTitle>
               <CardDescription>
-                Every question in this run is added to the same class, subject
-                and chapter bank.
+                {perQuestionPlacement
+                  ? "Each question keeps the chapter it came from. Pick a class and subject, then change any question's chapter on its card."
+                  : "Every question in this run is added to the same class, subject and chapter bank."}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
@@ -424,41 +480,72 @@ export function ExtractionReviewForm({
                 </select>
               </Field>
 
-              <Field label="Chapter" hint="Optional, but recommended.">
-                <select
-                  name="chapterId"
-                  value={chapterId}
-                  disabled={!classSubjectId || loadingChapters}
-                  onChange={(event) => changeChapter(event.target.value)}
-                  className={SELECT_CLASS}
+              {perQuestionPlacement ? (
+                <Field
+                  label="Apply a chapter to every question"
+                  hint="Overwrites the chapter on each card."
                 >
-                  <option value="">
-                    {loadingChapters ? "Loading chapters…" : "No chapter"}
-                  </option>
-                  {chapters.map((chapter) => (
-                    <option key={chapter.id} value={chapter.id}>
-                      {labelFor(chapter.title, chapter.titleBn)}
+                  <select
+                    value=""
+                    disabled={!classSubjectId || loadingChapters}
+                    onChange={(event) => {
+                      if (event.target.value) {
+                        applyChapterToAll(event.target.value);
+                      }
+                    }}
+                    className={SELECT_CLASS}
+                  >
+                    <option value="">
+                      {loadingChapters
+                        ? "Loading chapters…"
+                        : "Choose a chapter for all…"}
                     </option>
-                  ))}
-                </select>
-              </Field>
+                    {chapters.map((chapter) => (
+                      <option key={chapter.id} value={chapter.id}>
+                        {labelFor(chapter.title, chapter.titleBn)}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              ) : (
+                <>
+                  <Field label="Chapter" hint="Optional, but recommended.">
+                    <select
+                      name="chapterId"
+                      value={chapterId}
+                      disabled={!classSubjectId || loadingChapters}
+                      onChange={(event) => changeChapter(event.target.value)}
+                      className={SELECT_CLASS}
+                    >
+                      <option value="">
+                        {loadingChapters ? "Loading chapters…" : "No chapter"}
+                      </option>
+                      {chapters.map((chapter) => (
+                        <option key={chapter.id} value={chapter.id}>
+                          {labelFor(chapter.title, chapter.titleBn)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
 
-              <Field label="Lesson" hint="Optional.">
-                <select
-                  name="lessonId"
-                  value={lessonId}
-                  disabled={!activeChapter}
-                  onChange={(event) => setLessonId(event.target.value)}
-                  className={SELECT_CLASS}
-                >
-                  <option value="">No lesson</option>
-                  {(activeChapter?.lessons ?? []).map((lesson) => (
-                    <option key={lesson.id} value={lesson.id}>
-                      {labelFor(lesson.title, lesson.titleBn)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+                  <Field label="Lesson" hint="Optional.">
+                    <select
+                      name="lessonId"
+                      value={lessonId}
+                      disabled={!activeChapter}
+                      onChange={(event) => setLessonId(event.target.value)}
+                      className={SELECT_CLASS}
+                    >
+                      <option value="">No lesson</option>
+                      {(activeChapter?.lessons ?? []).map((lesson) => (
+                        <option key={lesson.id} value={lesson.id}>
+                          {labelFor(lesson.title, lesson.titleBn)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </>
+              )}
 
               {canPublish ? (
                 <label className="flex items-start gap-2 text-sm">
@@ -556,6 +643,9 @@ function QuestionCard({
   fixable,
   markedByReviewer,
   saving,
+  placement,
+  chapterOptions,
+  onPlacementChange,
   onChoose,
   onSaveEdit,
   onSaved,
@@ -571,6 +661,10 @@ function QuestionCard({
   fixable: boolean;
   markedByReviewer: boolean;
   saving: boolean;
+  /** Present only when the review page places each question separately. */
+  placement?: Placement;
+  chapterOptions?: ChapterOption[];
+  onPlacementChange?: (patch: Partial<Placement>) => void;
   onChoose: (index: number) => void;
   onSaveEdit: (edit: ExtractionQuestionEdit) => Promise<ActionState>;
   onSaved: () => void;
@@ -699,6 +793,55 @@ function QuestionCard({
         <p className="text-sm font-medium">
           {plain(question.draft.stem) || question.preview}
         </p>
+
+        {placement && onPlacementChange ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              name={`placement.${question.id}.chapterId`}
+              aria-label="Chapter for this question"
+              value={placement.chapterId}
+              onChange={(event) =>
+                onPlacementChange({
+                  chapterId: event.target.value,
+                  lessonId: "",
+                })
+              }
+              className={cn(SELECT_CLASS, "h-9 w-auto min-w-40 flex-1 text-xs")}
+            >
+              <option value="">No chapter</option>
+              {(chapterOptions ?? []).map((chapter) => (
+                <option key={chapter.id} value={chapter.id}>
+                  {labelFor(chapter.title, chapter.titleBn)}
+                </option>
+              ))}
+            </select>
+            <select
+              name={`placement.${question.id}.lessonId`}
+              aria-label="Lesson for this question"
+              value={placement.lessonId}
+              disabled={
+                !(chapterOptions ?? []).some(
+                  (chapter) => chapter.id === placement.chapterId,
+                )
+              }
+              onChange={(event) =>
+                onPlacementChange({ lessonId: event.target.value })
+              }
+              className={cn(SELECT_CLASS, "h-9 w-auto min-w-36 flex-1 text-xs")}
+            >
+              <option value="">No lesson</option>
+              {(
+                (chapterOptions ?? []).find(
+                  (chapter) => chapter.id === placement.chapterId,
+                )?.lessons ?? []
+              ).map((lesson) => (
+                <option key={lesson.id} value={lesson.id}>
+                  {labelFor(lesson.title, lesson.titleBn)}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
 
         {question.draft.type === "MCQ" ? (
           editing ? (

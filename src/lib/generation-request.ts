@@ -8,6 +8,17 @@ export const MAX_GENERATION_AMOUNT = 30;
 
 export type GenerationType = "CQ" | "MCQ";
 
+/** Whether the typed count is for the whole run or for each chapter. */
+export type AmountMode = "total" | "perChapter";
+
+export function effectiveGenerationAmount(
+    amount: number,
+    mode: AmountMode,
+    chapterCount: number,
+) {
+    return mode === "perChapter" ? amount * Math.max(0, chapterCount) : amount;
+}
+
 export function clampGenerationAmount(value: number) {
     if (!Number.isFinite(value)) return MIN_GENERATION_AMOUNT;
     return Math.min(
@@ -93,6 +104,7 @@ export type CurriculumGenerationRequest = {
     lessonIds: string[];
     type: GenerationType;
     amount: number;
+    amountMode: AmountMode;
     language: QuestionLanguageValue;
     webSearch: boolean;
     difficulty: DifficultyChoice;
@@ -107,6 +119,8 @@ export type CurriculumGenerationRequestInput = {
     availableLessons?: { lessonId: string; chapterId: string }[];
     type: unknown;
     amount: unknown;
+    /** "perChapter" multiplies the amount by the chosen chapter count. */
+    amountMode?: unknown;
     language: unknown;
     webSearch: unknown;
     difficulty?: unknown;
@@ -187,6 +201,15 @@ export function parseCurriculumGenerationRequest(
         };
     }
 
+    const rawMode =
+        typeof input.amountMode === "string"
+            ? input.amountMode.trim().toLowerCase()
+            : "";
+    const amountMode: AmountMode =
+        rawMode === "perchapter" || rawMode === "per-chapter" || rawMode === "chapter"
+            ? "perChapter"
+            : "total";
+
     const language =
         typeof input.language === "string"
             ? input.language.trim().toUpperCase()
@@ -219,6 +242,7 @@ export function parseCurriculumGenerationRequest(
             lessonIds,
             type,
             amount: rawAmount,
+            amountMode,
             language,
             webSearch,
             difficulty,

@@ -36,7 +36,13 @@ export type ExtractedQuestion = {
     error: string | null;
     fingerprint: string | null;
     questionId: string | null;
+    /** The chapter the reviewer should file the question under, once known. */
+    chapterId?: string | null;
+    lessonId?: string | null;
 };
+
+/** A parsed draft that still remembers which chapter the model claimed. */
+export type RawDraft = QuestionDraft & { chapterRef?: string | null };
 
 /** What a reviewer may change on a stored extraction card before committing it. */
 export type ExtractionQuestionEdit = {
@@ -141,10 +147,14 @@ export function toExtractedQuestion({
     id,
     draft,
     questionId = null,
+    chapterId = null,
+    lessonId = null,
 }: {
     id: string;
     draft: QuestionDraft;
     questionId?: string | null;
+    chapterId?: string | null;
+    lessonId?: string | null;
 }): ExtractedQuestion {
     const validation = validateQuestionDraft(draft);
     const preview =
@@ -160,6 +170,8 @@ export function toExtractedQuestion({
             ? buildFingerprint(draft.type, validation.payload)
             : null,
         questionId,
+        chapterId,
+        lessonId,
     };
 }
 
@@ -241,7 +253,7 @@ export async function extractQuestions(
 export function readDrafts(
     text: string,
     fallbackLanguage: QuestionLanguageValue = "BN",
-): QuestionDraft[] | null {
+): RawDraft[] | null {
     const parsed = readJson(text);
     if (!parsed) return null;
 
@@ -256,7 +268,7 @@ export function readDrafts(
 
     return list
         .map((raw) => coerceDraft(raw, fallbackLanguage))
-        .filter((draft): draft is QuestionDraft => draft !== null)
+        .filter((draft): draft is RawDraft => draft !== null)
         .slice(0, 200);
 }
 
@@ -285,12 +297,16 @@ function parseDifficulty(value: unknown): QuestionDifficultyValue | null {
 function coerceDraft(
     raw: unknown,
     fallbackLanguage: QuestionLanguageValue = "BN",
-): QuestionDraft | null {
+): RawDraft | null {
     if (!raw || typeof raw !== "object") return null;
     const record = raw as Record<string, unknown>;
 
     const stem = asText(record.stem ?? record.question ?? record.text);
     if (!stem) return null;
+
+    const chapterRef =
+        asText(record.chapter ?? record.chapterNumber ?? record.chapterTitle) ||
+        null;
 
     const rawOptions = Array.isArray(record.options)
         ? record.options.map(asText)
@@ -345,6 +361,7 @@ function coerceDraft(
             parts: [],
             marks: rawMarks ?? 1,
             source: "",
+            chapterRef,
         };
     }
 
@@ -423,5 +440,6 @@ function coerceDraft(
         parts,
         marks: rawMarks,
         source: "",
+        chapterRef,
     };
 }

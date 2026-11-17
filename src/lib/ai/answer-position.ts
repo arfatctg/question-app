@@ -6,10 +6,10 @@ import type { QuestionDraft } from "@/lib/questions";
  * stays with its answer. Empty option slots keep their position, and questions
  * without a marked answer are left alone.
  */
-export function spreadCorrectOptions(
-    drafts: QuestionDraft[],
+export function spreadCorrectOptions<T extends QuestionDraft>(
+    drafts: T[],
     random: () => number = Math.random,
-): QuestionDraft[] {
+): T[] {
     return drafts.map((draft) => {
         const { options, correctIndex } = draft;
         if (

@@ -23,8 +23,10 @@ import {
 } from "@/components/ui/select";
 import { emptyActionState, type ActionState } from "@/lib/form-state";
 import {
+  effectiveGenerationAmount,
   MAX_GENERATION_AMOUNT,
   MIN_GENERATION_AMOUNT,
+  type AmountMode,
   type DifficultyChoice,
   type GenerationType,
 } from "@/lib/generation-request";
@@ -106,6 +108,11 @@ const DIFFICULTY_OPTIONS: { value: DifficultyChoice; label: string }[] = [
   { value: "HARD", label: "Hard" },
 ];
 
+const AMOUNT_MODE_OPTIONS: { value: AmountMode; label: string }[] = [
+  { value: "total", label: "Total" },
+  { value: "perChapter", label: "Per chapter" },
+];
+
 function labelFor(title: string, titleBn: string | null) {
   return titleBn && titleBn !== title ? `${titleBn} · ${title}` : title;
 }
@@ -159,6 +166,7 @@ export function GeneratePanel({
   );
   const [type, setType] = React.useState<GenerationType>("CQ");
   const [amount, setAmount] = React.useState("10");
+  const [amountMode, setAmountMode] = React.useState<AmountMode>("total");
   const [loadingCouncils, setLoadingCouncils] = React.useState(false);
   const [loadingChapters, setLoadingChapters] = React.useState(false);
   const [language, setLanguage] = React.useState<GenerationLanguage>("BN");
@@ -244,8 +252,18 @@ export function GeneratePanel({
     Number.isInteger(amountNumber) &&
     amountNumber >= MIN_GENERATION_AMOUNT &&
     amountNumber <= MAX_GENERATION_AMOUNT;
+  const perChapter = curriculum && amountMode === "perChapter";
+  const effectiveAmount = Number.isNaN(amountNumber)
+    ? amountNumber
+    : effectiveGenerationAmount(
+        amountNumber,
+        perChapter ? "perChapter" : "total",
+        selectedEnabled.length,
+      );
   const canGenerate =
-    classSubjectId !== "" && selectedEnabled.length > 0 && amountValid;
+    classSubjectId !== "" &&
+    selectedEnabled.length > 0 &&
+    amountValid;
 
   function lessonsOf(chapter: SourceChapter) {
     return curriculum ? (chapter.lessons ?? []) : [];
@@ -604,6 +622,34 @@ export function GeneratePanel({
                     </Button>
                   ))}
                 </div>
+                {curriculum ? (
+                  <>
+                    <div className="mt-1 inline-flex w-fit rounded-full bg-surface p-1">
+                      {AMOUNT_MODE_OPTIONS.map((option) => (
+                        <button
+                          key={option.value}
+                          type="button"
+                          onClick={() => setAmountMode(option.value)}
+                          disabled={pending}
+                          aria-pressed={amountMode === option.value}
+                          className={cn(
+                            "rounded-full px-4 py-1.5 text-sm transition",
+                            amountMode === option.value
+                              ? "bg-white font-medium text-foreground shadow-sm"
+                              : "text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
+                    <span className="text-xs text-muted-foreground">
+                      {perChapter
+                        ? `${amountNumber} × ${selectedEnabled.length} chapter${selectedEnabled.length === 1 ? "" : "s"} = ${amountValid ? effectiveAmount : 0} question${effectiveAmount === 1 ? "" : "s"} in this run.`
+                        : "The count is shared out across the chosen chapters."}
+                    </span>
+                  </>
+                ) : null}
               </div>
             </div>
 
@@ -692,6 +738,7 @@ export function GeneratePanel({
               <>
                 <input type="hidden" name="language" value={language} />
                 <input type="hidden" name="difficulty" value={difficulty} />
+                <input type="hidden" name="amountMode" value={amountMode} />
                 <input
                   type="hidden"
                   name="webSearch"
@@ -733,7 +780,7 @@ export function GeneratePanel({
                 ? curriculum
                   ? "Writing questions…"
                   : "Reading the chapters and writing questions…"
-                : `Generate ${amountValid ? amountNumber : ""} ${type} question${amountNumber === 1 ? "" : "s"}`}
+                : `Generate ${amountValid ? effectiveAmount : ""} ${type} question${effectiveAmount === 1 ? "" : "s"}`}
             </Button>
 
             {pending ? (

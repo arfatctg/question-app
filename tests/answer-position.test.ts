@@ -86,7 +86,7 @@ describe("buildCurriculumPrompt answer placement", () => {
     const prompt = buildCurriculumPrompt({
       className: "Class 9",
       subjectName: "Economics",
-      chapters: [{ title: "Chapter 1" }],
+      chapters: [{ id: "c1", title: "Chapter 1" }],
       type: "MCQ",
       amount: 5,
       language: "BN",
@@ -99,7 +99,7 @@ describe("buildCurriculumPrompt answer placement", () => {
     const prompt = buildCurriculumPrompt({
       className: "Class 9",
       subjectName: "Economics",
-      chapters: [{ title: "Chapter 1" }],
+      chapters: [{ id: "c1", title: "Chapter 1" }],
       type: "MCQ",
       amount: 5,
       language: "BN",

@@ -6,7 +6,10 @@ import {
   webCapability,
   type AiConfig,
 } from "@/lib/ai/provider";
-import { parseCurriculumGenerationRequest } from "@/lib/generation-request";
+import {
+  effectiveGenerationAmount,
+  parseCurriculumGenerationRequest,
+} from "@/lib/generation-request";
 import { readBooksEnabled } from "@/lib/platform-settings";
 import { parseChapterImport } from "@/lib/taxonomy-import";
 
@@ -140,8 +143,13 @@ describe("buildCurriculumPrompt", () => {
     subjectName: "Science",
     subjectNameBn: "বিজ্ঞান",
     chapters: [
-      { title: "Chapter One", titleBn: "প্রথম অধ্যায়", lessons: ["Roots", "Leaves"] },
-      { title: "Chapter Two", lessons: [] },
+      {
+        id: "c1",
+        title: "Chapter One",
+        titleBn: "প্রথম অধ্যায়",
+        lessons: ["Roots", "Leaves"],
+      },
+      { id: "c2", title: "Chapter Two", lessons: [] },
     ],
     type: "CQ" as const,
     amount: 4,
@@ -199,6 +207,27 @@ describe("buildCurriculumPrompt", () => {
     expect(prompt).toContain("write 2 more that test different facts");
     expect(prompt).toContain("1. A passage about roots");
     expect(prompt).toContain("2. A question about leaves");
+  });
+
+  it("asks each question to name the chapter it came from", () => {
+    const prompt = buildCurriculumPrompt(input);
+    expect(prompt).toContain(
+      'Set "chapter" to the number of the chapter from the list above that each question comes from.',
+    );
+    expect(prompt).toContain('{"chapter":1,"type":"CQ"');
+    expect(
+      buildCurriculumPrompt({ ...input, type: "MCQ" }),
+    ).toContain('{"chapter":1,"type":"MCQ"');
+  });
+});
+
+describe("effectiveGenerationAmount", () => {
+  it("multiplies the typed count only in per-chapter mode", () => {
+    expect(effectiveGenerationAmount(15, "total", 3)).toBe(15);
+    expect(effectiveGenerationAmount(15, "perChapter", 3)).toBe(45);
+    expect(effectiveGenerationAmount(15, "perChapter", 0)).toBe(0);
+    expect(effectiveGenerationAmount(30, "perChapter", 4)).toBe(120);
+    expect(effectiveGenerationAmount(30, "perChapter", 53)).toBe(1590);
   });
 });
 
@@ -383,6 +412,7 @@ describe("parseCurriculumGenerationRequest", () => {
         lessonIds: [],
         type: "CQ",
         amount: 5,
+        amountMode: "total",
         language: "BN",
         webSearch: true,
         difficulty: "AUTO",
@@ -457,6 +487,20 @@ describe("parseCurriculumGenerationRequest", () => {
         availableLessons: lessons,
       }),
     ).toMatchObject({ ok: false });
+  });
+
+  it("reads the per-chapter switch and defaults to a total", () => {
+    for (const value of ["perChapter", "per-chapter", " CHAPTER "]) {
+      expect(
+        parseCurriculumGenerationRequest({ ...base, amountMode: value }),
+      ).toMatchObject({ ok: true, data: { amountMode: "perChapter" } });
+    }
+
+    for (const value of [undefined, "", "everything", 3]) {
+      expect(
+        parseCurriculumGenerationRequest({ ...base, amountMode: value }),
+      ).toMatchObject({ ok: true, data: { amountMode: "total" } });
+    }
   });
 
   it("accepts the three fixed levels and falls back to Auto", () => {

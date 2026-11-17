@@ -26,11 +26,14 @@ import {
   type SourceChapter,
 } from "@/lib/generation-sources";
 import {
+  effectiveGenerationAmount,
   parseCurriculumGenerationRequest,
   parseGenerationRequest,
+  type AmountMode,
   type DifficultyChoice,
   type GenerationType,
 } from "@/lib/generation-request";
+import { lessonForChapter } from "@/lib/generation-placement";
 import { PERMISSIONS } from "@/lib/permissions";
 import { getBooksEnabled } from "@/lib/platform-settings";
 import { buildFingerprint } from "@/lib/question-fingerprint";
@@ -63,6 +66,8 @@ type GenerationMeta = {
   label: string;
   /** Present only for curriculum runs; book runs leave it out. */
   source?: "curriculum";
+  /** Whether `amount` was the whole run or one chapter's share. */
+  amountMode?: AmountMode;
   chapterTitles?: string[];
   /** Lessons the run was told to cover; empty means the whole chapter. */
   lessonIds?: string[];
@@ -328,12 +333,20 @@ async function runCurriculumGeneration(
     ),
     type: formData.get("type"),
     amount: formData.get("amount"),
+    amountMode: formData.get("amountMode"),
     language: formData.get("language"),
     webSearch: formData.get("webSearch"),
+    difficulty: formData.get("difficulty"),
   });
   if (!parsed.ok) return { error: parsed.error };
 
   const request = parsed.data;
+  const effective = effectiveGenerationAmount(
+    request.amount,
+    request.amountMode,
+    request.chapterIds.length,
+  );
+
   const chosenIds = new Set(request.chapterIds);
   const chosen = chapters.filter((chapter) => chosenIds.has(chapter.id));
   const chosenLessonIds = new Set(request.lessonIds);
@@ -342,6 +355,7 @@ async function runCurriculumGeneration(
       chosenLessonIds.has(lesson.id),
     );
     return {
+      id: chapter.id,
       title: chapter.title,
       titleBn: chapter.titleBn,
       lessons: (picked.length > 0 ? picked : chapter.lessons).map(
@@ -349,6 +363,9 @@ async function runCurriculumGeneration(
       ),
     };
   });
+  const lessonsByChapter = new Map(
+    chosen.map((chapter) => [chapter.id, chapter]),
+  );
 
   const ai = await loadAiConfig();
   if (!ai.ok) return { error: ai.error };
@@ -363,7 +380,7 @@ async function runCurriculumGeneration(
     const questions = await consumeQuota(
       context.institutionId,
       QUOTA.generation,
-      request.amount,
+      effective,
     );
     if (!questions.ok) {
       await releaseQuota(context.institutionId, QUOTA.generationRun, 1);
@@ -382,10 +399,11 @@ async function runCurriculumGeneration(
     chapterIds: request.chapterIds,
     bookId: null,
     type: request.type,
-    amount: request.amount,
+    amount: effective,
     language: request.language,
     label,
     source: "curriculum",
+    amountMode: request.amountMode,
     chapterTitles: titles,
     lessonIds: request.lessonIds,
     difficulty: request.difficulty,
@@ -419,12 +437,13 @@ async function runCurriculumGeneration(
     language: request.language,
     webSearch,
     difficulty: request.difficulty,
+    perChapter: request.amountMode === "perChapter" ? request.amount : null,
   });
 
   if (!result.ok) {
     if (context.institutionId) {
       await releaseQuota(context.institutionId, QUOTA.generationRun, 1);
-      await releaseQuota(context.institutionId, QUOTA.generation, request.amount);
+      await releaseQuota(context.institutionId, QUOTA.generation, effective);
     }
     await db.aiJob.update({
       where: { id: job.id },
@@ -444,15 +463,22 @@ async function runCurriculumGeneration(
     return { error: result.error };
   }
 
-  const questions: ExtractedQuestion[] = result.drafts.map((draft, index) =>
-    toExtractedQuestion({ id: `q${index + 1}`, draft }),
-  );
+  const questions: ExtractedQuestion[] = result.drafts.map((draft, index) => {
+    const chapterId = draft.chapterId ?? null;
+    const chapter = chapterId ? lessonsByChapter.get(chapterId) : undefined;
+    return toExtractedQuestion({
+      id: `q${index + 1}`,
+      draft,
+      chapterId,
+      lessonId: chapter ? lessonForChapter(chapter, chosenLessonIds) : null,
+    });
+  });
 
-  if (context.institutionId && questions.length < request.amount) {
+  if (context.institutionId && questions.length < effective) {
     await releaseQuota(
       context.institutionId,
       QUOTA.generation,
-      request.amount - questions.length,
+      effective - questions.length,
     );
   }
 
@@ -486,7 +512,8 @@ async function runCurriculumGeneration(
     actorId: context.actorId,
     metadata: {
       type: request.type,
-      amount: request.amount,
+      amount: effective,
+      amountMode: request.amountMode,
       produced: questions.length,
       chapters: request.chapterIds.length,
       lessons: request.lessonIds.length,
@@ -634,8 +661,8 @@ async function commitGeneratedQuestions(
 
   const classId = text(formData, "classId");
   const classSubjectId = text(formData, "classSubjectId");
-  const chapterId = text(formData, "chapterId");
-  const lessonId = text(formData, "lessonId");
+  const flatChapterId = text(formData, "chapterId");
+  const flatLessonId = text(formData, "lessonId");
 
   if (!classId || !classSubjectId) {
     return { error: "Choose the class and subject for these questions." };
@@ -645,21 +672,73 @@ async function commitGeneratedQuestions(
   if (!resolved.ok) return { error: resolved.error };
   const link = resolved.link;
 
-  if (chapterId) {
-    const chapter = await db.chapter.findFirst({
-      where: { id: chapterId, classSubjectId },
+  /**
+   * Each question carries its own chapter and lesson; the flat pair is the
+   * fallback for review pages without per-question placement and extractions.
+   */
+  const placements = chosen.map((item) => {
+    const ownChapterId = text(formData, `placement.${item.id}.chapterId`);
+    const ownLessonId = text(formData, `placement.${item.id}.lessonId`);
+
+    if (ownChapterId) {
+      return { item, chapterId: ownChapterId, lessonId: ownLessonId || null };
+    }
+    if (item.chapterId) {
+      return {
+        item,
+        chapterId: item.chapterId,
+        lessonId: item.lessonId || ownLessonId || null,
+      };
+    }
+    return {
+      item,
+      chapterId: flatChapterId || null,
+      lessonId: flatLessonId || ownLessonId || null,
+    };
+  });
+  const placementByQuestion = new Map(
+    placements.map((placement) => [placement.item.id, placement]),
+  );
+
+  const wantedChapters = Array.from(
+    new Set(
+      placements
+        .map((placement) => placement.chapterId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  );
+  if (wantedChapters.length > 0) {
+    const found = await db.chapter.findMany({
+      where: { id: { in: wantedChapters }, classSubjectId },
       select: { id: true },
     });
-    if (!chapter) return { error: "That chapter does not belong to the chosen subject." };
+    if (found.length !== wantedChapters.length) {
+      return { error: "One of the chosen chapters does not belong to the chosen subject." };
+    }
   }
 
-  if (lessonId) {
-    if (!chapterId) return { error: "Choose a chapter before the lesson." };
-    const lesson = await db.lesson.findFirst({
-      where: { id: lessonId, chapterId },
-      select: { id: true },
+  const withLesson = placements.filter((placement) => placement.lessonId);
+  if (withLesson.some((placement) => !placement.chapterId)) {
+    return { error: "Choose a chapter before the lesson." };
+  }
+  if (withLesson.length > 0) {
+    const lessons = await db.lesson.findMany({
+      where: {
+        id: { in: Array.from(new Set(withLesson.map((placement) => placement.lessonId as string))) },
+      },
+      select: { id: true, chapterId: true },
     });
-    if (!lesson) return { error: "That lesson does not belong to the chosen chapter." };
+    const chapterByLesson = new Map(
+      lessons.map((lesson) => [lesson.id, lesson.chapterId]),
+    );
+    if (
+      withLesson.some(
+        (placement) =>
+          chapterByLesson.get(placement.lessonId as string) !== placement.chapterId,
+      )
+    ) {
+      return { error: "One of the chosen lessons does not belong to its question's chapter." };
+    }
   }
 
   if (context.institutionId) {
@@ -704,14 +783,15 @@ async function commitGeneratedQuestions(
           }
           if (fingerprint) taken.add(key);
 
+          const placement = placementByQuestion.get(item.id);
           const question = await tx.question.create({
             data: {
               institutionId: context.institutionId,
               classId: link.classId,
               classSubjectId,
               subjectId: link.subjectId,
-              chapterId: chapterId || null,
-              lessonId: lessonId || null,
+              chapterId: placement?.chapterId ?? null,
+              lessonId: placement?.lessonId ?? null,
               type: item.draft.type,
               language: item.draft.language,
               difficulty: item.draft.difficulty ?? null,
@@ -775,7 +855,7 @@ async function commitGeneratedQuestions(
       imported: created.size,
       skipped,
       classSubjectId,
-      chapterId: chapterId || null,
+      chapterIds: wantedChapters,
       published: context.institutionId || publish ? created.size : 0,
     },
   });
@@ -908,6 +988,8 @@ async function saveGeneratedAnswer(
     id: target.id,
     draft: { ...target.draft, correctIndex },
     questionId: target.questionId,
+    chapterId: target.chapterId ?? null,
+    lessonId: target.lessonId ?? null,
   });
 
   await saveGenerationOutput(
@@ -953,6 +1035,8 @@ async function saveGeneratedEdit(
     id: target.id,
     draft,
     questionId: target.questionId,
+    chapterId: target.chapterId ?? null,
+    lessonId: target.lessonId ?? null,
   });
 
   await saveGenerationOutput(

@@ -3,8 +3,9 @@ import {
     describeTransportError,
     loadAiConfig,
 } from "@/lib/ai/provider";
-import { readDrafts } from "@/lib/ai/extract";
+import { readDrafts, type RawDraft } from "@/lib/ai/extract";
 import { spreadCorrectOptions } from "@/lib/ai/answer-position";
+import { resolveChapterRef } from "@/lib/generation-placement";
 import {
     clampGenerationAmount,
     type DifficultyChoice,
@@ -26,10 +27,13 @@ export type GenerationInput = {
     truncated?: boolean;
 };
 
+/** A draft plus the taxonomy chapter it was written from, when known. */
+export type GeneratedDraft = QuestionDraft & { chapterId?: string | null };
+
 export type GenerateResult =
     | {
           ok: true;
-          drafts: QuestionDraft[];
+          drafts: GeneratedDraft[];
           provider: string;
           model: string;
           tokensUsed: number | null;
@@ -48,6 +52,11 @@ const LANGUAGE_RULE: Record<QuestionLanguageValue, string> = {
 const CQ_SAMPLE = `{"type":"CQ","language":"BN","difficulty":"MEDIUM","stem":"the passage, data, picture reference or instruction for the question","options":[],"correctIndex":0,"parts":[{"key":"a","text":"first part","marks":1,"answer":"","options":[],"correctIndex":-1},{"key":"b","text":"second part","marks":2,"answer":"","options":[],"correctIndex":-1}],"marks":10}`;
 
 const MCQ_SAMPLE = `{"type":"MCQ","language":"BN","difficulty":"EASY","stem":"the question","options":["first option","second option","third option","fourth option"],"correctIndex":2,"explanation":"","parts":[],"marks":1}`;
+
+/** The curriculum prompt also asks which chapter each question came from. */
+function sampleWithChapter(sample: string) {
+    return sample.replace('{"type":', '{"chapter":1,"type":');
+}
 
 const DIFFICULTY_RULE: Record<DifficultyChoice, string> = {
     AUTO: 'Give every question a "difficulty" of "EASY", "MEDIUM" or "HARD" by how hard it is to answer, and mix the levels across the set so the batch gives a spread.',
@@ -104,18 +113,27 @@ const CURRICULUM_LANGUAGE_RULE: Record<QuestionLanguageValue, string> = {
     MIXED: "Write every question in Bangla, keeping technical terms in English as the textbooks do.",
 };
 
+export type CurriculumChapterPrompt = {
+    id: string;
+    title: string;
+    titleBn?: string | null;
+    lessons?: string[];
+};
+
 export type CurriculumGenerationInput = {
     className: string;
     classNameBn?: string | null;
     subjectName: string;
     subjectNameBn?: string | null;
-    chapters: { title: string; titleBn?: string | null; lessons?: string[] }[];
+    chapters: CurriculumChapterPrompt[];
     type: GenerationType;
     amount: number;
     language: QuestionLanguageValue;
     webSearch: boolean;
     /** Omitted means "AUTO": label each question and mix the levels. */
     difficulty?: DifficultyChoice;
+    /** When set, each chapter gets its own call for this many questions. */
+    perChapter?: number | null;
 };
 
 function bothNames(name: string, nameBn?: string | null) {
@@ -144,7 +162,7 @@ export function buildCurriculumPrompt(
     return `You write practice questions for a Bangladeshi school question bank. The questions are for ${bothNames(`Class ${input.className}`, input.classNameBn && `Class ${input.classNameBn}`)}, subject ${bothNames(input.subjectName, input.subjectNameBn)}, following the National Curriculum and Textbook Board (NCTB) syllabus of Bangladesh.
 
 Return one JSON object and nothing else:
-{"questions":[${type === "MCQ" ? MCQ_SAMPLE : CQ_SAMPLE}]}
+{"questions":[${sampleWithChapter(type === "MCQ" ? MCQ_SAMPLE : CQ_SAMPLE)}]}
 
 Write exactly ${amount} ${type === "MCQ" ? "multiple-choice (MCQ)" : "creative (CQ)"} question${amount === 1 ? "" : "s"} covering only these chapters:
 ${chapterList}
@@ -156,6 +174,7 @@ Rules:
 - ${CURRICULUM_LANGUAGE_RULE[input.language]}
 - ${DIFFICULTY_RULE[input.difficulty ?? "AUTO"]}
 - Spread the questions across the listed chapters. No two questions may test the same fact.
+- Set "chapter" to the number of the chapter from the list above that each question comes from.
 ${rules}
 - Do not ask about page numbers, chapter numbers, figure numbers or anything that only makes sense while looking at a printed page.
 - Use plain text. Write subscripts and superscripts as <sub>...</sub> and <sup>...</sup>.
@@ -166,7 +185,7 @@ function draftKey(draft: QuestionDraft) {
     return draft.stem.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
 }
 
-function uniqueDrafts(drafts: QuestionDraft[]) {
+function uniqueDrafts<T extends QuestionDraft>(drafts: T[]) {
     const seen = new Set<string>();
     return drafts.filter((draft) => {
         const key = draftKey(draft);
@@ -187,10 +206,10 @@ const DIFFICULTY_LEVELS: QuestionDifficultyValue[] = ["EASY", "MEDIUM", "HARD"];
  * A fixed choice wins over whatever the model said. AUTO keeps the model's
  * labels and spreads the ones it left out across the three levels.
  */
-function withDifficulty(
-    drafts: QuestionDraft[],
+function withDifficulty<T extends QuestionDraft>(
+    drafts: T[],
     choice: DifficultyChoice,
-): QuestionDraft[] {
+): T[] {
     if (choice !== "AUTO") {
         return drafts.map((draft) => ({ ...draft, difficulty: choice }));
     }
@@ -204,43 +223,42 @@ function withDifficulty(
     );
 }
 
-export async function generateCurriculumQuestions(
+type AiConfig = Parameters<typeof callProvider>[0];
+
+type BatchResult =
+    | {
+          ok: true;
+          drafts: RawDraft[];
+          tokensUsed: number | null;
+          webSearchUsed: boolean;
+          notice?: string;
+      }
+    | { ok: false; error: string };
+
+/** One provider call, with the best-effort top-up, for a set of chapters. */
+async function runChapterBatch(
+    config: AiConfig,
     input: CurriculumGenerationInput,
-): Promise<GenerateResult> {
-    const loaded = await loadAiConfig();
-    if (!loaded.ok) return { ok: false, error: loaded.error };
-
-    const { config } = loaded;
-    const amount = clampGenerationAmount(input.amount);
-
+    chapters: CurriculumChapterPrompt[],
+    amount: number,
+): Promise<BatchResult> {
     let text: string;
     let tokensUsed: number | null;
     let webSearchUsed = false;
     let notice: string | undefined;
+
     try {
         const call = await callProvider(config, {
-            prompt: buildCurriculumPrompt({ ...input, amount }),
+            prompt: buildCurriculumPrompt({ ...input, chapters, amount }),
             webSearch: input.webSearch,
         });
-        if (!call.ok) {
-            return {
-                ok: false,
-                error: call.error,
-                provider: config.provider,
-                model: config.model,
-            };
-        }
+        if (!call.ok) return { ok: false, error: call.error };
         text = call.text;
         tokensUsed = call.tokensUsed;
         webSearchUsed = call.webSearchUsed === true;
         notice = call.notice;
     } catch (error) {
-        return {
-            ok: false,
-            error: describeTransportError(error),
-            provider: config.provider,
-            model: config.model,
-        };
+        return { ok: false, error: describeTransportError(error) };
     }
 
     const parsed = readDrafts(text, input.language);
@@ -248,20 +266,16 @@ export async function generateCurriculumQuestions(
         return {
             ok: false,
             error: "The AI reply was not valid JSON. Try the same chapters again.",
-            provider: config.provider,
-            model: config.model,
         };
     }
 
-    let drafts = uniqueDrafts(
+    let drafts: RawDraft[] = uniqueDrafts(
         parsed.filter((draft) => draft.type === input.type),
     ).slice(0, amount);
     if (drafts.length === 0) {
         return {
             ok: false,
             error: `The AI reply did not contain any ${input.type} questions. Try again with fewer chapters.`,
-            provider: config.provider,
-            model: config.model,
         };
     }
 
@@ -270,7 +284,7 @@ export async function generateCurriculumQuestions(
         try {
             const extra = await callProvider(config, {
                 prompt: buildCurriculumPrompt(
-                    { ...input, amount: missing },
+                    { ...input, chapters, amount: missing },
                     drafts.map((draft) => draft.stem),
                 ),
                 webSearch: input.webSearch,
@@ -300,12 +314,102 @@ export async function generateCurriculumQuestions(
         }
     }
 
-    drafts = withDifficulty(drafts, input.difficulty ?? "AUTO");
-    drafts = spreadCorrectOptions(drafts);
+    return { ok: true, drafts, tokensUsed, webSearchUsed, notice };
+}
+
+export async function generateCurriculumQuestions(
+    input: CurriculumGenerationInput,
+): Promise<GenerateResult> {
+    const loaded = await loadAiConfig();
+    if (!loaded.ok) return { ok: false, error: loaded.error };
+
+    const { config } = loaded;
+    const perChapter = input.perChapter ?? null;
+
+    if (!perChapter) {
+        const batch = await runChapterBatch(
+            config,
+            input,
+            input.chapters,
+            clampGenerationAmount(input.amount),
+        );
+        if (!batch.ok) {
+            return {
+                ok: false,
+                error: batch.error,
+                provider: config.provider,
+                model: config.model,
+            };
+        }
+
+        const placed: GeneratedDraft[] = batch.drafts.map((draft) => ({
+            ...draft,
+            chapterId: resolveChapterRef(input.chapters, draft.chapterRef),
+        }));
+
+        return {
+            ok: true,
+            drafts: spreadCorrectOptions(
+                withDifficulty(placed, input.difficulty ?? "AUTO"),
+            ),
+            provider: config.provider,
+            model: config.model,
+            tokensUsed: batch.tokensUsed,
+            webSearchUsed: batch.webSearchUsed,
+            notice: batch.notice,
+        };
+    }
+
+    // One call per chapter keeps every reply inside the provider's output cap
+    // and files each question under the chapter it was written for.
+    const size = clampGenerationAmount(perChapter);
+    const collected: GeneratedDraft[] = [];
+    const missingChapters: string[] = [];
+    let firstError: string | null = null;
+    let tokensUsed: number | null = null;
+    let webSearchUsed = false;
+    let notice: string | undefined;
+
+    for (const chapter of input.chapters) {
+        const batch = await runChapterBatch(config, input, [chapter], size);
+        if (!batch.ok) {
+            firstError ??= batch.error;
+            missingChapters.push(chapter.titleBn?.trim() || chapter.title);
+            continue;
+        }
+        collected.push(
+            ...batch.drafts.map((draft) => ({ ...draft, chapterId: chapter.id })),
+        );
+        webSearchUsed = webSearchUsed || batch.webSearchUsed;
+        notice = mergeNotice(notice, batch.notice);
+        if (batch.tokensUsed !== null || tokensUsed !== null) {
+            tokensUsed = (tokensUsed ?? 0) + (batch.tokensUsed ?? 0);
+        }
+    }
+
+    if (collected.length === 0) {
+        return {
+            ok: false,
+            error:
+                firstError ??
+                `The AI did not return any ${input.type} questions. Try again.`,
+            provider: config.provider,
+            model: config.model,
+        };
+    }
+
+    if (missingChapters.length > 0) {
+        notice = mergeNotice(
+            notice,
+            `No questions came back for ${missingChapters.join(", ")}. Generate that chapter again.`,
+        );
+    }
 
     return {
         ok: true,
-        drafts,
+        drafts: spreadCorrectOptions(
+            withDifficulty(uniqueDrafts(collected), input.difficulty ?? "AUTO"),
+        ),
         provider: config.provider,
         model: config.model,
         tokensUsed,

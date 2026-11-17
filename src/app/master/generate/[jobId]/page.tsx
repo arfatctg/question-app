@@ -198,10 +198,12 @@ export default async function GenerationReviewPage({
                   classId: output.classId,
                   classSubjectId: output.classSubjectId,
                   chapterId:
+                    output.source === "curriculum" &&
                     output.chapterIds?.length === 1
                       ? output.chapterIds[0]
                       : null,
                   lessonId:
+                    output.source === "curriculum" &&
                     output.chapterIds?.length === 1 &&
                     output.lessonIds?.length === 1
                       ? output.lessonIds[0]
@@ -209,6 +211,7 @@ export default async function GenerationReviewPage({
                 }
               : undefined
           }
+          perQuestionPlacement={output.source === "curriculum"}
           editableTypes={["CQ", "MCQ"]}
           canPublish={canPublish}
         />
