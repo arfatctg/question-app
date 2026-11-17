@@ -4,6 +4,7 @@ import {
     loadAiConfig,
 } from "@/lib/ai/provider";
 import { readDrafts } from "@/lib/ai/extract";
+import { spreadCorrectOptions } from "@/lib/ai/answer-position";
 import {
     clampGenerationAmount,
     type DifficultyChoice,
@@ -46,7 +47,7 @@ const LANGUAGE_RULE: Record<QuestionLanguageValue, string> = {
 
 const CQ_SAMPLE = `{"type":"CQ","language":"BN","difficulty":"MEDIUM","stem":"the passage, data, picture reference or instruction for the question","options":[],"correctIndex":0,"parts":[{"key":"a","text":"first part","marks":1,"answer":"","options":[],"correctIndex":-1},{"key":"b","text":"second part","marks":2,"answer":"","options":[],"correctIndex":-1}],"marks":10}`;
 
-const MCQ_SAMPLE = `{"type":"MCQ","language":"BN","difficulty":"EASY","stem":"the question","options":["first option","second option","third option","fourth option"],"correctIndex":0,"explanation":"","parts":[],"marks":1}`;
+const MCQ_SAMPLE = `{"type":"MCQ","language":"BN","difficulty":"EASY","stem":"the question","options":["first option","second option","third option","fourth option"],"correctIndex":2,"explanation":"","parts":[],"marks":1}`;
 
 const DIFFICULTY_RULE: Record<DifficultyChoice, string> = {
     AUTO: 'Give every question a "difficulty" of "EASY", "MEDIUM" or "HARD" by how hard it is to answer, and mix the levels across the set so the batch gives a spread.',
@@ -58,6 +59,7 @@ const DIFFICULTY_RULE: Record<DifficultyChoice, string> = {
 function typeRules(type: GenerationType) {
     return type === "MCQ"
         ? `- Each question has exactly four options, all four filled in, and exactly one of them is correct. Set "correctIndex" to 0, 1, 2 or 3 for the correct option.
+- Vary where the correct option sits: spread the correct answers evenly over positions A, B, C and D across the set, and never put the correct option first on every question.
 - The three wrong options must be plausible and similar in length to the correct one, and must not be correct for the question.
 - Never use "all of the above", "none of the above", "both A and B" or any option that refers to the other options.
 - Leave "parts" empty and leave "explanation" empty.`
@@ -299,6 +301,7 @@ export async function generateCurriculumQuestions(
     }
 
     drafts = withDifficulty(drafts, input.difficulty ?? "AUTO");
+    drafts = spreadCorrectOptions(drafts);
 
     return {
         ok: true,
@@ -355,9 +358,9 @@ export async function generateQuestions(
         };
     }
 
-    const drafts = parsed
-        .filter((draft) => draft.type === input.type)
-        .slice(0, amount);
+    const drafts = spreadCorrectOptions(
+        parsed.filter((draft) => draft.type === input.type).slice(0, amount),
+    );
     if (drafts.length === 0) {
         return {
             ok: false,
