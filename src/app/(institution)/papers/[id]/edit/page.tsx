@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { PAPER_STATUS_LABEL, slotTargets } from "@/lib/exam-status";
 import {
@@ -15,15 +16,17 @@ import { can, requireTenant, tenantViewer } from "@/lib/tenant";
 import { resolveClassSubject } from "@/lib/taxonomy-alias";
 import { PaperBuilder } from "./paper-builder";
 
-export const metadata: Metadata = {
-  title: "Paper builder",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Paper builder") };
+}
 
 export default async function PaperBuilderPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const t = await getT();
   const tenant = await requireTenant();
   const { id } = await params;
 
@@ -193,7 +196,7 @@ export default async function PaperBuilderPage({
         title: paper.title,
         paperType: paper.paperType,
         status: paper.status,
-        statusLabel: PAPER_STATUS_LABEL[paper.status],
+        statusLabel: t.text(PAPER_STATUS_LABEL[paper.status]),
         className: paper.class.name,
         subjectName: paper.subject.name,
         setName: paper.setName ?? "",

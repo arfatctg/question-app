@@ -1,20 +1,20 @@
 import Image from "next/image";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
+import { getT } from "@/i18n/server";
 import { getBranding } from "@/lib/branding";
-
-const highlights = [
-  "Class → subject → lesson question banks",
-  "Drag-to-order paper builder with live preview",
-  "CQ and MCQ papers, ready to export",
-];
 
 export default async function AuthLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const branding = await getBranding();
+  const [branding, t] = await Promise.all([getBranding(), getT()]);
+  const highlights = [
+    t("Class → subject → lesson question banks"),
+    t("Drag-to-order paper builder with live preview"),
+    t("CQ and MCQ papers, ready to export"),
+  ];
   return (
     <div className="min-h-screen p-3 sm:p-4 lg:p-6">
       <div className="mx-auto flex min-h-[calc(100vh-1.5rem)] w-full max-w-[1440px] gap-4 sm:min-h-[calc(100vh-2rem)] lg:gap-6">
@@ -45,13 +45,14 @@ export default async function AuthLayout({
               />
             </Link>
             <p className="mt-14 text-4xl leading-[1.15] font-semibold tracking-tight xl:text-5xl">
-              Every exam paper,
+              {t("Every exam paper,")}
               <br />
-              built in minutes.
+              {t("built in minutes.")}
             </p>
             <p className="mt-5 max-w-sm text-base text-white/75">
-              One shared question bank for your whole institution — organised by
-              class, subject and lesson.
+              {t(
+                "One shared question bank for your whole institution — organised by class, subject and lesson.",
+              )}
             </p>
             <p className="mt-3 font-bengali text-lg text-white/85">
               প্রশ্নপত্র তৈরি হোক সহজে, সংগঠিতভাবে।

@@ -8,13 +8,19 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { formatDateTime } from "@/i18n/format";
+import { getLocale, getT } from "@/i18n/server";
+import type { MessageKey } from "@/i18n/translate";
 import { resolveBookReport } from "@/lib/book-actions";
 import { readReportSnapshot } from "@/lib/books";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requireMasterAccess } from "@/lib/session";
 
-export const metadata: Metadata = { title: "Textbook reports" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Textbook reports") };
+}
 
 type Search = { searchParams: Promise<{ status?: string }> };
 
@@ -23,14 +29,14 @@ const FILTERS = [
   { value: "RESOLVED", label: "Resolved" },
   { value: "DISMISSED", label: "Dismissed" },
   { value: "ALL", label: "All" },
-] as const;
+] as const satisfies ReadonlyArray<{ value: string; label: MessageKey }>;
 
-const REASONS: Record<string, string> = {
+const REASONS = {
   WRONG_CONTENT: "Wrong content",
   MISSPELLING: "Spelling mistake",
   MISSING_CONTENT: "Missing text",
   OTHER: "Something else",
-};
+} as const satisfies Record<string, MessageKey>;
 
 const STATUS_BADGES: Record<string, "warning" | "success" | "muted"> = {
   OPEN: "warning",
@@ -38,17 +44,15 @@ const STATUS_BADGES: Record<string, "warning" | "success" | "muted"> = {
   DISMISSED: "muted",
 };
 
-function formatDate(date: Date) {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-}
+const STATUS_LABELS = {
+  OPEN: "open",
+  RESOLVED: "resolved",
+  DISMISSED: "dismissed",
+} as const satisfies Record<string, MessageKey>;
 
 export default async function BookReportsPage({ searchParams }: Search) {
+  const t = await getT();
+  const locale = await getLocale();
   await requireMasterAccess(PERMISSIONS.bookView);
   const { status: requested } = await searchParams;
   const status = FILTERS.some((filter) => filter.value === requested)
@@ -113,11 +117,11 @@ export default async function BookReportsPage({ searchParams }: Search) {
           className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
-          Books
+          {t("Books")}
         </Link>
         <PageHeader
-          title="Textbook reports"
-          description="Institutions flag wrong or misspelled pages. Open a report to land on the exact page it came from."
+          title={t("Textbook reports")}
+          description={t("Institutions flag wrong or misspelled pages. Open a report to land on the exact page it came from.")}
         />
       </div>
 
@@ -135,7 +139,7 @@ export default async function BookReportsPage({ searchParams }: Search) {
                   : "border-border bg-surface text-foreground hover:bg-surface-alt"
               }`}
             >
-              {filter.label}
+              {t(filter.label)}
               <span className={active ? "opacity-80" : "text-muted-foreground"}>
                 {count}
               </span>
@@ -147,11 +151,11 @@ export default async function BookReportsPage({ searchParams }: Search) {
       {reports.length === 0 ? (
         <EmptyState
           icon={Flag}
-          title={status === "OPEN" ? "No open reports" : "Nothing here"}
+          title={status === "OPEN" ? t("No open reports") : t("Nothing here")}
           description={
             status === "OPEN"
-              ? "When an institution flags a mistake in a textbook, it appears here with a link to the exact page."
-              : "No reports have this status."
+              ? t("When an institution flags a mistake in a textbook, it appears here with a link to the exact page.")
+              : t("No reports have this status.")
           }
         />
       ) : (
@@ -170,15 +174,15 @@ export default async function BookReportsPage({ searchParams }: Search) {
                 <Card className="flex flex-col gap-3 p-5">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={STATUS_BADGES[report.status] ?? "muted"}>
-                      {report.status.toLowerCase()}
+                      {t(STATUS_LABELS[report.status] ?? "open")}
                     </Badge>
                     <Badge variant="outline">
-                      {REASONS[report.reason] ?? report.reason}
+                      {t(REASONS[report.reason as keyof typeof REASONS] ?? "Something else")}
                     </Badge>
                     <span className="text-sm text-muted-foreground">
                       {report.institution.name}
                       {report.reporter ? ` · ${report.reporter.name}` : ""} ·{" "}
-                      {formatDate(report.createdAt)}
+                      {formatDateTime(locale, report.createdAt)}
                     </span>
                   </div>
 
@@ -188,7 +192,7 @@ export default async function BookReportsPage({ searchParams }: Search) {
                       {excerpt}
                       {pageNumber ? (
                         <span className="ml-2 whitespace-nowrap text-xs text-muted-foreground">
-                          page {pageNumber}
+                          {t("page {number}", { number: pageNumber })}
                         </span>
                       ) : null}
                     </blockquote>
@@ -203,7 +207,7 @@ export default async function BookReportsPage({ searchParams }: Search) {
                   <div className="flex flex-wrap items-center gap-2">
                     <Button asChild variant="outline" size="sm">
                       <Link href={`/master/books/pages/${report.page.id}`}>
-                        Open the page
+                        {t("Open the page")}
                       </Link>
                     </Button>
                     {report.status === "OPEN" ? (
@@ -214,24 +218,28 @@ export default async function BookReportsPage({ searchParams }: Search) {
                           variant="brand"
                         >
                           <Check />
-                          Resolved
+                          {t("Resolved")}
                         </ActionForm>
                         <ActionForm
                           action={resolveBookReport}
                           values={{ reportId: report.id, status: "DISMISSED" }}
                           variant="ghost"
-                          confirm="Dismiss this report without changing the text?"
+                          confirm={t("Dismiss this report without changing the text?")}
                         >
                           <X />
-                          Dismiss
+                          {t("Dismiss")}
                         </ActionForm>
                       </>
                     ) : (
                       <span className="text-sm text-muted-foreground">
-                        {report.status === "RESOLVED" ? "Resolved" : "Dismissed"}
-                        {report.resolvedBy ? ` by ${report.resolvedBy.name}` : ""}
+                        {report.status === "RESOLVED" ? t("Resolved") : t("Dismissed")}
+                        {report.resolvedBy
+                          ? ` ${t("by {name}", { name: report.resolvedBy.name })}`
+                          : ""}
                         {report.resolvedAt
-                          ? ` on ${formatDate(report.resolvedAt)}`
+                          ? ` ${t("on {date}", {
+                              date: formatDateTime(locale, report.resolvedAt),
+                            })}`
                           : ""}
                       </span>
                     )}

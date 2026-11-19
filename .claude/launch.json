@@ -11,7 +11,8 @@
       "name": "web-3001",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev", "--", "-p", "3001"],
-      "port": 3001
+      "port": 3001,
+      "env": { "APP_URL": "http://localhost:3001" }
     }
   ]
 }

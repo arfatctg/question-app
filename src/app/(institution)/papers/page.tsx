@@ -23,6 +23,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { formatDate } from "@/i18n/format";
+import { getLocale, getT } from "@/i18n/server";
+import type { Translate } from "@/i18n/translate";
+import type { Locale } from "@/i18n/locales";
 import { db } from "@/lib/db";
 import { PAPER_STATUS_LABEL, slotTargets } from "@/lib/exam-status";
 import { paperScopeWhere, resolvePaperScope } from "@/lib/paper-access";
@@ -35,9 +39,10 @@ import { PERMISSIONS } from "@/lib/permissions";
 import { can, requirePermission, requireTenant, tenantViewer } from "@/lib/tenant";
 import { DeletePaperDialog } from "./delete-paper-dialog";
 
-export const metadata: Metadata = {
-  title: "Question Papers",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Question Papers") };
+}
 
 const STATUS_VARIANT = {
   DRAFT: "muted",
@@ -45,14 +50,6 @@ const STATUS_VARIANT = {
   COMPLETE: "success",
   FINALIZED: "outline",
 } as const;
-
-function formatUpdated(value: Date) {
-  return value.toLocaleDateString([], {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
 
 type PaperRow = Awaited<ReturnType<typeof loadPapers>>["papers"][number];
 
@@ -128,26 +125,36 @@ function PaperList({
   type,
   filtered,
   canDelete,
+  t,
+  locale,
 }: {
   papers: PaperRow[];
   type: "CQ" | "MCQ";
   filtered: boolean;
   canDelete: boolean;
+  t: Translate;
+  locale: Locale;
 }) {
   if (papers.length === 0) {
     return (
       <EmptyState
         icon={Files}
-        title={filtered ? `No matching ${type} papers` : `No ${type} papers yet`}
+        title={
+          filtered
+            ? t("No matching {type} papers", { type })
+            : t("No {type} papers yet", { type })
+        }
         description={
           filtered
-            ? "Try a different search term or clear the filters."
-            : "Create an exam, open a class-subject slot and start building a paper there."
+            ? t("Try a different search term or clear the filters.")
+            : t(
+                "Create an exam, open a class-subject slot and start building a paper there.",
+              )
         }
         action={
           <Button asChild variant="outline" size="sm">
             <Link href={filtered ? "/papers" : "/exams"}>
-              {filtered ? "Clear filters" : "Go to exams"}
+              {filtered ? t("Clear filters") : t("Go to exams")}
             </Link>
           </Button>
         }
@@ -182,7 +189,7 @@ function PaperList({
                         <Badge variant="outline">{setLabel}</Badge>
                       ) : null}
                       <Badge variant={STATUS_VARIANT[paper.status]}>
-                        {PAPER_STATUS_LABEL[paper.status]}
+                        {t.text(PAPER_STATUS_LABEL[paper.status])}
                       </Badge>
                     </div>
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">
@@ -194,23 +201,23 @@ function PaperList({
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                   <span className="tabular-nums">
                     {paper._count.items}
-                    {targets ? ` / ${targets.count}` : ""} questions
+                    {targets ? ` / ${targets.count}` : ""} {t("questions")}
                   </span>
                   <span className="tabular-nums">
                     {paper.totalMarks}
-                    {targets ? ` / ${targets.marks}` : ""} marks
+                    {targets ? ` / ${targets.marks}` : ""} {t("marks")}
                   </span>
                   <span className="flex items-center gap-1">
                     <CalendarClock className="size-3.5" />
-                    {formatUpdated(paper.updatedAt)}
+                    {formatDate(locale, paper.updatedAt)}
                   </span>
                 </div>
                 <div className="flex items-center gap-1">
                   <Button asChild variant="ghost" size="icon-sm">
                     <Link
                       href={`/papers/${paper.id}/preview`}
-                      aria-label={`Preview ${paper.title}`}
-                      title="Print preview"
+                      aria-label={`${t("Preview")} ${paper.title}`}
+                      title={t("Print preview")}
                     >
                       <Eye />
                     </Link>
@@ -218,7 +225,7 @@ function PaperList({
                   <Button asChild variant="ghost" size="icon-sm">
                     <Link
                       href={`/papers/${paper.id}/edit`}
-                      aria-label={`Edit ${paper.title}`}
+                      aria-label={`${t("Edit")} ${paper.title}`}
                     >
                       <ArrowUpRight />
                     </Link>
@@ -246,6 +253,7 @@ export default async function PapersPage({
 }) {
   const filters = parsePaperListFilters(await searchParams);
   const filtered = hasPaperListFilters(filters);
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   const { papers, classes, exams, years, canDeletePaper } =
     await loadPapers(filters);
 
@@ -255,16 +263,22 @@ export default async function PapersPage({
     (paper) => paper.status === "DRAFT" || paper.status === "IN_PROGRESS",
   ).length;
 
+  const papersLabel = t.plural(papers.length, {
+    one: "{count} paper",
+    other: "{count} papers",
+  });
+
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Question Papers"
-        description={`${papers.length} paper${papers.length === 1 ? "" : "s"}${
-          filtered ? " matching filters" : ""
-        } · ${drafts} in progress`}
+        title={t("Question Papers")}
+        description={[
+          filtered ? `${papersLabel} ${t("matching filters")}` : papersLabel,
+          t("{count} in progress", { count: drafts }),
+        ].join(" · ")}
         actions={
           <Button asChild variant="brand" size="sm">
-            <Link href="/exams">Create from exam</Link>
+            <Link href="/exams">{t("Create from exam")}</Link>
           </Button>
         }
       />
@@ -279,17 +293,17 @@ export default async function PapersPage({
             <Input
               name="q"
               defaultValue={filters.q}
-              placeholder="Search papers by title"
-              aria-label="Search papers by title"
+              placeholder={t("Search papers by title")}
+              aria-label={t("Search papers by title")}
               className="pl-11"
             />
           </div>
           <Select name="classId" defaultValue={filters.classId || "all"}>
-            <SelectTrigger aria-label="Filter by class">
+            <SelectTrigger aria-label={t("Filter by class")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All classes</SelectItem>
+              <SelectItem value="all">{t("All classes")}</SelectItem>
               {classes.map((klass) => (
                 <SelectItem key={klass.id} value={klass.id}>
                   {klass.name}
@@ -298,11 +312,11 @@ export default async function PapersPage({
             </SelectContent>
           </Select>
           <Select name="examId" defaultValue={filters.examId || "all"}>
-            <SelectTrigger aria-label="Filter by exam">
+            <SelectTrigger aria-label={t("Filter by exam")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All exams</SelectItem>
+              <SelectItem value="all">{t("All exams")}</SelectItem>
               {exams.map((exam) => (
                 <SelectItem key={exam.id} value={exam.id}>
                   {exam.name}
@@ -311,23 +325,23 @@ export default async function PapersPage({
             </SelectContent>
           </Select>
           <Select name="status" defaultValue={filters.status}>
-            <SelectTrigger aria-label="Filter by status">
+            <SelectTrigger aria-label={t("Filter by status")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              <SelectItem value="DRAFT">Draft</SelectItem>
-              <SelectItem value="IN_PROGRESS">In progress</SelectItem>
-              <SelectItem value="COMPLETE">Complete</SelectItem>
-              <SelectItem value="FINALIZED">Finalised</SelectItem>
+              <SelectItem value="all">{t("All statuses")}</SelectItem>
+              <SelectItem value="DRAFT">{t("Draft")}</SelectItem>
+              <SelectItem value="IN_PROGRESS">{t("In progress")}</SelectItem>
+              <SelectItem value="COMPLETE">{t("Complete")}</SelectItem>
+              <SelectItem value="FINALIZED">{t("Finalised")}</SelectItem>
             </SelectContent>
           </Select>
           <Select name="year" defaultValue={filters.year || "all"}>
-            <SelectTrigger aria-label="Filter by academic year">
+            <SelectTrigger aria-label={t("Filter by academic year")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All years</SelectItem>
+              <SelectItem value="all">{t("All years")}</SelectItem>
               {years.map((year) => (
                 <SelectItem key={year} value={String(year)}>
                   {year}
@@ -337,13 +351,13 @@ export default async function PapersPage({
           </Select>
           <div className="flex items-center gap-2 lg:col-span-2">
             <Button type="submit" variant="brand">
-              Apply filters
+              {t("Apply filters")}
             </Button>
             {filtered ? (
               <Button asChild variant="ghost">
                 <Link href="/papers">
                   <X />
-                  Clear
+                  {t("Clear")}
                 </Link>
               </Button>
             ) : null}
@@ -362,6 +376,8 @@ export default async function PapersPage({
             type="CQ"
             filtered={filtered}
             canDelete={canDeletePaper}
+            t={t}
+            locale={locale}
           />
         </TabsContent>
         <TabsContent value="mcq">
@@ -370,6 +386,8 @@ export default async function PapersPage({
             type="MCQ"
             filtered={filtered}
             canDelete={canDeletePaper}
+            t={t}
+            locale={locale}
           />
         </TabsContent>
       </Tabs>

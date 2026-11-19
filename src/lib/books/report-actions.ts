@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { BookReportReason } from "@prisma/client";
+import { getT } from "@/i18n/server";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { ReportSnapshot } from "@/lib/books";
@@ -36,11 +37,14 @@ export async function createBookReport(
     formData: FormData,
 ): Promise<ActionState> {
     const tenant = await requireTenant();
+    const t = await getT();
     if (!(await getBooksEnabled())) {
-        return { error: "Textbooks are turned off." };
+        return { error: t("Textbooks are turned off.") };
     }
     if (!can(tenant, PERMISSIONS.bookReport)) {
-        return { error: "You do not have permission to report textbook content." };
+        return {
+            error: t("You do not have permission to report textbook content."),
+        };
     }
 
     const limited = checkRateLimit(
@@ -49,7 +53,9 @@ export async function createBookReport(
     );
     if (!limited.ok) {
         return {
-            error: `Too many reports. Try again in ${Math.ceil(retryAfterSeconds(limited) / 60)} minutes.`,
+            error: t("Too many reports. Try again in {minutes} minutes.", {
+                minutes: Math.ceil(retryAfterSeconds(limited) / 60),
+            }),
         };
     }
 
@@ -58,10 +64,14 @@ export async function createBookReport(
     const note = text(formData, "note");
 
     if (!REASONS.includes(reason)) {
-        return { error: "Choose what is wrong with this text." };
+        return { error: t("Choose what is wrong with this text.") };
     }
     if (note.length > MAX_NOTE) {
-        return { error: `Keep the note under ${MAX_NOTE} characters.` };
+        return {
+            error: t("Keep the note under {count} characters.", {
+                count: MAX_NOTE,
+            }),
+        };
     }
 
     const page = await db.bookPage.findFirst({
@@ -91,7 +101,7 @@ export async function createBookReport(
     });
 
     if (!page) {
-        return { error: "That page is no longer available." };
+        return { error: t("That page is no longer available.") };
     }
 
     const snapshot: ReportSnapshot = {
@@ -126,5 +136,5 @@ export async function createBookReport(
     });
 
     revalidatePath("/master/books/reports");
-    return { success: "Thanks — the platform team will check this text." };
+    return { success: t("Thanks — the platform team will check this text.") };
 }

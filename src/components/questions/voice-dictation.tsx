@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import { Loader2, Mic, Square } from "lucide-react";
+import { useT } from "@/i18n/client";
+import type { Translate } from "@/i18n/translate";
 import { cn } from "@/lib/utils";
 import { transcribeVoice } from "@/lib/tenant-question-actions";
 
@@ -64,21 +66,27 @@ export function defaultRecognitionLanguage(
   return language === "EN" ? "en-US" : "bn-BD";
 }
 
-function describeError(code: string) {
+function describeError(t: Translate, code: string) {
   switch (code) {
     case "not-allowed":
     case "service-not-allowed":
-      return "Microphone access is blocked. Allow the microphone for this site in your browser settings.";
+      return t(
+        "Microphone access is blocked. Allow the microphone for this site in your browser settings.",
+      );
     case "audio-capture":
-      return "No microphone was found. Check that one is connected and selected.";
+      return t("No microphone was found. Check that one is connected and selected.");
     case "network":
-      return "Speech recognition needs an internet connection. Check your connection and try again.";
+      return t(
+        "Speech recognition needs an internet connection. Check your connection and try again.",
+      );
     case "language-not-supported":
-      return "This browser cannot recognise Bangla. Switch the voice language to English, or use Chrome.";
+      return t(
+        "This browser cannot recognise Bangla. Switch the voice language to English, or use Chrome.",
+      );
     case "no-speech":
-      return "We didn't hear anything. Tap Voice and try again.";
+      return t("We didn't hear anything. Tap Voice and try again.");
     default:
-      return "Voice typing stopped unexpectedly. Try again.";
+      return t("Voice typing stopped unexpectedly. Try again.");
   }
 }
 
@@ -138,6 +146,7 @@ function SpeechButton({
   onInsert: () => void;
   language?: VoiceLanguage;
 }) {
+  const t = useT();
   const [listening, setListening] = React.useState(false);
   const [interim, setInterim] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
@@ -274,7 +283,7 @@ function SpeechButton({
       activeRef.current = false;
       setListening(false);
       setInterim("");
-      setError(describeError(event.error));
+      setError(describeError(t, event.error));
     };
 
     recognition.onend = () => {
@@ -298,7 +307,9 @@ function SpeechButton({
       recognition.start();
     } catch {
       activeRef.current = false;
-      setError("Voice typing could not start. Reload the page and try again.");
+      setError(
+        t("Voice typing could not start. Reload the page and try again."),
+      );
     }
   }
 
@@ -307,7 +318,7 @@ function SpeechButton({
       <div className="ml-auto flex items-center gap-1">
         <div
           role="group"
-          aria-label="Voice typing language"
+          aria-label={t("Voice typing language")}
           className="inline-flex rounded-full bg-white/60 p-0.5"
         >
           {RECOGNITION_LANGUAGES.map((option) => (
@@ -315,7 +326,9 @@ function SpeechButton({
               key={option.value}
               type="button"
               aria-pressed={speechLanguage === option.value}
-              title={`Dictate in ${option.label}`}
+              title={t("Dictate in {language}", {
+                language: t.text(option.label),
+              })}
               disabled={listening}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
@@ -330,7 +343,7 @@ function SpeechButton({
                 listening && "cursor-not-allowed opacity-50",
               )}
             >
-              {option.label}
+              {t.text(option.label)}
             </button>
           ))}
         </div>
@@ -338,10 +351,13 @@ function SpeechButton({
           type="button"
           title={
             listening
-              ? "Stop dictating"
-              : `Dictate in ${speechLanguage === "bn-BD" ? "Bangla" : "English"}`
+              ? t("Stop dictating")
+              : t("Dictate in {language}", {
+                  language:
+                    speechLanguage === "bn-BD" ? t("Bangla") : t("English"),
+                })
           }
-          aria-label={listening ? "Stop dictating" : "Dictate"}
+          aria-label={listening ? t("Stop dictating") : t("Dictate")}
           aria-pressed={listening}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => (listening ? stop() : start())}
@@ -360,7 +376,7 @@ function SpeechButton({
           ) : (
             <Mic className="size-4" />
           )}
-          {listening ? "Listening" : "Voice"}
+          {listening ? t("Listening") : t("Voice")}
         </button>
       </div>
       {listening ? (
@@ -368,7 +384,7 @@ function SpeechButton({
           aria-live="polite"
           className="w-full px-2 pb-1 pt-0.5 text-xs text-muted-foreground"
         >
-          {interim || "Listening… speak naturally, then tap Stop."}
+          {interim || t("Listening… speak naturally, then tap Stop.")}
         </p>
       ) : null}
       {error ? (
@@ -403,6 +419,7 @@ function RecorderButton({
   onInsert: () => void;
   language: VoiceLanguage;
 }) {
+  const t = useT();
   const [supported, setSupported] = React.useState(false);
   const [recording, setRecording] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
@@ -483,7 +500,9 @@ function RecorderButton({
       stopStream();
       setRecording(false);
       setError(
-        "The microphone could not be started. Check your browser's microphone permission.",
+        t(
+          "The microphone could not be started. Check your browser's microphone permission.",
+        ),
       );
     }
   }
@@ -497,7 +516,7 @@ function RecorderButton({
 
   async function upload(blob: Blob) {
     if (blob.size === 0) {
-      setError("That recording was empty. Try again.");
+      setError(t("That recording was empty. Try again."));
       return;
     }
 
@@ -508,7 +527,7 @@ function RecorderButton({
       formData.append("language", language);
       const result = await transcribeVoice(formData);
       if (!result.ok) {
-        setError(result.error);
+        setError(t.text(result.error));
         return;
       }
 
@@ -546,7 +565,9 @@ function RecorderButton({
       onInsert();
     } catch {
       setError(
-        "The recording could not be sent. Check the connection and try again.",
+        t(
+          "The recording could not be sent. Check the connection and try again.",
+        ),
       );
     } finally {
       setBusy(false);
@@ -559,8 +580,12 @@ function RecorderButton({
     <>
       <button
         type="button"
-        title={recording ? "Stop and transcribe" : "Dictate in Bangla or English"}
-        aria-label={recording ? "Stop recording" : "Dictate"}
+        title={
+          recording
+            ? t("Stop and transcribe")
+            : t("Dictate in Bangla or English")
+        }
+        aria-label={recording ? t("Stop recording") : t("Dictate")}
         aria-pressed={recording}
         disabled={busy}
         onMouseDown={(event) => event.preventDefault()}
@@ -580,7 +605,7 @@ function RecorderButton({
         ) : (
           <Mic className="size-4" />
         )}
-        {busy ? "Transcribing…" : recording ? "Stop" : "Voice"}
+        {busy ? t("Transcribing…") : recording ? t("Stop") : t("Voice")}
       </button>
       {error ? (
         <p className="w-full px-2 pb-1 pt-0.5 text-xs text-destructive">

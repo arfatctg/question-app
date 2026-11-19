@@ -7,6 +7,7 @@ import { Field } from "@/components/master/form-fields";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/i18n/client";
 import { updateInstitutionTheme } from "@/lib/master-actions";
 
 const STOPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900] as const;
@@ -22,6 +23,7 @@ export function ThemeCard({
   brandColor: string;
   logoUrl: string | null;
 }) {
+  const t = useT();
   const [color, setColor] = useState(brandColor);
   const [logo, setLogo] = useState(logoUrl ?? "");
   const [logoBroken, setLogoBroken] = useState(false);
@@ -30,26 +32,25 @@ export function ThemeCard({
     <Card className="gap-5 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-xl font-medium">Theme</h2>
+          <h2 className="text-xl font-medium">{t("Theme")}</h2>
           <p className="text-sm text-muted-foreground">
-            The brand colour repaints the whole dashboard for {institutionName} —
-            buttons, tabs, highlights and focus rings.
+            {t("The brand colour repaints the whole dashboard for {name} — buttons, tabs, highlights and focus rings.", { name: institutionName })}
           </p>
         </div>
         <ActionDialog
           trigger={
             <Button>
               <Palette />
-              Change theme
+              {t("Change theme")}
             </Button>
           }
-          title={`Theme for ${institutionName}`}
-          description="Pick a colour and, optionally, a logo. The palette below updates as you choose."
+          title={t("Theme for {name}", { name: institutionName })}
+          description={t("Pick a colour and, optionally, a logo. The palette below updates as you choose.")}
           action={updateInstitutionTheme}
-          submitLabel="Save theme"
+          submitLabel={t("Save theme")}
         >
           <input type="hidden" name="institutionId" value={institutionId} />
-          <Field label="Brand colour" htmlFor="theme-color" hint={color.toUpperCase()}>
+          <Field label={t("Brand colour")} htmlFor="theme-color" hint={color.toUpperCase()}>
             <input
               id="theme-color"
               name="brandColor"
@@ -59,7 +60,7 @@ export function ThemeCard({
               className="h-12 w-full cursor-pointer rounded-full border border-border bg-surface p-1"
             />
           </Field>
-          <Field label="Logo URL" htmlFor="theme-logo" hint="Leave blank to use the name mark.">
+          <Field label={t("Logo URL")} htmlFor="theme-logo" hint={t("Leave blank to use the name mark.")}>
             <Input
               id="theme-logo"
               name="logoUrl"
@@ -114,20 +115,20 @@ export function ThemeCard({
 
         <div className="rounded-2xl bg-brand-50 p-4">
           <p className="text-xs font-medium tracking-wide text-brand-700 uppercase">
-            In context
+            {t("In context")}
           </p>
           <p className="mt-1 text-sm">
             নমুনা প্রশ্নপত্র · Sample question paper
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-brand px-3 py-1 text-xs font-medium text-brand-foreground">
-              Primary action
+              {t("Primary action")}
             </span>
             <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-medium text-brand-800">
-              Subject chip
+              {t("Subject chip")}
             </span>
             <span className="rounded-full border border-brand-300 px-3 py-1 text-xs font-medium text-brand-700">
-              Outlined
+              {t("Outlined")}
             </span>
           </div>
         </div>

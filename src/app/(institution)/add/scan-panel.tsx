@@ -12,6 +12,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useT } from "@/i18n/client";
 import { emptyActionState } from "@/lib/form-state";
 import { startInstitutionExtraction } from "@/lib/tenant-question-actions";
 
@@ -27,6 +28,7 @@ export function ScanPanel({
     resetsOn: string;
   };
 }) {
+  const t = useT();
   const [state, formAction] = React.useActionState(
     startInstitutionExtraction,
     emptyActionState,
@@ -41,18 +43,19 @@ export function ScanPanel({
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
       <Card>
         <CardHeader>
-          <CardTitle>Scan a question paper</CardTitle>
+          <CardTitle>{t("Scan a question paper")}</CardTitle>
           <CardDescription>
-            Upload a photo or PDF of a printed paper. The AI reads it and fills a
-            review form — nothing is saved until you check each question and
-            submit it yourself.
+            {t(
+              "Upload a photo or PDF of a printed paper. The AI reads it and fills a review form — nothing is saved until you check each question and submit it yourself.",
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {!configured ? (
             <p className="mb-4 rounded-2xl bg-surface px-4 py-3 text-sm text-muted-foreground">
-              Question scanning has not been set up by the platform team yet.
-              You can still add questions by hand.
+              {t(
+                "Question scanning has not been set up by the platform team yet. You can still add questions by hand.",
+              )}
             </p>
           ) : null}
 
@@ -62,7 +65,7 @@ export function ScanPanel({
                 role="alert"
                 className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
               >
-                {state.error}
+                {t.text(state.error)}
               </p>
             ) : null}
 
@@ -73,11 +76,12 @@ export function ScanPanel({
                 <ScanLine className="size-6 text-muted-foreground" />
               )}
               <span className="text-sm font-medium">
-                {fileName || "Choose a photo or PDF"}
+                {fileName || t("Choose a photo or PDF")}
               </span>
               <span className="text-xs text-muted-foreground">
-                PNG, JPEG, WebP or PDF · up to 10 MB. Reading usually takes up
-                to a minute.
+                {t(
+                  "PNG, JPEG, WebP or PDF · up to 10 MB. Reading usually takes up to a minute.",
+                )}
               </span>
               <input
                 type="file"
@@ -94,8 +98,9 @@ export function ScanPanel({
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-muted-foreground">
-                Text-based PDFs read best. For photos, keep the page flat and
-                evenly lit.
+                {t(
+                  "Text-based PDFs read best. For photos, keep the page flat and evenly lit.",
+                )}
               </p>
               <SubmitButton disabled={disabled || !fileName} />
             </div>
@@ -106,32 +111,41 @@ export function ScanPanel({
       <aside className="flex flex-col gap-4">
         <Card>
           <CardHeader>
-            <CardTitle>Your scan allowance</CardTitle>
+            <CardTitle>{t("Your scan allowance")}</CardTitle>
             <CardDescription>
-              Scans are counted per institution and reset every month.
+              {t("Scans are counted per institution and reset every month.")}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-3 text-sm">
-              <span className="text-muted-foreground">Used this month</span>
+              <span className="text-muted-foreground">
+                {t("Used this month")}
+              </span>
               <Badge variant={exhausted ? "danger" : "muted"}>
                 {quota.limit === null
-                  ? `${quota.used} scans · unlimited`
-                  : `${quota.used} of ${quota.limit}`}
+                  ? t("{used} scans · unlimited", { used: quota.used })
+                  : t("{used} of {limit}", {
+                      used: quota.used,
+                      limit: quota.limit,
+                    })}
               </Badge>
             </div>
             <p className="text-xs text-muted-foreground">
-              Resets {quota.resetsOn}.
+              {t("Resets {date}.", { date: quota.resetsOn })}
             </p>
             {quota.remaining !== null && quota.remaining > 0 ? (
               <p className="text-sm">
-                {quota.remaining} scan{quota.remaining === 1 ? "" : "s"} left.
+                {t.plural(quota.remaining, {
+                  one: "{count} scan left.",
+                  other: "{count} scans left.",
+                })}
               </p>
             ) : null}
             {exhausted && quota.limit !== 0 ? (
               <p className="text-sm text-destructive">
-                You have used every scan for this month. Ask the platform team
-                for a larger plan, or add questions by hand.
+                {t(
+                  "You have used every scan for this month. Ask the platform team for a larger plan, or add questions by hand.",
+                )}
               </p>
             ) : null}
           </CardContent>
@@ -139,14 +153,14 @@ export function ScanPanel({
 
         <Card>
           <CardHeader>
-            <CardTitle>How review works</CardTitle>
+            <CardTitle>{t("How review works")}</CardTitle>
           </CardHeader>
           <CardContent>
             <ol className="flex flex-col gap-2 text-sm text-muted-foreground">
-              <li>1. Upload the paper and wait for the read.</li>
-              <li>2. Check each question against the original file.</li>
-              <li>3. Tick the ones that are correct and place them.</li>
-              <li>4. Submit — only ticked questions join your library.</li>
+              <li>{t("1. Upload the paper and wait for the read.")}</li>
+              <li>{t("2. Check each question against the original file.")}</li>
+              <li>{t("3. Tick the ones that are correct and place them.")}</li>
+              <li>{t("4. Submit — only ticked questions join your library.")}</li>
             </ol>
           </CardContent>
         </Card>
@@ -156,11 +170,12 @@ export function ScanPanel({
 }
 
 function SubmitButton({ disabled }: { disabled: boolean }) {
+  const t = useT();
   const { pending } = useFormStatus();
   return (
     <Button type="submit" variant="brand" disabled={pending || disabled}>
       {pending ? <Loader2 className="animate-spin" /> : <ScanLine />}
-      {pending ? "Reading the paper…" : "Read the paper"}
+      {pending ? t("Reading the paper…") : t("Read the paper")}
     </Button>
   );
 }

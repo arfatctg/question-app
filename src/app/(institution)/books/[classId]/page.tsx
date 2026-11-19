@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { publishedBookWhere } from "@/lib/books/visibility";
 import { db } from "@/lib/db";
+import { getT } from "@/i18n/server";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requirePermission, requireTenant } from "@/lib/tenant";
 
@@ -38,16 +39,22 @@ async function loadClass(classId: string) {
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { classId } = await params;
+  const t = await getT();
   const classroom = await db.class.findUnique({
     where: { id: classId },
     select: { name: true },
   });
-  return { title: classroom ? `${classroom.name} books` : "Books" };
+  return {
+    title: classroom
+      ? t("{name} books", { name: classroom.name })
+      : t("Books"),
+  };
 }
 
 export default async function InstitutionClassBooksPage({ params }: Params) {
   const tenant = await requireTenant();
   requirePermission(tenant, PERMISSIONS.bookView);
+  const t = await getT();
 
   const { classId } = await params;
   const classroom = await loadClass(classId);
@@ -56,11 +63,11 @@ export default async function InstitutionClassBooksPage({ params }: Params) {
   return (
     <div className="flex flex-col gap-6">
       <nav
-        aria-label="Breadcrumb"
+        aria-label={t("Breadcrumb")}
         className="flex items-center gap-1 text-sm text-muted-foreground"
       >
         <Link href="/books" className="hover:text-foreground">
-          Books
+          {t("Books")}
         </Link>
         <ChevronRight className="size-3.5" />
         <span className="text-foreground">{classroom.name}</span>
@@ -68,14 +75,22 @@ export default async function InstitutionClassBooksPage({ params }: Params) {
 
       <PageHeader
         title={classroom.name}
-        description={`${classroom.nameBn} · choose a subject to read its textbook.`}
+        description={
+          classroom.nameBn
+            ? t("{name} · choose a subject to read its textbook.", {
+                name: classroom.nameBn,
+              })
+            : t("Choose a subject to read its textbook.")
+        }
       />
 
       {classroom.subjects.length === 0 ? (
         <EmptyState
           icon={BookOpen}
-          title="No books for this class yet"
-          description="Textbooks appear here once the platform team publishes them."
+          title={t("No books for this class yet")}
+          description={t(
+            "Textbooks appear here once the platform team publishes them.",
+          )}
         />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

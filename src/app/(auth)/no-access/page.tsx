@@ -4,14 +4,16 @@ import { redirect } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
 import { auth } from "@/auth";
 import { Button } from "@/components/ui/button";
+import { getT } from "@/i18n/server";
 import { signOutAction } from "@/lib/auth-actions";
 
-export const metadata: Metadata = {
-  title: "No institution access",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("No institution access") };
+}
 
 export default async function NoAccessPage() {
-  const session = await auth();
+  const [session, t] = await Promise.all([auth(), getT()]);
   if (!session?.user?.id) redirect("/login");
 
   return (
@@ -21,24 +23,25 @@ export default async function NoAccessPage() {
       </div>
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">
-          No institution yet
+          {t("No institution yet")}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {session.user.email} is signed in, but this account is not linked to an
-          active institution. Ask your institution admin to invite you, or
-          contact support.
+          {t(
+            "{email} is signed in, but this account is not linked to an active institution. Ask your institution admin to invite you, or contact support.",
+            { email: session.user.email ?? "" },
+          )}
         </p>
       </div>
 
       <div className="flex flex-col gap-3">
         {session.user.isPlatformAdmin ? (
           <Button asChild className="h-12 w-full">
-            <Link href="/master">Open master dashboard</Link>
+            <Link href="/master">{t("Open master dashboard")}</Link>
           </Button>
         ) : null}
         <form action={signOutAction}>
           <Button type="submit" variant="outline" className="h-12 w-full bg-white">
-            Sign out
+            {t("Sign out")}
           </Button>
         </form>
       </div>

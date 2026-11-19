@@ -6,6 +6,7 @@ import { FileUp, LoaderCircle, ScanLine, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useT } from "@/i18n/client";
 
 const MAX_BYTES = 120 * 1024 * 1024;
 const LARGE_JOB_PAGES = 150;
@@ -58,6 +59,7 @@ export function BookUploadPanel({
   blockCount,
   readiness,
 }: UploadPanelProps) {
+  const t = useT();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -74,11 +76,11 @@ export function BookUploadPanel({
 
   async function upload() {
     if (!file) {
-      setError("Choose the textbook PDF first.");
+      setError(t("Choose the textbook PDF first."));
       return;
     }
     if (file.size > MAX_BYTES) {
-      setError("That file is larger than 120 MB. Split it and upload a smaller PDF.");
+      setError(t("That file is larger than 120 MB. Split it and upload a smaller PDF."));
       return;
     }
     setError(null);
@@ -93,8 +95,8 @@ export function BookUploadPanel({
       if (!result.ok) {
         setError(
           result.status === 413
-            ? "The server rejected this file as too large. Split the PDF and upload a smaller one."
-            : (result.data?.error ?? "The upload failed. Try again."),
+            ? t("The server rejected this file as too large. Split the PDF and upload a smaller one.")
+            : t.text(result.data?.error ?? t("The upload failed. Try again.")),
         );
         return;
       }
@@ -102,7 +104,7 @@ export function BookUploadPanel({
       setFile(null);
       router.refresh();
     } catch {
-      setError("The connection dropped during the upload. Try again.");
+      setError(t("The connection dropped during the upload. Try again."));
     } finally {
       setUploading(false);
     }
@@ -111,7 +113,10 @@ export function BookUploadPanel({
   async function start() {
     if (pages && pages > LARGE_JOB_PAGES) {
       const ok = window.confirm(
-        `This book has ${pages} pages, so extraction will take a while and use a lot of tokens. Start it now?`,
+        t(
+          "This book has {count} pages, so extraction will take a while and use a lot of tokens. Start it now?",
+          { count: pages },
+        ),
       );
       if (!ok) return;
     }
@@ -127,13 +132,13 @@ export function BookUploadPanel({
         jobId?: string;
       } | null;
       if (!response.ok || !data?.jobId) {
-        setError(data?.error ?? "The extraction could not be started.");
+        setError(t.text(data?.error ?? t("The extraction could not be started.")));
         setStarting(false);
         return;
       }
       router.push(`/master/books/extractions/${data.jobId}`);
     } catch {
-      setError("The connection dropped while starting the extraction.");
+      setError(t("The connection dropped while starting the extraction."));
       setStarting(false);
     }
   }
@@ -142,44 +147,45 @@ export function BookUploadPanel({
     <Card className="flex flex-col gap-4 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-medium">Source PDF</h2>
+          <h2 className="text-lg font-medium">{t("Source PDF")}</h2>
           <p className="text-sm text-muted-foreground">
-            The PDF is deleted from the server once extraction finishes.
-            Institutions only ever read the extracted text.
+            {t("The PDF is deleted from the server once extraction finishes. Institutions only ever read the extracted text.")}
           </p>
         </div>
         {sourced ? (
           <Badge variant="success">
-            {pages ? `${pages} pages` : "Uploaded"}
+            {pages ? t("{count} pages", { count: pages }) : t("Uploaded")}
           </Badge>
         ) : blockCount > 0 ? (
-          <Badge variant="muted">Deleted after extraction</Badge>
+          <Badge variant="muted">{t("Deleted after extraction")}</Badge>
         ) : (
-          <Badge variant="muted">Not uploaded</Badge>
+          <Badge variant="muted">{t("Not uploaded")}</Badge>
         )}
       </div>
 
       {readiness.ok ? (
         readiness.capability === "image" ? (
           <p className="rounded-2xl bg-surface px-4 py-3 text-sm">
-            <span className="font-medium">{readiness.model}</span> reads page images,
-            so each page is rendered to an image before it is sent. Cover pages,
-            headings and bold text are handled without OCR.
+            <span className="font-medium">{readiness.model}</span>{" "}
+            {t("reads page images, so each page is rendered to an image before it is sent. Cover pages, headings and bold text are handled without OCR.")}
           </p>
         ) : (
           <p className="flex items-start gap-2 rounded-2xl bg-[#fbf0dc] px-4 py-3 text-sm text-[#7a4a00]">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             <span>
-              <span className="font-medium">{readiness.model}</span> cannot read image
-              input, so extraction is blocked. Choose an image-capable model in
-              Settings.
+              <span className="font-medium">{readiness.model}</span>{" "}
+              {t("cannot read image input, so extraction is blocked. Choose an image-capable model in Settings.")}
             </span>
           </p>
         )
       ) : (
         <p className="flex items-start gap-2 rounded-2xl bg-[#fbf0dc] px-4 py-3 text-sm text-[#7a4a00]">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-          <span>No AI provider is configured yet: {readiness.error}</span>
+          <span>
+            {t("No AI provider is configured yet: {error}", {
+              error: t.text(readiness.error),
+            })}
+          </span>
         </p>
       )}
 
@@ -203,7 +209,11 @@ export function BookUploadPanel({
               disabled={uploading}
             >
               <FileUp />
-              {file ? "Choose a different PDF" : sourced ? "Replace PDF" : "Choose PDF"}
+              {file
+                ? t("Choose a different PDF")
+                : sourced
+                  ? t("Replace PDF")
+                  : t("Choose PDF")}
             </Button>
             {file ? (
               <span className="text-sm text-muted-foreground">
@@ -216,7 +226,9 @@ export function BookUploadPanel({
             <div className="flex items-center gap-3">
               <Button type="button" variant="brand" onClick={upload} disabled={uploading}>
                 {uploading ? <LoaderCircle className="animate-spin" /> : <ScanLine />}
-                {uploading ? `Uploading ${progress}%` : "Upload PDF"}
+                {uploading
+                  ? t("Uploading {percent}%", { percent: progress })
+                  : t("Upload PDF")}
               </Button>
               {uploading ? (
                 <div className="h-1.5 w-40 overflow-hidden rounded-full bg-surface-alt">
@@ -231,14 +243,13 @@ export function BookUploadPanel({
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
-          This book already has extracted text, so its PDF cannot be replaced. Create a
-          new version for a different file.
+          {t("This book already has extracted text, so its PDF cannot be replaced. Create a new version for a different file.")}
         </p>
       )}
 
       {error ? (
         <p className="rounded-2xl bg-[#f7e7e7] px-4 py-3 text-sm text-[#650707]">
-          {error}
+          {t.text(error)}
         </p>
       ) : null}
 
@@ -251,11 +262,10 @@ export function BookUploadPanel({
             disabled={!ready || starting}
           >
             {starting ? <LoaderCircle className="animate-spin" /> : <ScanLine />}
-            {starting ? "Starting…" : "Extract chapters with AI"}
+            {starting ? t("Starting…") : t("Extract chapters with AI")}
           </Button>
           <span className="text-sm text-muted-foreground">
-            Renders the pages to images, reads the contents page, then every page
-            in batches of eight.
+            {t("Renders the pages to images, reads the contents page, then every page in batches of eight.")}
           </span>
         </div>
       ) : null}

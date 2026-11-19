@@ -1,4 +1,7 @@
 import type { SubscriptionStatus } from "@prisma/client";
+import { formatDate as formatLocalizedDate } from "@/i18n/format";
+import type { Locale } from "@/i18n/locales";
+import { makeTranslate } from "@/i18n/translate";
 import {
   accessLevel,
   DAY,
@@ -59,58 +62,90 @@ export function effectiveStatus(
 export function subscriptionNotice(
   summary: SubscriptionSummary | null,
   now = new Date(),
+  locale: Locale = "en",
 ): SubscriptionNotice | null {
+  const t = makeTranslate(locale);
+  const date = (value: Date) => formatLocalizedDate(locale, value);
+
   if (!summary) {
     return {
       tone: "danger",
-      title: "No active plan",
-      detail:
+      title: t("No active plan"),
+      detail: t(
         "This institution has no subscription on record. Ask the platform team to activate a plan before creating papers.",
+      ),
     };
   }
 
   const level = accessLevel(summary, now);
   const periodEnd = periodEndOf(summary);
-  const term = summary.status === "TRIAL" ? "trial" : "plan";
+  const term = summary.status === "TRIAL" ? t("trial") : t("plan");
 
   if (level === "READ_ONLY") {
     if (summary.status === "CANCELLED") {
       return {
         tone: "danger",
-        title: "Subscription cancelled",
-        detail: `The ${summary.planName} plan was cancelled on ${formatDate(periodEnd)}, so the workspace is read-only. Existing papers can still be viewed, printed and exported.`,
+        title: t("Subscription cancelled"),
+        detail: t(
+          "The {plan} plan was cancelled on {date}, so the workspace is read-only. Existing papers can still be viewed, printed and exported.",
+          { plan: summary.planName, date: date(periodEnd) },
+        ),
       };
     }
     return {
       tone: "danger",
-      title: "Read-only mode",
-      detail: `The ${summary.planName} ${term} ended on ${formatDate(periodEnd)} and the grace period is over. Existing papers can still be viewed, printed and exported; contact the platform team to renew.`,
+      title: t("Read-only mode"),
+      detail: t(
+        "The {plan} {term} ended on {date} and the grace period is over. Existing papers can still be viewed, printed and exported; contact the platform team to renew.",
+        { plan: summary.planName, term, date: date(periodEnd) },
+      ),
     };
   }
 
   if (level === "GRACE") {
     const graceEndsAt = new Date(periodEnd.getTime() + GRACE_DAYS * DAY);
     const graceLeft = daysUntil(graceEndsAt, now);
-    const days = `${graceLeft} day${graceLeft === 1 ? "" : "s"}`;
+    const days = t.plural(graceLeft, {
+      one: "{count} day",
+      other: "{count} days",
+    });
     if (summary.status === "PAST_DUE") {
       return {
         tone: "danger",
-        title: `Payment overdue · ${days} of grace left`,
-        detail: `The ${summary.planName} plan ended on ${formatDate(periodEnd)}. You can still create and edit until ${formatDate(graceEndsAt)}, then the workspace becomes read-only.`,
+        title: t("Payment overdue · {days} of grace left", { days }),
+        detail: t(
+          "The {plan} plan ended on {date}. You can still create and edit until {until}, then the workspace becomes read-only.",
+          {
+            plan: summary.planName,
+            date: date(periodEnd),
+            until: date(graceEndsAt),
+          },
+        ),
       };
     }
     return {
       tone: "warning",
-      title: `Grace period · ${days} left`,
-      detail: `The ${summary.planName} ${term} ended on ${formatDate(periodEnd)}. You can still create and edit until ${formatDate(graceEndsAt)}, then the workspace becomes read-only. Existing papers stay available to print and export.`,
+      title: t("Grace period · {days} left", { days }),
+      detail: t(
+        "The {plan} {term} ended on {date}. You can still create and edit until {until}, then the workspace becomes read-only. Existing papers stay available to print and export.",
+        {
+          plan: summary.planName,
+          term,
+          date: date(periodEnd),
+          until: date(graceEndsAt),
+        },
+      ),
     };
   }
 
   if (summary.status === "PAST_DUE") {
     return {
       tone: "danger",
-      title: "Payment overdue",
-      detail: `Payment for the ${summary.planName} plan is overdue. Renew before ${formatDate(periodEnd)} to avoid a lapse.`,
+      title: t("Payment overdue"),
+      detail: t(
+        "Payment for the {plan} plan is overdue. Renew before {date} to avoid a lapse.",
+        { plan: summary.planName, date: date(periodEnd) },
+      ),
     };
   }
 
@@ -119,8 +154,14 @@ export function subscriptionNotice(
     if (left <= 7) {
       return {
         tone: "warning",
-        title: `Trial ends in ${left} day${left === 1 ? "" : "s"}`,
-        detail: `Enjoy the ${summary.planName} plan until ${formatDate(periodEnd)}, then choose a yearly package to continue.`,
+        title: t.plural(left, {
+          one: "Trial ends in {count} day",
+          other: "Trial ends in {count} days",
+        }),
+        detail: t(
+          "Enjoy the {plan} plan until {date}, then choose a yearly package to continue.",
+          { plan: summary.planName, date: date(periodEnd) },
+        ),
       };
     }
     return null;
@@ -129,8 +170,17 @@ export function subscriptionNotice(
   if (left <= 7) {
     return {
       tone: "warning",
-      title: left <= 0 ? "Plan ends today" : `Plan ends in ${left} day${left === 1 ? "" : "s"}`,
-      detail: `The ${summary.planName} plan is due for renewal on ${formatDate(periodEnd)}.`,
+      title:
+        left <= 0
+          ? t("Plan ends today")
+          : t.plural(left, {
+              one: "Plan ends in {count} day",
+              other: "Plan ends in {count} days",
+            }),
+      detail: t("The {plan} plan is due for renewal on {date}.", {
+        plan: summary.planName,
+        date: date(periodEnd),
+      }),
     };
   }
 
@@ -147,12 +197,6 @@ export function usagePercent(used: number, limit: number | null) {
   return Math.min(100, Math.round((used / limit) * 100));
 }
 
-const dateFormatter = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
-
-export function formatDate(date: Date) {
-  return dateFormatter.format(date);
+export function formatDate(date: Date, locale: Locale = "en") {
+  return formatLocalizedDate(locale, date);
 }

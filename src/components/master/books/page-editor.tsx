@@ -1,6 +1,7 @@
 "use client";
 
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
+import { useT } from "@/i18n/client";
 import { sanitizeBookHtml } from "@/lib/books";
 
 type Props = {
@@ -14,10 +15,12 @@ type Props = {
 export function PageEditor({
   chapterId,
   defaultValue = "",
-  placeholder = "Copy the text of this page…",
+  placeholder,
   minHeight = 240,
   voiceLanguage,
 }: Props) {
+  const t = useT();
+
   async function upload(file: File) {
     const response = await fetch(`/api/master/books/chapters/${chapterId}/media`, {
       method: "POST",
@@ -28,7 +31,7 @@ export function PageEditor({
       | { error?: string; url?: string }
       | null;
     if (!response.ok || !data?.url) {
-      throw new Error(data?.error ?? "The image could not be uploaded.");
+      throw new Error(data?.error ?? t("The image could not be uploaded."));
     }
     return data.url;
   }
@@ -37,9 +40,9 @@ export function PageEditor({
     <RichTextEditor
       name="html"
       defaultValue={defaultValue}
-      placeholder={placeholder}
+      placeholder={placeholder ?? t("Copy the text of this page…")}
       minHeight={minHeight}
-      ariaLabel="Page content"
+      ariaLabel={t("Page content")}
       voiceLanguage={voiceLanguage}
       sanitize={sanitizeBookHtml}
       imageUpload={upload}

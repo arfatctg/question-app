@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import {
   createChapter,
@@ -27,6 +28,7 @@ export async function CurriculumTab({
   classId?: string;
   subjectId?: string;
 }) {
+  const t = await getT();
   const [classes, subjects] = await Promise.all([
     db.class.findMany({
       orderBy: { level: "asc" },
@@ -53,9 +55,9 @@ export async function CurriculumTab({
   if (!selectedClass || !selectedSubject) {
     return (
       <Card className="gap-2 p-5">
-        <h2 className="text-xl font-medium">Curriculum</h2>
+        <h2 className="text-xl font-medium">{t("Curriculum")}</h2>
         <p className="text-sm text-muted-foreground">
-          Add at least one class and one subject before building chapters.
+          {t("Add at least one class and one subject before building chapters.")}
         </p>
       </Card>
     );
@@ -98,9 +100,9 @@ export async function CurriculumTab({
       <Card className="gap-4 p-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className="text-xl font-medium">Curriculum</h2>
+            <h2 className="text-xl font-medium">{t("Curriculum")}</h2>
             <p className="text-sm text-muted-foreground">
-              Map a subject to a class, then build its chapters and lessons.
+              {t("Map a subject to a class, then build its chapters and lessons.")}
             </p>
           </div>
           <form
@@ -110,7 +112,7 @@ export async function CurriculumTab({
           >
             <input type="hidden" name="tab" value="curriculum" />
             <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-              Class
+              {t("Class")}
               <select
                 name="classId"
                 defaultValue={selectedClass.id}
@@ -119,13 +121,13 @@ export async function CurriculumTab({
                 {classes.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.name}
-                    {item.isActive ? "" : " (disabled)"}
+                    {item.isActive ? "" : ` ${t("(disabled)")}`}
                   </option>
                 ))}
               </select>
             </label>
             <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-              Subject
+              {t("Subject")}
               <select
                 name="subjectId"
                 defaultValue={selectedSubject.id}
@@ -134,34 +136,44 @@ export async function CurriculumTab({
                 {subjects.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.name}
-                    {item.isActive ? "" : " (disabled)"}
+                    {item.isActive ? "" : ` ${t("(disabled)")}`}
                   </option>
                 ))}
               </select>
             </label>
             <Button type="submit" variant="outline">
-              Open
+              {t("Open")}
             </Button>
           </form>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-surface px-4 py-3">
           <Badge variant={mapping?.isActive ? "success" : mapping ? "warning" : "muted"}>
-            {mapping?.isActive ? "Mapped" : mapping ? "Mapped, disabled" : "Not mapped"}
+            {mapping?.isActive
+              ? t("Mapped")
+              : mapping
+                ? t("Mapped, disabled")
+                : t("Not mapped")}
           </Badge>
           <p className="min-w-0 flex-1 text-sm">
             {selectedClass.name} · {selectedSubject.name}
             {sharedOwner
               ? mapping
-                ? ` — uses ${sharedOwner}'s curriculum, ${chapters.length} chapter${chapters.length === 1 ? "" : "s"}`
-                : ` — uses ${sharedOwner}'s curriculum; map this subject on ${sharedOwner}`
+                ? t.plural(chapters.length, {
+                    one: " — uses {name}'s curriculum, {count} chapter",
+                    other: " — uses {name}'s curriculum, {count} chapters",
+                  }, { name: sharedOwner })
+                : t(" — uses {name}'s curriculum; map this subject on {name}", { name: sharedOwner })
               : mapping
-                ? ` — ${chapters.length} chapter${chapters.length === 1 ? "" : "s"}`
-                : " — pick a subject for this class to start its syllabus"}
+                ? t.plural(chapters.length, {
+                    one: " — {count} chapter",
+                    other: " — {count} chapters",
+                  })
+                : t(" — pick a subject for this class to start its syllabus")}
           </p>
           {sharedOwner ? (
             <p className="text-sm text-muted-foreground">
-              Chapters and lessons are edited on {sharedOwner}.
+              {t("Chapters and lessons are edited on {name}.", { name: sharedOwner })}
             </p>
           ) : mapping ? (
             <ActionForm
@@ -174,11 +186,11 @@ export async function CurriculumTab({
               variant="outline"
               confirm={
                 mapping.isActive
-                  ? "Disable this subject for the class? Chapters and questions are kept."
+                  ? t("Disable this subject for the class? Chapters and questions are kept.")
                   : undefined
               }
             >
-              {mapping.isActive ? "Disable mapping" : "Enable mapping"}
+              {mapping.isActive ? t("Disable mapping") : t("Enable mapping")}
             </ActionForm>
           ) : (
             <ActionForm
@@ -190,7 +202,7 @@ export async function CurriculumTab({
               }}
               variant="brand"
             >
-              Map subject to class
+              {t("Map subject to class")}
             </ActionForm>
           )}
         </div>
@@ -199,7 +211,7 @@ export async function CurriculumTab({
       {mapping ? (
         <Card className="gap-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-lg font-medium">Chapters</h3>
+            <h3 className="text-lg font-medium">{t("Chapters")}</h3>
             {sharedOwner ? null : (
               <div className="flex flex-wrap items-center gap-2">
                 <CurriculumImportDialog
@@ -212,19 +224,22 @@ export async function CurriculumTab({
                   trigger={
                     <Button>
                       <Plus />
-                      Add chapter
+                      {t("Add chapter")}
                     </Button>
                   }
-                  title={`Add a chapter to ${selectedClass.name} ${selectedSubject.name}`}
+                  title={t("Add a chapter to {className} {subjectName}", {
+                    className: selectedClass.name,
+                    subjectName: selectedSubject.name,
+                  })}
                   action={createChapter}
-                  submitLabel="Add chapter"
+                  submitLabel={t("Add chapter")}
                 >
                   <input type="hidden" name="classSubjectId" value={mapping.id} />
                   <FormGrid>
-                    <Field label="English title" htmlFor="chapter-title">
-                      <Input id="chapter-title" name="title" placeholder="Chapter 1" required />
+                    <Field label={t("English title")} htmlFor="chapter-title">
+                      <Input id="chapter-title" name="title" placeholder={t("Chapter 1")} required />
                     </Field>
-                    <Field label="Bangla title" htmlFor="chapter-title-bn">
+                    <Field label={t("Bangla title")} htmlFor="chapter-title-bn">
                       <Input
                         id="chapter-title-bn"
                         name="titleBn"
@@ -240,7 +255,7 @@ export async function CurriculumTab({
 
           {chapters.length === 0 ? (
             <p className="py-4 text-sm text-muted-foreground">
-              No chapters yet. Add the first one to start the syllabus.
+              {t("No chapters yet. Add the first one to start the syllabus.")}
             </p>
           ) : (
             <div className="flex flex-col gap-3">
@@ -252,7 +267,7 @@ export async function CurriculumTab({
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-xs text-muted-foreground tabular-nums">
-                        Chapter {index + 1}
+                        {t("Chapter {number}", { number: index + 1 })}
                       </p>
                       <p className="font-medium">{chapter.title}</p>
                       {chapter.titleBn ? (
@@ -262,12 +277,16 @@ export async function CurriculumTab({
                       ) : null}
                       <div className="mt-1 flex flex-wrap gap-1">
                         <Badge variant="muted">
-                          {chapter._count.lessons} lesson
-                          {chapter._count.lessons === 1 ? "" : "s"}
+                          {t.plural(chapter._count.lessons, {
+                            one: "{count} lesson",
+                            other: "{count} lessons",
+                          })}
                         </Badge>
                         <Badge variant="muted">
-                          {chapter._count.questions} question
-                          {chapter._count.questions === 1 ? "" : "s"}
+                          {t.plural(chapter._count.questions, {
+                            one: "{count} question",
+                            other: "{count} questions",
+                          })}
                         </Badge>
                       </div>
                     </div>
@@ -280,7 +299,7 @@ export async function CurriculumTab({
                           disabled={index === 0}
                         >
                           <ChevronUp />
-                          <span className="sr-only">Move up</span>
+                          <span className="sr-only">{t("Move up")}</span>
                         </ActionForm>
                         <ActionForm
                           action={moveChapter}
@@ -289,22 +308,22 @@ export async function CurriculumTab({
                           disabled={index === chapters.length - 1}
                         >
                           <ChevronDown />
-                          <span className="sr-only">Move down</span>
+                          <span className="sr-only">{t("Move down")}</span>
                         </ActionForm>
                         <ActionDialog
                           trigger={
                             <Button variant="ghost" size="sm">
                               <Pencil />
-                              Rename
+                              {t("Rename")}
                             </Button>
                           }
-                          title={`Rename “${chapter.title}”`}
+                          title={t("Rename “{title}”", { title: chapter.title })}
                           action={updateChapter}
-                          submitLabel="Save chapter"
+                          submitLabel={t("Save chapter")}
                         >
                           <input type="hidden" name="chapterId" value={chapter.id} />
                           <FormGrid>
-                            <Field label="English title" htmlFor={`ct-${chapter.id}`}>
+                            <Field label={t("English title")} htmlFor={`ct-${chapter.id}`}>
                               <Input
                                 id={`ct-${chapter.id}`}
                                 name="title"
@@ -312,7 +331,7 @@ export async function CurriculumTab({
                                 required
                               />
                             </Field>
-                            <Field label="Bangla title" htmlFor={`ctbn-${chapter.id}`}>
+                            <Field label={t("Bangla title")} htmlFor={`ctbn-${chapter.id}`}>
                               <Input
                                 id={`ctbn-${chapter.id}`}
                                 name="titleBn"
@@ -327,10 +346,13 @@ export async function CurriculumTab({
                             action={deleteChapter}
                             values={{ chapterId: chapter.id }}
                             variant="ghost"
-                            confirm={`Delete “${chapter.title}” and its ${chapter._count.lessons} lesson(s)? This cannot be undone.`}
+                            confirm={t.plural(chapter._count.lessons, {
+                              one: "Delete “{title}” and its {count} lesson? This cannot be undone.",
+                              other: "Delete “{title}” and its {count} lessons? This cannot be undone.",
+                            }, { title: chapter.title })}
                           >
                             <Trash2 />
-                            <span className="sr-only">Delete chapter</span>
+                            <span className="sr-only">{t("Delete chapter")}</span>
                           </ActionForm>
                         ) : null}
                       </div>
@@ -340,31 +362,31 @@ export async function CurriculumTab({
                   <div className="mt-3 rounded-xl bg-card p-3">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                        Lessons
+                        {t("Lessons")}
                       </p>
                       {sharedOwner ? null : (
                         <ActionDialog
                           trigger={
                             <Button variant="ghost" size="sm">
                               <Plus />
-                              Add lesson
+                              {t("Add lesson")}
                             </Button>
                           }
-                          title={`Add a lesson to “${chapter.title}”`}
+                          title={t("Add a lesson to “{title}”", { title: chapter.title })}
                           action={createLesson}
-                          submitLabel="Add lesson"
+                          submitLabel={t("Add lesson")}
                         >
                           <input type="hidden" name="chapterId" value={chapter.id} />
                           <FormGrid>
-                            <Field label="English title" htmlFor={`lt-${chapter.id}`}>
+                            <Field label={t("English title")} htmlFor={`lt-${chapter.id}`}>
                               <Input
                                 id={`lt-${chapter.id}`}
                                 name="title"
-                                placeholder="Lesson 1"
+                                placeholder={t("Lesson 1")}
                                 required
                               />
                             </Field>
-                            <Field label="Bangla title" htmlFor={`ltbn-${chapter.id}`}>
+                            <Field label={t("Bangla title")} htmlFor={`ltbn-${chapter.id}`}>
                               <Input
                                 id={`ltbn-${chapter.id}`}
                                 name="titleBn"
@@ -378,7 +400,7 @@ export async function CurriculumTab({
 
                     {chapter.lessons.length === 0 ? (
                       <p className="mt-2 text-xs text-muted-foreground">
-                        No lessons yet.
+                        {t("No lessons yet.")}
                       </p>
                     ) : (
                       <ul className="mt-2 flex flex-col divide-y divide-border/60">
@@ -402,24 +424,24 @@ export async function CurriculumTab({
                             </div>
                             <div className="flex items-center gap-1">
                               <span className="mr-1 text-xs text-muted-foreground tabular-nums">
-                                {lesson._count.questions} q
+                                {t("{count} q", { count: lesson._count.questions })}
                               </span>
                               {sharedOwner ? null : (
                                 <ActionDialog
                                   trigger={
                                     <Button variant="ghost" size="sm">
                                       <Pencil />
-                                      <span className="sr-only">Rename lesson</span>
+                                      <span className="sr-only">{t("Rename lesson")}</span>
                                     </Button>
                                   }
-                                  title={`Rename “${lesson.title}”`}
+                                  title={t("Rename “{title}”", { title: lesson.title })}
                                   action={updateLesson}
-                                  submitLabel="Save lesson"
+                                  submitLabel={t("Save lesson")}
                                 >
                                   <input type="hidden" name="lessonId" value={lesson.id} />
                                   <FormGrid>
                                     <Field
-                                      label="English title"
+                                      label={t("English title")}
                                       htmlFor={`ltitle-${lesson.id}`}
                                     >
                                       <Input
@@ -430,7 +452,7 @@ export async function CurriculumTab({
                                       />
                                     </Field>
                                     <Field
-                                      label="Bangla title"
+                                      label={t("Bangla title")}
                                       htmlFor={`ltitlebn-${lesson.id}`}
                                     >
                                       <Input
@@ -448,10 +470,10 @@ export async function CurriculumTab({
                                   action={deleteLesson}
                                   values={{ lessonId: lesson.id }}
                                   variant="ghost"
-                                  confirm={`Delete the lesson “${lesson.title}”?`}
+                                  confirm={t("Delete the lesson “{title}”?", { title: lesson.title })}
                                 >
                                   <Trash2 />
-                                  <span className="sr-only">Delete lesson</span>
+                                  <span className="sr-only">{t("Delete lesson")}</span>
                                 </ActionForm>
                               ) : null}
                             </div>

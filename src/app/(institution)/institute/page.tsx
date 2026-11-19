@@ -15,15 +15,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { formatDate } from "@/i18n/format";
+import { getLocale, getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { updateInstitutionProfile } from "@/lib/institution-actions";
 import { PERMISSIONS } from "@/lib/permissions";
-import { formatDate } from "@/lib/subscription-status";
 import { can, requireTenant } from "@/lib/tenant";
 
-export const metadata: Metadata = {
-  title: "Institute",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Institute") };
+}
 
 const TYPE_LABEL = {
   SCHOOL: "School",
@@ -43,6 +45,7 @@ function Detail({ label, value }: { label: string; value: React.ReactNode }) {
 
 export default async function InstitutePage() {
   const tenant = await requireTenant();
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   const canManage = can(tenant, PERMISSIONS.settingsManage);
 
   const institution = await db.institution.findFirst({
@@ -61,7 +64,6 @@ export default async function InstitutePage() {
       principalName: true,
       website: true,
       timezone: true,
-      locale: true,
       status: true,
       createdAt: true,
     },
@@ -70,10 +72,11 @@ export default async function InstitutePage() {
   if (!institution) {
     return (
       <div className="flex flex-col gap-5">
-        <PageHeader title="Institute" />
+        <PageHeader title={t("Institute")} />
         <p className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          This institution could not be loaded. Refresh the page or contact
-          support.
+          {t(
+            "This institution could not be loaded. Refresh the page or contact support.",
+          )}
         </p>
       </div>
     );
@@ -82,30 +85,34 @@ export default async function InstitutePage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Institute"
-        description="Your institution profile, logo, brand colour and printed paper header."
+        title={t("Institute")}
+        description={t(
+          "Your institution profile, logo, brand colour and printed paper header.",
+        )}
       />
 
       <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
         <Card className="gap-2 p-5">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-xl font-medium">Profile</h2>
+            <h2 className="text-xl font-medium">{t("Profile")}</h2>
             {canManage ? (
               <ActionDialog
                 trigger={
                   <Button variant="outline" size="sm">
                     <Pencil />
-                    Edit
+                    {t("Edit")}
                   </Button>
                 }
-                title="Edit institution profile"
-                description="These details appear on dashboards and printed papers."
+                title={t("Edit institution profile")}
+                description={t(
+                  "These details appear on dashboards and printed papers.",
+                )}
                 action={updateInstitutionProfile}
-                submitLabel="Save profile"
+                submitLabel={t("Save profile")}
                 wide
               >
                 <FormGrid>
-                  <Field label="Institution name" htmlFor="profile-name">
+                  <Field label={t("Institution name")} htmlFor="profile-name">
                     <Input
                       id="profile-name"
                       name="name"
@@ -115,31 +122,31 @@ export default async function InstitutePage() {
                     />
                   </Field>
                   <Field
-                    label="Institution name in Bangla"
+                    label={t("Institution name in Bangla")}
                     htmlFor="profile-name-bn"
                   >
                     <Input
                       id="profile-name-bn"
                       name="nameBn"
                       defaultValue={institution.nameBn ?? ""}
-                      placeholder="বাংলায় প্রতিষ্ঠানের নাম"
+                      placeholder={t("Institution name in Bangla")}
                       maxLength={120}
                     />
                   </Field>
-                  <Field label="Type" htmlFor="profile-type">
+                  <Field label={t("Type")} htmlFor="profile-type">
                     <Select name="type" defaultValue={institution.type}>
                       <SelectTrigger id="profile-type">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="SCHOOL">School</SelectItem>
+                        <SelectItem value="SCHOOL">{t("School")}</SelectItem>
                         <SelectItem value="COACHING_CENTER">
-                          Coaching centre
+                          {t("Coaching centre")}
                         </SelectItem>
                       </SelectContent>
                     </Select>
                   </Field>
-                  <Field label="Contact email" htmlFor="profile-email">
+                  <Field label={t("Contact email")} htmlFor="profile-email">
                     <Input
                       id="profile-email"
                       name="email"
@@ -148,7 +155,7 @@ export default async function InstitutePage() {
                       maxLength={160}
                     />
                   </Field>
-                  <Field label="Phone" htmlFor="profile-phone">
+                  <Field label={t("Phone")} htmlFor="profile-phone">
                     <Input
                       id="profile-phone"
                       name="phone"
@@ -156,7 +163,10 @@ export default async function InstitutePage() {
                       maxLength={30}
                     />
                   </Field>
-                  <Field label="Principal / head" htmlFor="profile-principal">
+                  <Field
+                    label={t("Principal / head")}
+                    htmlFor="profile-principal"
+                  >
                     <Input
                       id="profile-principal"
                       name="principalName"
@@ -164,17 +174,17 @@ export default async function InstitutePage() {
                       maxLength={120}
                     />
                   </Field>
-                  <Field label="Website" htmlFor="profile-website">
+                  <Field label={t("Website")} htmlFor="profile-website">
                     <Input
                       id="profile-website"
                       name="website"
                       defaultValue={institution.website ?? ""}
-                      placeholder="https://…"
+                      placeholder={t("https://…")}
                       maxLength={200}
                     />
                   </Field>
                   <Field
-                    label="Address"
+                    label={t("Address")}
                     htmlFor="profile-address"
                     className="sm:col-span-2"
                   >
@@ -185,7 +195,7 @@ export default async function InstitutePage() {
                       maxLength={300}
                     />
                   </Field>
-                  <Field label="Timezone" htmlFor="profile-timezone">
+                  <Field label={t("Timezone")} htmlFor="profile-timezone">
                     <Select name="timezone" defaultValue={institution.timezone}>
                       <SelectTrigger id="profile-timezone">
                         <SelectValue />
@@ -197,50 +207,38 @@ export default async function InstitutePage() {
                       </SelectContent>
                     </Select>
                   </Field>
-                  <Field label="Interface language" htmlFor="profile-locale">
-                    <Select name="locale" defaultValue={institution.locale}>
-                      <SelectTrigger id="profile-locale">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="bn">বাংলা (Bangla)</SelectItem>
-                        <SelectItem value="en">English</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </Field>
                 </FormGrid>
               </ActionDialog>
             ) : null}
           </div>
 
           <dl className="mt-2 grid gap-x-8 sm:grid-cols-2">
-            <Detail label="Bangla name" value={institution.nameBn} />
-            <Detail label="Type" value={TYPE_LABEL[institution.type]} />
-            <Detail label="Contact email" value={institution.email} />
-            <Detail label="Phone" value={institution.phone} />
-            <Detail label="Principal" value={institution.principalName} />
-            <Detail label="Website" value={institution.website} />
-            <Detail label="Address" value={institution.address} />
-            <Detail label="Timezone" value={institution.timezone} />
+            <Detail label={t("Bangla name")} value={institution.nameBn} />
             <Detail
-              label="Interface language"
-              value={institution.locale === "bn" ? "বাংলা" : "English"}
+              label={t("Type")}
+              value={t.text(TYPE_LABEL[institution.type])}
             />
+            <Detail label={t("Contact email")} value={institution.email} />
+            <Detail label={t("Phone")} value={institution.phone} />
+            <Detail label={t("Principal")} value={institution.principalName} />
+            <Detail label={t("Website")} value={institution.website} />
+            <Detail label={t("Address")} value={institution.address} />
+            <Detail label={t("Timezone")} value={institution.timezone} />
           </dl>
 
           {!canManage ? (
             <p className="mt-2 text-sm text-muted-foreground">
-              Ask an institution admin if these details need to change.
+              {t("Ask an institution admin if these details need to change.")}
             </p>
           ) : null}
         </Card>
 
         <Card className="gap-3 p-5">
-          <h2 className="text-xl font-medium">Institution details</h2>
+          <h2 className="text-xl font-medium">{t("Institution details")}</h2>
           <dl>
-            <Detail label="Institution name" value={institution.name} />
+            <Detail label={t("Institution name")} value={institution.name} />
             <Detail
-              label="Institution ID"
+              label={t("Institution ID")}
               value={
                 <span className="font-mono tracking-wide">
                   {institution.code}
@@ -248,7 +246,7 @@ export default async function InstitutePage() {
               }
             />
             <Detail
-              label="Status"
+              label={t("Status")}
               value={
                 <Badge
                   variant={
@@ -256,18 +254,22 @@ export default async function InstitutePage() {
                   }
                 >
                   {institution.status === "ACTIVE"
-                    ? "Active"
+                    ? t("Active")
                     : institution.status === "SUSPENDED"
-                      ? "Suspended"
-                      : "Archived"}
+                      ? t("Suspended")
+                      : t("Archived")}
                 </Badge>
               }
             />
-            <Detail label="Created" value={formatDate(institution.createdAt)} />
+            <Detail
+              label={t("Created")}
+              value={formatDate(locale, institution.createdAt)}
+            />
           </dl>
           <p className="text-xs text-muted-foreground">
-            Your institution ID identifies this workspace in support requests.
-            Status changes are handled by platform staff.
+            {t(
+              "Your institution ID identifies this workspace in support requests. Status changes are handled by platform staff.",
+            )}
           </p>
         </Card>
       </div>

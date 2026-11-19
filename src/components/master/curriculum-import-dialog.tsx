@@ -22,6 +22,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { useT } from "@/i18n/client";
 import { emptyActionState } from "@/lib/form-state";
 import { bulkCreateChapters } from "@/lib/master-actions";
 import {
@@ -57,6 +58,7 @@ export function CurriculumImportDialog({
   subjectName: string;
   existingTitles: string[];
 }) {
+  const t = useT();
   const [open, setOpen] = React.useState(false);
   const [instance, setInstance] = React.useState(0);
 
@@ -71,17 +73,19 @@ export function CurriculumImportDialog({
       <DialogTrigger asChild>
         <Button variant="outline">
           <Plus />
-          Import chapters
+          {t("Import chapters")}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>
-            Import chapters into {className} {subjectName}
+            {t("Import chapters into {className} {subjectName}", {
+              className,
+              subjectName,
+            })}
           </DialogTitle>
           <DialogDescription>
-            Paste a JSON list or read a photo of the contents page, then check
-            the list before it is saved.
+            {t("Paste a JSON list or read a photo of the contents page, then check the list before it is saved.")}
           </DialogDescription>
         </DialogHeader>
         {open ? (
@@ -106,6 +110,7 @@ function ImportForm({
   existingTitles: string[];
   onClose: () => void;
 }) {
+  const t = useT();
   const [state, formAction, pending] = React.useActionState(
     bulkCreateChapters,
     emptyActionState,
@@ -162,17 +167,17 @@ function ImportForm({
       setJson(await chosen.text());
       setExcluded(new Set());
     } catch {
-      toast.error("Could not read that file.");
+      toast.error(t("Could not read that file."));
     }
   }
 
   async function readImage() {
     if (!file) {
-      toast.error("Choose a photo of the contents page first.");
+      toast.error(t("Choose a photo of the contents page first."));
       return;
     }
     if (file.size > MAX_IMAGE_BYTES) {
-      toast.error("The image must be 10 MB or smaller.");
+      toast.error(t("The image must be 10 MB or smaller."));
       return;
     }
 
@@ -202,11 +207,14 @@ function ImportForm({
       setRows(result.chapters);
       setExcluded(new Set());
       toast.success(
-        `Read ${result.chapters.length} chapter${result.chapters.length === 1 ? "" : "s"}. Check them before adding.`,
+        t.plural(result.chapters.length, {
+          one: "Read {count} chapter. Check them before adding.",
+          other: "Read {count} chapters. Check them before adding.",
+        }),
       );
     } catch (error) {
       setReadError(
-        error instanceof Error ? error.message : "Could not read the image.",
+        error instanceof Error ? error.message : t("Could not read the image."),
       );
     } finally {
       setReading(false);
@@ -224,7 +232,7 @@ function ImportForm({
           className="flex items-start gap-2 rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
-          {state.error}
+          {t.text(state.error)}
         </p>
       ) : null}
 
@@ -248,7 +256,7 @@ function ImportForm({
             )}
           >
             <item.icon className="size-4" />
-            {item.label}
+            {t(item.label)}
           </button>
         ))}
       </div>
@@ -264,11 +272,11 @@ function ImportForm({
             placeholder={SAMPLE}
             spellCheck={false}
             className="min-h-40 font-mono text-xs"
-            aria-label="Chapter list as JSON"
+            aria-label={t("Chapter list as JSON")}
           />
           <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
             <FileJson className="size-4" />
-            Load a .json file
+            {t("Load a .json file")}
             <input
               type="file"
               accept="application/json,.json"
@@ -281,9 +289,9 @@ function ImportForm({
         <div className="flex flex-col gap-3">
           <label className="flex cursor-pointer flex-col items-center gap-2 rounded-3xl border border-dashed border-border bg-surface px-4 py-8 text-center text-sm text-muted-foreground transition hover:border-brand-500 hover:text-foreground">
             <ImageIcon className="size-6" />
-            {file ? file.name : "Choose a photo of the contents page"}
+            {file ? file.name : t("Choose a photo of the contents page")}
             <span className="text-xs">
-              PNG, JPEG or WebP · up to 10 MB
+              {t("PNG, JPEG or WebP · up to 10 MB")}
             </span>
             <input
               type="file"
@@ -303,17 +311,19 @@ function ImportForm({
             className="w-fit"
           >
             {reading ? <Loader2 className="animate-spin" /> : <Sparkles />}
-            {reading ? "Reading the page…" : "Read with AI"}
+            {reading ? t("Reading the page…") : t("Read with AI")}
           </Button>
           {readError ? (
             <p role="alert" className="text-sm text-destructive">
-              {readError}
+              {t.text(readError)}
             </p>
           ) : null}
           {rows && rows.length > 0 ? (
             <p className="text-xs text-muted-foreground">
-              The AI read {rows.length} chapter{rows.length === 1 ? "" : "s"}.
-              Remove anything it got wrong before adding.
+              {t.plural(rows.length, {
+                one: "The AI read {count} chapter. Remove anything it got wrong before adding.",
+                other: "The AI read {count} chapters. Remove anything it got wrong before adding.",
+              })}
             </p>
           ) : null}
         </div>
@@ -321,7 +331,7 @@ function ImportForm({
 
       {parseError ? (
         <p role="alert" className="text-sm text-destructive">
-          {parseError}
+          {t.text(parseError)}
         </p>
       ) : null}
 
@@ -329,13 +339,20 @@ function ImportForm({
         <div className="flex flex-col gap-1 rounded-3xl bg-surface px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              Review
+              {t("Review")}
             </p>
             <p className="text-xs text-muted-foreground tabular-nums">
-              {chapters.length} chapter{chapters.length === 1 ? "" : "s"} ·{" "}
-              {lessonCount} lesson{lessonCount === 1 ? "" : "s"}
+              {t.plural(chapters.length, {
+                one: "{count} chapter",
+                other: "{count} chapters",
+              })}{" "}
+              ·{" "}
+              {t.plural(lessonCount, {
+                one: "{count} lesson",
+                other: "{count} lessons",
+              })}
               {duplicateCount > 0
-                ? ` · ${duplicateCount} already here, will be skipped`
+                ? ` · ${t("{count} already here, will be skipped", { count: duplicateCount })}`
                 : ""}
             </p>
           </div>
@@ -353,10 +370,12 @@ function ImportForm({
                     </p>
                   ) : null}
                   <p className="text-xs text-muted-foreground tabular-nums">
-                    {chapter.lessons.length} lesson
-                    {chapter.lessons.length === 1 ? "" : "s"}
+                    {t.plural(chapter.lessons.length, {
+                      one: "{count} lesson",
+                      other: "{count} lessons",
+                    })}
                     {existing.has(chapterKey(chapter.title))
-                      ? " · already exists"
+                      ? ` · ${t("already exists")}`
                       : ""}
                   </p>
                 </div>
@@ -371,7 +390,7 @@ function ImportForm({
                       return next;
                     })
                   }
-                  aria-label={`Remove ${chapter.title}`}
+                  aria-label={t("Remove {title}", { title: chapter.title })}
                 >
                   <X />
                 </Button>
@@ -388,10 +407,13 @@ function ImportForm({
         >
           {pending ? <Loader2 className="animate-spin" /> : null}
           {pending
-            ? "Adding…"
+            ? t("Adding…")
             : chapters.length > 0
-              ? `Add ${chapters.length} chapter${chapters.length === 1 ? "" : "s"}`
-              : "Add chapters"}
+              ? t.plural(chapters.length, {
+                  one: "Add {count} chapter",
+                  other: "Add {count} chapters",
+                })
+              : t("Add chapters")}
         </Button>
       </DialogFooter>
     </form>

@@ -26,8 +26,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { formatDate } from "@/i18n/format";
+import { getLocale, getT } from "@/i18n/server";
+import type { MessageKey } from "@/i18n/translate";
 import { db } from "@/lib/db";
-import { bdt, dateFormat, subscriptionStatus } from "@/lib/master-labels";
+import { bdt, subscriptionStatus } from "@/lib/master-labels";
 import {
   extendSubscription,
   recordManualPayment,
@@ -36,14 +39,15 @@ import {
 } from "@/lib/master-actions";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = {
-  title: "Subscriptions",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Subscriptions") };
+}
 
 const STATUSES = ["TRIAL", "ACTIVE", "PAST_DUE", "EXPIRED", "CANCELLED"] as const;
 type StatusKey = (typeof STATUSES)[number];
 
-const FILTERS: { key: "ALL" | StatusKey; label: string }[] = [
+const FILTERS: { key: "ALL" | StatusKey; label: MessageKey }[] = [
   { key: "ALL", label: "All" },
   { key: "ACTIVE", label: "Paid" },
   { key: "TRIAL", label: "Trial" },
@@ -59,9 +63,11 @@ export default async function SubscriptionsPage({
 }: {
   searchParams: Promise<{ status?: string }>;
 }) {
+  const t = await getT();
+  const locale = await getLocale();
   const { status: statusParam } = await searchParams;
   const activeFilter = (FILTERS.find((item) => item.key === statusParam) ??
-    FILTERS[0]) as { key: "ALL" | StatusKey; label: string };
+    FILTERS[0]) as { key: "ALL" | StatusKey; label: MessageKey };
 
   const now = new Date();
   const in30Days = new Date(now.getTime() + 30 * DAY_MS);
@@ -118,20 +124,20 @@ export default async function SubscriptionsPage({
       trigger={
         <Button>
           <Plus />
-          New subscription
+          {t("New subscription")}
         </Button>
       }
-      title="Start a subscription"
-      description="Each institution runs one subscription at a time. Starting a new one replaces its billing record from today."
+      title={t("Start a subscription")}
+      description={t("Each institution runs one subscription at a time. Starting a new one replaces its billing record from today.")}
       action={startSubscription}
-      submitLabel="Start subscription"
+      submitLabel={t("Start subscription")}
       wide
     >
       <FormGrid>
-        <Field label="Institution" htmlFor="start-institution">
+        <Field label={t("Institution")} htmlFor="start-institution">
           <Select name="institutionId" defaultValue={institutions[0]?.id}>
             <SelectTrigger id="start-institution">
-              <SelectValue placeholder="Choose an institution" />
+              <SelectValue placeholder={t("Choose an institution")} />
             </SelectTrigger>
             <SelectContent>
               {institutions.map((institution) => (
@@ -142,10 +148,10 @@ export default async function SubscriptionsPage({
             </SelectContent>
           </Select>
         </Field>
-        <Field label="Plan" htmlFor="start-plan">
+        <Field label={t("Plan")} htmlFor="start-plan">
           <Select name="planId" defaultValue={plans[0]?.id}>
             <SelectTrigger id="start-plan">
-              <SelectValue placeholder="Choose a plan" />
+              <SelectValue placeholder={t("Choose a plan")} />
             </SelectTrigger>
             <SelectContent>
               {plans.map((plan) => (
@@ -156,22 +162,22 @@ export default async function SubscriptionsPage({
             </SelectContent>
           </Select>
         </Field>
-        <Field label="Status" htmlFor="start-mode">
+        <Field label={t("Status")} htmlFor="start-mode">
           <Select name="mode" defaultValue="TRIAL">
             <SelectTrigger id="start-mode">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="TRIAL">Trial</SelectItem>
-              <SelectItem value="ACTIVE">Paid / active</SelectItem>
-              <SelectItem value="PAST_DUE">Past due</SelectItem>
+              <SelectItem value="TRIAL">{t("Trial")}</SelectItem>
+              <SelectItem value="ACTIVE">{t("Paid / active")}</SelectItem>
+              <SelectItem value="PAST_DUE">{t("Past due")}</SelectItem>
             </SelectContent>
           </Select>
         </Field>
         <Field
-          label="Period length (days)"
+          label={t("Period length (days)")}
           htmlFor="start-days"
-          hint="Defaults to the plan's duration. Use the trial length for a trial."
+          hint={t("Defaults to the plan's duration. Use the trial length for a trial.")}
         >
           <Input
             id="start-days"
@@ -184,7 +190,7 @@ export default async function SubscriptionsPage({
           />
         </Field>
         <Field
-          label="Notes"
+          label={t("Notes")}
           htmlFor="start-notes"
           className="sm:col-span-2"
         >
@@ -192,7 +198,7 @@ export default async function SubscriptionsPage({
             id="start-notes"
             name="notes"
             rows={2}
-            placeholder="Payment reference or anything the team should know."
+            placeholder={t("Payment reference or anything the team should know.")}
           />
         </Field>
       </FormGrid>
@@ -200,34 +206,42 @@ export default async function SubscriptionsPage({
   ) : (
     <Button disabled>
       <Plus />
-      New subscription
+      {t("New subscription")}
     </Button>
   );
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Subscriptions"
-        description="Activate payments, extend trials and track renewals for every institution."
+        title={t("Subscriptions")}
+        description={t("Activate payments, extend trials and track renewals for every institution.")}
         actions={startButton}
       />
 
       {!canStart ? (
         <Card className="gap-1 p-4 text-sm text-muted-foreground">
           {institutions.length === 0
-            ? "Add an institution before starting a subscription."
-            : "Create an active plan before starting a subscription."}
+            ? t("Add an institution before starting a subscription.")
+            : t("Create an active plan before starting a subscription.")}
         </Card>
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Paid & active" value={counts.ACTIVE} hint={`${total} total`} />
-        <StatCard label="On trial" value={counts.TRIAL} />
-        <StatCard label="Renewing in 30 days" value={renewingSoon} />
-        <StatCard label="Needs attention" value={openPastDue} hint="Past due or expired" />
+        <StatCard
+          label={t("Paid & active")}
+          value={counts.ACTIVE}
+          hint={t("{count} total", { count: total })}
+        />
+        <StatCard label={t("On trial")} value={counts.TRIAL} />
+        <StatCard label={t("Renewing in 30 days")} value={renewingSoon} />
+        <StatCard
+          label={t("Needs attention")}
+          value={openPastDue}
+          hint={t("Past due or expired")}
+        />
       </div>
 
-      <nav aria-label="Filter by status" className="flex flex-wrap gap-1 rounded-full bg-surface p-1">
+      <nav aria-label={t("Filter by status")} className="flex flex-wrap gap-1 rounded-full bg-surface p-1">
         {FILTERS.map((filter) => {
           const isActive = filter.key === activeFilter.key;
           const count =
@@ -248,7 +262,7 @@ export default async function SubscriptionsPage({
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {filter.label}
+              {t(filter.label)}
               <span className="ml-1.5 text-xs tabular-nums opacity-60">{count}</span>
             </Link>
           );
@@ -258,24 +272,31 @@ export default async function SubscriptionsPage({
       {subscriptions.length === 0 ? (
         <EmptyState
           icon={CalendarClock}
-          title={
-            activeFilter.key === "ALL"
-              ? "No subscriptions yet"
-              : `No ${activeFilter.label.toLowerCase()} subscriptions`
-          }
-          description="Subscriptions appear here once an institution is onboarded onto a plan."
+          title={t(
+            ({
+              ALL: "No subscriptions yet",
+              ACTIVE: "No paid subscriptions",
+              TRIAL: "No trial subscriptions",
+              PAST_DUE: "No past due subscriptions",
+              EXPIRED: "No expired subscriptions",
+              CANCELLED: "No cancelled subscriptions",
+            } as const satisfies Record<"ALL" | StatusKey, MessageKey>)[
+              activeFilter.key
+            ],
+          )}
+          description={t("Subscriptions appear here once an institution is onboarded onto a plan.")}
         />
       ) : (
         <Card className="p-0">
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead>Institution</TableHead>
-                <TableHead>Plan</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Period ends</TableHead>
-                <TableHead>Days left</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>{t("Institution")}</TableHead>
+                <TableHead>{t("Plan")}</TableHead>
+                <TableHead>{t("Status")}</TableHead>
+                <TableHead>{t("Period ends")}</TableHead>
+                <TableHead>{t("Days left")}</TableHead>
+                <TableHead className="text-right">{t("Actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -300,14 +321,17 @@ export default async function SubscriptionsPage({
                     <TableCell>
                       <p>{row.plan.name}</p>
                       <p className="text-xs text-muted-foreground tabular-nums">
-                        {bdt(row.plan.priceBdt)} · {row.plan.durationDays}d
+                        {t("{price} · {days}d", {
+                          price: bdt(row.plan.priceBdt),
+                          days: row.plan.durationDays,
+                        })}
                       </p>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={badge.variant}>{badge.label}</Badge>
+                      <Badge variant={badge.variant}>{t(badge.label)}</Badge>
                     </TableCell>
                     <TableCell className="tabular-nums">
-                      {dateFormat.format(row.currentPeriodEnd)}
+                      {formatDate(locale, row.currentPeriodEnd)}
                     </TableCell>
                     <TableCell>
                       <span
@@ -317,7 +341,9 @@ export default async function SubscriptionsPage({
                           daysLeft >= 0 && daysLeft <= 14 && "text-warning",
                         )}
                       >
-                        {daysLeft < 0 ? `${Math.abs(daysLeft)}d overdue` : `${daysLeft}d`}
+                        {daysLeft < 0
+                          ? t("{count}d overdue", { count: Math.abs(daysLeft) })
+                          : t("{count}d", { count: daysLeft })}
                       </span>
                     </TableCell>
                     <TableCell>
@@ -325,16 +351,16 @@ export default async function SubscriptionsPage({
                         <ActionDialog
                           trigger={
                             <Button variant="ghost" size="sm">
-                              Extend
+                              {t("Extend")}
                             </Button>
                           }
-                          title={`Extend ${row.institution.name}`}
-                          description="Days are added from the current period end, or from today if it already lapsed."
+                          title={t("Extend {name}", { name: row.institution.name })}
+                          description={t("Days are added from the current period end, or from today if it already lapsed.")}
                           action={extendSubscription}
-                          submitLabel="Extend period"
+                          submitLabel={t("Extend period")}
                         >
                           <input type="hidden" name="subscriptionId" value={row.id} />
-                          <Field label="Days to add" htmlFor={`extend-${row.id}`}>
+                          <Field label={t("Days to add")} htmlFor={`extend-${row.id}`}>
                             <Input
                               id={`extend-${row.id}`}
                               name="days"
@@ -350,16 +376,16 @@ export default async function SubscriptionsPage({
                         <ActionDialog
                           trigger={
                             <Button variant="ghost" size="sm">
-                              Status
+                              {t("Status")}
                             </Button>
                           }
-                          title={`Change status for ${row.institution.name}`}
-                          description="Expiring or cancelling a subscription closes access at the end of today."
+                          title={t("Change status for {name}", { name: row.institution.name })}
+                          description={t("Expiring or cancelling a subscription closes access at the end of today.")}
                           action={setSubscriptionStatus}
-                          submitLabel="Update status"
+                          submitLabel={t("Update status")}
                         >
                           <input type="hidden" name="subscriptionId" value={row.id} />
-                          <Field label="Status" htmlFor={`status-${row.id}`}>
+                          <Field label={t("Status")} htmlFor={`status-${row.id}`}>
                             <Select name="status" defaultValue={row.status}>
                               <SelectTrigger id={`status-${row.id}`}>
                                 <SelectValue />
@@ -367,7 +393,7 @@ export default async function SubscriptionsPage({
                               <SelectContent>
                                 {STATUSES.map((value) => (
                                   <SelectItem key={value} value={value}>
-                                    {subscriptionStatus[value].label}
+                                    {t(subscriptionStatus[value].label)}
                                   </SelectItem>
                                 ))}
                               </SelectContent>
@@ -378,19 +404,19 @@ export default async function SubscriptionsPage({
                         <ActionDialog
                           trigger={
                             <Button variant="ghost" size="sm">
-                              Payment
+                              {t("Payment")}
                             </Button>
                           }
-                          title={`Record a payment from ${row.institution.name}`}
-                          description="Records a paid invoice and optionally pushes the period end forward."
+                          title={t("Record a payment from {name}", { name: row.institution.name })}
+                          description={t("Records a paid invoice and optionally pushes the period end forward.")}
                           action={recordManualPayment}
-                          submitLabel="Record payment"
+                          submitLabel={t("Record payment")}
                           wide
                         >
                           <input type="hidden" name="institutionId" value={row.institution.id} />
                           <input type="hidden" name="subscriptionId" value={row.id} />
                           <FormGrid>
-                            <Field label="Amount received (BDT)" htmlFor={`amount-${row.id}`}>
+                            <Field label={t("Amount received (BDT)")} htmlFor={`amount-${row.id}`}>
                               <Input
                                 id={`amount-${row.id}`}
                                 name="amountBdt"
@@ -400,7 +426,7 @@ export default async function SubscriptionsPage({
                                 required
                               />
                             </Field>
-                            <Field label="Extend by (days)" htmlFor={`pay-extend-${row.id}`}>
+                            <Field label={t("Extend by (days)")} htmlFor={`pay-extend-${row.id}`}>
                               <Input
                                 id={`pay-extend-${row.id}`}
                                 name="extendDays"
@@ -410,14 +436,14 @@ export default async function SubscriptionsPage({
                                 defaultValue={row.plan.durationDays}
                               />
                             </Field>
-                            <Field label="Transaction ID" htmlFor={`txn-${row.id}`}>
+                            <Field label={t("Transaction ID")} htmlFor={`txn-${row.id}`}>
                               <Input
                                 id={`txn-${row.id}`}
                                 name="transactionId"
-                                placeholder="bKash / bank reference"
+                                placeholder={t("bKash / bank reference")}
                               />
                             </Field>
-                            <Field label="Notes" htmlFor={`pay-notes-${row.id}`}>
+                            <Field label={t("Notes")} htmlFor={`pay-notes-${row.id}`}>
                               <Input id={`pay-notes-${row.id}`} name="notes" />
                             </Field>
                           </FormGrid>

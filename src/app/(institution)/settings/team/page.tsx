@@ -12,6 +12,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatDate } from "@/i18n/format";
+import { getLocale, getT } from "@/i18n/server";
 import { revokeInvitation } from "@/lib/auth-actions";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
@@ -20,18 +22,14 @@ import { requirePermission, requireTenant } from "@/lib/tenant";
 import { AssignMemberDialog } from "./assign-member-dialog";
 import { InviteStaffForm } from "./invite-form";
 
-export const metadata: Metadata = {
-  title: "Team",
-};
-
-const dateFormatter = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Team") };
+}
 
 export default async function TeamPage() {
   const tenant = await requireTenant();
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   requirePermission(tenant, PERMISSIONS.staffManage);
 
   const [members, invitations, roles, classes, subjects, pairs] =
@@ -101,40 +99,46 @@ export default async function TeamPage() {
         className="flex w-fit items-center gap-2 text-sm text-muted-foreground transition hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
-        Setting
+        {t("Setting")}
       </Link>
 
       <PageHeader
-        title="Team"
-        description={`People with access to ${tenant.institution.name}. Role changes apply the next time a teammate signs in.`}
+        title={t("Team")}
+        description={t(
+          "People with access to {institution}. Role changes apply the next time a teammate signs in.",
+          { institution: tenant.institution.name },
+        )}
       />
 
       <InviteStaffForm roles={roles} />
 
       <div className="rounded-card bg-card p-2">
         <div className="flex items-center justify-between px-5 pt-4 pb-2">
-          <h2 className="text-lg font-semibold">Members</h2>
+          <h2 className="text-lg font-semibold">{t("Members")}</h2>
           <span className="text-sm text-muted-foreground">
-            {members.length} {members.length === 1 ? "person" : "people"}
+            {t.plural(members.length, {
+              one: "{count} person",
+              other: "{count} people",
+            })}
           </span>
         </div>
         {members.length === 0 ? (
           <EmptyState
             icon={Users}
-            title="No members yet"
-            description="Invite an admin or teacher to give them access."
+            title={t("No members yet")}
+            description={t("Invite an admin or teacher to give them access.")}
             className="m-3"
           />
         ) : (
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead>Name</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Classes &amp; subjects</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Last sign-in</TableHead>
-                <TableHead className="text-right">Action</TableHead>
+                <TableHead>{t("Name")}</TableHead>
+                <TableHead>{t("Role")}</TableHead>
+                <TableHead>{t("Classes & subjects")}</TableHead>
+                <TableHead>{t("Status")}</TableHead>
+                <TableHead>{t("Last sign-in")}</TableHead>
+                <TableHead className="text-right">{t("Action")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -157,11 +161,11 @@ export default async function TeamPage() {
                         <p className="truncate text-xs">{member.user.email}</p>
                       </div>
                     </TableCell>
-                    <TableCell>{member.role?.name ?? "No role"}</TableCell>
+                    <TableCell>{member.role?.name ?? t("No role")}</TableCell>
                     <TableCell>
                       {member.teachingAssignments.length === 0 ? (
                         <span className="text-xs text-muted-foreground">
-                          None
+                          {t("None")}
                         </span>
                       ) : (
                         <div className="flex max-w-64 flex-wrap gap-1">
@@ -176,7 +180,7 @@ export default async function TeamPage() {
                           ))}
                           {extra > 0 ? (
                             <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] text-muted-foreground tabular-nums">
-                              +{extra} more
+                              {t("+{count} more", { count: extra })}
                             </span>
                           ) : null}
                         </div>
@@ -188,13 +192,17 @@ export default async function TeamPage() {
                           member.status === "ACTIVE" ? "success" : "warning"
                         }
                       >
-                        {member.status === "ACTIVE" ? "Active" : member.status}
+                        {member.status === "ACTIVE"
+                          ? t("Active")
+                          : member.status === "INVITED"
+                            ? t("Invited")
+                            : t("Suspended")}
                       </Badge>
                     </TableCell>
                     <TableCell>
                       {member.user.lastLoginAt
-                        ? dateFormatter.format(member.user.lastLoginAt)
-                        : "Never"}
+                        ? formatDate(locale, member.user.lastLoginAt)
+                        : t("Never")}
                     </TableCell>
                     <TableCell className="text-right">
                       <AssignMemberDialog
@@ -212,9 +220,12 @@ export default async function TeamPage() {
                         trigger={
                           <button
                             type="button"
-                            aria-label={`Assign classes and subjects to ${
-                              member.user.name ?? member.user.email
-                            }`}
+                            aria-label={t(
+                              "Assign classes and subjects to {name}",
+                              {
+                                name: member.user.name ?? member.user.email,
+                              },
+                            )}
                             className="inline-flex size-8 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-surface hover:text-foreground"
                           >
                             <Settings2 className="size-4" />
@@ -232,24 +243,27 @@ export default async function TeamPage() {
 
       <div className="rounded-card bg-card p-2">
         <div className="flex items-center justify-between px-5 pt-4 pb-2">
-          <h2 className="text-lg font-semibold">Pending invitations</h2>
+          <h2 className="text-lg font-semibold">
+            {t("Pending invitations")}
+          </h2>
           <span className="text-sm text-muted-foreground">
             {invitations.length}
           </span>
         </div>
         {invitations.length === 0 ? (
           <p className="px-5 py-4 text-sm text-muted-foreground">
-            No pending invitations. Invited people appear here until they join
-            or the link expires.
+            {t(
+              "No pending invitations. Invited people appear here until they join or the link expires.",
+            )}
           </p>
         ) : (
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead>Email</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Expires</TableHead>
-                <TableHead className="text-right">Action</TableHead>
+                <TableHead>{t("Email")}</TableHead>
+                <TableHead>{t("Role")}</TableHead>
+                <TableHead>{t("Expires")}</TableHead>
+                <TableHead className="text-right">{t("Action")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -258,9 +272,11 @@ export default async function TeamPage() {
                   <TableCell className="text-foreground">
                     {invitation.email}
                   </TableCell>
-                  <TableCell>{invitation.role?.name ?? "No role"}</TableCell>
                   <TableCell>
-                    {dateFormatter.format(invitation.expiresAt)}
+                    {invitation.role?.name ?? t("No role")}
+                  </TableCell>
+                  <TableCell>
+                    {formatDate(locale, invitation.expiresAt)}
                   </TableCell>
                   <TableCell className="text-right">
                     <form
@@ -271,7 +287,7 @@ export default async function TeamPage() {
                         type="submit"
                         className="text-sm font-medium text-destructive underline-offset-4 hover:underline"
                       >
-                        Revoke
+                        {t("Revoke")}
                       </button>
                     </form>
                   </TableCell>

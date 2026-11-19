@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { useT } from "@/i18n/client";
 
 type FinalizeOutcome =
   | { ok: true; version: number }
@@ -34,6 +35,7 @@ export function FinalizeDialog({
   onConfirm: (reason: string) => Promise<FinalizeOutcome>;
   onFinalized: (version: number) => void;
 }) {
+  const t = useT();
   const [reason, setReason] = React.useState("");
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -58,7 +60,7 @@ export function FinalizeDialog({
       onOpenChange(false);
       onFinalized(result.version);
     } catch {
-      setError("Could not finalise the paper. Try again.");
+      setError(t("Could not finalise the paper. Try again."));
     } finally {
       setPending(false);
     }
@@ -73,10 +75,11 @@ export function FinalizeDialog({
     >
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Finalise this paper?</DialogTitle>
+          <DialogTitle>{t("Finalise this paper?")}</DialogTitle>
           <DialogDescription>
-            A finalised paper becomes read-only and is saved as a version so it
-            can always be reprinted exactly.
+            {t(
+              "A finalised paper becomes read-only and is saved as a version so it can always be reprinted exactly.",
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -84,11 +87,11 @@ export function FinalizeDialog({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl bg-surface-alt px-3 py-2 text-sm">
             <span>
               <span className="font-semibold tabular-nums">{itemCount}</span>{" "}
-              questions
+              {t("questions")}
             </span>
             <span>
               <span className="font-semibold tabular-nums">{totalMarks}</span>{" "}
-              marks
+              {t("marks")}
             </span>
           </div>
 
@@ -96,23 +99,25 @@ export function FinalizeDialog({
             <div className="flex items-start gap-2 rounded-2xl border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
               <p>
-                {duplicates} repeated question
-                {duplicates === 1 ? " was" : "s were"} found. You can still
-                finalise, but check the paper first.
+                {t.plural(duplicates, {
+                  one: "{count} repeated question was found. You can still finalise, but check the paper first.",
+                  other:
+                    "{count} repeated questions were found. You can still finalise, but check the paper first.",
+                })}
               </p>
             </div>
           ) : null}
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="finalize-reason" className="text-xs font-medium">
-              Note (optional)
+              {t("Note (optional)")}
             </label>
             <Textarea
               id="finalize-reason"
               value={reason}
               maxLength={300}
               rows={2}
-              placeholder="e.g. Mid-term exam, first sitting"
+              placeholder={t("e.g. Mid-term exam, first sitting")}
               onChange={(event) => setReason(event.target.value)}
             />
           </div>
@@ -130,7 +135,7 @@ export function FinalizeDialog({
             onClick={() => onOpenChange(false)}
             disabled={pending}
           >
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button
             variant="brand"
@@ -138,7 +143,7 @@ export function FinalizeDialog({
             disabled={pending || itemCount === 0}
           >
             {pending ? <Loader2 className="animate-spin" /> : <Check />}
-            Finalise paper
+            {t("Finalise paper")}
           </Button>
         </DialogFooter>
       </DialogContent>

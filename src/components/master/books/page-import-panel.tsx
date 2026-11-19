@@ -18,11 +18,21 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/i18n/client";
+import type { MessageKey } from "@/i18n/translate";
 import { cn } from "@/lib/utils";
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const MAX_PDF_BYTES = 120 * 1024 * 1024;
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
+
+const SCOPES = [
+  { value: "chapter", label: "This chapter" },
+  { value: "book", label: "Whole book" },
+] as const satisfies ReadonlyArray<{
+  value: "chapter" | "book";
+  label: MessageKey;
+}>;
 
 type Readiness =
   | { ok: true; model: string; capability: "image" | "none" }
@@ -89,6 +99,7 @@ export function PageImportPanel({
   readiness,
   runningJob,
 }: Props) {
+  const t = useT();
   const router = useRouter();
   const [scope, setScope] = useState<"chapter" | "book">("chapter");
 
@@ -96,19 +107,13 @@ export function PageImportPanel({
     <Card className="flex flex-col gap-4 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-medium">Import pages</h2>
+          <h2 className="text-lg font-medium">{t("Import pages")}</h2>
           <p className="text-sm text-muted-foreground">
-            Read a chapter’s page images or a chapter PDF into pages of this chapter,
-            or upload the whole book and let the extraction split it into chapters.
+            {t("Read a chapter’s page images or a chapter PDF into pages of this chapter, or upload the whole book and let the extraction split it into chapters.")}
           </p>
         </div>
         <div className="flex rounded-full bg-surface p-1">
-          {(
-            [
-              ["chapter", "This chapter"],
-              ["book", "Whole book"],
-            ] as const
-          ).map(([value, label]) => (
+          {SCOPES.map(({ value, label }) => (
             <button
               key={value}
               type="button"
@@ -120,7 +125,7 @@ export function PageImportPanel({
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
@@ -166,6 +171,7 @@ function ChapterImport({
   runningJob: ProgressState | null;
   onChanged: () => void;
 }) {
+  const t = useT();
   const imageInput = useRef<HTMLInputElement>(null);
   const pdfInput = useRef<HTMLInputElement>(null);
   const cancelled = useRef(false);
@@ -204,9 +210,11 @@ function ChapterImport({
     const rejected: string[] = [];
     for (const file of Array.from(files)) {
       if (!IMAGE_TYPES.includes(file.type)) {
-        rejected.push(`${file.name} is not a PNG, JPEG or WebP.`);
+        rejected.push(
+          t("{name} is not a PNG, JPEG or WebP.", { name: file.name }),
+        );
       } else if (file.size > MAX_IMAGE_BYTES) {
-        rejected.push(`${file.name} is larger than 15 MB.`);
+        rejected.push(t("{name} is larger than 15 MB.", { name: file.name }));
       } else {
         accepted.push({
           key: `${file.name}-${file.size}-${file.lastModified}-${Math.random().toString(36).slice(2, 8)}`,
@@ -255,7 +263,7 @@ function ChapterImport({
         if (!response.ok) {
           patch(row.key, {
             status: "error",
-            note: data?.error ?? "That image could not be read.",
+            note: t.text(data?.error ?? t("That image could not be read.")),
           });
           if (response.status === 429) break;
           continue;
@@ -268,14 +276,17 @@ function ChapterImport({
           status: added > 0 ? "done" : "empty",
           pages: added,
           tokens: data?.tokensUsed ?? null,
-          note: added > 0 ? undefined : (data?.reason ?? "No readable text on this page."),
+          note:
+            added > 0
+              ? undefined
+              : t.text(data?.reason ?? t("No readable text on this page.")),
         });
         setTotals({ pages, tokens });
         onChanged();
       } catch {
         patch(row.key, {
           status: "error",
-          note: "The connection dropped. Try this image again.",
+          note: t("The connection dropped. Try this image again."),
         });
       }
     }
@@ -290,17 +301,19 @@ function ChapterImport({
 
   async function startPdf() {
     if (!pdf) {
-      setError("Choose the chapter PDF first.");
+      setError(t("Choose the chapter PDF first."));
       return;
     }
     if (pdf.size > MAX_PDF_BYTES) {
-      setError("That file is larger than 120 MB. Split the chapter and try again.");
+      setError(t("That file is larger than 120 MB. Split the chapter and try again."));
       return;
     }
     if (
       chapterPageCount === 0 &&
       window.confirm(
-        `This PDF is read page by page. Start the extraction of “${chapterTitle}” now?`,
+        t("This PDF is read page by page. Start the extraction of “{title}” now?", {
+          title: chapterTitle,
+        }),
       ) === false
     ) {
       return;
@@ -324,14 +337,14 @@ function ChapterImport({
         jobId?: string;
       } | null;
       if (!response.ok || !data?.jobId) {
-        setError(data?.error ?? "The extraction could not be started.");
+        setError(t.text(data?.error ?? t("The extraction could not be started.")));
         return;
       }
       setPdf(null);
       setJobId(data.jobId);
       onChanged();
     } catch {
-      setError("The connection dropped while starting the extraction.");
+      setError(t("The connection dropped while starting the extraction."));
     } finally {
       setStarting(false);
     }
@@ -343,21 +356,24 @@ function ChapterImport({
     <div className="flex flex-col gap-4">
       {ready ? (
         <p className="rounded-2xl bg-surface px-4 py-3 text-sm">
-          <span className="font-medium">{readiness.model}</span> reads each page image
-          and rebuilds the page’s text, keeping its headings, lists, tables and
-          pictures in place.
+          <span className="font-medium">{readiness.model}</span>{" "}
+          {t("reads each page image and rebuilds the page’s text, keeping its headings, lists, tables and pictures in place.")}
         </p>
       ) : (
         <p className="flex items-start gap-2 rounded-2xl bg-[#fbf0dc] px-4 py-3 text-sm text-[#7a4a00]">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-          <span>No AI provider is configured yet: {readiness.error}</span>
+          <span>
+            {t("No AI provider is configured yet: {error}", {
+              error: t.text(readiness.error),
+            })}
+          </span>
         </p>
       )}
 
       {error ? (
         <p className="flex items-start gap-2 rounded-2xl bg-[#fbe9e9] px-4 py-3 text-sm text-[#8a1f1f]">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-          <span>{error}</span>
+          <span>{t.text(error)}</span>
         </p>
       ) : null}
 
@@ -372,13 +388,19 @@ function ChapterImport({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 font-medium">
             <Images className="size-4" />
-            From page images
+            {t("From page images")}
           </h3>
-          {rows.length > 0 ? <Badge variant="muted">{rows.length} images</Badge> : null}
+          {rows.length > 0 ? (
+            <Badge variant="muted">
+              {t.plural(rows.length, {
+                one: "{count} image",
+                other: "{count} images",
+              })}
+            </Badge>
+          ) : null}
         </div>
         <p className="text-sm text-muted-foreground">
-          Export the chapter’s pages as PNG, JPEG or WebP and upload them in order.
-          Each image becomes one page of this chapter.
+          {t("Export the chapter’s pages as PNG, JPEG or WebP and upload them in order. Each image becomes one page of this chapter.")}
         </p>
 
         <div className="flex flex-wrap items-end gap-3">
@@ -400,23 +422,26 @@ function ChapterImport({
             disabled={running}
           >
             <FileImage />
-            {rows.length === 0 ? "Choose page images" : "Add more images"}
+            {rows.length === 0 ? t("Choose page images") : t("Add more images")}
           </Button>
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-            First image is page
+            {t("First image is page")}
             <Input
               value={firstPage}
               onChange={(event) => setFirstPage(event.target.value)}
               inputMode="numeric"
-              placeholder="optional"
+              placeholder={t("optional")}
               className="h-10 w-32"
               disabled={running}
             />
           </label>
           <p className="pb-2 text-xs text-muted-foreground">
             {first === null
-              ? "Leave the page number empty to store the pages without a printed number."
-              : `Pages ${first}–${first + Math.max(0, rows.length - 1)} will be recorded.`}
+              ? t("Leave the page number empty to store the pages without a printed number.")
+              : t("Pages {start}–{end} will be recorded.", {
+                  start: first,
+                  end: first + Math.max(0, rows.length - 1),
+                })}
           </p>
         </div>
 
@@ -434,29 +459,37 @@ function ChapterImport({
                     {sizeLabel(row.file.size)}
                   </span>
                   {page !== null ? (
-                    <Badge variant="outline">page {page}</Badge>
+                    <Badge variant="outline">
+                      {t("page {number}", { number: page })}
+                    </Badge>
                   ) : null}
 
                   {row.status === "uploading" ? (
                     <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <LoaderCircle className="size-3.5 animate-spin" />
-                      Reading…
+                      {t("Reading…")}
                     </span>
                   ) : null}
                   {row.status === "done" ? (
                     <span className="flex items-center gap-1.5 text-xs text-[#256b3a]">
                       <CheckCircle2 className="size-3.5" />
-                      page added
-                      {row.tokens ? ` · ${row.tokens.toLocaleString()} tokens` : ""}
+                      {t("page added")}
+                      {row.tokens
+                        ? ` · ${t("{count} tokens", {
+                            count: row.tokens.toLocaleString(),
+                          })}`
+                        : ""}
                     </span>
                   ) : null}
                   {row.status === "empty" ? (
-                    <span className="text-xs text-muted-foreground">{row.note}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {t.text(row.note)}
+                    </span>
                   ) : null}
                   {row.status === "error" ? (
                     <span className="flex items-center gap-1.5 text-xs text-[#8a1f1f]">
                       <TriangleAlert className="size-3.5" />
-                      {row.note}
+                      {t.text(row.note)}
                     </span>
                   ) : null}
 
@@ -468,7 +501,9 @@ function ChapterImport({
                     disabled={running}
                   >
                     <Trash2 />
-                    <span className="sr-only">Remove {row.file.name}</span>
+                    <span className="sr-only">
+                      {t("Remove {name}", { name: row.file.name })}
+                    </span>
                   </Button>
                 </li>
               );
@@ -484,21 +519,34 @@ function ChapterImport({
           >
             {running ? <LoaderCircle className="animate-spin" /> : <Images />}
             {running
-              ? `Reading page ${totals.pages + 1} of ${pending.length}`
+              ? t("Reading page {page} of {total}", {
+                  page: totals.pages + 1,
+                  total: pending.length,
+                })
               : pending.length > 0
-                ? `Extract ${pending.length} page${pending.length === 1 ? "" : "s"}`
-                : "Extract pages"}
+                ? t.plural(pending.length, {
+                    one: "Extract {count} page",
+                    other: "Extract {count} pages",
+                  })
+                : t("Extract pages")}
           </Button>
           {running ? (
             <Button type="button" variant="outline" onClick={stop}>
               <Square />
-              Stop after this page
+              {t("Stop after this page")}
             </Button>
           ) : null}
           {totals.pages > 0 ? (
             <p className="text-sm text-muted-foreground">
-              {totals.pages} page{totals.pages === 1 ? "" : "s"} added
-              {totals.tokens > 0 ? ` · ${totals.tokens.toLocaleString()} tokens` : ""}
+              {t.plural(totals.pages, {
+                one: "{count} page added",
+                other: "{count} pages added",
+              })}
+              {totals.tokens > 0
+                ? ` · ${t("{count} tokens", {
+                    count: totals.tokens.toLocaleString(),
+                  })}`
+                : ""}
             </p>
           ) : null}
         </div>
@@ -507,19 +555,18 @@ function ChapterImport({
       <div className="flex flex-col gap-3 rounded-2xl border border-border p-4">
         <h3 className="flex items-center gap-2 font-medium">
           <FileText className="size-4" />
-          From a chapter PDF
+          {t("From a chapter PDF")}
         </h3>
         <p className="text-sm text-muted-foreground">
-          Upload a PDF that holds only this chapter. Its pages are rendered to images,
-          read, and added to “{chapterTitle}”. The PDF is deleted when it finishes.
+          {t("Upload a PDF that holds only this chapter. Its pages are rendered to images, read, and added to “{title}”. The PDF is deleted when it finishes.", { title: chapterTitle })}
         </p>
 
         {readiness.ok && !pdfReady ? (
           <p className="flex items-start gap-2 rounded-2xl bg-[#fbf0dc] px-4 py-3 text-sm text-[#7a4a00]">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             <span>
-              <span className="font-medium">{readiness.model}</span> cannot read image
-              input. Use page images, or choose an image-capable model in Settings.
+              <span className="font-medium">{readiness.model}</span>{" "}
+              {t("cannot read image input. Use page images, or choose an image-capable model in Settings.")}
             </span>
           </p>
         ) : null}
@@ -542,7 +589,7 @@ function ChapterImport({
             disabled={starting}
           >
             <FileText />
-            {pdf ? "Choose a different PDF" : "Choose PDF"}
+            {pdf ? t("Choose a different PDF") : t("Choose PDF")}
           </Button>
           {pdf ? (
             <span className="text-sm text-muted-foreground">
@@ -556,15 +603,17 @@ function ChapterImport({
             disabled={!pdfReady || starting || !pdf}
           >
             {starting ? <LoaderCircle className="animate-spin" /> : <FileText />}
-            {starting ? "Starting…" : "Extract chapter"}
+            {starting ? t("Starting…") : t("Extract chapter")}
           </Button>
         </div>
 
         {chapterPageCount > 0 ? (
           <p className="text-xs text-muted-foreground">
-            This chapter already holds {chapterPageCount} page
-            {chapterPageCount === 1 ? "" : "s"}, so a chapter PDF cannot be started
-            until those pages are deleted.
+            {t.plural(chapterPageCount, {
+              one: "This chapter already holds {count} page, so a chapter PDF cannot be started until those pages are deleted.",
+              other:
+                "This chapter already holds {count} pages, so a chapter PDF cannot be started until those pages are deleted.",
+            })}
           </p>
         ) : null}
       </div>

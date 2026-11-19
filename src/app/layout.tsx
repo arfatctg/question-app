@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Toaster } from "@/components/ui/toaster";
+import { LocaleProvider } from "@/i18n/client";
+import { getLocale, getT } from "@/i18n/server";
 import { getBranding } from "@/lib/branding";
 import "./globals.css";
 
@@ -27,14 +29,15 @@ const notoSansBengali = localFont({
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const branding = await getBranding();
+  const [branding, t] = await Promise.all([getBranding(), getT()]);
   return {
     title: {
       default: branding.name,
       template: `%s · ${branding.name}`,
     },
-    description:
+    description: t(
       "Create, organise and print question papers — built for schools and coaching centres in Bangladesh.",
+    ),
     applicationName: branding.name,
     icons: {
       icon: branding.faviconUrl,
@@ -44,15 +47,16 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = await getLocale();
   return (
-    <html lang="en">
+    <html lang={locale}>
       <body className={`${inter.variable} ${notoSansBengali.variable}`}>
-        {children}
+        <LocaleProvider locale={locale}>{children}</LocaleProvider>
         <Toaster />
       </body>
     </html>

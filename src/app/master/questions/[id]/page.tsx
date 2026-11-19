@@ -3,21 +3,24 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
+import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
 import { parseQuestionPayload } from "@/lib/questions";
 import { requireMasterAccess } from "@/lib/session";
 import { QuestionEditor } from "../question-editor";
 
-export const metadata: Metadata = {
-  title: "Edit question",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Edit question") };
+}
 
 export default async function EditGlobalQuestionPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const t = await getT();
   const { id } = await params;
   await requireMasterAccess(PERMISSIONS.questionUpdate);
 
@@ -65,11 +68,11 @@ export default async function EditGlobalQuestionPage({
         className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
-        Global question bank
+        {t("Global question bank")}
       </Link>
       <PageHeader
-        title="Edit question"
-        description="Changes apply to every institution that sees the global bank."
+        title={t("Edit question")}
+        description={t("Changes apply to every institution that sees the global bank.")}
       />
       <QuestionEditor
         mode="edit"

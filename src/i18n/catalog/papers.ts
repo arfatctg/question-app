@@ -1,0 +1,279 @@
+/** Paper builder, printed sheet chrome and shared paper pages. */
+export const papers = {
+  "Preview": "প্রিভিউ",
+  "Print": "প্রিন্ট",
+
+  // Paper list
+  "Question Papers": "প্রশ্নপত্র",
+  "Papers": "প্রশ্নপত্র",
+  "Paper builder": "প্রশ্নপত্র তৈরির পাতা",
+  "Print preview": "প্রিন্ট প্রিভিউ",
+  "Question paper": "প্রশ্নপত্র",
+  "Question paper.pdf": "প্রশ্নপত্র.pdf",
+  "Untitled paper": "শিরোনামহীন প্রশ্নপত্র",
+  "Search papers by title": "শিরোনাম দিয়ে প্রশ্নপত্র খুঁজুন",
+  "All statuses": "সব অবস্থা",
+  "All exams": "সব পরীক্ষা",
+  "All years": "সব বছর",
+  "Filter by status": "অবস্থা অনুযায়ী ফিল্টার",
+  "Filter by exam": "পরীক্ষা অনুযায়ী ফিল্টার",
+  "Filter by academic year": "শিক্ষাবর্ষ অনুযায়ী ফিল্টার",
+  "Filter by class": "শ্রেণি অনুযায়ী ফিল্টার",
+  "Filter by chapter": "অধ্যায় অনুযায়ী ফিল্টার",
+  "Apply filters": "ফিল্টার প্রয়োগ করুন",
+  "Clear filters": "ফিল্টার মুছুন",
+  "No matching {type} papers": "মিলে যাওয়া {type} প্রশ্নপত্র নেই",
+  "No {type} papers yet": "এখনো কোনো {type} প্রশ্নপত্র নেই",
+  "Try a different search term or clear the filters.":
+    "অন্য কোনো শব্দে খুঁজুন অথবা ফিল্টার মুছুন।",
+  "{count} paper": "{count}টি প্রশ্নপত্র",
+  "{count} papers": "{count}টি প্রশ্নপত্র",
+  "{count} in progress": "{count}টি চলমান",
+  "matching filters": "ফিল্টার অনুযায়ী",
+  "Go to exams": "পরীক্ষায় যান",
+  "Create from exam": "পরীক্ষা থেকে তৈরি করুন",
+  "Create an exam, open a class-subject slot and start building a paper there.":
+    "একটি পরীক্ষা তৈরি করুন, শ্রেণি-বিষয়ের স্লট খুলুন এবং সেখানেই প্রশ্নপত্র তৈরি করা শুরু করুন।",
+
+  // Delete paper
+  "Delete paper": "প্রশ্নপত্র মুছুন",
+  "Deleting…": "মুছে ফেলা হচ্ছে…",
+  "{paperTitle} will be removed from this institution. Questions stay in your library and the exam slot goes back to not started.":
+    "{paperTitle} এই প্রতিষ্ঠান থেকে মুছে ফেলা হবে। প্রশ্নগুলো আপনার লাইব্রেরিতে থেকে যাবে এবং পরীক্ষার স্লটটি আবার শুরু না হওয়া অবস্থায় ফিরে যাবে।",
+  "Paper deleted.": "প্রশ্নপত্র মুছে ফেলা হয়েছে।",
+  "Could not delete the paper. Try again.":
+    "প্রশ্নপত্রটি মুছে ফেলা যায়নি। আবার চেষ্টা করুন।",
+
+  // Paper builder
+  "Not saved": "সংরক্ষিত হয়নি",
+  "Unsaved changes": "অসংরক্ষিত পরিবর্তন",
+  "Saved {time}": "সংরক্ষিত: {time}",
+  "All changes saved": "সব পরিবর্তন সংরক্ষিত আছে",
+  "Could not reach the server. Your changes are still here.":
+    "সার্ভারে পৌঁছানো যায়নি। আপনার পরিবর্তনগুলো এখানেই আছে।",
+  "Your latest changes could not be saved. Try again.":
+    "আপনার সর্বশেষ পরিবর্তনগুলো সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
+  "A paper can hold up to {count} questions.":
+    "একটি প্রশ্নপত্রে সর্বোচ্চ {count}টি প্রশ্ন রাখা যায়।",
+  "Set name printed on the paper": "প্রশ্নপত্রে মুদ্রিত সেটের নাম",
+  "Set name in Bangla": "বাংলায় সেটের নাম",
+  "Set name": "সেটের নাম",
+  "Set A": "সেট এ",
+  "Paper instructions": "প্রশ্নপত্রের নির্দেশনা",
+  "Instructions shown at the top of the paper (optional)":
+    "প্রশ্নপত্রের উপরে দেখানো নির্দেশনা (ঐচ্ছিক)",
+  "Duration (minutes)": "সময়কাল (মিনিট)",
+  "questions": "প্রশ্ন",
+  "minutes": "মিনিট",
+  "Randomize": "এলোমেলো করুন",
+  "Question order randomized.": "প্রশ্নের ক্রম এলোমেলো করা হয়েছে।",
+  "Versions": "সংস্করণ",
+  "Copy from set": "সেট থেকে কপি করুন",
+  "Finalise": "চূড়ান্ত করুন",
+  "Drag to reorder": "ক্রম বদলাতে টেনে সরান",
+  "Duplicate": "পুনরাবৃত্ত",
+  "In this paper": "এই প্রশ্নপত্রে",
+  "No questions yet": "এখনো কোনো প্রশ্ন নেই",
+  "Search the question library on the right and add questions to start the paper.":
+    "ডান দিকের প্রশ্ন লাইব্রেরিতে খুঁজে প্রশ্ন যোগ করে প্রশ্নপত্র তৈরি শুরু করুন।",
+  "Finalised": "চূড়ান্ত করা হয়েছে",
+  "No questions in this chapter yet.":
+    "এই অধ্যায়ে এখনো কোনো প্রশ্ন নেই।",
+  "No questions in this class and subject yet.":
+    "এই শ্রেণি ও বিষয়ে এখনো কোনো প্রশ্ন নেই।",
+  "No questions match that search.": "ওই অনুসন্ধানে কোনো প্রশ্ন মেলেনি।",
+  "Unassigned": "অনির্ধারিত",
+  "This paper has reached the {count}-question limit.":
+    "এই প্রশ্নপত্রে {count}টি প্রশ্নের সীমা পূর্ণ হয়ে গেছে।",
+  "{count} left": "{count}টি বাকি",
+  "Added": "যোগ করা হয়েছে",
+  "This paper is finalised and read-only. Open a version to see exactly what was saved.":
+    "এই প্রশ্নপত্রটি চূড়ান্ত করা হয়েছে এবং এখন শুধু পড়া যায়। ঠিক কী সংরক্ষিত হয়েছিল তা দেখতে একটি সংস্করণ খুলুন।",
+  "Some questions repeat the same content. Check the highlighted rows before finalising.":
+    "কিছু প্রশ্নে একই বিষয়বস্তু পুনরাবৃত্ত হয়েছে। চূড়ান্ত করার আগে চিহ্নিত সারিগুলো দেখে নিন।",
+  "{count} possible duplicate": "{count}টি সম্ভাব্য পুনরাবৃত্ত প্রশ্ন",
+  "{count} possible duplicates": "{count}টি সম্ভাব্য পুনরাবৃত্ত প্রশ্ন",
+  "Marks for question {number}": "প্রশ্ন {number}-এর নম্বর",
+  "Move question {number} up": "প্রশ্ন {number} উপরে সরান",
+  "Move question {number} down": "প্রশ্ন {number} নিচে সরান",
+  "Remove question {number}": "প্রশ্ন {number} সরান",
+  "Reorder question {number}": "প্রশ্ন {number}-এর ক্রম বদলান",
+  "Question changed in this paper only.":
+    "প্রশ্নটি শুধু এই প্রশ্নপত্রে পরিবর্তিত হয়েছে।",
+  "Question updated. Papers keep their saved copy until edited.":
+    "প্রশ্নটি হালনাগাদ হয়েছে। সম্পাদনা না করা পর্যন্ত প্রশ্নপত্রে আগের সংরক্ষিত কপিটিই থাকে।",
+  "Editing the bank question updates new papers. This paper keeps its saved copy until you edit it here.":
+    "ব্যাংকের প্রশ্ন সম্পাদনা করলে নতুন প্রশ্নপত্রে সেই পরিবর্তন আসে। আপনি এখানে সম্পাদনা না করা পর্যন্ত এই প্রশ্নপত্রে সংরক্ষিত কপিটিই থাকে।",
+  "Changes stay inside this paper. The question library is not updated.":
+    "পরিবর্তনগুলো শুধু এই প্রশ্নপত্রের ভেতরেই থাকে। প্রশ্ন লাইব্রেরি হালনাগাদ হয় না।",
+  "Your library already has this question.":
+    "আপনার লাইব্রেরিতে ইতিমধ্যে এই প্রশ্নটি আছে।",
+  "Using your institution's existing copy of this question.":
+    "এই প্রশ্নের আপনার প্রতিষ্ঠানের বিদ্যমান কপিটি ব্যবহার করা হচ্ছে।",
+  "Saved to your institution's question bank.":
+    "আপনার প্রতিষ্ঠানের প্রশ্নভান্ডারে সংরক্ষিত হয়েছে।",
+  "Copied to your institution's question bank.":
+    "আপনার প্রতিষ্ঠানের প্রশ্নভান্ডারে কপি করা হয়েছে।",
+  "Save to my library": "আমার লাইব্রেরিতে সংরক্ষণ করুন",
+  "Could not copy the question. Try again.":
+    "প্রশ্নটি কপি করা যায়নি। আবার চেষ্টা করুন।",
+  "Could not save the question. Try again.":
+    "প্রশ্নটি সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
+  "Could not load questions.": "প্রশ্নগুলো লোড করা যায়নি।",
+  "Could not load that version.": "ওই সংস্করণটি লোড করা যায়নি।",
+  "That question is already in this paper.":
+    "ওই প্রশ্নটি ইতিমধ্যে এই প্রশ্নপত্রে আছে।",
+
+  // Finalise
+  "Paper finalised as version {version}.":
+    "প্রশ্নপত্রটি সংস্করণ {version} হিসেবে চূড়ান্ত করা হয়েছে।",
+  "Finalise paper": "প্রশ্নপত্র চূড়ান্ত করুন",
+  "Finalise this paper?": "এই প্রশ্নপত্রটি চূড়ান্ত করবেন?",
+  "A finalised paper becomes read-only and is saved as a version so it can always be reprinted exactly.":
+    "চূড়ান্ত করা প্রশ্নপত্র শুধু পড়ার যোগ্য হয়ে যায় এবং একটি সংস্করণ হিসেবে সংরক্ষিত থাকে, যাতে সবসময় হুবহু পুনঃমুদ্রণ করা যায়।",
+  "e.g. Mid-term exam, first sitting":
+    "যেমন: অর্ধবার্ষিক পরীক্ষা, প্রথমবার",
+  "{count} repeated question was found. You can still finalise, but check the paper first.":
+    "{count}টি পুনরাবৃত্ত প্রশ্ন পাওয়া গেছে। তবুও চূড়ান্ত করা যাবে, তবে আগে প্রশ্নপত্রটি দেখে নিন।",
+  "{count} repeated questions were found. You can still finalise, but check the paper first.":
+    "{count}টি পুনরাবৃত্ত প্রশ্ন পাওয়া গেছে। তবুও চূড়ান্ত করা যাবে, তবে আগে প্রশ্নপত্রটি দেখে নিন।",
+  "Could not finalise the paper. Try again.":
+    "প্রশ্নপত্রটি চূড়ান্ত করা যায়নি। আবার চেষ্টা করুন।",
+
+  // Versions
+  "Paper versions": "প্রশ্নপত্রের সংস্করণ",
+  "Version {version}": "সংস্করণ {version}",
+  "Back to versions": "সংস্করণে ফিরে যান",
+  "Every finalised copy of this paper, newest first.":
+    "এই প্রশ্নপত্রের প্রতিটি চূড়ান্ত কপি, নতুনটি আগে।",
+  "No versions yet": "এখনো কোনো সংস্করণ নেই",
+  "Finalise the paper to save a version you can always come back to.":
+    "যেকোনো সময় ফিরে আসার জন্য সংস্করণ সংরক্ষণ করতে প্রশ্নপত্রটি চূড়ান্ত করুন।",
+
+  // Preview
+  "This paper has no questions yet.":
+    "এই প্রশ্নপত্রে এখনো কোনো প্রশ্ন নেই।",
+  "This paper has no questions.": "এই প্রশ্নপত্রে কোনো প্রশ্ন নেই।",
+  "Preview question": "প্রশ্ন প্রিভিউ করুন",
+  "Preview the full question before adding it.":
+    "যোগ করার আগে সম্পূর্ণ প্রশ্নটি প্রিভিউ করুন।",
+  "Add questions": "প্রশ্ন যোগ করুন",
+
+  // Copy from set
+  "Copy from a finalised set": "চূড়ান্ত করা সেট থেকে কপি করুন",
+  "Copies the questions of another finalised set of this class and subject. You can still add, edit, remove and reorder them afterwards.":
+    "এই শ্রেণি ও বিষয়ের অন্য একটি চূড়ান্ত করা সেটের প্রশ্ন কপি করে। এরপর আপনি সেগুলো যোগ, সম্পাদনা, সরানো ও ক্রমবিন্যাস করতে পারবেন।",
+  "No other finalised set exists for this class and subject yet.":
+    "এই শ্রেণি ও বিষয়ের জন্য এখনো অন্য কোনো চূড়ান্ত করা সেট নেই।",
+  "Finalise another set of this subject to copy from it":
+    "এটি থেকে কপি করতে এই বিষয়ের আরেকটি সেট চূড়ান্ত করুন",
+  "Copy questions": "প্রশ্ন কপি করুন",
+  "Could not copy the questions. Try again.":
+    "প্রশ্নগুলো কপি করা যায়নি। আবার চেষ্টা করুন।",
+  "Copied {count} question into this set.":
+    "এই সেটে {count}টি প্রশ্ন কপি করা হয়েছে।",
+  "Copied {count} questions into this set.":
+    "এই সেটে {count}টি প্রশ্ন কপি করা হয়েছে।",
+  "Copying replaces the {count} question currently in this set.":
+    "কপি করলে এই সেটে থাকা {count}টি প্রশ্ন প্রতিস্থাপিত হবে।",
+  "Copying replaces the {count} questions currently in this set.":
+    "কপি করলে এই সেটে থাকা {count}টি প্রশ্ন প্রতিস্থাপিত হবে।",
+
+  // Question editor in paper
+  "Mark option {option} correct":
+    "বিকল্প {option} সঠিক হিসেবে চিহ্নিত করুন",
+  "Mark option {option} of part {part} correct":
+    "{part} অংশের বিকল্প {option} সঠিক হিসেবে চিহ্নিত করুন",
+  "Option {option}": "বিকল্প {option}",
+  "Option {option} of part {part}": "{part} অংশের বিকল্প {option}",
+  "Marks in this paper": "এই প্রশ্নপত্রে নম্বর",
+  "Marks": "নম্বর",
+  "Edited in paper": "প্রশ্নপত্রে সম্পাদিত",
+  "Retry": "আবার চেষ্টা করুন",
+
+  // Print toolbar
+  "Back to builder": "তৈরির পাতায় ফিরে যান",
+  "finalised version": "চূড়ান্ত সংস্করণ",
+  "Answers": "উত্তর",
+  "No answers": "উত্তর নেই",
+  "Answers inline": "প্রশ্নের সাথেই উত্তর",
+  "Separate answer key": "আলাদা উত্তরমালা",
+  "Labels": "লেবেল",
+  "Numerals": "সংখ্যা",
+  "Columns": "কলাম",
+  "1 column": "1টি কলাম",
+  "2 columns": "2টি কলাম",
+  "3 columns": "3টি কলাম",
+  "{count} column": "{count}টি কলাম",
+  "{count} columns": "{count}টি কলাম",
+  "Orientation": "অভিমুখ",
+  "Portrait": "উল্লম্ব",
+  "Landscape": "আনুভূমিক",
+  "portrait": "উল্লম্ব",
+  "landscape": "আনুভূমিক",
+  "Pages": "পৃষ্ঠা",
+  "Auto pages": "স্বয়ংক্রিয় পৃষ্ঠা",
+  "Fit 1 page": "1 পৃষ্ঠায় মিলান",
+  "Fit 2 pages": "2 পৃষ্ঠায় মিলান",
+  "Fit 3 pages": "3 পৃষ্ঠায় মিলান",
+  "Answer sheet": "উত্তরপত্র",
+  "Student name and roll number row":
+    "শিক্ষার্থীর নাম ও রোল নম্বরের সারি",
+  "Watermark": "ওয়াটারমার্ক",
+  "Draft watermark": "খসড়া ওয়াটারমার্ক",
+  "Share": "শেয়ার করুন",
+
+  // Export
+  "PDF generated": "PDF তৈরি হয়েছে",
+  "Export PDF": "PDF রপ্তানি করুন",
+  "Generating…": "তৈরি হচ্ছে…",
+  "Exports": "রপ্তানি",
+  "Export history": "রপ্তানির ইতিহাস",
+  "Generated PDFs for this paper. Download links expire after 10 minutes.":
+    "এই প্রশ্নপত্রের জন্য তৈরি PDF। ডাউনলোডের লিংক 10 মিনিট পর মেয়াদোত্তীর্ণ হয়।",
+  "Loading exports…": "রপ্তানি লোড হচ্ছে…",
+  "No PDFs have been exported yet.": "এখনো কোনো PDF রপ্তানি করা হয়নি।",
+  "Download": "ডাউনলোড",
+  "Pending": "অপেক্ষমাণ",
+  "Failed": "ব্যর্থ",
+
+  // Shared print page
+  "Print-ready copy": "প্রিন্টের জন্য প্রস্তুত কপি",
+  "answers not included": "উত্তর অন্তর্ভুক্ত নয়",
+  "answer key included": "উত্তরমালা অন্তর্ভুক্ত",
+  "PDF downloaded.": "PDF ডাউনলোড হয়েছে।",
+  "The PDF could not be generated.": "PDF তৈরি করা যায়নি।",
+  "You can still use the Print button instead.":
+    "এর বদলে প্রিন্ট বোতামটি ব্যবহার করতে পারেন।",
+  "Preparing…": "প্রস্তুত হচ্ছে…",
+  "Download PDF": "PDF ডাউনলোড করুন",
+
+  // Share link dialog
+  "Link copied.": "লিংক কপি করা হয়েছে।",
+  "Could not copy the link. Select it and copy manually.":
+    "লিংক কপি করা যায়নি। এটি নির্বাচন করে নিজে কপি করুন।",
+  "Link updated to match this preview.":
+    "এই প্রিভিউ অনুযায়ী লিংক হালনাগাদ হয়েছে।",
+  "Print-ready link created.": "প্রিন্টের জন্য প্রস্তুত লিংক তৈরি হয়েছে।",
+  "Link disabled. Anyone who had it can no longer open it.":
+    "লিংক নিষ্ক্রিয় করা হয়েছে। যার কাছে লিংকটি ছিল, সে আর এটি খুলতে পারবে না।",
+  "Print-ready link": "প্রিন্টের জন্য প্রস্তুত লিংক",
+  "Opens this paper without signing in, printed exactly as previewed here. Anyone with the link can open it, so disable it when the printing is done.":
+    "সাইন ইন না করেই এই প্রশ্নপত্রটি খোলে এবং এখানে প্রিভিউতে যেমন দেখা যাচ্ছে ঠিক তেমনভাবে মুদ্রিত হয়। লিংক থাকা যে কেউ এটি খুলতে পারে, তাই প্রিন্ট শেষ হলে লিংকটি নিষ্ক্রিয় করুন।",
+  "This preview shows answers inline, so the link will include them.":
+    "এই প্রিভিউতে প্রশ্নের সাথেই উত্তর দেখানো হচ্ছে, তাই লিংকেও উত্তরগুলো থাকবে।",
+  "This preview includes a separate answer key, so the link will include it.":
+    "এই প্রিভিউতে আলাদা উত্তরমালা রয়েছে, তাই লিংকেও সেটি থাকবে।",
+  "Anyone with the link can read the answers.":
+    "লিংক থাকা যে কেউ উত্তরগুলো পড়তে পারবে।",
+  "This link still prints with the settings it was created with, not the ones on screen now.":
+    "এই লিংকটি এখন পর্দায় থাকা সেটিংসে নয়, বরং যে সেটিংসে তৈরি হয়েছিল সেগুলোতেই প্রিন্ট হবে।",
+  "Update link": "লিংক হালনাগাদ করুন",
+  "Copied": "কপি হয়েছে",
+  "Copy link": "লিংক কপি করুন",
+  "Disable link": "লিংক নিষ্ক্রিয় করুন",
+  "No link yet. Create one with the settings above and send it to the printing shop.":
+    "এখনো কোনো লিংক নেই। উপরের সেটিংস দিয়ে একটি লিংক তৈরি করে প্রিন্টের দোকানে পাঠান।",
+  "Creating…": "তৈরি হচ্ছে…",
+  "Create print-ready link": "প্রিন্টের জন্য প্রস্তুত লিংক তৈরি করুন",
+};

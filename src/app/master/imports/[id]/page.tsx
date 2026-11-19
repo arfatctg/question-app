@@ -17,14 +17,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatDateTime } from "@/i18n/format";
+import { getLocale, getT } from "@/i18n/server";
+import type { MessageKey } from "@/i18n/translate";
 import { db } from "@/lib/db";
 import { commitQuestionImport } from "@/lib/import-actions";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requireMasterAccess } from "@/lib/session";
 
-export const metadata: Metadata = {
-  title: "Import run",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Import run") };
+}
 
 const PAGE_SIZE = 25;
 const ROW_STATUSES: ImportRowStatus[] = ["VALID", "INVALID", "SKIPPED", "IMPORTED"];
@@ -44,6 +48,13 @@ const ROW_STATUS_META = {
   IMPORTED: { label: "Imported", variant: "brand" },
   SKIPPED: { label: "Skipped", variant: "warning" },
 } as const;
+
+const COUNT_LABELS = {
+  VALID: "ready",
+  INVALID: "invalid",
+  SKIPPED: "skipped",
+  IMPORTED: "imported",
+} as const satisfies Record<string, MessageKey>;
 
 function first(value: string | string[] | undefined) {
   return typeof value === "string" ? value.trim() : "";
@@ -78,6 +89,8 @@ export default async function ImportRunPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const t = await getT();
+  const locale = await getLocale();
   await requireMasterAccess(PERMISSIONS.questionImport);
   const { id } = await params;
   const query = await searchParams;
@@ -147,13 +160,20 @@ export default async function ImportRunPage({
     <div className="flex flex-col gap-5">
       <PageHeader
         title={job.fileName}
-        description={`${job.kind} import · ${job.totalRows} row${job.totalRows === 1 ? "" : "s"} · started ${new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(job.createdAt)}${job.createdBy?.name ? ` by ${job.createdBy.name}` : ""}`}
+        description={`${t.plural(job.totalRows, {
+          one: "{kind} import · {count} row · started {date}",
+          other: "{kind} import · {count} rows · started {date}",
+        }, { kind: job.kind, date: formatDateTime(locale, job.createdAt) })}${
+          job.createdBy?.name
+            ? ` ${t("by {name}", { name: job.createdBy.name })}`
+            : ""
+        }`}
         actions={
           <>
             <Button asChild variant="outline">
               <Link href="/master/imports">
                 <ArrowLeft />
-                All imports
+                {t("All imports")}
               </Link>
             </Button>
             {job.status === "REVIEW" && readyCount > 0 ? (
@@ -162,9 +182,15 @@ export default async function ImportRunPage({
                 values={{ jobId: job.id }}
                 variant="brand"
                 size="default"
-                confirm={`Add ${readyCount} question${readyCount === 1 ? "" : "s"} to the global bank as drafts?`}
+                confirm={t.plural(readyCount, {
+                  one: "Add {count} question to the global bank as drafts?",
+                  other: "Add {count} questions to the global bank as drafts?",
+                })}
               >
-                Import {readyCount} ready row{readyCount === 1 ? "" : "s"}
+                {t.plural(readyCount, {
+                  one: "Import {count} ready row",
+                  other: "Import {count} ready rows",
+                })}
               </ActionForm>
             ) : null}
           </>
@@ -174,24 +200,27 @@ export default async function ImportRunPage({
       {committed ? (
         <div className="flex items-center gap-2 rounded-2xl bg-[#e8f2e2] px-4 py-3 text-sm text-[#1d4a00]">
           <CheckCircle2 className="size-4 shrink-0" />
-          Valid rows were added to the global bank as drafts.
+          {t("Valid rows were added to the global bank as drafts.")}
         </div>
       ) : null}
 
       {job.error ? (
         <div className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {job.error}
+          {t.text(job.error)}
         </div>
       ) : null}
 
       <Card>
         <CardHeader className="flex flex-wrap items-center gap-3 p-5 pb-0">
-          <Badge variant={jobMeta.variant}>{jobMeta.label}</Badge>
+          <Badge variant={jobMeta.variant}>{t.text(jobMeta.label)}</Badge>
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             {(["VALID", "INVALID", "SKIPPED", "IMPORTED"] as const).map((key) =>
               counts[key] ? (
                 <span key={key}>
-                  {counts[key]} {ROW_STATUS_META[key].label.toLowerCase()}
+                  {t("{count} {status}", {
+                    count: counts[key],
+                    status: t(COUNT_LABELS[key]),
+                  })}
                 </span>
               ) : null,
             )}
@@ -203,21 +232,21 @@ export default async function ImportRunPage({
             <select
               name="status"
               defaultValue={status ?? ""}
-              aria-label="Filter rows by status"
+              aria-label={t("Filter rows by status")}
               className="h-11 rounded-full border border-transparent bg-surface px-4 text-sm text-foreground outline-none transition focus-visible:border-border focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-ring/25"
             >
-              <option value="">All rows</option>
-              <option value="VALID">Ready to import</option>
-              <option value="IMPORTED">Imported</option>
-              <option value="INVALID">Invalid</option>
-              <option value="SKIPPED">Skipped duplicates</option>
+              <option value="">{t("All rows")}</option>
+              <option value="VALID">{t("Ready to import")}</option>
+              <option value="IMPORTED">{t("Imported")}</option>
+              <option value="INVALID">{t("Invalid")}</option>
+              <option value="SKIPPED">{t("Skipped duplicates")}</option>
             </select>
             <Button type="submit" size="sm">
-              Apply
+              {t("Apply")}
             </Button>
             {status ? (
               <Button asChild variant="ghost" size="sm">
-                <Link href={hrefFor("")}>Clear</Link>
+                <Link href={hrefFor("")}>{t("Clear")}</Link>
               </Button>
             ) : null}
           </form>
@@ -225,17 +254,17 @@ export default async function ImportRunPage({
           {rows.length === 0 ? (
             <EmptyState
               icon={FileSpreadsheet}
-              title="No rows match that filter"
-              description="Clear the filter to see every row in this import."
+              title={t("No rows match that filter")}
+              description={t("Clear the filter to see every row in this import.")}
             />
           ) : (
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-16">Row</TableHead>
-                  <TableHead>Question</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Details</TableHead>
+                  <TableHead className="w-16">{t("Row")}</TableHead>
+                  <TableHead>{t("Question")}</TableHead>
+                  <TableHead>{t("Status")}</TableHead>
+                  <TableHead>{t("Details")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -249,14 +278,14 @@ export default async function ImportRunPage({
                       </TableCell>
                       <TableCell className="max-w-md">
                         <p className="line-clamp-2 font-medium">
-                          {preview || "(no question text)"}
+                          {preview || t("(no question text)")}
                         </p>
                         {placement ? (
                           <p className="text-xs text-muted-foreground">{placement}</p>
                         ) : null}
                       </TableCell>
                       <TableCell>
-                        <Badge variant={meta.variant}>{meta.label}</Badge>
+                        <Badge variant={meta.variant}>{t.text(meta.label)}</Badge>
                       </TableCell>
                       <TableCell className="max-w-xs text-sm">
                         {row.status === "IMPORTED" && row.questionId ? (
@@ -264,11 +293,11 @@ export default async function ImportRunPage({
                             href={`/master/questions/${row.questionId}`}
                             className="hover:underline"
                           >
-                            Open question
+                            {t("Open question")}
                           </Link>
                         ) : (
                           <span className="text-muted-foreground">
-                            {row.error ?? "—"}
+                            {row.error ? t.text(row.error) : "—"}
                           </span>
                         )}
                       </TableCell>
@@ -282,8 +311,8 @@ export default async function ImportRunPage({
           {totalPages > 1 ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-muted-foreground">
-                Page {currentPage} of {totalPages} · {total} row
-                {total === 1 ? "" : "s"}
+                {t("Page {page} of {pageCount}", { page: currentPage, pageCount: totalPages })} ·{" "}
+                {t.plural(total, { one: "{count} row", other: "{count} rows" })}
               </p>
               <div className="flex items-center gap-2">
                 <Button
@@ -293,9 +322,9 @@ export default async function ImportRunPage({
                   disabled={currentPage <= 1}
                 >
                   {currentPage > 1 ? (
-                    <Link href={hrefFor(status ?? "", currentPage - 1)}>Previous</Link>
+                    <Link href={hrefFor(status ?? "", currentPage - 1)}>{t("Previous")}</Link>
                   ) : (
-                    <span>Previous</span>
+                    <span>{t("Previous")}</span>
                   )}
                 </Button>
                 <Button
@@ -305,9 +334,9 @@ export default async function ImportRunPage({
                   disabled={currentPage >= totalPages}
                 >
                   {currentPage < totalPages ? (
-                    <Link href={hrefFor(status ?? "", currentPage + 1)}>Next</Link>
+                    <Link href={hrefFor(status ?? "", currentPage + 1)}>{t("Next")}</Link>
                   ) : (
-                    <span>Next</span>
+                    <span>{t("Next")}</span>
                   )}
                 </Button>
               </div>

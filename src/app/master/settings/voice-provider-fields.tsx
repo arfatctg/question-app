@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useT } from "@/i18n/client";
 
 export type VoiceProviderOption = {
   value: string;
@@ -27,6 +28,7 @@ export function VoiceProviderFields({
   provider: string;
   model: string;
 }) {
+  const t = useT();
   const [provider, setProvider] = React.useState(initialProvider);
   const [model, setModel] = React.useState(initialModel);
 
@@ -42,7 +44,11 @@ export function VoiceProviderFields({
 
   return (
     <>
-      <Field label="Provider" htmlFor="voiceProvider" hint={selected?.hint}>
+      <Field
+        label={t("Provider")}
+        htmlFor="voiceProvider"
+        hint={selected?.hint ? t.text(selected.hint) : undefined}
+      >
         <Select name="provider" value={provider} onValueChange={changeProvider}>
           <SelectTrigger id="voiceProvider">
             <SelectValue />
@@ -57,14 +63,17 @@ export function VoiceProviderFields({
         </Select>
       </Field>
       <Field
-        label="Model"
+        label={t("Model")}
         htmlFor="voiceModel"
-        hint={`Default for ${selected?.label ?? "this provider"}: ${selected?.model ?? ""}`}
+        hint={t("Default for {provider}: {model}", {
+          provider: selected?.label ?? t("this provider"),
+          model: selected?.model ?? "",
+        })}
       >
         <Input
           id="voiceModel"
           name="model"
-          placeholder={selected?.model || "enter the model id"}
+          placeholder={selected?.model || t("enter the model id")}
           value={model}
           onChange={(event) => setModel(event.target.value)}
           required

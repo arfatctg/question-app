@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, FormGrid } from "@/components/master/form-fields";
+import { useT } from "@/i18n/client";
 import { emptyActionState } from "@/lib/form-state";
 import { createExam, updateExam } from "./exam-actions";
 
@@ -61,6 +62,7 @@ export function ExamDialog({
   examTypes,
   exam,
 }: ExamDialogProps) {
+  const t = useT();
   const [open, setOpen] = React.useState(false);
   const [instance, setInstance] = React.useState(0);
 
@@ -75,10 +77,13 @@ export function ExamDialog({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-w-5xl">
         <DialogHeader>
-          <DialogTitle>{mode === "create" ? "New Exam Create" : "Edit Exam"}</DialogTitle>
+          <DialogTitle>
+            {mode === "create" ? t("New Exam Create") : t("Edit Exam")}
+          </DialogTitle>
           <DialogDescription>
-            Pick the classes and subjects this exam covers. Each checked cell
-            becomes a paper slot.
+            {t(
+              "Pick the classes and subjects this exam covers. Each checked cell becomes a paper slot.",
+            )}
           </DialogDescription>
         </DialogHeader>
         {open ? (
@@ -107,6 +112,7 @@ function ExamForm({
   examTypes,
   onClose,
 }: Omit<ExamDialogProps, "trigger"> & { onClose: () => void }) {
+  const t = useT();
   const [state, formAction, pending] = React.useActionState(
     mode === "create" ? createExam : updateExam,
     emptyActionState,
@@ -245,31 +251,31 @@ function ExamForm({
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">
         <div className="flex flex-col gap-4">
-          <Field label="Exam name" htmlFor="exam-name">
+          <Field label={t("Exam name")} htmlFor="exam-name">
             <Input
               id="exam-name"
               name="name"
               defaultValue={exam?.name ?? ""}
-              placeholder="Annual Examination 2026"
+              placeholder={t("Annual Examination 2026")}
               required
               maxLength={140}
             />
           </Field>
 
-          <Field label="Exam name in Bangla" htmlFor="exam-name-bn">
+          <Field label={t("Exam name in Bangla")} htmlFor="exam-name-bn">
             <Input
               id="exam-name-bn"
               name="nameBn"
               defaultValue={exam?.nameBn ?? ""}
-              placeholder="বার্ষিক পরীক্ষা ২০২৬"
+              placeholder={t("Annual Examination 2026")}
               maxLength={140}
             />
           </Field>
 
-          <Field label="Exam type" htmlFor="exam-type">
+          <Field label={t("Exam type")} htmlFor="exam-type">
             <Select name="examTypeId" defaultValue={exam?.examTypeId ?? undefined}>
               <SelectTrigger id="exam-type" className="w-full">
-                <SelectValue placeholder="Choose a type" />
+                <SelectValue placeholder={t("Choose a type")} />
               </SelectTrigger>
               <SelectContent>
                 {examTypes.map((type) => (
@@ -282,7 +288,7 @@ function ExamForm({
           </Field>
 
           <FormGrid>
-            <Field label="Start date" htmlFor="exam-start">
+            <Field label={t("Start date")} htmlFor="exam-start">
               <Input
                 id="exam-start"
                 name="startDate"
@@ -290,7 +296,7 @@ function ExamForm({
                 defaultValue={exam?.startDate ?? ""}
               />
             </Field>
-            <Field label="End date" htmlFor="exam-end">
+            <Field label={t("End date")} htmlFor="exam-end">
               <Input
                 id="exam-end"
                 name="endDate"
@@ -301,24 +307,26 @@ function ExamForm({
           </FormGrid>
 
           <Field
-            label="Status"
+            label={t("Status")}
             htmlFor="exam-status"
-            hint="Automatic follows the start and end dates."
+            hint={t("Automatic follows the start and end dates.")}
           >
             <Select name="statusMode" defaultValue={exam?.statusMode ?? "AUTO"}>
               <SelectTrigger id="exam-status" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="AUTO">Automatic (from dates)</SelectItem>
-                <SelectItem value="SCHEDULED">Scheduled</SelectItem>
-                <SelectItem value="RUNNING">Running</SelectItem>
-                <SelectItem value="COMPLETED">Completed</SelectItem>
+                <SelectItem value="AUTO">
+                  {t("Automatic (from dates)")}
+                </SelectItem>
+                <SelectItem value="SCHEDULED">{t("Scheduled")}</SelectItem>
+                <SelectItem value="RUNNING">{t("Running")}</SelectItem>
+                <SelectItem value="COMPLETED">{t("Completed")}</SelectItem>
               </SelectContent>
             </Select>
           </Field>
 
-          <Field label="Academic year" htmlFor="exam-year">
+          <Field label={t("Academic year")} htmlFor="exam-year">
             <Input
               id="exam-year"
               name="academicYear"
@@ -328,12 +336,12 @@ function ExamForm({
             />
           </Field>
 
-          <Field label="Description" htmlFor="exam-description">
+          <Field label={t("Description")} htmlFor="exam-description">
             <Textarea
               id="exam-description"
               name="description"
               defaultValue={exam?.description ?? ""}
-              placeholder="Notes for staff"
+              placeholder={t("Notes for staff")}
               maxLength={400}
               className="min-h-20"
             />
@@ -342,9 +350,9 @@ function ExamForm({
 
         <div className="flex min-w-0 flex-col gap-4">
           <div>
-            <p className="text-sm font-medium">Classes</p>
+            <p className="text-sm font-medium">{t("Classes")}</p>
             <p className="text-xs text-muted-foreground">
-              Selected classes become the matrix columns.
+              {t("Selected classes become the matrix columns.")}
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {classes.map((item) => {
@@ -381,24 +389,32 @@ function ExamForm({
                       togglePaperType(type, checked === true)
                     }
                   />
-                  {type} paper
+                  {t("{type} paper", { type })}
                 </label>
               ))}
             </div>
             <p className="text-xs text-muted-foreground tabular-nums">
-              {cellCount} subject{classCountSuffix(cellCount)} · {slotCount} slot
-              {slotCount === 1 ? "" : "s"}
+              {t.plural(cellCount, {
+                one: "{count} subject",
+                other: "{count} subjects",
+              })}{" "}
+              ·{" "}
+              {t.plural(slotCount, {
+                one: "{count} slot",
+                other: "{count} slots",
+              })}
             </p>
           </div>
 
           {!selectedClasses.length ? (
             <div className="rounded-2xl border border-dashed border-border px-5 py-10 text-center text-sm text-muted-foreground">
-              Select at least one class to load its subjects.
+              {t("Select at least one class to load its subjects.")}
             </div>
           ) : !visibleSubjects.length ? (
             <div className="rounded-2xl border border-dashed border-border px-5 py-10 text-center text-sm text-muted-foreground">
-              These classes have no subjects mapped yet. Add them under
-              Taxonomy first.
+              {t(
+                "These classes have no subjects mapped yet. Add them under Taxonomy first.",
+              )}
             </div>
           ) : (
             <div className="max-h-88 overflow-auto rounded-2xl border border-border">
@@ -406,19 +422,19 @@ function ExamForm({
                 <thead className="sticky top-0 z-10 bg-surface">
                   <tr>
                     <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">
-                      Subject
+                      {t("Subject")}
                     </th>
                     {selectedClasses.map((classId) => (
                       <th key={classId} className="px-2 py-2 text-center">
                         <span className="block text-xs font-medium">
-                          {classById.get(classId) ?? "Class"}
+                          {classById.get(classId) ?? t("Class")}
                         </span>
                         <button
                           type="button"
                           onClick={() => selectColumn(classId)}
                           className="text-[11px] font-medium text-muted-foreground underline-offset-2 hover:underline"
                         >
-                          all
+                          {t("all")}
                         </button>
                       </th>
                     ))}
@@ -442,7 +458,11 @@ function ExamForm({
                                   onCheckedChange={(checked) =>
                                     toggleCell(classId, subject.id, checked === true)
                                   }
-                                  aria-label={`${subject.name} for ${classById.get(classId) ?? "class"}`}
+                                  aria-label={t("{subject} for {class}", {
+                                    subject: subject.name,
+                                    class:
+                                      classById.get(classId) ?? t("class"),
+                                  })}
                                 />
                               </span>
                             ) : (
@@ -468,16 +488,13 @@ function ExamForm({
         >
           {pending ? <Loader2 className="animate-spin" /> : null}
           {pending
-            ? "Saving…"
+            ? t("Saving…")
             : mode === "create"
-              ? "Create"
-              : "Save changes"}
+              ? t("Create")
+              : t("Save changes")}
         </Button>
       </DialogFooter>
     </form>
   );
 }
 
-function classCountSuffix(count: number) {
-  return count === 1 ? "" : "s";
-}

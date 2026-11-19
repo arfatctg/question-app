@@ -18,6 +18,7 @@ import {
   contrastRatio,
   normalizeHex,
 } from "@/lib/color";
+import { useT } from "@/i18n/client";
 import { emptyActionState } from "@/lib/form-state";
 import {
   removeInstitutionLogo,
@@ -28,8 +29,8 @@ import { cn } from "@/lib/utils";
 
 const STOPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900] as const;
 
-function ratioLabel(ratio: number, large = false) {
-  return `${ratio.toFixed(2)}:1 · ${contrastGrade(ratio, large)}`;
+function ratioLabel(ratio: number, grade: string) {
+  return `${ratio.toFixed(2)}:1 · ${grade}`;
 }
 
 export function BrandingCard({
@@ -43,6 +44,7 @@ export function BrandingCard({
   logoUrl: string | null;
   canManage: boolean;
 }) {
+  const t = useT();
   const [color, setColor] = React.useState(brandColor.toLowerCase());
   const [draft, setDraft] = React.useState(brandColor.toLowerCase());
   const [state, formAction, pending] = React.useActionState(
@@ -65,16 +67,21 @@ export function BrandingCard({
   const foreground = brandForeground(color);
   const whiteRatio = contrastRatio(color, WHITE);
   const inkRatio = contrastRatio(color, INK);
+  const whiteGrade = contrastGrade(whiteRatio, true);
+  const inkGrade = contrastGrade(inkRatio, true);
+  const gradeLabel = (grade: string) =>
+    grade === "Fail" ? t("Fail") : grade === "AA large" ? t("AA large") : grade;
 
   return (
     <Card className="gap-5 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-xl font-medium">Brand &amp; theme</h2>
+          <h2 className="text-xl font-medium">{t("Brand & theme")}</h2>
           <p className="text-sm text-muted-foreground">
-            The brand colour repaints the dashboard for {institutionName} —
-            buttons, highlights and focus rings. Logo appears in the sidebar and
-            on printed papers.
+            {t(
+              "The brand colour repaints the dashboard for {institution} — buttons, highlights and focus rings. Logo appears in the sidebar and on printed papers.",
+              { institution: institutionName },
+            )}
           </p>
         </div>
         {canManage ? (
@@ -83,15 +90,17 @@ export function BrandingCard({
               trigger={
                 <Button variant="outline" size="sm">
                   <Upload />
-                  {logoUrl ? "Replace logo" : "Upload logo"}
+                  {logoUrl ? t("Replace logo") : t("Upload logo")}
                 </Button>
               }
-              title="Upload institution logo"
-              description="PNG, JPEG, WebP or GIF, up to 2 MB. A square image works best."
+              title={t("Upload institution logo")}
+              description={t(
+                "PNG, JPEG, WebP or GIF, up to 2 MB. A square image works best.",
+              )}
               action={uploadInstitutionLogo}
-              submitLabel="Upload logo"
+              submitLabel={t("Upload logo")}
             >
-              <Field label="Logo image" htmlFor="institution-logo">
+              <Field label={t("Logo image")} htmlFor="institution-logo">
                 <Input
                   id="institution-logo"
                   name="logo"
@@ -105,11 +114,11 @@ export function BrandingCard({
             {logoUrl ? (
               <ActionForm
                 action={removeInstitutionLogo}
-                confirm="Remove the institution logo?"
+                confirm={t("Remove the institution logo?")}
                 variant="ghost"
               >
                 <Trash2 />
-                Remove
+                {t("Remove")}
               </ActionForm>
             ) : null}
           </div>
@@ -121,7 +130,7 @@ export function BrandingCard({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={logoUrl}
-            alt={`${institutionName} logo`}
+            alt={t("{institution} logo", { institution: institutionName })}
             className="size-10 rounded-full bg-white object-cover"
           />
         ) : (
@@ -132,8 +141,13 @@ export function BrandingCard({
         <div className="min-w-0">
           <p className="truncate text-sm font-medium">{institutionName}</p>
           <p className="text-xs text-muted-foreground">
-            Current brand {brandColor.toUpperCase()}
-            {logoUrl ? "" : " · using the name mark"}
+            {logoUrl
+              ? t("Current brand {colour}", {
+                  colour: brandColor.toUpperCase(),
+                })
+              : t("Current brand {colour} · using the name mark", {
+                  colour: brandColor.toUpperCase(),
+                })}
           </p>
         </div>
       </div>
@@ -158,20 +172,20 @@ export function BrandingCard({
 
         <div className="rounded-2xl bg-brand-50 p-4">
           <p className="text-xs font-medium tracking-wide text-brand-700 uppercase">
-            Preview
+            {t("Preview")}
           </p>
           <p className="mt-1 text-sm">
-            নমুনা প্রশ্নপত্র · Sample question paper
+            {t("নমুনা প্রশ্নপত্র · Sample question paper")}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-brand px-3 py-1 text-xs font-medium text-brand-foreground">
-              Primary action
+              {t("Primary action")}
             </span>
             <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-medium text-brand-800">
-              Subject chip
+              {t("Subject chip")}
             </span>
             <span className="rounded-full border border-brand-300 px-3 py-1 text-xs font-medium text-brand-700">
-              Outlined
+              {t("Outlined#button")}
             </span>
           </div>
         </div>
@@ -181,10 +195,10 @@ export function BrandingCard({
         <form action={formAction} className="flex flex-col gap-4">
           <input type="hidden" name="brandColor" value={color} />
           <div className="flex flex-col gap-2">
-            <span className="text-sm font-medium">Presets</span>
+            <span className="text-sm font-medium">{t("Presets")}</span>
             <div
               role="group"
-              aria-label="Theme presets"
+              aria-label={t("Theme presets")}
               className="flex flex-wrap gap-2"
             >
               {THEME_PRESETS.map((preset) => {
@@ -206,7 +220,7 @@ export function BrandingCard({
                       className="size-3.5 rounded-full"
                       style={{ backgroundColor: preset.brand }}
                     />
-                    {preset.name}
+                    {t.text(preset.name)}
                     {selected ? <Check className="size-3.5" /> : null}
                   </button>
                 );
@@ -215,7 +229,7 @@ export function BrandingCard({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
-            <Field label="Custom colour" htmlFor="brand-color-picker">
+            <Field label={t("Custom colour")} htmlFor="brand-color-picker">
               <input
                 id="brand-color-picker"
                 type="color"
@@ -225,9 +239,9 @@ export function BrandingCard({
               />
             </Field>
             <Field
-              label="Hex value"
+              label={t("Hex value")}
               htmlFor="brand-color-hex"
-              hint="Six-digit hex, for example #276500."
+              hint={t("Six-digit hex, for example #276500.")}
             >
               <Input
                 id="brand-color-hex"
@@ -249,32 +263,36 @@ export function BrandingCard({
 
           <dl className="grid gap-2 rounded-2xl bg-surface px-4 py-3 text-sm sm:grid-cols-2">
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-muted-foreground">White text on brand</dt>
+              <dt className="text-muted-foreground">
+                {t("White text on brand")}
+              </dt>
               <dd className="font-medium tabular-nums">
-                {ratioLabel(whiteRatio, true)}
+                {ratioLabel(whiteRatio, gradeLabel(whiteGrade))}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-muted-foreground">Ink text on brand</dt>
+              <dt className="text-muted-foreground">
+                {t("Ink text on brand")}
+              </dt>
               <dd className="font-medium tabular-nums">
-                {ratioLabel(inkRatio, true)}
+                {ratioLabel(inkRatio, gradeLabel(inkGrade))}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-3 sm:col-span-2">
               <dt className="text-muted-foreground">
-                Button text the app will use
+                {t("Button text the app will use")}
               </dt>
               <dd className="flex items-center gap-2 font-medium">
                 <span
                   className="inline-flex items-center rounded-full px-3 py-1 text-xs"
                   style={{ backgroundColor: color, color: foreground }}
                 >
-                  {foreground === WHITE ? "White" : "Ink"}
+                  {foreground === WHITE ? t("White") : t("Ink")}
                 </span>
                 {contrastGrade(contrastRatio(color, foreground), true) ===
                 "Fail" ? (
                   <span className="text-xs text-destructive">
-                    Low contrast — pick a darker or lighter shade.
+                    {t("Low contrast — pick a darker or lighter shade.")}
                   </span>
                 ) : null}
               </dd>
@@ -284,13 +302,13 @@ export function BrandingCard({
           <div className="flex justify-end">
             <Button type="submit" disabled={pending}>
               {pending ? <Loader2 className="animate-spin" /> : <Palette />}
-              {pending ? "Saving…" : "Save brand colour"}
+              {pending ? t("Saving…") : t("Save brand colour")}
             </Button>
           </div>
         </form>
       ) : (
         <p className="text-sm text-muted-foreground">
-          Only staff with settings permission can change the brand theme.
+          {t("Only staff with settings permission can change the brand theme.")}
         </p>
       )}
     </Card>

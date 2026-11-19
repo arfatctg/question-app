@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/i18n/client";
 
 type Props = {
   prevHref: string | null;
@@ -17,6 +18,7 @@ type Props = {
 
 export function PageTurner({ prevHref, nextHref, current, total, action }: Props) {
   const router = useRouter();
+  const t = useT();
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -44,22 +46,22 @@ export function PageTurner({ prevHref, nextHref, current, total, action }: Props
       {prevHref ? (
         <Button asChild variant="outline" size="sm">
           <Link href={prevHref} rel="prev">
-            <ArrowLeft /> Previous page
+            <ArrowLeft /> {t("Previous page")}
           </Link>
         </Button>
       ) : (
         <Button variant="outline" size="sm" disabled>
-          <ArrowLeft /> Previous page
+          <ArrowLeft /> {t("Previous page")}
         </Button>
       )}
 
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-sm text-muted-foreground" aria-live="polite">
-          Page {current} of {total}
+          {t("Page {current} of {total}", { current, total })}
         </span>
         <form method="get" action={action} className="flex items-center gap-2">
           <label htmlFor="goto-page" className="sr-only">
-            Go to page
+            {t("Go to page")}
           </label>
           <Input
             id="goto-page"
@@ -71,7 +73,7 @@ export function PageTurner({ prevHref, nextHref, current, total, action }: Props
             className="h-9 w-20 rounded-full px-3 text-center"
           />
           <Button type="submit" size="sm" variant="secondary">
-            Go
+            {t("Go")}
           </Button>
         </form>
       </div>
@@ -79,12 +81,12 @@ export function PageTurner({ prevHref, nextHref, current, total, action }: Props
       {nextHref ? (
         <Button asChild variant="outline" size="sm">
           <Link href={nextHref} rel="next">
-            Next page <ArrowRight />
+            {t("Next page")} <ArrowRight />
           </Link>
         </Button>
       ) : (
         <Button variant="outline" size="sm" disabled>
-          Next page <ArrowRight />
+          {t("Next page")} <ArrowRight />
         </Button>
       )}
     </div>

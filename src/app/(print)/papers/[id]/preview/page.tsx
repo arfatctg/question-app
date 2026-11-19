@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { PrintSheet } from "@/components/papers/print-sheet";
 import { PrintToolbar } from "@/components/papers/print-toolbar";
 import type { ShareLinkState } from "@/components/papers/share-link-dialog";
+import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import {
   canAccessPaper,
@@ -21,10 +22,13 @@ import { PERMISSIONS } from "@/lib/permissions";
 import { resolveBaseUrl } from "@/lib/request-url";
 import { getTenantContext, tenantViewer } from "@/lib/tenant";
 
-export const metadata: Metadata = {
-  title: "Print preview",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: t("Print preview"),
+    robots: { index: false, follow: false },
+  };
+}
 
 type SearchParams = Record<string, string | string[] | undefined>;
 

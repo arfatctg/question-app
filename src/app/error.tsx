@@ -3,6 +3,7 @@
 import * as React from "react";
 import { TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/i18n/client";
 
 export default function ErrorBoundary({
   error,
@@ -11,6 +12,8 @@ export default function ErrorBoundary({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const t = useT();
+
   React.useEffect(() => {
     console.error(error);
   }, [error]);
@@ -21,12 +24,12 @@ export default function ErrorBoundary({
         <TriangleAlert className="size-6" />
       </span>
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">Something went wrong</h1>
+        <h1 className="text-2xl font-semibold">{t("Something went wrong")}</h1>
         <p className="text-sm text-muted-foreground">
-          The page could not be loaded. Try again, or come back in a moment.
+          {t("The page could not be loaded. Try again, or come back in a moment.")}
         </p>
       </div>
-      <Button onClick={reset}>Try again</Button>
+      <Button onClick={reset}>{t("Try again")}</Button>
     </div>
   );
 }

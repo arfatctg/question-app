@@ -35,6 +35,9 @@ import {
   ShareLinkDialog,
   type ShareLinkState,
 } from "@/components/papers/share-link-dialog";
+import { useLocale, useT } from "@/i18n/client";
+import { formatDateTime } from "@/i18n/format";
+import { LOCALE_NAMES } from "@/i18n/locales";
 import { PAPER_STATUS_LABEL } from "@/lib/exam-status";
 import {
   printOptionsToQuery,
@@ -63,11 +66,6 @@ const STATUS_VARIANT: Record<PaperStatus, BadgeTone> = {
   FINALIZED: "success",
 };
 
-const dateFormat = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-
 function formatSize(bytes: number | null) {
   if (!bytes) return "—";
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -95,6 +93,8 @@ export function PrintToolbar({
   share: ShareLinkState;
   version: number | null;
 }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -134,7 +134,7 @@ export function PrintToolbar({
         toast.error(result.error);
         return;
       }
-      toast.success("PDF generated", { description: result.fileName });
+      toast.success(t("PDF generated"), { description: result.fileName });
       const link = document.createElement("a");
       link.href = result.url;
       link.rel = "noopener";
@@ -149,7 +149,12 @@ export function PrintToolbar({
   return (
     <div className="sticky top-0 z-30 border-b border-border bg-white/90 backdrop-blur print:hidden">
       <div className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-3 px-4 py-3">
-        <Button asChild variant="ghost" size="icon-sm" aria-label="Back to builder">
+        <Button
+          asChild
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t("Back to builder")}
+        >
           <Link href={`/papers/${paperId}/edit`}>
             <ArrowLeft />
           </Link>
@@ -159,16 +164,16 @@ export function PrintToolbar({
           <div className="flex items-center gap-2">
             <p className="truncate text-sm font-semibold">{paperTitle}</p>
             <Badge variant={STATUS_VARIANT[status]}>
-              {PAPER_STATUS_LABEL[status]}
+              {t.text(PAPER_STATUS_LABEL[status])}
             </Badge>
             {version ? (
               <Badge variant="outline">v{version}</Badge>
             ) : null}
           </div>
           <p className="text-xs text-muted-foreground">
-            Print preview · A4{" "}
-            {options.orientation === "landscape" ? "landscape" : "portrait"}
-            {status === "FINALIZED" ? " · finalised version" : ""}
+            {t("Print preview")} · A4{" "}
+            {t(options.orientation === "landscape" ? "landscape" : "portrait")}
+            {status === "FINALIZED" ? ` · ${t("finalised version")}` : ""}
           </p>
         </div>
 
@@ -179,13 +184,13 @@ export function PrintToolbar({
               updateOptions({ answers: value as PaperPrintOptions["answers"] })
             }
           >
-            <SelectTrigger className="h-9 w-[150px] shrink-0 text-xs" aria-label="Answers">
+            <SelectTrigger className="h-9 w-[150px] shrink-0 text-xs" aria-label={t("Answers")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="none">No answers</SelectItem>
-              <SelectItem value="inline">Answers inline</SelectItem>
-              <SelectItem value="separate">Separate answer key</SelectItem>
+              <SelectItem value="none">{t("No answers")}</SelectItem>
+              <SelectItem value="inline">{t("Answers inline")}</SelectItem>
+              <SelectItem value="separate">{t("Separate answer key")}</SelectItem>
             </SelectContent>
           </Select>
 
@@ -195,12 +200,12 @@ export function PrintToolbar({
               updateOptions({ labels: value as PaperPrintOptions["labels"] })
             }
           >
-            <SelectTrigger className="h-9 w-[120px] shrink-0 text-xs" aria-label="Labels">
+            <SelectTrigger className="h-9 w-[120px] shrink-0 text-xs" aria-label={t("Labels")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="en">English</SelectItem>
-              <SelectItem value="bn">বাংলা</SelectItem>
+              <SelectItem value="en">{LOCALE_NAMES.en}</SelectItem>
+              <SelectItem value="bn">{LOCALE_NAMES.bn}</SelectItem>
             </SelectContent>
           </Select>
 
@@ -210,7 +215,7 @@ export function PrintToolbar({
               updateOptions({ numerals: value as PaperPrintOptions["numerals"] })
             }
           >
-            <SelectTrigger className="h-9 w-[130px] shrink-0 text-xs" aria-label="Numerals">
+            <SelectTrigger className="h-9 w-[130px] shrink-0 text-xs" aria-label={t("Numerals")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -227,13 +232,13 @@ export function PrintToolbar({
               })
             }
           >
-            <SelectTrigger className="h-9 w-[120px] shrink-0 text-xs" aria-label="Columns">
+            <SelectTrigger className="h-9 w-[120px] shrink-0 text-xs" aria-label={t("Columns")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="1">1 column</SelectItem>
-              <SelectItem value="2">2 columns</SelectItem>
-              <SelectItem value="3">3 columns</SelectItem>
+              <SelectItem value="1">{t("1 column")}</SelectItem>
+              <SelectItem value="2">{t("2 columns")}</SelectItem>
+              <SelectItem value="3">{t("3 columns")}</SelectItem>
             </SelectContent>
           </Select>
 
@@ -247,13 +252,13 @@ export function PrintToolbar({
           >
             <SelectTrigger
               className="h-9 w-[120px] shrink-0 text-xs"
-              aria-label="Orientation"
+              aria-label={t("Orientation")}
             >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="portrait">Portrait</SelectItem>
-              <SelectItem value="landscape">Landscape</SelectItem>
+              <SelectItem value="portrait">{t("Portrait")}</SelectItem>
+              <SelectItem value="landscape">{t("Landscape")}</SelectItem>
             </SelectContent>
           </Select>
 
@@ -265,14 +270,14 @@ export function PrintToolbar({
               })
             }
           >
-            <SelectTrigger className="h-9 w-[120px] shrink-0 text-xs" aria-label="Pages">
+            <SelectTrigger className="h-9 w-[120px] shrink-0 text-xs" aria-label={t("Pages")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="0">Auto pages</SelectItem>
-              <SelectItem value="1">Fit 1 page</SelectItem>
-              <SelectItem value="2">Fit 2 pages</SelectItem>
-              <SelectItem value="3">Fit 3 pages</SelectItem>
+              <SelectItem value="0">{t("Auto pages")}</SelectItem>
+              <SelectItem value="1">{t("Fit 1 page")}</SelectItem>
+              <SelectItem value="2">{t("Fit 2 pages")}</SelectItem>
+              <SelectItem value="3">{t("Fit 3 pages")}</SelectItem>
             </SelectContent>
           </Select>
 
@@ -283,9 +288,9 @@ export function PrintToolbar({
                 onCheckedChange={(checked) =>
                   updateOptions({ answerSheet: checked === true })
                 }
-                aria-label="Student name and roll number row"
+                aria-label={t("Student name and roll number row")}
               />
-              Answer sheet
+              {t("Answer sheet")}
             </label>
           ) : null}
 
@@ -295,9 +300,9 @@ export function PrintToolbar({
               onCheckedChange={(checked) =>
                 updateOptions({ watermark: checked === true })
               }
-              aria-label="Draft watermark"
+              aria-label={t("Draft watermark")}
             />
-            Watermark
+            {t("Watermark")}
           </label>
 
           {canShare ? (
@@ -308,7 +313,7 @@ export function PrintToolbar({
                 onClick={() => setShareOpen(true)}
               >
                 <Share2 />
-                Share
+                {t("Share")}
               </Button>
               <ShareLinkDialog
                 paperId={paperId}
@@ -322,7 +327,7 @@ export function PrintToolbar({
 
           <Button variant="outline" size="sm" onClick={() => window.print()}>
             <Printer />
-            Print
+            {t("Print")}
           </Button>
 
           {canExport ? (
@@ -334,7 +339,7 @@ export function PrintToolbar({
                 disabled={exporting}
               >
                 {exporting ? <Loader2 className="animate-spin" /> : <Download />}
-                {exporting ? "Generating…" : "Export PDF"}
+                {exporting ? t("Generating…") : t("Export PDF")}
               </Button>
 
               <Dialog
@@ -347,28 +352,29 @@ export function PrintToolbar({
                 <DialogTrigger asChild>
                   <Button variant="ghost" size="sm">
                     <History />
-                    Exports
+                    {t("Exports")}
                   </Button>
                 </DialogTrigger>
                 <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-xl">
                   <DialogHeader>
-                    <DialogTitle>Export history</DialogTitle>
+                    <DialogTitle>{t("Export history")}</DialogTitle>
                     <DialogDescription>
-                      Generated PDFs for this paper. Download links expire after
-                      10 minutes.
+                      {t(
+                        "Generated PDFs for this paper. Download links expire after 10 minutes.",
+                      )}
                     </DialogDescription>
                   </DialogHeader>
 
                   {exportsLoading ? (
                     <p className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
                       <Loader2 className="size-4 animate-spin" />
-                      Loading exports…
+                      {t("Loading exports…")}
                     </p>
                   ) : exportsError ? (
                     <p className="py-6 text-sm text-destructive">{exportsError}</p>
                   ) : exportList.length === 0 ? (
                     <p className="py-8 text-center text-sm text-muted-foreground">
-                      No PDFs have been exported yet.
+                      {t("No PDFs have been exported yet.")}
                     </p>
                   ) : (
                     <ul className="divide-y divide-border">
@@ -382,10 +388,10 @@ export function PrintToolbar({
                           </span>
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-medium">
-                              {entry.fileName ?? "Question paper.pdf"}
+                              {entry.fileName ?? t("Question paper.pdf")}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                              {dateFormat.format(new Date(entry.createdAt))}
+                              {formatDateTime(locale, entry.createdAt)}
                               {entry.version ? ` · v${entry.version}` : ""}
                               {` · ${formatSize(entry.sizeBytes)}`}
                               {entry.requestedByName
@@ -394,7 +400,7 @@ export function PrintToolbar({
                             </p>
                             {entry.status === "FAILED" && entry.error ? (
                               <p className="mt-1 text-xs text-destructive">
-                                {entry.error}
+                                {t.text(entry.error)}
                               </p>
                             ) : null}
                           </div>
@@ -402,7 +408,7 @@ export function PrintToolbar({
                             <Button asChild variant="outline" size="sm">
                               <a href={entry.url}>
                                 <Download />
-                                Download
+                                {t("Download")}
                               </a>
                             </Button>
                           ) : (
@@ -411,7 +417,9 @@ export function PrintToolbar({
                                 entry.status === "PENDING" ? "warning" : "danger"
                               }
                             >
-                              {entry.status === "PENDING" ? "Pending" : "Failed"}
+                              {entry.status === "PENDING"
+                                ? t("Pending")
+                                : t("Failed")}
                             </Badge>
                           )}
                         </li>

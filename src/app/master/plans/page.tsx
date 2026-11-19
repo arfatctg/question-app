@@ -10,15 +10,18 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Textarea } from "@/components/ui/textarea";
+import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { bdt } from "@/lib/master-labels";
 import { createPlan, togglePlan, updatePlan } from "@/lib/master-actions";
 
-export const metadata: Metadata = {
-  title: "Plans",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Plans") };
+}
 
 export default async function PlansPage() {
+  const t = await getT();
   const plans = await db.plan.findMany({
     orderBy: [{ isActive: "desc" }, { priceBdt: "asc" }, { name: "asc" }],
     select: {
@@ -42,13 +45,13 @@ export default async function PlansPage() {
       trigger={
         <Button>
           <Plus />
-          New plan
+          {t("New plan")}
         </Button>
       }
-      title="Create a subscription plan"
-      description="Institutions are subscribed to one plan at a time. Retiring a plan keeps existing subscriptions running."
+      title={t("Create a subscription plan")}
+      description={t("Institutions are subscribed to one plan at a time. Retiring a plan keeps existing subscriptions running.")}
       action={createPlan}
-      submitLabel="Create plan"
+      submitLabel={t("Create plan")}
       wide
     >
       <PlanFields />
@@ -58,16 +61,16 @@ export default async function PlansPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Plans"
-        description="Yearly subscription packages, question limits and trial length."
+        title={t("Plans")}
+        description={t("Yearly subscription packages, question limits and trial length.")}
         actions={addPlan}
       />
 
       {plans.length === 0 ? (
         <EmptyState
           icon={CreditCard}
-          title="No plans yet"
-          description="Create a yearly package with a question allowance and optional trial period."
+          title={t("No plans yet")}
+          description={t("Create a yearly package with a question allowance and optional trial period.")}
           action={addPlan}
         />
       ) : (
@@ -79,7 +82,7 @@ export default async function PlansPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-lg font-medium">{plan.name}</h2>
                     <Badge variant={plan.isActive ? "success" : "muted"}>
-                      {plan.isActive ? "Active" : "Retired"}
+                      {plan.isActive ? t("Active") : t("Retired")}
                     </Badge>
                   </div>
                   <p className="font-mono text-xs text-muted-foreground">
@@ -91,7 +94,10 @@ export default async function PlansPage() {
                     {bdt(plan.priceBdt)}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    / {plan.durationDays} days
+                    {t.plural(plan.durationDays, {
+                      one: "/ {count} day",
+                      other: "/ {count} days",
+                    })}
                   </p>
                 </div>
               </div>
@@ -102,33 +108,38 @@ export default async function PlansPage() {
 
               <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-surface px-4 py-3 text-sm">
                 <div>
-                  <dt className="text-xs text-muted-foreground">Trial</dt>
+                  <dt className="text-xs text-muted-foreground">{t("Trial")}</dt>
                   <dd className="tabular-nums">
-                    {plan.trialDays > 0 ? `${plan.trialDays} days` : "None"}
+                    {plan.trialDays > 0
+                      ? t.plural(plan.trialDays, {
+                          one: "{count} day",
+                          other: "{count} days",
+                        })
+                      : t("None")}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">Questions</dt>
+                  <dt className="text-xs text-muted-foreground">{t("Questions")}</dt>
                   <dd className="tabular-nums">
                     {plan.maxQuestions
                       ? plan.maxQuestions.toLocaleString("en-BD")
-                      : "Unlimited"}
+                      : t("Unlimited")}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">Papers</dt>
+                  <dt className="text-xs text-muted-foreground">{t("Papers")}</dt>
                   <dd className="tabular-nums">
                     {plan.maxPapers
                       ? plan.maxPapers.toLocaleString("en-BD")
-                      : "Unlimited"}
+                      : t("Unlimited")}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">Staff</dt>
-                  <dd className="tabular-nums">{plan.maxStaff ?? "Unlimited"}</dd>
+                  <dt className="text-xs text-muted-foreground">{t("Staff")}</dt>
+                  <dd className="tabular-nums">{plan.maxStaff ?? t("Unlimited")}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">Subscriptions</dt>
+                  <dt className="text-xs text-muted-foreground">{t("Subscriptions")}</dt>
                   <dd className="tabular-nums">{plan._count.subscriptions}</dd>
                 </div>
               </dl>
@@ -138,13 +149,13 @@ export default async function PlansPage() {
                   trigger={
                     <Button variant="outline" size="sm">
                       <Pencil />
-                      Edit plan
+                      {t("Edit plan")}
                     </Button>
                   }
-                  title={`Edit ${plan.name}`}
-                  description="Price and limits apply to renewals. Existing subscriptions keep their current period."
+                  title={t("Edit {name}", { name: plan.name })}
+                  description={t("Price and limits apply to renewals. Existing subscriptions keep their current period.")}
                   action={updatePlan}
-                  submitLabel="Save plan"
+                  submitLabel={t("Save plan")}
                   wide
                 >
                   <input type="hidden" name="planId" value={plan.id} />
@@ -156,11 +167,11 @@ export default async function PlansPage() {
                   variant="ghost"
                   confirm={
                     plan.isActive
-                      ? `Retire ${plan.name}? It can no longer be picked for new subscriptions.`
+                      ? t("Retire {name}? It can no longer be picked for new subscriptions.", { name: plan.name })
                       : undefined
                   }
                 >
-                  {plan.isActive ? "Retire" : "Activate"}
+                  {plan.isActive ? t("Retire") : t("Activate")}
                 </ActionForm>
               </div>
             </Card>
@@ -171,7 +182,7 @@ export default async function PlansPage() {
   );
 }
 
-function PlanFields({
+async function PlanFields({
   plan,
 }: {
   plan?: {
@@ -185,19 +196,20 @@ function PlanFields({
     maxStaff: number | null;
   };
 }) {
+  const t = await getT();
   const id = plan ? "edit" : "new";
   return (
     <FormGrid>
-      <Field label="Plan name" htmlFor={`plan-name-${id}`}>
+      <Field label={t("Plan name")} htmlFor={`plan-name-${id}`}>
         <Input
           id={`plan-name-${id}`}
           name="name"
-          placeholder="Starter yearly"
+          placeholder={t("Starter yearly")}
           defaultValue={plan?.name}
           required
         />
       </Field>
-      <Field label="Price (BDT)" htmlFor={`plan-price-${id}`}>
+      <Field label={t("Price (BDT)")} htmlFor={`plan-price-${id}`}>
         <Input
           id={`plan-price-${id}`}
           name="priceBdt"
@@ -208,7 +220,7 @@ function PlanFields({
           required
         />
       </Field>
-      <Field label="Duration (days)" htmlFor={`plan-duration-${id}`}>
+      <Field label={t("Duration (days)")} htmlFor={`plan-duration-${id}`}>
         <Input
           id={`plan-duration-${id}`}
           name="durationDays"
@@ -219,9 +231,9 @@ function PlanFields({
         />
       </Field>
       <Field
-        label="Trial (days)"
+        label={t("Trial (days)")}
         htmlFor={`plan-trial-${id}`}
-        hint="0 gives new institutions no trial on this plan."
+        hint={t("0 gives new institutions no trial on this plan.")}
       >
         <Input
           id={`plan-trial-${id}`}
@@ -232,9 +244,9 @@ function PlanFields({
         />
       </Field>
       <Field
-        label="Question limit"
+        label={t("Question limit")}
         htmlFor={`plan-questions-${id}`}
-        hint="0 means unlimited."
+        hint={t("0 means unlimited.")}
       >
         <Input
           id={`plan-questions-${id}`}
@@ -245,9 +257,9 @@ function PlanFields({
         />
       </Field>
       <Field
-        label="Paper limit"
+        label={t("Paper limit")}
         htmlFor={`plan-papers-${id}`}
-        hint="0 means unlimited."
+        hint={t("0 means unlimited.")}
       >
         <Input
           id={`plan-papers-${id}`}
@@ -258,9 +270,9 @@ function PlanFields({
         />
       </Field>
       <Field
-        label="Staff limit"
+        label={t("Staff limit")}
         htmlFor={`plan-staff-${id}`}
-        hint="0 means unlimited."
+        hint={t("0 means unlimited.")}
       >
         <Input
           id={`plan-staff-${id}`}
@@ -271,7 +283,7 @@ function PlanFields({
         />
       </Field>
       <Field
-        label="Description"
+        label={t("Description")}
         htmlFor={`plan-description-${id}`}
         className="sm:col-span-2"
       >
@@ -279,7 +291,7 @@ function PlanFields({
           id={`plan-description-${id}`}
           name="description"
           rows={3}
-          placeholder="What this package includes, shown on the institution's billing screen."
+          placeholder={t("What this package includes, shown on the institution's billing screen.")}
           defaultValue={plan?.description ?? ""}
         />
       </Field>

@@ -20,6 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useT } from "@/i18n/client";
 import {
   printOptionsToQuery,
   type PaperPrintOptions,
@@ -47,6 +48,7 @@ export function ShareLinkDialog({
   initial: ShareLinkState;
   currentOptions: PaperPrintOptions;
 }) {
+  const t = useT();
   const [link, setLink] = React.useState<ShareLinkState>(initial);
   const [pending, startTransition] = React.useTransition();
   const [copied, setCopied] = React.useState(false);
@@ -60,10 +62,10 @@ export function ShareLinkDialog({
     try {
       await navigator.clipboard.writeText(value);
       setCopied(true);
-      toast.success("Link copied.");
+      toast.success(t("Link copied."));
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast.error("Could not copy the link. Select it and copy manually.");
+      toast.error(t("Could not copy the link. Select it and copy manually."));
     }
   }
 
@@ -76,7 +78,9 @@ export function ShareLinkDialog({
       }
       setLink({ url: result.url, options: currentOptions });
       toast.success(
-        link ? "Link updated to match this preview." : "Print-ready link created.",
+        link
+          ? t("Link updated to match this preview.")
+          : t("Print-ready link created."),
       );
     });
   }
@@ -89,7 +93,9 @@ export function ShareLinkDialog({
         return;
       }
       setLink(null);
-      toast.success("Link disabled. Anyone who had it can no longer open it.");
+      toast.success(
+        t("Link disabled. Anyone who had it can no longer open it."),
+      );
     });
   }
 
@@ -97,11 +103,11 @@ export function ShareLinkDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Print-ready link</DialogTitle>
+          <DialogTitle>{t("Print-ready link")}</DialogTitle>
           <DialogDescription>
-            Opens this paper without signing in, printed exactly as previewed
-            here. Anyone with the link can open it, so disable it when the
-            printing is done.
+            {t(
+              "Opens this paper without signing in, printed exactly as previewed here. Anyone with the link can open it, so disable it when the printing is done.",
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -111,9 +117,13 @@ export function ShareLinkDialog({
               <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
               <p>
                 {currentOptions.answers === "inline"
-                  ? "This preview shows answers inline, so the link will include them."
-                  : "This preview includes a separate answer key, so the link will include it."}{" "}
-                Anyone with the link can read the answers.
+                  ? t(
+                      "This preview shows answers inline, so the link will include them.",
+                    )
+                  : t(
+                      "This preview includes a separate answer key, so the link will include it.",
+                    )}{" "}
+                {t("Anyone with the link can read the answers.")}
               </p>
             </div>
           ) : null}
@@ -121,8 +131,9 @@ export function ShareLinkDialog({
           {link && !matches ? (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-warning/40 bg-warning/5 p-3 text-sm">
               <p className="min-w-0 flex-1">
-                This link still prints with the settings it was created with,
-                not the ones on screen now.
+                {t(
+                  "This link still prints with the settings it was created with, not the ones on screen now.",
+                )}
               </p>
               <Button
                 type="button"
@@ -132,7 +143,7 @@ export function ShareLinkDialog({
                 disabled={pending}
               >
                 {pending ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-                Update link
+                {t("Update link")}
               </Button>
             </div>
           ) : null}
@@ -150,7 +161,7 @@ export function ShareLinkDialog({
                   onClick={() => copyUrl(link.url)}
                 >
                   {copied ? <Check /> : <Copy />}
-                  {copied ? "Copied" : "Copy link"}
+                  {copied ? t("Copied") : t("Copy link")}
                 </Button>
               </div>
 
@@ -158,7 +169,7 @@ export function ShareLinkDialog({
                 <Button asChild size="sm" variant="outline">
                   <a href={link.url} target="_blank" rel="noopener noreferrer">
                     <ExternalLink />
-                    Open
+                    {t("Open")}
                   </a>
                 </Button>
                 <Button
@@ -169,15 +180,16 @@ export function ShareLinkDialog({
                   disabled={pending}
                 >
                   {pending ? <Loader2 className="animate-spin" /> : null}
-                  Disable link
+                  {t("Disable link")}
                 </Button>
               </div>
             </>
           ) : (
             <>
               <p className="text-sm text-muted-foreground">
-                No link yet. Create one with the settings above and send it to
-                the printing shop.
+                {t(
+                  "No link yet. Create one with the settings above and send it to the printing shop.",
+                )}
               </p>
               <Button
                 type="button"
@@ -187,7 +199,7 @@ export function ShareLinkDialog({
                 disabled={pending}
               >
                 {pending ? <Loader2 className="animate-spin" /> : <Link2 />}
-                {pending ? "Creating…" : "Create print-ready link"}
+                {pending ? t("Creating…") : t("Create print-ready link")}
               </Button>
             </>
           )}

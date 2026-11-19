@@ -7,14 +7,19 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { publishedBookWhere } from "@/lib/books/visibility";
 import { db } from "@/lib/db";
+import { getT } from "@/i18n/server";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requirePermission, requireTenant } from "@/lib/tenant";
 
-export const metadata: Metadata = { title: "Books" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Books") };
+}
 
 export default async function InstitutionBooksPage() {
   const tenant = await requireTenant();
   requirePermission(tenant, PERMISSIONS.bookView);
+  const t = await getT();
 
   const classes = await db.class.findMany({
     where: {
@@ -42,15 +47,19 @@ export default async function InstitutionBooksPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Books"
-        description="Read the published textbook for your class and subject. Every text is searchable, and you can flag anything that looks wrong."
+        title={t("Books")}
+        description={t(
+          "Read the published textbook for your class and subject. Every text is searchable, and you can flag anything that looks wrong.",
+        )}
       />
 
       {classes.length === 0 ? (
         <EmptyState
           icon={BookOpen}
-          title="No books published yet"
-          description="Textbooks appear here once the platform team publishes them."
+          title={t("No books published yet")}
+          description={t(
+            "Textbooks appear here once the platform team publishes them.",
+          )}
         />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -77,7 +86,12 @@ export default async function InstitutionBooksPage() {
                       </p>
                     </div>
                   </div>
-                  <Badge variant="brand">{bookCount} books</Badge>
+                  <Badge variant="brand">
+                    {t.plural(bookCount, {
+                      one: "{count} book",
+                      other: "{count} books",
+                    })}
+                  </Badge>
                 </div>
 
                 <ul className="flex flex-col gap-2">
@@ -91,8 +105,10 @@ export default async function InstitutionBooksPage() {
                           {mapping.subject.name}
                         </span>
                         <span className="shrink-0 text-xs text-muted-foreground">
-                          {mapping.books.length} version
-                          {mapping.books.length === 1 ? "" : "s"}
+                          {t.plural(mapping.books.length, {
+                            one: "{count} version",
+                            other: "{count} versions",
+                          })}
                         </span>
                       </Link>
                     </li>

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requireMasterAccess } from "@/lib/session";
@@ -14,15 +15,21 @@ import { requireMasterAccess } from "@/lib/session";
 type Params = { params: Promise<{ classId: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const t = await getT();
   const { classId } = await params;
   const classroom = await db.class.findUnique({
     where: { id: classId },
     select: { name: true },
   });
-  return { title: classroom ? `${classroom.name} books` : "Books" };
+  return {
+    title: classroom
+      ? t("{name} books", { name: classroom.name })
+      : t("Books"),
+  };
 }
 
 export default async function ClassBooksPage({ params }: Params) {
+  const t = await getT();
   await requireMasterAccess(PERMISSIONS.bookView);
   const { classId } = await params;
 
@@ -56,14 +63,16 @@ export default async function ClassBooksPage({ params }: Params) {
           className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
-          All classes
+          {t("All classes")}
         </Link>
         <PageHeader
           title={classroom.name}
-          description={`${classroom.nameBn} — choose a subject to see its textbook versions.`}
+          description={t("{name} — choose a subject to see its textbook versions.", {
+            name: classroom.nameBn ?? "",
+          })}
           actions={
             <Badge variant={classroom.isActive ? "success" : "muted"}>
-              {classroom.isActive ? "Active" : "Disabled"}
+              {classroom.isActive ? t("Active") : t("Disabled")}
             </Badge>
           }
         />
@@ -72,11 +81,11 @@ export default async function ClassBooksPage({ params }: Params) {
       {classroom.subjects.length === 0 ? (
         <EmptyState
           icon={GraduationCap}
-          title="No subjects mapped to this class"
-          description="Map a subject to this class in Taxonomy, then come back to upload its textbook."
+          title={t("No subjects mapped to this class")}
+          description={t("Map a subject to this class in Taxonomy, then come back to upload its textbook.")}
           action={
             <Button asChild variant="brand">
-              <Link href="/master/taxonomy">Open Taxonomy</Link>
+              <Link href="/master/taxonomy">{t("Open Taxonomy")}</Link>
             </Button>
           }
         />
@@ -102,24 +111,24 @@ export default async function ClassBooksPage({ params }: Params) {
 
                 <div className="flex flex-wrap gap-2">
                   {mapping.books.length === 0 ? (
-                    <Badge variant="muted">No book yet</Badge>
+                    <Badge variant="muted">{t("No book yet")}</Badge>
                   ) : (
                     <>
                       {published > 0 ? (
-                        <Badge variant="success">{published} published</Badge>
+                        <Badge variant="success">{t("{count} published", { count: published })}</Badge>
                       ) : null}
-                      {drafts > 0 ? <Badge variant="warning">{drafts} draft</Badge> : null}
+                      {drafts > 0 ? <Badge variant="warning">{t("{count} draft", { count: drafts })}</Badge> : null}
                     </>
                   )}
-                  {mapping.isActive ? null : <Badge variant="muted">Subject disabled</Badge>}
+                  {mapping.isActive ? null : <Badge variant="muted">{t("Subject disabled")}</Badge>}
                   {mapping.subject.isActive ? null : (
-                    <Badge variant="muted">Subject off</Badge>
+                    <Badge variant="muted">{t("Subject off")}</Badge>
                   )}
                 </div>
 
                 <Button asChild variant="outline" size="sm" className="mt-auto w-fit">
                   <Link href={`/master/books/${classroom.id}/${mapping.subject.id}`}>
-                    {mapping.books.length === 0 ? "Upload PDF" : "Open subject"}
+                    {mapping.books.length === 0 ? t("Upload PDF") : t("Open subject")}
                   </Link>
                 </Button>
               </Card>
@@ -131,10 +140,9 @@ export default async function ClassBooksPage({ params }: Params) {
       {classroom.subjects.length > 0 &&
       classroom.subjects.every((mapping) => mapping.books.length === 0) ? (
         <p className="text-sm text-muted-foreground">
-          A subject needs a mapping to this class before a book can be added. Missing a
-          subject? Add it under{" "}
+          {t("A subject needs a mapping to this class before a book can be added. Missing a subject? Add it under")}{" "}
           <Link href="/master/taxonomy" className="underline underline-offset-4">
-            Taxonomy
+            {t("Taxonomy")}
           </Link>
           .
         </p>

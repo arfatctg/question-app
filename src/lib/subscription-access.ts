@@ -1,5 +1,8 @@
 import { cache } from "react";
 import type { SubscriptionStatus } from "@prisma/client";
+import type { Locale } from "@/i18n/locales";
+import { getLocale } from "@/i18n/server";
+import { makeTranslate } from "@/i18n/translate";
 import { db } from "@/lib/db";
 import {
   accessLevel,
@@ -64,14 +67,32 @@ export const getSubscriptionAccess = cache(
   },
 );
 
-export function readOnlyMessage(access: SubscriptionAccess): string {
+export function readOnlyMessage(
+  access: SubscriptionAccess,
+  locale: Locale = "en",
+): string {
+  const t = makeTranslate(locale);
+  const plan = access.planName ?? t("subscription");
   if (access.status === "NONE") {
-    return "This institution has no subscription on record. The platform team can start a plan before anything new is created.";
+    return t(
+      "This institution has no subscription on record. The platform team can start a plan before anything new is created.",
+    );
   }
   if (access.status === "CANCELLED") {
-    return `The ${access.planName ?? "subscription"} plan has been cancelled, so the workspace is read-only. Existing papers can still be viewed and exported.`;
+    return t(
+      "The {plan} plan has been cancelled, so the workspace is read-only. Existing papers can still be viewed and exported.",
+      { plan },
+    );
   }
-  return `The ${access.planName ?? "subscription"} plan ended on ${access.periodEnd ? formatDate(access.periodEnd) : "its renewal date"}, so the workspace is read-only. Existing papers can still be viewed and exported.`;
+  return t(
+    "The {plan} plan ended on {date}, so the workspace is read-only. Existing papers can still be viewed and exported.",
+    {
+      plan,
+      date: access.periodEnd
+        ? formatDate(access.periodEnd, locale)
+        : t("its renewal date"),
+    },
+  );
 }
 
 export type WriteAccess =
@@ -82,9 +103,12 @@ export type WriteAccess =
 export async function requireWriteAccess(
   institutionId: string,
 ): Promise<WriteAccess> {
-  const access = await getSubscriptionAccess(institutionId);
+  const [access, locale] = await Promise.all([
+    getSubscriptionAccess(institutionId),
+    getLocale(),
+  ]);
   if (access.readOnly) {
-    return { ok: false, error: readOnlyMessage(access), access };
+    return { ok: false, error: readOnlyMessage(access, locale), access };
   }
   return { ok: true, access };
 }

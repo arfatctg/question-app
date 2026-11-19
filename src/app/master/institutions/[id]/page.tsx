@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
+import { getT } from "@/i18n/server";
+import type { MessageKey } from "@/i18n/translate";
 import { db } from "@/lib/db";
 import { institutionStatus } from "@/lib/master-labels";
 import { cn } from "@/lib/utils";
@@ -16,11 +18,12 @@ import { SubscriptionTab } from "./subscription-tab";
 import { ThemeTab } from "./theme-tab";
 import { UsageTab } from "./usage-tab";
 
-export const metadata: Metadata = {
-  title: "Institution",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Institution") };
+}
 
-const TABS = [
+const TABS: { key: string; label: MessageKey }[] = [
   { key: "profile", label: "Profile" },
   { key: "people", label: "People" },
   { key: "subscription", label: "Subscription" },
@@ -28,14 +31,14 @@ const TABS = [
   { key: "generation", label: "AI" },
   { key: "usage", label: "Usage" },
   { key: "audit", label: "Audit" },
-] as const;
+];
 
 type TabKey = (typeof TABS)[number]["key"];
 
 const typeLabel = {
   SCHOOL: "School",
   COACHING_CENTER: "Coaching centre",
-};
+} as const;
 
 export default async function InstitutionDetailPage({
   params,
@@ -44,6 +47,7 @@ export default async function InstitutionDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ tab?: string }>;
 }) {
+  const t = await getT();
   const { id } = await params;
   const { tab } = await searchParams;
   const activeTab: TabKey = TABS.some((item) => item.key === tab)
@@ -81,15 +85,30 @@ export default async function InstitutionDetailPage({
         className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
-        All institutions
+        {t("All institutions")}
       </Link>
 
       <PageHeader
         title={institution.name}
-        description={`${institution.code} · ${typeLabel[institution.type]} · ${institution._count.memberships} staff · ${institution._count.questions} questions · ${institution._count.papers} papers`}
+        description={[
+          institution.code,
+          t(typeLabel[institution.type]),
+          t.plural(institution._count.memberships, {
+            one: "{count} staff member",
+            other: "{count} staff",
+          }),
+          t.plural(institution._count.questions, {
+            one: "{count} question",
+            other: "{count} questions",
+          }),
+          t.plural(institution._count.papers, {
+            one: "{count} paper",
+            other: "{count} papers",
+          }),
+        ].join(" · ")}
         actions={
           <div className="flex items-center gap-2">
-            <Badge variant={status.variant}>{status.label}</Badge>
+            <Badge variant={status.variant}>{t(status.label)}</Badge>
             {institution.status === "ACTIVE" ? (
               <SupportSessionButton
                 institutionId={institution.id}
@@ -101,7 +120,7 @@ export default async function InstitutionDetailPage({
       />
 
       <nav
-        aria-label="Institution sections"
+        aria-label={t("Institution sections")}
         className="flex flex-wrap gap-1 rounded-full bg-surface p-1"
       >
         {TABS.map((item) => {
@@ -118,7 +137,7 @@ export default async function InstitutionDetailPage({
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {item.label}
+              {t(item.label)}
             </Link>
           );
         })}

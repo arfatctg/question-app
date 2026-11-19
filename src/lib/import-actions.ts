@@ -6,6 +6,7 @@ import type { ImportRowStatus, Prisma } from "@prisma/client";
 import { auth } from "@/auth";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { getT } from "@/i18n/server";
 import type { ActionState } from "@/lib/form-state";
 import {
   draftFromRow,
@@ -136,20 +137,21 @@ export async function startQuestionImport(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireImportAccess();
   const file = formData.get("file");
   if (!(file instanceof File)) {
-    return { error: "Choose a .csv or .xlsx file to import." };
+    return { error: t("Choose a .csv or .xlsx file to import.") };
   }
 
   const parsed = await parseSpreadsheet(file);
-  if (!parsed.ok) return { error: parsed.error };
+  if (!parsed.ok) return { error: t.text(parsed.error) };
 
   const problem = describeSheetProblem(parsed.sheet);
-  if (problem) return { error: problem };
+  if (problem) return { error: t.text(problem) };
 
   const stored = await storeImportFile(file);
-  if (!stored.ok) return { error: stored.error };
+  if (!stored.ok) return { error: t.text(stored.error) };
 
   const taxonomy = await loadTaxonomy();
   const fields = mapHeaders(parsed.sheet.headers);
@@ -269,17 +271,20 @@ export async function commitQuestionImport(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireImportAccess();
   const jobId = formData.get("jobId");
-  if (typeof jobId !== "string" || !jobId) return { error: "Import job is missing." };
+  if (typeof jobId !== "string" || !jobId) {
+    return { error: t("Import job is missing.") };
+  }
 
   const job = await db.importJob.findFirst({
     where: { id: jobId, ...IMPORT_SCOPE },
     select: { id: true, status: true },
   });
-  if (!job) return { error: "That import could not be found." };
+  if (!job) return { error: t("That import could not be found.") };
   if (job.status !== "REVIEW") {
-    return { error: "This import has already been committed or failed." };
+    return { error: t("This import has already been committed or failed.") };
   }
 
   const pending = await db.importRow.findMany({
@@ -289,7 +294,7 @@ export async function commitQuestionImport(
   });
 
   if (pending.length === 0) {
-    return { error: "There are no valid rows to import." };
+    return { error: t("There are no valid rows to import.") };
   }
 
   let imported = 0;

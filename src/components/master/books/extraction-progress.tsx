@@ -7,6 +7,8 @@ import { ActionForm } from "@/components/master/action-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useT } from "@/i18n/client";
+import type { MessageKey } from "@/i18n/translate";
 import { resumeBookJob } from "@/lib/book-actions";
 
 export type JobStatus =
@@ -31,7 +33,7 @@ export type ProgressState = {
 
 const TERMINAL: JobStatus[] = ["REVIEW", "COMPLETED", "FAILED", "CANCELLED"];
 
-const LABELS: Record<JobStatus, string> = {
+const LABELS: Record<JobStatus, MessageKey> = {
   QUEUED: "Queued",
   EXTRACTING: "Extracting",
   REVIEW: "Finished with warnings",
@@ -46,6 +48,7 @@ type ExtractionProgressProps = {
 };
 
 export function ExtractionProgress({ jobId, initial }: ExtractionProgressProps) {
+  const t = useT();
   const router = useRouter();
   const [state, setState] = useState(initial);
   const [running, setRunning] = useState(!TERMINAL.includes(initial.status));
@@ -123,14 +126,14 @@ export function ExtractionProgress({ jobId, initial }: ExtractionProgressProps) 
             }
           >
             {running ? <LoaderCircle className="size-3 animate-spin" /> : null}
-            {LABELS[state.status]}
+            {t(LABELS[state.status])}
           </Badge>
           <span className="text-sm text-muted-foreground">
             {state.phase === "outline"
-              ? "Reading the contents page"
+              ? t("Reading the contents page")
               : state.phase === "content"
-                ? "Extracting pages"
-                : "Extraction finished"}
+                ? t("Extracting pages")
+                : t("Extraction finished")}
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -142,13 +145,13 @@ export function ExtractionProgress({ jobId, initial }: ExtractionProgressProps) 
               onClick={() => setRunning(false)}
             >
               <CirclePause />
-              Stop
+              {t("Stop")}
             </Button>
           ) : null}
           {canResume ? (
             <ActionForm action={resumeBookJob} values={{ jobId }} variant="outline">
               <RotateCcw />
-              {state.status === "REVIEW" ? "Retry failed pages" : "Resume"}
+              {state.status === "REVIEW" ? t("Retry failed pages") : t("Resume")}
             </ActionForm>
           ) : null}
         </div>
@@ -163,26 +166,33 @@ export function ExtractionProgress({ jobId, initial }: ExtractionProgressProps) 
         </div>
         <div className="flex flex-wrap justify-between gap-2 text-sm text-muted-foreground">
           <span>
-            {state.chunksDone} of {state.chunksTotal} page ranges done
+            {t("{done} of {total} page ranges done", {
+              done: state.chunksDone,
+              total: state.chunksTotal,
+            })}
             {state.chunksTotal > 0 ? ` · ${percent}%` : ""}
           </span>
-          <span>{state.tokensUsed.toLocaleString()} tokens used</span>
+          <span>
+            {t("{count} tokens used", {
+              count: state.tokensUsed.toLocaleString(),
+            })}
+          </span>
         </div>
       </div>
 
       {state.error ? (
         <p className="flex items-start gap-2 rounded-2xl bg-[#f7e7e7] px-4 py-3 text-sm text-[#650707]">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-          <span>{state.error}</span>
+          <span>{t.text(state.error)}</span>
         </p>
       ) : null}
 
       {state.warnings.length > 0 ? (
         <div className="rounded-2xl bg-[#fbf0dc] px-4 py-3 text-sm text-[#7a4a00]">
-          <p className="font-medium">Warnings</p>
+          <p className="font-medium">{t("Warnings")}</p>
           <ul className="mt-1 list-disc space-y-1 pl-5">
             {state.warnings.slice(0, 8).map((warning, index) => (
-              <li key={`${index}-${warning.slice(0, 24)}`}>{warning}</li>
+              <li key={`${index}-${warning.slice(0, 24)}`}>{t.text(warning)}</li>
             ))}
           </ul>
         </div>

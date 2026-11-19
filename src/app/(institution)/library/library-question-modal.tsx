@@ -32,17 +32,19 @@ import {
   saveLibraryQuestion,
 } from "@/lib/library-actions";
 import { instituteQuestionSource } from "@/lib/question-source";
+import { useT } from "@/i18n/client";
+import type { MessageKey } from "@/i18n/translate";
 import type { LibraryQuestionItem } from "@/lib/library-queries";
 import type { QuestionDifficulty } from "@prisma/client";
 
-const DIFFICULTIES: { value: QuestionDifficulty; label: string }[] = [
-  { value: "EASY", label: "Easy" },
-  { value: "MEDIUM", label: "Medium" },
-  { value: "HARD", label: "Hard" },
-];
+const DIFFICULTIES = [
+  { value: "EASY", key: "Easy" },
+  { value: "MEDIUM", key: "Medium" },
+  { value: "HARD", key: "Hard" },
+] satisfies { value: QuestionDifficulty; key: MessageKey }[];
 
-function difficultyLabel(value: QuestionDifficulty | null) {
-  return DIFFICULTIES.find((entry) => entry.value === value)?.label ?? null;
+function difficultyKey(value: QuestionDifficulty | null) {
+  return DIFFICULTIES.find((entry) => entry.value === value)?.key ?? null;
 }
 
 export function LibraryQuestionModal({
@@ -65,6 +67,7 @@ export function LibraryQuestionModal({
   onDeleted: (id: string) => void;
 }) {
   const router = useRouter();
+  const t = useT();
   const [current, setCurrent] = React.useState(question);
   const [mode, setMode] = React.useState<"view" | "edit">("view");
   const [showAnswers, setShowAnswers] = React.useState(false);
@@ -102,7 +105,11 @@ export function LibraryQuestionModal({
   const cq = isCqPayload(payload) ? payload : null;
   const isMcq = current.type === "MCQ";
   const status = QUESTION_STATUS_META[current.status];
+  const diffKey = difficultyKey(current.difficulty);
   const canEditThis = canEdit && (current.isGlobal ? canCreate : true);
+  const cqMarks = cq
+    ? cq.parts.reduce((total, part) => total + part.marks, 0)
+    : null;
   const storedSource = current.source ?? "";
   // Institutes never see the "AI generated" marker; the full string is kept
   // when the source field is saved unchanged.
@@ -144,7 +151,7 @@ export function LibraryQuestionModal({
         return;
       }
       if (!result.payload) {
-        setError("The saved question could not be read.");
+        setError(t("The saved question could not be read."));
         return;
       }
       const forked = result.forked;
@@ -169,15 +176,17 @@ export function LibraryQuestionModal({
       setCurrent(next);
       setMode("view");
       if (forked) {
-        setBanner("Custom copy — saved to My Library.");
-        toast.success(result.existed ? "Custom copy updated." : "Custom copy saved.");
+        setBanner(t("Custom copy — saved to My Library."));
+        toast.success(
+          result.existed ? t("Custom copy updated.") : t("Custom copy saved."),
+        );
       } else {
-        toast.success("Question updated.");
+        toast.success(t("Question updated."));
       }
       onSaved(next);
       router.refresh();
     } catch {
-      setError("Something went wrong while saving. Try again.");
+      setError(t("Something went wrong while saving. Try again."));
     } finally {
       setBusy(null);
     }
@@ -187,7 +196,9 @@ export function LibraryQuestionModal({
     if (!current) return;
     if (
       !window.confirm(
-        "Move this question to trash? Questions already placed in papers keep their snapshot.",
+        t(
+          "Move this question to trash? Questions already placed in papers keep their snapshot.",
+        ),
       )
     ) {
       return;
@@ -200,11 +211,11 @@ export function LibraryQuestionModal({
         setError(result.error);
         return;
       }
-      toast.success("Question moved to trash.");
+      toast.success(t("Question moved to trash."));
       onDeleted(current.id);
       router.refresh();
     } catch {
-      setError("Could not delete the question. Try again.");
+      setError(t("Could not delete the question. Try again."));
     } finally {
       setBusy(null);
     }
@@ -215,17 +226,13 @@ export function LibraryQuestionModal({
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle className="flex flex-wrap items-center gap-2">
-            <span>{isMcq ? "MCQ" : "CQ"} question</span>
-            <Badge variant={status.variant}>{status.label}</Badge>
-            {difficultyLabel(current.difficulty) ? (
-              <Badge variant="muted">
-                {difficultyLabel(current.difficulty)}
-              </Badge>
-            ) : null}
+            <span>{isMcq ? t("MCQ question") : t("CQ question")}</span>
+            <Badge variant={status.variant}>{t.text(status.label)}</Badge>
+            {diffKey ? <Badge variant="muted">{t(diffKey)}</Badge> : null}
             {current.isGlobal ? (
-              <Badge variant="brand">Global bank</Badge>
+              <Badge variant="brand">{t("Global bank")}</Badge>
             ) : current.originQuestionId ? (
-              <Badge variant="success">Custom copy</Badge>
+              <Badge variant="success">{t("Custom copy")}</Badge>
             ) : null}
           </DialogTitle>
           <DialogDescription>
@@ -270,7 +277,7 @@ export function LibraryQuestionModal({
                       rel="noreferrer"
                       className="rounded-2xl border border-border px-3 py-2 text-xs text-brand underline"
                     >
-                      Attachment {index + 1}
+                      {t("Attachment {number}", { number: index + 1 })}
                     </a>
                   ),
                 )}
@@ -278,21 +285,29 @@ export function LibraryQuestionModal({
             ) : null}
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-surface/70 px-4 py-3 text-xs text-muted-foreground">
-              <span>Language: {current.language}</span>
+              <span>
+                {t("Language: {language}", { language: current.language })}
+              </span>
               <span>
                 {current.marks != null
-                  ? `${current.marks} ${current.marks === 1 ? "mark" : "marks"}`
-                  : cq
-                    ? `${cq.parts.reduce((sum, part) => sum + part.marks, 0)} marks`
-                    : "No marks set"}
+                  ? `${current.marks} ${t.plural(current.marks, { one: "mark", other: "marks" })}`
+                  : cqMarks != null
+                    ? `${cqMarks} ${t.plural(cqMarks, { one: "mark", other: "marks" })}`
+                    : t("No marks set")}
               </span>
               <span>
-                Used in {current.paperCount}{" "}
-                {current.paperCount === 1 ? "paper" : "papers"}
+                {t.plural(current.paperCount, {
+                  one: "Used in {count} paper",
+                  other: "Used in {count} papers",
+                })}
               </span>
-              {visibleSource ? <span>Source: {visibleSource}</span> : null}
+              {visibleSource ? (
+                <span>{t("Source: {source}", { source: visibleSource })}</span>
+              ) : null}
               {current.createdByName ? (
-                <span>Created by {current.createdByName}</span>
+                <span>
+                  {t("Created by {name}", { name: current.createdByName })}
+                </span>
               ) : null}
             </div>
 
@@ -302,7 +317,7 @@ export function LibraryQuestionModal({
                 size="sm"
                 onClick={() => setShowAnswers((value) => !value)}
               >
-                {showAnswers ? "Hide answers" : "Show answers"}
+                {showAnswers ? t("Hide answers") : t("Show answers")}
               </Button>
             </div>
           </div>
@@ -322,7 +337,7 @@ export function LibraryQuestionModal({
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="library-language" className="text-xs font-medium">
-                  Language
+                  {t("Language")}
                 </label>
                 <select
                   id="library-language"
@@ -332,7 +347,7 @@ export function LibraryQuestionModal({
                 >
                   {QUESTION_LANGUAGES.map((entry) => (
                     <option key={entry.value} value={entry.value}>
-                      {entry.label}
+                      {t.text(entry.label)}
                     </option>
                   ))}
                 </select>
@@ -342,7 +357,7 @@ export function LibraryQuestionModal({
                   htmlFor="library-difficulty"
                   className="text-xs font-medium"
                 >
-                  Difficulty
+                  {t("Difficulty")}
                 </label>
                 <select
                   id="library-difficulty"
@@ -350,53 +365,58 @@ export function LibraryQuestionModal({
                   defaultValue={current.difficulty ?? ""}
                   className="h-10 rounded-xl border border-border bg-white px-3 text-sm"
                 >
-                  <option value="">Not set</option>
+                  <option value="">{t("Not set")}</option>
                   {DIFFICULTIES.map((entry) => (
                     <option key={entry.value} value={entry.value}>
-                      {entry.label}
+                      {t(entry.key)}
                     </option>
                   ))}
                 </select>
               </div>
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="library-source" className="text-xs font-medium">
-                  Source
+                  {t("Source")}
                 </label>
                 <Input
                   id="library-source"
                   name="source"
                   defaultValue={visibleSource}
                   maxLength={200}
-                  placeholder="e.g. Dhaka Board 2025"
+                  placeholder={t("e.g. Dhaka Board 2025")}
                 />
               </div>
             </div>
 
             {current.paperCount > 0 ? (
               <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-                This question is used in {current.paperCount}{" "}
-                {current.paperCount === 1 ? "paper" : "papers"}. Finalized
-                papers keep their snapshot, so printed papers will not change.
+                {t.plural(current.paperCount, {
+                  one: "This question is used in {count} paper",
+                  other: "This question is used in {count} papers",
+                })}{" "}
+                {t(
+                  "Finalized papers keep their snapshot, so printed papers will not change.",
+                )}
               </p>
             ) : null}
 
             {current.isGlobal ? (
               <p className="rounded-2xl border border-brand/20 bg-brand-50/60 px-4 py-3 text-xs text-brand-800">
-                Saving creates an institution-owned copy. The global question
-                stays unchanged.
+                {t(
+                  "Saving creates an institution-owned copy. The global question stays unchanged.",
+                )}
               </p>
             ) : null}
 
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-medium">
-                {isMcq ? "Question" : "Stem"}
+                {isMcq ? t("Question") : t("Stem")}
               </span>
               <RichTextEditor
                 name="stem"
                 defaultValue={payload.stem}
-                placeholder="Write the question…"
+                placeholder={t("Write the question…")}
                 minHeight={110}
-                ariaLabel="Question text"
+                ariaLabel={t("Question text")}
                 voiceLanguage={current.language}
               />
             </div>
@@ -405,7 +425,7 @@ export function LibraryQuestionModal({
               <>
                 <div className="flex flex-col gap-2">
                   <span className="text-xs font-medium">
-                    Options — choose the correct one
+                    {t("Options — choose the correct one")}
                   </span>
                   {(mcq?.options ?? []).map((option, index) => (
                     <div key={index} className="flex items-center gap-2">
@@ -415,7 +435,9 @@ export function LibraryQuestionModal({
                         value={index}
                         defaultChecked={(mcq?.correctIndex ?? 0) === index}
                         className="accent-brand"
-                        aria-label={`Mark option ${MCQ_OPTION_KEYS[index]} correct`}
+                        aria-label={t("Mark option {letter} correct", {
+                          letter: MCQ_OPTION_KEYS[index],
+                        })}
                       />
                       <span className="w-4 text-xs text-muted-foreground">
                         {MCQ_OPTION_KEYS[index]}
@@ -423,29 +445,35 @@ export function LibraryQuestionModal({
                       <RichTextEditor
                         name={`option_${index}`}
                         defaultValue={option}
-                        placeholder={`Option ${MCQ_OPTION_KEYS[index]}`}
+                        placeholder={t("Option {letter}", {
+                          letter: MCQ_OPTION_KEYS[index],
+                        })}
                         minHeight={52}
-                        ariaLabel={`Option ${MCQ_OPTION_KEYS[index]}`}
+                        ariaLabel={t("Option {letter}", {
+                          letter: MCQ_OPTION_KEYS[index],
+                        })}
                         voiceLanguage={current.language}
                       />
                     </div>
                   ))}
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-medium">Explanation</span>
+                  <span className="text-xs font-medium">
+                    {t("Explanation")}
+                  </span>
                   <RichTextEditor
                     name="explanation"
                     defaultValue={mcq?.explanation ?? ""}
-                    placeholder="Optional explanation"
+                    placeholder={t("Optional explanation")}
                     minHeight={64}
-                    ariaLabel="Explanation"
+                    ariaLabel={t("Explanation")}
                     voiceLanguage={current.language}
                   />
                 </div>
               </>
             ) : (
               <div className="flex flex-col gap-3">
-                <span className="text-xs font-medium">Parts</span>
+                <span className="text-xs font-medium">{t("Parts")}</span>
                 {(cq?.parts ?? []).map((part) => {
                   const partIsMcq =
                     mcqOverrides[part.key] ??
@@ -466,7 +494,9 @@ export function LibraryQuestionModal({
                           step={0.5}
                           defaultValue={part.marks}
                           className="h-8 w-20"
-                          aria-label={`Marks for part ${part.key}`}
+                          aria-label={t("Marks for part {part}", {
+                            part: part.key,
+                          })}
                         />
                         <label className="ml-auto flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
                           <input
@@ -486,9 +516,9 @@ export function LibraryQuestionModal({
                       <RichTextEditor
                         name={`part_${part.key}`}
                         defaultValue={part.text}
-                        placeholder={`Part (${part.key})`}
+                        placeholder={t("Part ({part})", { part: part.key })}
                         minHeight={64}
-                        ariaLabel={`Part ${part.key}`}
+                        ariaLabel={t("Part {part}", { part: part.key })}
                         voiceLanguage={current.language}
                       />
                       {partIsMcq ? (
@@ -507,9 +537,17 @@ export function LibraryQuestionModal({
                                 <RichTextEditor
                                   name={`part_${part.key}_option_${index}`}
                                   defaultValue={part.options?.[index] ?? ""}
-                                  placeholder={`Option ${romanOptionKey(index)}`}
+                                  placeholder={t("Option {letter}", {
+                                    letter: romanOptionKey(index),
+                                  })}
                                   minHeight={48}
-                                  ariaLabel={`Option ${romanOptionKey(index)} of part ${part.key}`}
+                                  ariaLabel={t(
+                                    "Option {letter} of part {part}",
+                                    {
+                                      letter: romanOptionKey(index),
+                                      part: part.key,
+                                    },
+                                  )}
                                   voiceLanguage={current.language}
                                 />
                               </div>
@@ -521,7 +559,13 @@ export function LibraryQuestionModal({
                                   (part.correctIndex ?? -1) === index
                                 }
                                 className="accent-brand"
-                                aria-label={`Mark option ${romanOptionKey(index)} of part ${part.key} correct`}
+                                aria-label={t(
+                                  "Mark option {letter} of part {part} correct",
+                                  {
+                                    letter: romanOptionKey(index),
+                                    part: part.key,
+                                  },
+                                )}
                               />
                             </div>
                           ))}
@@ -530,9 +574,11 @@ export function LibraryQuestionModal({
                         <RichTextEditor
                           name={`part_${part.key}_answer`}
                           defaultValue={part.answer ?? ""}
-                          placeholder="Optional answer"
+                          placeholder={t("Optional answer")}
                           minHeight={48}
-                          ariaLabel={`Answer for part ${part.key}`}
+                          ariaLabel={t("Answer for part {part}", {
+                            part: part.key,
+                          })}
                           voiceLanguage={current.language}
                         />
                       )}
@@ -567,7 +613,7 @@ export function LibraryQuestionModal({
                 }}
                 disabled={busy !== null}
               >
-                Cancel
+                {t("Cancel")}
               </Button>
               <Button
                 type="submit"
@@ -580,7 +626,7 @@ export function LibraryQuestionModal({
                 ) : (
                   <Save />
                 )}
-                Save changes
+                {t("Save changes")}
               </Button>
             </>
           ) : (
@@ -597,11 +643,11 @@ export function LibraryQuestionModal({
                   ) : (
                     <Trash2 />
                   )}
-                  Delete
+                  {t("Delete")}
                 </Button>
               ) : null}
               <Button variant="outline" onClick={onClose}>
-                Close
+                {t("Close")}
               </Button>
               {!trash && canEditThis ? (
                 <Button
@@ -612,7 +658,7 @@ export function LibraryQuestionModal({
                   }}
                 >
                   <Pencil />
-                  Edit
+                  {t("Edit")}
                 </Button>
               ) : null}
             </>

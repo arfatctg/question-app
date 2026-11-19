@@ -21,6 +21,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useT } from "@/i18n/client";
+import type { Translate } from "@/i18n/translate";
 import { emptyActionState, type ActionState } from "@/lib/form-state";
 import {
   effectiveGenerationAmount,
@@ -117,13 +119,17 @@ function labelFor(title: string, titleBn: string | null) {
   return titleBn && titleBn !== title ? `${titleBn} · ${title}` : title;
 }
 
-function quotaLine(quota: GenerationQuotaSummary) {
+function quotaLine(t: Translate, quota: GenerationQuotaSummary) {
   const part = (state: { used: number; limit: number | null }, unit: string) => {
-    if (state.limit === null) return `Unlimited ${unit}`;
+    if (state.limit === null) return t("Unlimited {unit}", { unit });
     const left = Math.max(0, state.limit - state.used);
-    return `${left} of ${state.limit} ${unit} left`;
+    return t("{left} of {limit} {unit} left", {
+      left,
+      limit: state.limit,
+      unit,
+    });
   };
-  return `${part(quota.runs, "runs")} · ${part(quota.questions, "questions")} · resets ${quota.resetsOn}`;
+  return `${part(quota.runs, t("runs"))} · ${part(quota.questions, t("questions"))} · ${t("resets {date}", { date: quota.resetsOn })}`;
 }
 
 export function GeneratePanel({
@@ -149,6 +155,7 @@ export function GeneratePanel({
   webSearchAvailable?: boolean;
   webSearchReason?: string | null;
 }) {
+  const t = useT();
   const curriculum = mode === "curriculum";
   const [state, formAction, pending] = React.useActionState(
     action,
@@ -360,13 +367,19 @@ export function GeneratePanel({
         <CardHeader>
           <CardTitle>
             {title ??
-              (curriculum ? "Generate from the curriculum" : "Generate from a textbook")}
+              (curriculum
+                ? t("Generate from the curriculum")
+                : t("Generate from a textbook"))}
           </CardTitle>
           <CardDescription>
             {description ??
               (curriculum
-                ? "Pick a class, subject and chapters. The AI writes new questions from its own knowledge of the NCTB syllabus."
-                : "The AI reads the text you already extracted from the chosen chapters and writes new questions. Nothing outside that text is used.")}
+                ? t(
+                    "Pick a class, subject and chapters. The AI writes new questions from its own knowledge of the NCTB syllabus.",
+                  )
+                : t(
+                    "The AI reads the text you already extracted from the chosen chapters and writes new questions. Nothing outside that text is used.",
+                  ))}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -376,14 +389,14 @@ export function GeneratePanel({
                 role="alert"
                 className="rounded-2xl bg-[#fbe9e9] px-4 py-3 text-sm text-[#8a1f1f]"
               >
-                {state.error}
+                {t.text(state.error)}
               </p>
             ) : null}
 
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium text-foreground">
-                  Class
+                  {t("Class")}
                 </span>
                 <Select
                   value={classId}
@@ -391,7 +404,7 @@ export function GeneratePanel({
                   disabled={pending}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select a class" />
+                    <SelectValue placeholder={t("Select a class")} />
                   </SelectTrigger>
                   <SelectContent>
                     {classes.map((item) => (
@@ -405,7 +418,7 @@ export function GeneratePanel({
 
               <label className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium text-foreground">
-                  Subject
+                  {t("Subject")}
                 </span>
                 <Select
                   value={classSubjectId}
@@ -416,10 +429,10 @@ export function GeneratePanel({
                     <SelectValue
                       placeholder={
                         !classId
-                          ? "Pick a class first"
+                          ? t("Pick a class first")
                           : loadingCouncils
-                            ? "Loading subjects…"
-                            : "Select a subject"
+                            ? t("Loading subjects…")
+                            : t("Select a subject")
                       }
                     />
                   </SelectTrigger>
@@ -440,7 +453,7 @@ export function GeneratePanel({
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-medium text-foreground">
-                  Chapters
+                  {t("Chapters")}
                 </span>
                 {enabled.length > 0 ? (
                   <span className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -449,7 +462,7 @@ export function GeneratePanel({
                       indeterminate={partlySelected}
                       onCheckedChange={toggleAll}
                       disabled={pending}
-                      aria-label="Select all chapters"
+                      aria-label={t("Select all chapters")}
                     />
                     <button
                       type="button"
@@ -457,7 +470,7 @@ export function GeneratePanel({
                       disabled={pending}
                       className="hover:text-foreground"
                     >
-                      {allSelected ? "Clear all" : "Select all"}
+                      {allSelected ? t("Clear all") : t("Select all")}
                     </button>
                   </span>
                 ) : null}
@@ -466,17 +479,19 @@ export function GeneratePanel({
               <div className="max-h-80 overflow-y-auto rounded-2xl border border-border">
                 {!classSubjectId ? (
                   <p className="px-4 py-6 text-sm text-muted-foreground">
-                    Pick a class and subject to see its chapters.
+                    {t("Pick a class and subject to see its chapters.")}
                   </p>
                 ) : loadingChapters ? (
                   <p className="px-4 py-6 text-sm text-muted-foreground">
-                    Loading chapters…
+                    {t("Loading chapters…")}
                   </p>
                 ) : chapters.length === 0 ? (
                   <p className="px-4 py-6 text-sm text-muted-foreground">
                     {curriculum
-                      ? "This subject has no chapters yet. Add them in Taxonomy → Chapters & lessons."
-                      : "This subject has no published book chapters yet."}
+                      ? t(
+                          "This subject has no chapters yet. Add them in Taxonomy → Chapters & lessons.",
+                        )
+                      : t("This subject has no published book chapters yet.")}
                   </p>
                 ) : (
                   <ul className="divide-y divide-border">
@@ -514,12 +529,18 @@ export function GeneratePanel({
                               <span className="text-xs text-muted-foreground">
                                 {curriculum
                                   ? chapter.lessonCount
-                                    ? `${chapter.lessonCount} lesson${chapter.lessonCount === 1 ? "" : "s"}`
-                                    : "No lessons yet"
+                                    ? t.plural(chapter.lessonCount, {
+                                        one: "{count} lesson",
+                                        other: "{count} lessons",
+                                      })
+                                    : t("No lessons yet")
                                   : `${chapter.bookTitle} · ${
                                       available
-                                        ? `${chapter.pageCount} page${chapter.pageCount === 1 ? "" : "s"}`
-                                        : "No text yet"
+                                        ? t.plural(chapter.pageCount ?? 0, {
+                                            one: "{count} page",
+                                            other: "{count} pages",
+                                          })
+                                        : t("No text yet")
                                     }`}
                               </span>
                             </button>
@@ -558,10 +579,15 @@ export function GeneratePanel({
               </div>
               {selectedEnabled.length > 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  {selectedEnabled.length} chapter
-                  {selectedEnabled.length === 1 ? "" : "s"} selected
+                  {t.plural(selectedEnabled.length, {
+                    one: "{count} chapter selected",
+                    other: "{count} chapters selected",
+                  })}
                   {curriculum && selectedLessons.size > 0
-                    ? ` · ${selectedLessons.size} lesson${selectedLessons.size === 1 ? "" : "s"} selected`
+                    ? ` · ${t.plural(selectedLessons.size, {
+                        one: "{count} lesson selected",
+                        other: "{count} lessons selected",
+                      })}`
                     : ""}
                 </p>
               ) : null}
@@ -570,7 +596,7 @@ export function GeneratePanel({
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium text-foreground">
-                  Question type
+                  {t("Question type")}
                 </span>
                 <div className="inline-flex w-fit rounded-full bg-surface p-1">
                   {TYPE_OPTIONS.map((option) => (
@@ -595,7 +621,7 @@ export function GeneratePanel({
 
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium text-foreground">
-                  How many questions
+                  {t("How many questions")}
                 </span>
                 <div className="flex items-center gap-2">
                   <Input
@@ -606,7 +632,7 @@ export function GeneratePanel({
                     value={amount}
                     onChange={(event) => setAmount(event.target.value)}
                     disabled={pending}
-                    aria-label="How many questions"
+                    aria-label={t("How many questions")}
                     className="w-24"
                   />
                   {[5, 10, 15].map((count) => (
@@ -639,14 +665,29 @@ export function GeneratePanel({
                               : "text-muted-foreground hover:text-foreground",
                           )}
                         >
-                          {option.label}
+                          {t.text(option.label)}
                         </button>
                       ))}
                     </div>
                     <span className="text-xs text-muted-foreground">
                       {perChapter
-                        ? `${amountNumber} × ${selectedEnabled.length} chapter${selectedEnabled.length === 1 ? "" : "s"} = ${amountValid ? effectiveAmount : 0} question${effectiveAmount === 1 ? "" : "s"} in this run.`
-                        : "The count is shared out across the chosen chapters."}
+                        ? t("{amount} × {chapters} = {questions} in this run.", {
+                            amount: amountNumber,
+                            chapters: t.plural(selectedEnabled.length, {
+                              one: "{count} chapter",
+                              other: "{count} chapters",
+                            }),
+                            questions: t.plural(
+                              amountValid ? effectiveAmount : 0,
+                              {
+                                one: "{count} question",
+                                other: "{count} questions",
+                              },
+                            ),
+                          })
+                        : t(
+                            "The count is shared out across the chosen chapters.",
+                          )}
                     </span>
                   </>
                 ) : null}
@@ -657,7 +698,7 @@ export function GeneratePanel({
               <div className="flex flex-col gap-3">
                 <div className="flex flex-col gap-1.5">
                   <span className="text-xs font-medium text-foreground">
-                    Language
+                    {t("Language")}
                   </span>
                   <div className="inline-flex w-fit rounded-full bg-surface p-1">
                     {LANGUAGE_OPTIONS.map((option) => (
@@ -674,7 +715,7 @@ export function GeneratePanel({
                             : "text-muted-foreground hover:text-foreground",
                         )}
                       >
-                        {option.label}
+                        {t.text(option.label)}
                       </button>
                     ))}
                   </div>
@@ -682,7 +723,7 @@ export function GeneratePanel({
 
                 <div className="flex flex-col gap-1.5">
                   <span className="text-xs font-medium text-foreground">
-                    Difficulty
+                    {t("Difficulty")}
                   </span>
                   <div className="inline-flex w-fit rounded-full bg-surface p-1">
                     {DIFFICULTY_OPTIONS.map((option) => (
@@ -699,14 +740,23 @@ export function GeneratePanel({
                             : "text-muted-foreground hover:text-foreground",
                         )}
                       >
-                        {option.label}
+                        {t.text(option.label)}
                       </button>
                     ))}
                   </div>
                   <span className="text-xs text-muted-foreground">
                     {difficulty === "AUTO"
-                      ? "Auto mixes easy, medium and hard questions across the set."
-                      : `Every question is written at the ${difficulty.toLowerCase()} level.`}
+                      ? t(
+                          "Auto mixes easy, medium and hard questions across the set.",
+                        )
+                      : t("Every question is written at the {level} level.", {
+                          level:
+                            difficulty === "EASY"
+                              ? t("easy")
+                              : difficulty === "MEDIUM"
+                                ? t("medium")
+                                : t("hard"),
+                        })}
                   </span>
                 </div>
 
@@ -718,12 +768,17 @@ export function GeneratePanel({
                     className="mt-0.5"
                   />
                   <span className="flex flex-col gap-0.5">
-                    <span className="font-medium">Use web search</span>
+                    <span className="font-medium">{t("Use web search")}</span>
                     <span className="text-xs text-muted-foreground">
                       {webSearchAvailable
-                        ? "The AI checks current facts online before writing. Slower, and uses a little more of the provider's quota."
-                        : (webSearchReason ??
-                          "This provider cannot search the web, so the questions come from the model's own knowledge.")}
+                        ? t(
+                            "The AI checks current facts online before writing. Slower, and uses a little more of the provider's quota.",
+                          )
+                        : webSearchReason
+                          ? t.text(webSearchReason)
+                          : t(
+                              "This provider cannot search the web, so the questions come from the model's own knowledge.",
+                            )}
                     </span>
                   </span>
                 </label>
@@ -762,7 +817,9 @@ export function GeneratePanel({
                 ))}
 
             {quota ? (
-              <p className="text-xs text-muted-foreground">{quotaLine(quota)}</p>
+              <p className="text-xs text-muted-foreground">
+                {quotaLine(t, quota)}
+              </p>
             ) : null}
 
             <Button
@@ -778,14 +835,21 @@ export function GeneratePanel({
               )}
               {pending
                 ? curriculum
-                  ? "Writing questions…"
-                  : "Reading the chapters and writing questions…"
-                : `Generate ${amountValid ? effectiveAmount : ""} ${type} question${effectiveAmount === 1 ? "" : "s"}`}
+                  ? t("Writing questions…")
+                  : t("Reading the chapters and writing questions…")
+                : t("Generate {amount} {type} {questions}", {
+                    amount: amountValid ? effectiveAmount : "",
+                    type,
+                    questions: t.plural(
+                      effectiveAmount === 1 ? 1 : 2,
+                      { one: "question", other: "questions" },
+                    ),
+                  })}
             </Button>
 
             {pending ? (
               <p className="text-center text-xs text-muted-foreground">
-                A long run can take a minute. Keep this page open.
+                {t("A long run can take a minute. Keep this page open.")}
               </p>
             ) : null}
           </form>
@@ -794,15 +858,15 @@ export function GeneratePanel({
 
       <Card className="h-fit">
         <CardHeader>
-          <CardTitle>Recent runs</CardTitle>
+          <CardTitle>{t("Recent runs")}</CardTitle>
           <CardDescription>
-            Every run is kept so you can review or re-read its questions.
+            {t("Every run is kept so you can review or re-read its questions.")}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {recent.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No generations yet.
+              {t("No generations yet.")}
             </p>
           ) : (
             <ul className="flex flex-col divide-y divide-border">
@@ -817,12 +881,14 @@ export function GeneratePanel({
                     </span>
                     <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                       <Badge variant={STATUS_BADGE[run.status]}>
-                        {STATUS_LABEL[run.status]}
+                        {t.text(STATUS_LABEL[run.status])}
                       </Badge>
                       <span>
-                        {run.source === "curriculum" ? "Curriculum" : "Textbook"} ·{" "}
-                        {run.type} · {run.questions || "—"}
-                        {run.webSearch ? " · web" : ""}
+                        {run.source === "curriculum"
+                          ? t("Curriculum")
+                          : t("Textbook")}{" "}
+                        · {run.type} · {run.questions || "—"}
+                        {run.webSearch ? t(" · web") : ""}
                       </span>
                       <span>{run.when}</span>
                     </span>

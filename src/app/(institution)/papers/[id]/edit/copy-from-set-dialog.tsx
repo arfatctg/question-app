@@ -13,6 +13,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useLocale, useT } from "@/i18n/client";
+import { formatDateTime } from "@/i18n/format";
 import { copyPaperContent } from "@/lib/paper-actions";
 import type { PaperBuilderItem } from "@/lib/paper-types";
 import { cn } from "@/lib/utils";
@@ -41,6 +43,8 @@ export function CopyFromSetDialog({
   currentCount: number;
   onCopied: (items: PaperBuilderItem[]) => void;
 }) {
+  const t = useT();
+  const locale = useLocale();
   const [selected, setSelected] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -68,10 +72,13 @@ export function CopyFromSetDialog({
       }
       onCopied(result.items);
       toast.success(
-        `Copied ${result.items.length} question${result.items.length === 1 ? "" : "s"} into this set.`,
+        t.plural(result.items.length, {
+          one: "Copied {count} question into this set.",
+          other: "Copied {count} questions into this set.",
+        }),
       );
     } catch {
-      setError("Could not copy the questions. Try again.");
+      setError(t("Could not copy the questions. Try again."));
     } finally {
       setBusy(false);
     }
@@ -81,16 +88,19 @@ export function CopyFromSetDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>Copy from a finalised set</DialogTitle>
+          <DialogTitle>{t("Copy from a finalised set")}</DialogTitle>
           <DialogDescription>
-            Copies the questions of another finalised set of this class and
-            subject. You can still add, edit, remove and reorder them afterwards.
+            {t(
+              "Copies the questions of another finalised set of this class and subject. You can still add, edit, remove and reorder them afterwards.",
+            )}
           </DialogDescription>
         </DialogHeader>
 
         {sources.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            No other finalised set exists for this class and subject yet.
+            {t(
+              "No other finalised set exists for this class and subject yet.",
+            )}
           </p>
         ) : (
           <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto">
@@ -109,18 +119,20 @@ export function CopyFromSetDialog({
                   <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
                     {source.label}
                     <Badge variant="muted">
-                      {source.itemCount} question
-                      {source.itemCount === 1 ? "" : "s"}
+                      {t.plural(source.itemCount, {
+                        one: "{count} question",
+                        other: "{count} questions",
+                      })}
                     </Badge>
                     <span className="text-xs font-normal text-muted-foreground tabular-nums">
-                      {source.totalMarks} marks
+                      {source.totalMarks} {t("marks")}
                     </span>
                   </span>
                   <span className="text-xs text-muted-foreground">
                     {source.authorName ? `${source.authorName} · ` : ""}
                     {source.finalizedAt
-                      ? new Date(source.finalizedAt).toLocaleString()
-                      : "Finalised"}
+                      ? formatDateTime(locale, source.finalizedAt)
+                      : t("Finalised")}
                   </span>
                 </button>
               </li>
@@ -131,8 +143,11 @@ export function CopyFromSetDialog({
         {currentCount > 0 ? (
           <p className="flex items-start gap-2 rounded-2xl border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-            Copying replaces the {currentCount} question
-            {currentCount === 1 ? "" : "s"} currently in this set.
+            {t.plural(currentCount, {
+              one: "Copying replaces the {count} question currently in this set.",
+              other:
+                "Copying replaces the {count} questions currently in this set.",
+            })}
           </p>
         ) : null}
 
@@ -148,7 +163,7 @@ export function CopyFromSetDialog({
             onClick={() => onOpenChange(false)}
             disabled={busy}
           >
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button
             variant="brand"
@@ -156,7 +171,7 @@ export function CopyFromSetDialog({
             disabled={!selected || busy}
           >
             {busy ? <Loader2 className="animate-spin" /> : <Copy />}
-            Copy questions
+            {t("Copy questions")}
           </Button>
         </DialogFooter>
       </DialogContent>

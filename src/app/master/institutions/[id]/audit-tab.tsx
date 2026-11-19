@@ -7,8 +7,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatDateTime } from "@/i18n/format";
+import { getLocale, getT } from "@/i18n/server";
 import { db } from "@/lib/db";
-import { dateTimeFormat } from "@/lib/master-labels";
 
 function readableAction(action: string) {
   const [area, ...rest] = action.split(".");
@@ -17,6 +18,8 @@ function readableAction(action: string) {
 }
 
 export async function AuditTab({ institutionId }: { institutionId: string }) {
+  const t = await getT();
+  const locale = await getLocale();
   const entries = await db.auditLog.findMany({
     where: { institutionId },
     orderBy: { createdAt: "desc" },
@@ -34,26 +37,27 @@ export async function AuditTab({ institutionId }: { institutionId: string }) {
   return (
     <Card className="gap-3 p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-xl font-medium">Activity</h2>
+        <h2 className="text-xl font-medium">{t("Activity")}</h2>
         <p className="text-sm text-muted-foreground">
-          Latest {entries.length} record{entries.length === 1 ? "" : "s"} for this
-          institution.
+          {t.plural(entries.length, {
+            one: "Latest {count} record for this institution.",
+            other: "Latest {count} records for this institution.",
+          })}
         </p>
       </div>
 
       {entries.length === 0 ? (
         <p className="py-6 text-sm text-muted-foreground">
-          No activity recorded yet. Profile edits, subscription changes and staff
-          invitations all land here.
+          {t("No activity recorded yet. Profile edits, subscription changes and staff invitations all land here.")}
         </p>
       ) : (
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead>When</TableHead>
-              <TableHead>Action</TableHead>
-              <TableHead>Entity</TableHead>
-              <TableHead>By</TableHead>
+              <TableHead>{t("When")}</TableHead>
+              <TableHead>{t("Action")}</TableHead>
+              <TableHead>{t("Entity")}</TableHead>
+              <TableHead>{t("By")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -62,7 +66,7 @@ export async function AuditTab({ institutionId }: { institutionId: string }) {
               return (
                 <TableRow key={entry.id}>
                   <TableCell className="text-xs whitespace-nowrap">
-                    {dateTimeFormat.format(entry.createdAt)}
+                    {formatDateTime(locale, entry.createdAt)}
                   </TableCell>
                   <TableCell>
                     <p className="text-sm font-medium capitalize">{verb}</p>
@@ -83,7 +87,7 @@ export async function AuditTab({ institutionId }: { institutionId: string }) {
                         <p className="text-muted-foreground">{entry.actor.email}</p>
                       </>
                     ) : (
-                      <span className="text-muted-foreground">System</span>
+                      <span className="text-muted-foreground">{t("System")}</span>
                     )}
                   </TableCell>
                 </TableRow>

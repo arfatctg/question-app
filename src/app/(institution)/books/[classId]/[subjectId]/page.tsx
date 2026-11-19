@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { publishedBookWhere } from "@/lib/books/visibility";
 import { db } from "@/lib/db";
+import { getT } from "@/i18n/server";
+import type { Translate } from "@/i18n/translate";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requirePermission, requireTenant } from "@/lib/tenant";
 
@@ -36,9 +38,11 @@ function snippet(text: string, query: string) {
   }`;
 }
 
-function pageRange(start: number | null, end: number | null) {
-  if (start && end && end !== start) return `Pages ${start}–${end}`;
-  if (start) return `Page ${start}`;
+function pageRange(start: number | null, end: number | null, t: Translate) {
+  if (start && end && end !== start) {
+    return t("Pages {start}–{end}", { start, end });
+  }
+  if (start) return t("Page {start}", { start });
   return null;
 }
 
@@ -82,6 +86,7 @@ async function loadSubject(classId: string, subjectId: string) {
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { classId, subjectId } = await params;
+  const t = await getT();
   const record = await db.classSubject.findFirst({
     where: { classId, subjectId },
     select: {
@@ -91,8 +96,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   });
   return {
     title: record
-      ? `${record.class.name} · ${record.subject.name} books`
-      : "Books",
+      ? t("{class} · {subject} books", {
+          class: record.class.name,
+          subject: record.subject.name,
+        })
+      : t("Books"),
   };
 }
 
@@ -102,6 +110,7 @@ export default async function InstitutionSubjectBooksPage({
 }: Params) {
   const tenant = await requireTenant();
   requirePermission(tenant, PERMISSIONS.bookView);
+  const t = await getT();
 
   const { classId, subjectId } = await params;
   const query = await searchParams;
@@ -160,11 +169,11 @@ export default async function InstitutionSubjectBooksPage({
   return (
     <div className="flex flex-col gap-6">
       <nav
-        aria-label="Breadcrumb"
+        aria-label={t("Breadcrumb")}
         className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground"
       >
         <Link href="/books" className="hover:text-foreground">
-          Books
+          {t("Books")}
         </Link>
         <ChevronRight className="size-3.5" />
         <Link href={`/books/${classId}`} className="hover:text-foreground">
@@ -181,7 +190,7 @@ export default async function InstitutionSubjectBooksPage({
 
       {books.length > 1 ? (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-muted-foreground">Version</span>
+          <span className="text-sm text-muted-foreground">{t("Version")}</span>
           {books.map((item) => {
             const active = item.id === book.id;
             const href = `${base}?book=${item.id}${term ? `&q=${encodeURIComponent(term)}` : ""}`;
@@ -209,18 +218,18 @@ export default async function InstitutionSubjectBooksPage({
           <Input
             name="q"
             defaultValue={term}
-            placeholder="Search this book's text"
-            aria-label="Search this book's text"
+            placeholder={t("Search this book's text")}
+            aria-label={t("Search this book's text")}
             className="pl-11"
             maxLength={MAX_QUERY}
           />
         </div>
         <Button type="submit" variant="secondary">
-          Search
+          {t("Search")}
         </Button>
         {term ? (
           <Button asChild variant="ghost">
-            <Link href={`${base}?book=${book.id}`}>Clear</Link>
+            <Link href={`${base}?book=${book.id}`}>{t("Clear")}</Link>
           </Button>
         ) : null}
       </form>
@@ -230,10 +239,20 @@ export default async function InstitutionSubjectBooksPage({
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-base font-semibold">
               {results.length === 0
-                ? `No matches for “${term}”`
-                : `${results.length}${results.length === MAX_RESULTS ? "+" : ""} match${
-                    results.length === 1 ? "" : "es"
-                  } for “${term}”`}
+                ? t("No matches for “{term}”", { term })
+                : results.length === MAX_RESULTS
+                  ? t("{count}+ matches for “{term}”", {
+                      count: results.length,
+                      term,
+                    })
+                  : t.plural(
+                      results.length,
+                      {
+                        one: "{count} match for “{term}”",
+                        other: "{count} matches for “{term}”",
+                      },
+                      { term },
+                    )}
             </h2>
             <Badge variant="muted">{book.version}</Badge>
           </div>
@@ -252,7 +271,11 @@ export default async function InstitutionSubjectBooksPage({
                       {result.bookChapter.title}
                     </span>
                     {result.pageNumber ? (
-                      <span>· page {result.pageNumber}</span>
+                      <span>
+                        {t("· page {number}", {
+                          number: result.pageNumber,
+                        })}
+                      </span>
                     ) : null}
                   </div>
                   <p className="line-clamp-3 text-sm leading-relaxed">
@@ -264,8 +287,10 @@ export default async function InstitutionSubjectBooksPage({
           ) : (
             <EmptyState
               icon={Search}
-              title="Nothing matched"
-              description="Try a shorter word or a different spelling."
+              title={t("Nothing matched")}
+              description={t(
+                "Try a shorter word or a different spelling.",
+              )}
             />
           )}
         </section>
@@ -273,8 +298,10 @@ export default async function InstitutionSubjectBooksPage({
         <section className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-base font-semibold">
-              {book.chapters.length} chapter
-              {book.chapters.length === 1 ? "" : "s"}
+              {t.plural(book.chapters.length, {
+                one: "{count} chapter",
+                other: "{count} chapters",
+              })}
             </h2>
             <Badge variant="muted">{book.version}</Badge>
           </div>
@@ -282,13 +309,17 @@ export default async function InstitutionSubjectBooksPage({
           {book.chapters.length === 0 ? (
             <EmptyState
               icon={BookOpen}
-              title="No chapters yet"
-              description="This book's text is still being prepared."
+              title={t("No chapters yet")}
+              description={t("This book's text is still being prepared.")}
             />
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               {book.chapters.map((chapter, index) => {
-                const range = pageRange(chapter.pageStart, chapter.pageEnd);
+                const range = pageRange(
+                  chapter.pageStart,
+                  chapter.pageEnd,
+                  t,
+                );
                 return (
                   <Card
                     key={chapter.id}

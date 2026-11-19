@@ -14,15 +14,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatDateTime } from "@/i18n/format";
+import { getLocale, getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requireMasterAccess } from "@/lib/session";
 import { ExtractUploadForm } from "./extract-form";
 import { ImportUploadForm } from "./upload-form";
 
-export const metadata: Metadata = {
-  title: "Imports",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Imports") };
+}
 
 const STATUS_META = {
   PENDING: { label: "Pending", variant: "muted" },
@@ -46,14 +49,9 @@ type ExtractionSummary = {
   imported?: number;
 };
 
-function formatDate(value: Date) {
-  return new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(value);
-}
-
 export default async function ImportsPage() {
+  const t = await getT();
+  const locale = await getLocale();
   await requireMasterAccess(PERMISSIONS.questionImport);
 
   const [jobs, extractions] = await Promise.all([
@@ -96,11 +94,11 @@ export default async function ImportsPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Imports"
-        description="Bulk-load questions from CSV or XLSX, or send a photo of a printed paper. Every row and every extracted question is reviewed before it reaches the global bank."
+        title={t("Imports")}
+        description={t("Bulk-load questions from CSV or XLSX, or send a photo of a printed paper. Every row and every extracted question is reviewed before it reaches the global bank.")}
         actions={
           <Button asChild variant="outline">
-            <Link href="/master/questions">Back to question bank</Link>
+            <Link href="/master/questions">{t("Back to question bank")}</Link>
           </Button>
         }
       />
@@ -109,9 +107,9 @@ export default async function ImportsPage() {
         <div className="flex flex-col gap-5">
           <Card>
             <CardHeader className="p-5 pb-2">
-              <h2 className="text-xl font-medium">Import history</h2>
+              <h2 className="text-xl font-medium">{t("Import history")}</h2>
               <p className="text-sm text-muted-foreground">
-                Open a run to review row-level errors and commit the valid rows.
+                {t("Open a run to review row-level errors and commit the valid rows.")}
               </p>
             </CardHeader>
             <CardContent className="p-0">
@@ -119,18 +117,18 @@ export default async function ImportsPage() {
                 <div className="p-5 pt-0">
                   <EmptyState
                     icon={FileSpreadsheet}
-                    title="No imports yet"
-                    description="Upload your first spreadsheet to see validation results here."
+                    title={t("No imports yet")}
+                    description={t("Upload your first spreadsheet to see validation results here.")}
                   />
                 </div>
               ) : (
                 <Table>
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
-                      <TableHead>File</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Rows</TableHead>
-                      <TableHead>Created</TableHead>
+                      <TableHead>{t("File")}</TableHead>
+                      <TableHead>{t("Status")}</TableHead>
+                      <TableHead>{t("Rows")}</TableHead>
+                      <TableHead>{t("Created")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -147,23 +145,23 @@ export default async function ImportsPage() {
                             </Link>
                             <p className="text-xs text-muted-foreground">
                               {job.kind} ·{" "}
-                              {job.createdBy?.name ?? "Deleted user"}
+                              {job.createdBy?.name ?? t("Deleted user")}
                             </p>
                           </TableCell>
                           <TableCell>
-                            <Badge variant={meta.variant}>{meta.label}</Badge>
+                            <Badge variant={meta.variant}>{t.text(meta.label)}</Badge>
                           </TableCell>
                           <TableCell className="text-sm tabular-nums">
-                            {job._count.rows} of {job.totalRows}
+                            {t("{rows} of {total}", { rows: job._count.rows, total: job.totalRows })}
                             {job.failedRows > 0 ? (
                               <span className="text-destructive">
                                 {" "}
-                                · {job.failedRows} failed
+                                · {t("{count} failed", { count: job.failedRows })}
                               </span>
                             ) : null}
                           </TableCell>
                           <TableCell className="text-sm whitespace-nowrap">
-                            {formatDate(job.createdAt)}
+                            {formatDateTime(locale, job.createdAt)}
                           </TableCell>
                         </TableRow>
                       );
@@ -176,10 +174,9 @@ export default async function ImportsPage() {
 
           <Card>
             <CardHeader className="p-5 pb-2">
-              <h2 className="text-xl font-medium">Extractions</h2>
+              <h2 className="text-xl font-medium">{t("Extractions")}</h2>
               <p className="text-sm text-muted-foreground">
-                Photos and PDFs that were read by the AI. Open one to pick the
-                questions that enter the bank.
+                {t("Photos and PDFs that were read by the AI. Open one to pick the questions that enter the bank.")}
               </p>
             </CardHeader>
             <CardContent className="p-0">
@@ -187,18 +184,18 @@ export default async function ImportsPage() {
                 <div className="p-5 pt-0">
                   <EmptyState
                     icon={ScanLine}
-                    title="No extractions yet"
-                    description="Send a photo or PDF of a question paper to see what the AI read here."
+                    title={t("No extractions yet")}
+                    description={t("Send a photo or PDF of a question paper to see what the AI read here.")}
                   />
                 </div>
               ) : (
                 <Table>
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
-                      <TableHead>File</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Questions</TableHead>
-                      <TableHead>Created</TableHead>
+                      <TableHead>{t("File")}</TableHead>
+                      <TableHead>{t("Status")}</TableHead>
+                      <TableHead>{t("Questions")}</TableHead>
+                      <TableHead>{t("Created")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -223,25 +220,25 @@ export default async function ImportsPage() {
                             >
                               {summary.fileName ??
                                 (job.kind === "EXTRACT_PDF"
-                                  ? "Scanned paper.pdf"
-                                  : "Scanned paper")}
+                                  ? t("Scanned paper.pdf")
+                                  : t("Scanned paper"))}
                             </Link>
                             <p className="text-xs text-muted-foreground">
-                              {job.kind === "EXTRACT_PDF" ? "PDF" : "Image"} ·{" "}
-                              {job.createdBy?.name ?? "Deleted user"}
+                              {job.kind === "EXTRACT_PDF" ? t("PDF") : t("Image")} ·{" "}
+                              {job.createdBy?.name ?? t("Deleted user")}
                             </p>
                           </TableCell>
                           <TableCell>
-                            <Badge variant={meta.variant}>{meta.label}</Badge>
+                            <Badge variant={meta.variant}>{t.text(meta.label)}</Badge>
                           </TableCell>
                           <TableCell className="text-sm tabular-nums">
                             {questions.length > 0 ? (
                               <>
-                                {questions.length} read
+                                {t("{count} read", { count: questions.length })}
                                 {added > 0 ? (
                                   <span className="text-muted-foreground">
                                     {" "}
-                                    · {added} added
+                                    · {t("{count} added", { count: added })}
                                   </span>
                                 ) : null}
                               </>
@@ -250,12 +247,12 @@ export default async function ImportsPage() {
                             )}
                             {job.error ? (
                               <p className="line-clamp-1 text-xs text-destructive">
-                                {job.error}
+                                {t.text(job.error)}
                               </p>
                             ) : null}
                           </TableCell>
                           <TableCell className="text-sm whitespace-nowrap">
-                            {formatDate(job.createdAt)}
+                            {formatDateTime(locale, job.createdAt)}
                           </TableCell>
                         </TableRow>
                       );
@@ -270,10 +267,9 @@ export default async function ImportsPage() {
         <div className="flex flex-col gap-5">
           <Card className="h-fit">
             <CardHeader className="p-5 pb-2">
-              <h2 className="text-xl font-medium">New import</h2>
+              <h2 className="text-xl font-medium">{t("New import")}</h2>
               <p className="text-sm text-muted-foreground">
-                Columns are matched by name, so order does not matter. Class,
-                subject, chapter and lesson must already exist in the taxonomy.
+                {t("Columns are matched by name, so order does not matter. Class, subject, chapter and lesson must already exist in the taxonomy.")}
               </p>
             </CardHeader>
             <CardContent className="p-5 pt-3">
@@ -283,10 +279,9 @@ export default async function ImportsPage() {
 
           <Card className="h-fit">
             <CardHeader className="p-5 pb-2">
-              <h2 className="text-xl font-medium">Extract from a photo</h2>
+              <h2 className="text-xl font-medium">{t("Extract from a photo")}</h2>
               <p className="text-sm text-muted-foreground">
-                Send a picture or PDF of a printed paper. The AI reads every
-                question, and you choose what to add.
+                {t("Send a picture or PDF of a printed paper. The AI reads every question, and you choose what to add.")}
               </p>
             </CardHeader>
             <CardContent className="p-5 pt-3">

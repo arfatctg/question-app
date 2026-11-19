@@ -8,12 +8,16 @@ import { generateSecret, generateURI, verifySync } from "otplib";
 import QRCode from "qrcode";
 import { z } from "zod";
 import { auth, signIn as authSignIn, signOut } from "@/auth";
+import { isLocale } from "@/i18n/locales";
+import { getT, writeLocaleCookie } from "@/i18n/server";
+import type { Translate } from "@/i18n/translate";
 import { recordAudit } from "@/lib/audit";
 import { getBranding } from "@/lib/branding";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import type { ActionState } from "@/lib/form-state";
 import { sendMail } from "@/lib/mailer";
+import { getDefaultLocale } from "@/lib/platform-settings";
 import { hashPassword, passwordSchema, verifyPassword } from "@/lib/password";
 import {
   createOpaqueToken,
@@ -84,23 +88,24 @@ function field(formData: FormData, key: string) {
   return typeof value === "string" ? value : "";
 }
 
-function signInFailure(code: unknown): ActionState {
+function signInFailure(t: Translate, code: unknown): ActionState {
   if (code === "2fa_required" || code === "2fa_invalid") {
     return {
       error:
         code === "2fa_required"
-          ? "Enter the 6-digit code from your authenticator app."
-          : "That code is not valid. Try the next one.",
+          ? t("Enter the 6-digit code from your authenticator app.")
+          : t("That code is not valid. Try the next one."),
       requires2fa: true,
     };
   }
-  return { error: "Email or password is incorrect." };
+  return { error: t("Email or password is incorrect.") };
 }
 
 export async function authenticate(
   _prevState: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const parsed = loginSchema.safeParse({
     email: field(formData, "email"),
     password: field(formData, "password"),
@@ -108,7 +113,7 @@ export async function authenticate(
   });
 
   if (!parsed.success) {
-    return { error: "Enter a valid email and password." };
+    return { error: t("Enter a valid email and password.") };
   }
 
   const { email, password, totp } = parsed.data;
@@ -123,7 +128,7 @@ export async function authenticate(
     });
   } catch (error) {
     if (error instanceof AuthError) {
-      return signInFailure((error as { code?: unknown }).code);
+      return signInFailure(t, (error as { code?: unknown }).code);
     }
     throw error;
   }
@@ -131,13 +136,14 @@ export async function authenticate(
   const resultUrl = new URL(result, env().APP_URL);
   const errorCode = resultUrl.searchParams.get("error");
   if (errorCode) {
-    return signInFailure(resultUrl.searchParams.get("code"));
+    return signInFailure(t, resultUrl.searchParams.get("code"));
   }
 
   const user = await db.user.findUnique({
     where: { email },
     select: {
       id: true,
+      locale: true,
       isPlatformAdmin: true,
       platformRoleId: true,
       _count: {
@@ -147,8 +153,14 @@ export async function authenticate(
   });
 
   if (!user) {
-    return { error: "Email or password is incorrect." };
+    return { error: t("Email or password is incorrect.") };
   }
+
+  // The account's own choice wins, so a shared browser never carries the
+  // previous person's language into this session.
+  await writeLocaleCookie(
+    isLocale(user.locale) ? user.locale : await getDefaultLocale(),
+  );
 
   await recordAudit({
     action: "auth.sign_in",
@@ -172,9 +184,10 @@ export async function requestPasswordReset(
   _prevState: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const parsed = emailSchema.safeParse(field(formData, "email"));
   if (!parsed.success) {
-    return { error: "Enter a valid email address." };
+    return { error: t("Enter a valid email address.") };
   }
 
   const email = parsed.data;
@@ -203,8 +216,11 @@ export async function requestPasswordReset(
     const brand = (await getBranding()).name;
     await sendMail({
       to: email,
-      subject: `Reset your ${brand} password`,
-      text: `Hello ${user.name},\n\nReset your password with this link (valid for one hour):\n${resetUrl}\n\nIf you did not request this, you can ignore this email.`,
+      subject: t("Reset your {brand} password", { brand }),
+      text: t(
+        "Hello {name},\n\nReset your password with this link (valid for one hour):\n{url}\n\nIf you did not request this, you can ignore this email.",
+        { name: user.name, url: resetUrl },
+      ),
     });
 
     await recordAudit({
@@ -216,8 +232,9 @@ export async function requestPasswordReset(
   }
 
   return {
-    success:
+    success: t(
       "If an account exists for that email, a password reset link has been sent.",
+    ),
   };
 }
 
@@ -225,6 +242,7 @@ export async function resetPassword(
   _prevState: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const parsed = resetSchema.safeParse({
     token: field(formData, "token"),
     password: field(formData, "password"),
@@ -233,7 +251,9 @@ export async function resetPassword(
 
   if (!parsed.success) {
     return {
-      error: parsed.error.issues[0]?.message ?? "Check the form and try again.",
+      error: t.text(
+        parsed.error.issues[0]?.message ?? "Check the form and try again.",
+      ),
     };
   }
 
@@ -243,7 +263,7 @@ export async function resetPassword(
   });
 
   if (!record || record.usedAt || record.expiresAt < new Date()) {
-    return { error: "This reset link is invalid or has expired." };
+    return { error: t("This reset link is invalid or has expired.") };
   }
 
   const passwordHash = await hashPassword(parsed.data.password);
@@ -361,6 +381,7 @@ export async function acceptInvitation(
   _prevState: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const parsed = inviteAcceptSchema.safeParse({
     token: field(formData, "token"),
     name: field(formData, "name"),
@@ -370,7 +391,9 @@ export async function acceptInvitation(
 
   if (!parsed.success) {
     return {
-      error: parsed.error.issues[0]?.message ?? "Check the form and try again.",
+      error: t.text(
+        parsed.error.issues[0]?.message ?? "Check the form and try again.",
+      ),
     };
   }
 
@@ -388,14 +411,17 @@ export async function acceptInvitation(
     invite.expiresAt < new Date() ||
     invite.institution.status !== "ACTIVE"
   ) {
-    return { error: "This invitation is invalid or has expired." };
+    return { error: t("This invitation is invalid or has expired.") };
   }
 
   const session = await auth();
   const signedInEmail = session?.user?.email?.toLowerCase() ?? null;
   if (signedInEmail && signedInEmail !== invite.email) {
     return {
-      error: `You are signed in as ${signedInEmail}. Sign out and open the invitation as ${invite.email}.`,
+      error: t(
+        "You are signed in as {current}. Sign out and open the invitation as {invited}.",
+        { current: signedInEmail, invited: invite.email },
+      ),
     };
   }
 
@@ -409,7 +435,7 @@ export async function acceptInvitation(
   });
   if (!activeMember) {
     const capacity = await staffCapacity(invite.institutionId, 0, true);
-    if (!capacity.ok) return { error: capacity.error };
+    if (!capacity.ok) return { error: t.text(capacity.error) };
   }
 
   let userId = session?.user?.id ?? null;
@@ -423,18 +449,21 @@ export async function acceptInvitation(
 
     if (existing) {
       return {
-        error:
+        error: t(
           "An account already exists for this email. Sign in first, then open the invitation link again.",
+        ),
       };
     }
 
     if (!parsed.data.password) {
-      return { error: "Create a password to finish setting up your account." };
+      return { error: t("Create a password to finish setting up your account.") };
     }
 
     const passwordCheck = passwordSchema.safeParse(parsed.data.password);
     if (!passwordCheck.success) {
-      return { error: passwordCheck.error.issues[0]?.message ?? "Weak password." };
+      return {
+        error: t.text(passwordCheck.error.issues[0]?.message ?? "Weak password."),
+      };
     }
 
     const passwordHash = await hashPassword(parsed.data.password);
@@ -495,6 +524,7 @@ export async function acceptInvitation(
     });
     const resultUrl = new URL(result, env().APP_URL);
     if (!resultUrl.searchParams.get("error")) {
+      await writeLocaleCookie(await getDefaultLocale());
       redirect("/home");
     }
   }
@@ -504,7 +534,7 @@ export async function acceptInvitation(
   }
 
   return {
-    success: "Invitation accepted. Sign in to continue.",
+    success: t("Invitation accepted. Sign in to continue."),
   };
 }
 
@@ -513,9 +543,10 @@ export async function inviteStaff(
   formData: FormData,
 ): Promise<ActionState> {
   const tenant = await getTenantContext();
-  if (!tenant) return { error: "No active institution." };
+  const t = await getT();
+  if (!tenant) return { error: t("No active institution.") };
   if (!can(tenant, PERMISSIONS.staffManage)) {
-    return { error: "You do not have permission to invite staff." };
+    return { error: t("You do not have permission to invite staff.") };
   }
 
   const parsed = inviteSchema.safeParse({
@@ -523,14 +554,14 @@ export async function inviteStaff(
     roleKey: field(formData, "roleKey"),
   });
   if (!parsed.success) {
-    return { error: "Enter a valid email and choose a role." };
+    return { error: t("Enter a valid email and choose a role.") };
   }
 
   const role = await db.role.findFirst({
     where: { institutionId: null, key: parsed.data.roleKey },
     select: { id: true, name: true },
   });
-  if (!role) return { error: "That role is not available." };
+  if (!role) return { error: t("That role is not available.") };
 
   const existingMember = await db.membership.findFirst({
     where: {
@@ -540,7 +571,7 @@ export async function inviteStaff(
     select: { id: true },
   });
   if (existingMember) {
-    return { error: "That person is already on your team." };
+    return { error: t("That person is already on your team.") };
   }
 
   const token = createOpaqueToken();
@@ -558,7 +589,7 @@ export async function inviteStaff(
 
   if (!pending) {
     const capacity = await staffCapacity(tenant.institution.id, 1, true);
-    if (!capacity.ok) return { error: capacity.error };
+    if (!capacity.ok) return { error: t.text(capacity.error) };
   }
 
   const invitation = pending
@@ -586,8 +617,18 @@ export async function inviteStaff(
 
   await sendMail({
     to: parsed.data.email,
-    subject: `You are invited to ${tenant.institution.name}`,
-    text: `You have been invited to join ${tenant.institution.name} on ${(await getBranding()).name} as ${role.name}.\n\nAccept the invitation here (valid for 7 days):\n${inviteUrl}`,
+    subject: t("You are invited to {institution}", {
+      institution: tenant.institution.name,
+    }),
+    text: t(
+      "You have been invited to join {institution} on {brand} as {role}.\n\nAccept the invitation here (valid for 7 days):\n{url}",
+      {
+        institution: tenant.institution.name,
+        brand: (await getBranding()).name,
+        role: role.name,
+        url: inviteUrl,
+      },
+    ),
     institutionId: tenant.institution.id,
   });
 
@@ -603,7 +644,7 @@ export async function inviteStaff(
   revalidatePath("/settings/team");
 
   return {
-    success: `Invitation sent to ${parsed.data.email}.`,
+    success: t("Invitation sent to {email}.", { email: parsed.data.email }),
     inviteUrl,
   };
 }
@@ -640,15 +681,16 @@ export async function startTwoFactorSetup(): Promise<
   { secret: string; otpauth: string; qr: string } | { error: string }
 > {
   const session = await auth();
-  if (!session?.user?.id) return { error: "Sign in first." };
+  const t = await getT();
+  if (!session?.user?.id) return { error: t("Sign in first.") };
 
   const user = await db.user.findUnique({
     where: { id: session.user.id },
     select: { email: true, twoFactorEnabled: true },
   });
-  if (!user) return { error: "Account not found." };
+  if (!user) return { error: t("Account not found.") };
   if (user.twoFactorEnabled) {
-    return { error: "Two-factor authentication is already enabled." };
+    return { error: t("Two-factor authentication is already enabled.") };
   }
 
   const secret = generateSecret();
@@ -672,11 +714,12 @@ export async function verifyTwoFactorSetup(
   formData: FormData,
 ): Promise<ActionState> {
   const session = await auth();
-  if (!session?.user?.id) return { error: "Sign in first." };
+  const t = await getT();
+  if (!session?.user?.id) return { error: t("Sign in first.") };
 
   const code = field(formData, "code").replace(/\s/g, "");
   if (!/^\d{6}$/.test(code)) {
-    return { error: "Enter the 6-digit code from your authenticator app." };
+    return { error: t("Enter the 6-digit code from your authenticator app.") };
   }
 
   const user = await db.user.findUnique({
@@ -684,10 +727,10 @@ export async function verifyTwoFactorSetup(
     select: { twoFactorSecret: true, twoFactorEnabled: true },
   });
   if (!user?.twoFactorSecret) {
-    return { error: "Start the setup again to get a new QR code." };
+    return { error: t("Start the setup again to get a new QR code.") };
   }
   if (user.twoFactorEnabled) {
-    return { error: "Two-factor authentication is already enabled." };
+    return { error: t("Two-factor authentication is already enabled.") };
   }
 
   const valid = verifySync({
@@ -695,7 +738,7 @@ export async function verifyTwoFactorSetup(
     secret: user.twoFactorSecret,
     epochTolerance: 30,
   }).valid;
-  if (!valid) return { error: "That code is not valid. Try the next one." };
+  if (!valid) return { error: t("That code is not valid. Try the next one.") };
 
   await db.user.update({
     where: { id: session.user.id },
@@ -710,7 +753,7 @@ export async function verifyTwoFactorSetup(
   });
 
   revalidatePath("/profile");
-  return { success: "Two-factor authentication is now enabled." };
+  return { success: t("Two-factor authentication is now enabled.") };
 }
 
 export async function disableTwoFactor(
@@ -718,7 +761,8 @@ export async function disableTwoFactor(
   formData: FormData,
 ): Promise<ActionState> {
   const session = await auth();
-  if (!session?.user?.id) return { error: "Sign in first." };
+  const t = await getT();
+  if (!session?.user?.id) return { error: t("Sign in first.") };
 
   const password = field(formData, "password");
   const user = await db.user.findUnique({
@@ -726,10 +770,10 @@ export async function disableTwoFactor(
     select: { passwordHash: true, twoFactorEnabled: true },
   });
   if (!user?.twoFactorEnabled) {
-    return { error: "Two-factor authentication is not enabled." };
+    return { error: t("Two-factor authentication is not enabled.") };
   }
   if (!user.passwordHash || !(await verifyPassword(password, user.passwordHash))) {
-    return { error: "Your password is incorrect." };
+    return { error: t("Your password is incorrect.") };
   }
 
   await db.user.update({
@@ -745,5 +789,5 @@ export async function disableTwoFactor(
   });
 
   revalidatePath("/profile");
-  return { success: "Two-factor authentication has been disabled." };
+  return { success: t("Two-factor authentication has been disabled.") };
 }

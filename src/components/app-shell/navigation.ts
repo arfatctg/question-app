@@ -1,11 +1,15 @@
+import type { MessageKey } from "@/i18n/translate";
 import type { PermissionKey } from "@/lib/permissions";
 
 export type NavItem = {
-  label: string;
+  label: MessageKey;
   href: string;
   exact?: boolean;
   permission?: PermissionKey;
 };
+
+/** The same item once its label has been translated for the current locale. */
+export type ShellNavItem = Omit<NavItem, "label"> & { label: string };
 
 export const institutionNav: NavItem[] = [
   { label: "Home", href: "/home" },

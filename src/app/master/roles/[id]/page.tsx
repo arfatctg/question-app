@@ -5,18 +5,21 @@ import { ArrowLeft, Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { PermissionForm, type PermissionGroup } from "./permission-form";
 
-export const metadata: Metadata = {
-  title: "Role permissions",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Role permissions") };
+}
 
 export default async function RoleDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const t = await getT();
   const { id } = await params;
 
   const role = await db.role.findFirst({
@@ -60,7 +63,7 @@ export default async function RoleDetailPage({
         <Button variant="ghost" size="sm" asChild>
           <Link href="/master/roles">
             <ArrowLeft />
-            All roles
+            {t("All roles")}
           </Link>
         </Button>
       </div>
@@ -69,18 +72,21 @@ export default async function RoleDetailPage({
         title={role.name}
         description={
           role.description ??
-          "Choose the master dashboard areas this role can open. Changes apply when staff next sign in."
+          t("Choose the master dashboard areas this role can open. Changes apply when staff next sign in.")
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {role.isSystem ? (
               <Badge variant="muted">
                 <Lock className="size-3" />
-                Built-in
+                {t("Built-in")}
               </Badge>
             ) : null}
             <Badge variant="outline">
-              {role._count.platformMembers} staff
+              {t.plural(role._count.platformMembers, {
+                one: "{count} staff",
+                other: "{count} staff",
+              })}
             </Badge>
             <Badge variant="outline">{role.key}</Badge>
           </div>

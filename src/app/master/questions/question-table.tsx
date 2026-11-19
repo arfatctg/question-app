@@ -16,6 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useT } from "@/i18n/client";
 import {
   listGlobalQuestionIds,
   publishAllGlobalDrafts,
@@ -55,6 +56,7 @@ export function QuestionTable({
   matchingDraftCount: number;
   filters: Record<string, string>;
 }) {
+  const t = useT();
   const router = useRouter();
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [pending, startTransition] = React.useTransition();
@@ -93,14 +95,14 @@ export function QuestionTable({
       setPendingAction("selected");
       try {
         const result = await publishGlobalQuestions(ids);
-        if (result.error) toast.error(result.error);
+        if (result.error) toast.error(t.text(result.error));
         else {
-          toast.success(result.success);
+          toast.success(t.text(result.success));
           setSelected(new Set());
         }
         router.refresh();
       } catch {
-        toast.error("Something went wrong. Please try again.");
+        toast.error(t("Something went wrong. Please try again."));
       } finally {
         setPendingAction(null);
       }
@@ -110,7 +112,10 @@ export function QuestionTable({
   function publishAll() {
     if (
       !window.confirm(
-        `Publish all ${draftCount} draft question${draftCount === 1 ? "" : "s"} in the global bank? Every institution will be able to browse and copy them.`,
+        t.plural(draftCount, {
+          one: "Publish all {count} draft question in the global bank? Every institution will be able to browse and copy them.",
+          other: "Publish all {count} draft questions in the global bank? Every institution will be able to browse and copy them.",
+        }),
       )
     ) {
       return;
@@ -119,14 +124,14 @@ export function QuestionTable({
       setPendingAction("all");
       try {
         const result = await publishAllGlobalDrafts();
-        if (result.error) toast.error(result.error);
+        if (result.error) toast.error(t.text(result.error));
         else {
-          toast.success(result.success);
+          toast.success(t.text(result.success));
           setSelected(new Set());
         }
         router.refresh();
       } catch {
-        toast.error("Something went wrong. Please try again.");
+        toast.error(t("Something went wrong. Please try again."));
       } finally {
         setPendingAction(null);
       }
@@ -139,13 +144,16 @@ export function QuestionTable({
       try {
         const ids = await listGlobalQuestionIds(filters);
         setSelected(new Set(ids));
-        if (ids.length === 0) toast.error("No draft questions match the filters.");
+        if (ids.length === 0) toast.error(t("No draft questions match the filters."));
         else
           toast.success(
-            `${ids.length} draft question${ids.length === 1 ? "" : "s"} selected.`,
+            t.plural(ids.length, {
+              one: "{count} draft question selected.",
+              other: "{count} draft questions selected.",
+            }),
           );
       } catch {
-        toast.error("Could not load the matching questions. Please try again.");
+        toast.error(t("Could not load the matching questions. Please try again."));
       } finally {
         setPendingAction(null);
       }
@@ -160,8 +168,11 @@ export function QuestionTable({
         <div className="flex flex-wrap items-center gap-2 px-5 pb-3">
           <p className="text-sm text-muted-foreground">
             {selected.size > 0
-              ? `${selected.size} draft question${selected.size === 1 ? "" : "s"} selected`
-              : "Tick drafts to publish them together."}
+              ? t.plural(selected.size, {
+                  one: "{count} draft question selected",
+                  other: "{count} draft questions selected",
+                })
+              : t("Tick drafts to publish them together.")}
           </p>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {matchingDraftCount > 0 ? (
@@ -177,7 +188,7 @@ export function QuestionTable({
                 ) : (
                   <CheckCheck />
                 )}
-                Select all {matchingDraftCount} matching
+                {t("Select all {count} matching", { count: matchingDraftCount })}
               </Button>
             ) : null}
             <Button
@@ -192,7 +203,7 @@ export function QuestionTable({
               ) : (
                 <Send />
               )}
-              Publish selected
+              {t("Publish selected")}
               {selected.size > 0 ? ` (${selected.size})` : ""}
             </Button>
             {draftCount > 0 ? (
@@ -207,7 +218,7 @@ export function QuestionTable({
                 ) : (
                   <Send />
                 )}
-                Publish all drafts ({draftCount})
+                {t("Publish all drafts ({count})", { count: draftCount })}
               </Button>
             ) : null}
           </div>
@@ -221,7 +232,7 @@ export function QuestionTable({
               <TableHead className="w-10">
                 <input
                   type="checkbox"
-                  aria-label="Select every draft on this page"
+                  aria-label={t("Select every draft on this page")}
                   className="size-4 accent-[var(--brand)]"
                   checked={allOnPage}
                   ref={(node) => {
@@ -232,12 +243,12 @@ export function QuestionTable({
                 />
               </TableHead>
             ) : null}
-            <TableHead>Question</TableHead>
-            <TableHead>Type</TableHead>
-            <TableHead>Placement</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Marks</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
+            <TableHead>{t("Question")}</TableHead>
+            <TableHead>{t("Type")}</TableHead>
+            <TableHead>{t("Placement")}</TableHead>
+            <TableHead>{t("Status")}</TableHead>
+            <TableHead>{t("Marks")}</TableHead>
+            <TableHead className="text-right">{t("Actions")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -249,7 +260,7 @@ export function QuestionTable({
                   <TableCell>
                     <input
                       type="checkbox"
-                      aria-label="Select this draft"
+                      aria-label={t("Select this draft")}
                       className="size-4 accent-[var(--brand)]"
                       checked={selected.has(row.id)}
                       disabled={row.status !== "DRAFT"}
@@ -269,7 +280,7 @@ export function QuestionTable({
                     {row.hasImage ? (
                       <span className="inline-flex items-center gap-1">
                         <ImageIcon className="size-3" />
-                        image
+                        {t("image")}
                       </span>
                     ) : null}
                   </div>
@@ -283,7 +294,7 @@ export function QuestionTable({
                   {row.classLabel} · {row.subjectLabel}
                 </TableCell>
                 <TableCell>
-                  <Badge variant={meta.variant}>{meta.label}</Badge>
+                  <Badge variant={meta.variant}>{t.text(meta.label)}</Badge>
                 </TableCell>
                 <TableCell className="tabular-nums">{row.marks ?? "—"}</TableCell>
                 <TableCell>

@@ -28,6 +28,8 @@ import {
   type AddToPapersTarget,
   type LibraryTargetGroup,
 } from "@/lib/library-actions";
+import { useT } from "@/i18n/client";
+import type { MessageKey, Translate } from "@/i18n/translate";
 import type { LibraryQuestionItem } from "@/lib/library-queries";
 
 const CREATE = "__new__";
@@ -42,7 +44,14 @@ const STATUS_LABEL = {
   DRAFT: "Draft",
   IN_PROGRESS: "In progress",
   COMPLETE: "Complete",
-} as const;
+} satisfies Record<string, MessageKey>;
+
+function statusLabel(t: Translate, status: string) {
+  const key = STATUS_LABEL[status as keyof typeof STATUS_LABEL] as
+    | MessageKey
+    | undefined;
+  return key ? t(key) : status;
+}
 
 export function AddToPaperDialog({
   open,
@@ -61,6 +70,7 @@ export function AddToPaperDialog({
   onDone: () => void;
 }) {
   const router = useRouter();
+  const t = useT();
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [groups, setGroups] = React.useState<LibraryTargetGroup[]>([]);
@@ -95,14 +105,14 @@ export function AddToPaperDialog({
         }
         setChoices(initial);
       })
-      .catch(() => setError("Could not load papers. Try again."))
+      .catch(() => setError(t("Could not load papers. Try again.")))
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [open, idsKey, classId]);
+  }, [open, idsKey, classId, t]);
 
   function patchChoice(key: string, update: Partial<GroupChoice>) {
     setChoices((current) => ({
@@ -136,15 +146,23 @@ export function AddToPaperDialog({
         setError(result.error);
         return;
       }
-      const parts = result.papers.map(
-        (paper) =>
-          `${paper.title}: ${paper.added} added${paper.skipped ? `, ${paper.skipped} already there` : ""}`,
+      const parts = result.papers.map((paper) =>
+        paper.skipped
+          ? t("{title}: {added} added, {skipped} already there", {
+              title: paper.title,
+              added: paper.added,
+              skipped: paper.skipped,
+            })
+          : t("{title}: {added} added", {
+              title: paper.title,
+              added: paper.added,
+            }),
       );
       toast.success(parts.join(" · "));
       onDone();
       router.refresh();
     } catch {
-      setError("Could not add the questions. Try again.");
+      setError(t("Could not add the questions. Try again."));
     } finally {
       setBusy(false);
     }
@@ -154,21 +172,22 @@ export function AddToPaperDialog({
     <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Add to paper</DialogTitle>
+          <DialogTitle>{t("Add to paper")}</DialogTitle>
           <DialogDescription>
-            Questions are grouped by class, subject and type. Choose where each
-            group goes.
+            {t(
+              "Questions are grouped by class, subject and type. Choose where each group goes.",
+            )}
           </DialogDescription>
         </DialogHeader>
 
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" />
-            Finding matching papers…
+            {t("Finding matching papers…")}
           </div>
         ) : groups.length === 0 ? (
           <p className="py-6 text-sm text-muted-foreground">
-            {error ?? "No questions selected."}
+            {error ?? t("No questions selected.")}
           </p>
         ) : (
           <div className="flex flex-col gap-4">
@@ -194,8 +213,10 @@ export function AddToPaperDialog({
                       </span>
                       <Badge variant="outline">{group.type}</Badge>
                       <span className="text-xs text-muted-foreground">
-                        {group.questions.length}{" "}
-                        {group.questions.length === 1 ? "question" : "questions"}
+                        {t.plural(group.questions.length, {
+                          one: "{count} question",
+                          other: "{count} questions",
+                        })}
                       </span>
                     </div>
                   </div>
@@ -206,18 +227,20 @@ export function AddToPaperDialog({
                         key={question.id}
                         className="truncate text-xs text-muted-foreground"
                       >
-                        — {question.excerpt || "Untitled question"}
+                        — {question.excerpt || t("Untitled question")}
                       </li>
                     ))}
                     {group.questions.length > 3 ? (
                       <li className="text-xs text-muted-foreground">
-                        and {group.questions.length - 3} more
+                        {t("and {count} more", {
+                          count: group.questions.length - 3,
+                        })}
                       </li>
                     ) : null}
                   </ul>
 
                   <div className="flex flex-col gap-1.5">
-                    <span className="text-xs font-medium">Destination</span>
+                    <span className="text-xs font-medium">{t("Destination")}</span>
                     <Select
                       value={choice.paperId ?? CREATE}
                       onValueChange={(value) => {
@@ -234,15 +257,12 @@ export function AddToPaperDialog({
                       <SelectContent>
                         {group.papers.map((paper) => (
                           <SelectItem key={paper.id} value={paper.id}>
-                            {paper.title} ·{" "}
-                            {STATUS_LABEL[
-                              paper.status as keyof typeof STATUS_LABEL
-                            ] ?? paper.status}{" "}
-                            ({paper.itemCount})
+                            {paper.title} · {statusLabel(t, paper.status)} (
+                            {paper.itemCount})
                           </SelectItem>
                         ))}
                         <SelectItem value={CREATE}>
-                          Create a new paper for this group
+                          {t("Create a new paper for this group")}
                         </SelectItem>
                       </SelectContent>
                     </Select>
@@ -251,15 +271,27 @@ export function AddToPaperDialog({
                   {selectedPaper ? (
                     <p className="text-xs text-muted-foreground">
                       {selectedPaper.alreadyInPaper > 0
-                        ? `${selectedPaper.alreadyInPaper} of these will be skipped — already in the paper.`
-                        : `Adds to ${selectedPaper.title}, which has ${selectedPaper.itemCount} item${selectedPaper.itemCount === 1 ? "" : "s"}.`}
+                        ? t(
+                            "{count} of these will be skipped — already in the paper.",
+                            { count: selectedPaper.alreadyInPaper },
+                          )
+                        : t.plural(
+                            selectedPaper.itemCount,
+                            {
+                              one: "Adds to {title}, which has {count} item.",
+                              other: "Adds to {title}, which has {count} items.",
+                            },
+                            { title: selectedPaper.title },
+                          )}
                     </p>
                   ) : null}
 
                   {creating ? (
                     <div className="flex flex-col gap-2 rounded-xl bg-surface/70 p-3">
                       <div className="flex flex-col gap-1.5">
-                        <span className="text-xs font-medium">Paper title</span>
+                        <span className="text-xs font-medium">
+                          {t("Paper title")}
+                        </span>
                         <Input
                           value={choice.createTitle}
                           maxLength={160}
@@ -268,12 +300,12 @@ export function AddToPaperDialog({
                               createTitle: event.target.value,
                             })
                           }
-                          placeholder="e.g. Class 8 Science — Half yearly"
+                          placeholder={t("e.g. Class 8 Science — Half yearly")}
                         />
                       </div>
                       <div className="flex flex-col gap-1.5">
                         <span className="text-xs font-medium">
-                          Exam (optional)
+                          {t("Exam (optional)")}
                         </span>
                         <Select
                           value={choice.examId || "none"}
@@ -287,7 +319,7 @@ export function AddToPaperDialog({
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="none">No exam</SelectItem>
+                            <SelectItem value="none">{t("No exam")}</SelectItem>
                             {exams.map((exam) => (
                               <SelectItem key={exam.id} value={exam.id}>
                                 {exam.name}
@@ -298,7 +330,9 @@ export function AddToPaperDialog({
                       </div>
                       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                         <FilePlus2 className="size-3.5" />
-                        A draft paper will be created and these questions added.
+                        {t(
+                          "A draft paper will be created and these questions added.",
+                        )}
                       </p>
                     </div>
                   ) : null}
@@ -316,7 +350,7 @@ export function AddToPaperDialog({
 
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button
             variant="brand"
@@ -324,8 +358,10 @@ export function AddToPaperDialog({
             disabled={busy || loading || groups.length === 0}
           >
             {busy ? <Loader2 className="animate-spin" /> : <Plus />}
-            Add {preview.length}{" "}
-            {preview.length === 1 ? "question" : "questions"}
+            {t.plural(preview.length, {
+              one: "Add {count} question",
+              other: "Add {count} questions",
+            })}
           </Button>
         </DialogFooter>
       </DialogContent>

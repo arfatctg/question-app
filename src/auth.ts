@@ -137,6 +137,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           name: user.name,
           email: user.email,
           image: user.image,
+          locale: user.locale,
           isPlatformAdmin: user.isPlatformAdmin,
           platformAccess,
           memberships,
@@ -148,6 +149,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     jwt({ token, user }) {
       if (user) {
         token.id = user.id;
+        token.locale = user.locale ?? null;
         token.isPlatformAdmin = user.isPlatformAdmin ?? false;
         token.platformAccess = user.platformAccess ?? null;
         token.memberships = user.memberships ?? [];
@@ -156,6 +158,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
     session({ session, token }) {
       session.user.id = token.id ?? token.sub ?? "";
+      session.user.locale = token.locale ?? null;
       session.user.isPlatformAdmin = token.isPlatformAdmin ?? false;
       session.user.platformAccess = token.platformAccess ?? null;
       session.memberships = token.memberships ?? [];

@@ -21,10 +21,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { formatDate } from "@/i18n/format";
+import { getLocale, getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import {
   bdt,
-  dateFormat,
   invoiceStatus,
   paymentProvider,
   subscriptionStatus,
@@ -48,6 +49,8 @@ export async function SubscriptionTab({
   institutionId: string;
   institutionName: string;
 }) {
+  const t = await getT();
+  const locale = await getLocale();
   const [subscriptions, plans, invoices, payments] = await Promise.all([
     db.subscription.findMany({
       where: { institutionId },
@@ -105,21 +108,21 @@ export async function SubscriptionTab({
       trigger={
         <Button variant={current ? "outline" : "default"}>
           <CalendarPlus />
-          {current ? "New subscription" : "Start subscription"}
+          {current ? t("New subscription") : t("Start subscription")}
         </Button>
       }
-      title={`Start a subscription for ${institutionName}`}
-      description="Manual activation. Payment is recorded separately and can be backfilled later."
+      title={t("Start a subscription for {name}", { name: institutionName })}
+      description={t("Manual activation. Payment is recorded separately and can be backfilled later.")}
       action={startSubscription}
-      submitLabel="Start subscription"
+      submitLabel={t("Start subscription")}
       wide
     >
       <input type="hidden" name="institutionId" value={institutionId} />
       <FormGrid>
-        <Field label="Plan" htmlFor="start-plan">
+        <Field label={t("Plan")} htmlFor="start-plan">
           <Select name="planId" defaultValue={plans[0]?.id}>
             <SelectTrigger id="start-plan">
-              <SelectValue placeholder="Choose a plan" />
+              <SelectValue placeholder={t("Choose a plan")} />
             </SelectTrigger>
             <SelectContent>
               {plans.map((plan) => (
@@ -130,19 +133,19 @@ export async function SubscriptionTab({
             </SelectContent>
           </Select>
         </Field>
-        <Field label="Status" htmlFor="start-mode">
+        <Field label={t("Status")} htmlFor="start-mode">
           <Select name="mode" defaultValue="TRIAL">
             <SelectTrigger id="start-mode">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="TRIAL">Trial</SelectItem>
-              <SelectItem value="ACTIVE">Paid / active</SelectItem>
-              <SelectItem value="PAST_DUE">Past due</SelectItem>
+              <SelectItem value="TRIAL">{t("Trial")}</SelectItem>
+              <SelectItem value="ACTIVE">{t("Paid / active")}</SelectItem>
+              <SelectItem value="PAST_DUE">{t("Past due")}</SelectItem>
             </SelectContent>
           </Select>
         </Field>
-        <Field label="Period (days)" htmlFor="start-days">
+        <Field label={t("Period (days)")} htmlFor="start-days">
           <Input
             id="start-days"
             name="days"
@@ -153,12 +156,12 @@ export async function SubscriptionTab({
             required
           />
         </Field>
-        <Field label="Notes" htmlFor="start-notes" className="sm:col-span-2">
+        <Field label={t("Notes")} htmlFor="start-notes" className="sm:col-span-2">
           <Textarea
             id="start-notes"
             name="notes"
             rows={2}
-            placeholder="Optional context for the audit log"
+            placeholder={t("Optional context for the audit log")}
             className="bg-surface"
           />
         </Field>
@@ -171,21 +174,24 @@ export async function SubscriptionTab({
       <Card className="gap-4 p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2">
-            <h2 className="text-xl font-medium">Subscription</h2>
+            <h2 className="text-xl font-medium">{t("Subscription")}</h2>
             {current && currentStatus ? (
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={currentStatus.variant}>{currentStatus.label}</Badge>
+                <Badge variant={currentStatus.variant}>{t(currentStatus.label)}</Badge>
                 <span className="text-sm">
-                  {current.plan.name} · {bdt(current.plan.priceBdt)} per{" "}
-                  {current.plan.durationDays} days
+                  {t("{plan} · {price} per {count} days", {
+                    plan: current.plan.name,
+                    price: bdt(current.plan.priceBdt),
+                    count: current.plan.durationDays,
+                  })}
                 </span>
                 {current.cancelAtPeriodEnd ? (
-                  <Badge variant="muted">Cancels at period end</Badge>
+                  <Badge variant="muted">{t("Cancels at period end")}</Badge>
                 ) : null}
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">
-                No subscription yet. Start a trial or a paid period.
+                {t("No subscription yet. Start a trial or a paid period.")}
               </p>
             )}
           </div>
@@ -197,23 +203,23 @@ export async function SubscriptionTab({
             <div className="grid gap-3 sm:grid-cols-4">
               <div className="rounded-2xl bg-surface px-4 py-3">
                 <p className="text-xs tracking-wide text-muted-foreground uppercase">
-                  Period start
+                  {t("Period start")}
                 </p>
                 <p className="text-sm font-medium">
-                  {dateFormat.format(current.currentPeriodStart ?? current.startedAt)}
+                  {formatDate(locale, current.currentPeriodStart ?? current.startedAt)}
                 </p>
               </div>
               <div className="rounded-2xl bg-surface px-4 py-3">
                 <p className="text-xs tracking-wide text-muted-foreground uppercase">
-                  Period end
+                  {t("Period end")}
                 </p>
                 <p className="text-sm font-medium">
-                  {dateFormat.format(current.currentPeriodEnd)}
+                  {formatDate(locale, current.currentPeriodEnd)}
                 </p>
               </div>
               <div className="rounded-2xl bg-surface px-4 py-3">
                 <p className="text-xs tracking-wide text-muted-foreground uppercase">
-                  Days left
+                  {t("Days left")}
                 </p>
                 <p className="text-sm font-medium tabular-nums">
                   {daysLeft(current.currentPeriodEnd)}
@@ -221,10 +227,10 @@ export async function SubscriptionTab({
               </div>
               <div className="rounded-2xl bg-surface px-4 py-3">
                 <p className="text-xs tracking-wide text-muted-foreground uppercase">
-                  Trial ends
+                  {t("Trial ends")}
                 </p>
                 <p className="text-sm font-medium">
-                  {current.trialEndsAt ? dateFormat.format(current.trialEndsAt) : "—"}
+                  {current.trialEndsAt ? formatDate(locale, current.trialEndsAt) : "—"}
                 </p>
               </div>
             </div>
@@ -234,18 +240,18 @@ export async function SubscriptionTab({
                 trigger={
                   <Button variant="outline">
                     <Repeat />
-                    Extend
+                    {t("Extend")}
                   </Button>
                 }
-                title={`Extend ${institutionName} by days`}
+                title={t("Extend {name} by days", { name: institutionName })}
                 action={extendSubscription}
-                submitLabel="Extend period"
+                submitLabel={t("Extend period")}
               >
                 <input type="hidden" name="subscriptionId" value={current.id} />
                 <Field
-                  label="Extra days"
+                  label={t("Extra days")}
                   htmlFor="extend-days"
-                  hint="Added to the current period end, or to today if it has already lapsed."
+                  hint={t("Added to the current period end, or to today if it has already lapsed.")}
                 >
                   <Input
                     id="extend-days"
@@ -263,25 +269,25 @@ export async function SubscriptionTab({
                 trigger={
                   <Button variant="outline">
                     <Settings2 />
-                    Change status
+                    {t("Change status")}
                   </Button>
                 }
-                title="Change subscription status"
+                title={t("Change subscription status")}
                 action={setSubscriptionStatus}
-                submitLabel="Save status"
+                submitLabel={t("Save status")}
               >
                 <input type="hidden" name="subscriptionId" value={current.id} />
-                <Field label="Status" htmlFor="status-value">
+                <Field label={t("Status")} htmlFor="status-value">
                   <Select name="status" defaultValue={current.status}>
                     <SelectTrigger id="status-value">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="TRIAL">Trial</SelectItem>
-                      <SelectItem value="ACTIVE">Paid / active</SelectItem>
-                      <SelectItem value="PAST_DUE">Past due</SelectItem>
-                      <SelectItem value="EXPIRED">Expired</SelectItem>
-                      <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                      <SelectItem value="TRIAL">{t("Trial")}</SelectItem>
+                      <SelectItem value="ACTIVE">{t("Paid / active")}</SelectItem>
+                      <SelectItem value="PAST_DUE">{t("Past due")}</SelectItem>
+                      <SelectItem value="EXPIRED">{t("Expired")}</SelectItem>
+                      <SelectItem value="CANCELLED">{t("Cancelled")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </Field>
@@ -291,19 +297,19 @@ export async function SubscriptionTab({
                 trigger={
                   <Button>
                     <CircleDollarSign />
-                    Record payment
+                    {t("Record payment")}
                   </Button>
                 }
-                title="Record a manual payment"
-                description="Creates a paid invoice and a manual payment entry. Pending PipraPay integration uses the same records."
+                title={t("Record a manual payment")}
+                description={t("Creates a paid invoice and a manual payment entry. Pending PipraPay integration uses the same records.")}
                 action={recordManualPayment}
-                submitLabel="Record payment"
+                submitLabel={t("Record payment")}
                 wide
               >
                 <input type="hidden" name="institutionId" value={institutionId} />
                 <input type="hidden" name="subscriptionId" value={current.id} />
                 <FormGrid>
-                  <Field label="Amount (BDT)" htmlFor="payment-amount">
+                  <Field label={t("Amount (BDT)")} htmlFor="payment-amount">
                     <Input
                       id="payment-amount"
                       name="amountBdt"
@@ -313,17 +319,17 @@ export async function SubscriptionTab({
                       required
                     />
                   </Field>
-                  <Field label="Transaction ID" htmlFor="payment-txid">
+                  <Field label={t("Transaction ID")} htmlFor="payment-txid">
                     <Input
                       id="payment-txid"
                       name="transactionId"
-                      placeholder="bKash / bank reference"
+                      placeholder={t("bKash / bank reference")}
                     />
                   </Field>
                   <Field
-                    label="Extend by days"
+                    label={t("Extend by days")}
                     htmlFor="payment-extend"
-                    hint="0 keeps the current period unchanged."
+                    hint={t("0 keeps the current period unchanged.")}
                   >
                     <Input
                       id="payment-extend"
@@ -334,8 +340,8 @@ export async function SubscriptionTab({
                       defaultValue={current.plan.durationDays}
                     />
                   </Field>
-                  <Field label="Notes" htmlFor="payment-notes">
-                    <Input id="payment-notes" name="notes" placeholder="Optional" />
+                  <Field label={t("Notes")} htmlFor="payment-notes">
+                    <Input id="payment-notes" name="notes" placeholder={t("Optional")} />
                   </Field>
                 </FormGrid>
               </ActionDialog>
@@ -346,17 +352,17 @@ export async function SubscriptionTab({
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="gap-3 p-5">
-          <h2 className="text-xl font-medium">Invoices</h2>
+          <h2 className="text-xl font-medium">{t("Invoices")}</h2>
           {invoices.length === 0 ? (
-            <p className="py-4 text-sm text-muted-foreground">No invoices yet.</p>
+            <p className="py-4 text-sm text-muted-foreground">{t("No invoices yet.")}</p>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead>Number</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Issued</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead>{t("Number")}</TableHead>
+                  <TableHead>{t("Status")}</TableHead>
+                  <TableHead>{t("Issued")}</TableHead>
+                  <TableHead className="text-right">{t("Amount")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -366,10 +372,10 @@ export async function SubscriptionTab({
                     <TableRow key={invoice.id}>
                       <TableCell className="font-medium">{invoice.number}</TableCell>
                       <TableCell>
-                        <Badge variant={status.variant}>{status.label}</Badge>
+                        <Badge variant={status.variant}>{t(status.label)}</Badge>
                       </TableCell>
                       <TableCell className="text-xs">
-                        {dateFormat.format(invoice.issuedAt)}
+                        {formatDate(locale, invoice.issuedAt)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {bdt(invoice.amountBdt)}
@@ -383,26 +389,26 @@ export async function SubscriptionTab({
         </Card>
 
         <Card className="gap-3 p-5">
-          <h2 className="text-xl font-medium">Payments</h2>
+          <h2 className="text-xl font-medium">{t("Payments")}</h2>
           {payments.length === 0 ? (
-            <p className="py-4 text-sm text-muted-foreground">No payments recorded.</p>
+            <p className="py-4 text-sm text-muted-foreground">{t("No payments recorded.")}</p>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead>Date</TableHead>
-                  <TableHead>Provider</TableHead>
-                  <TableHead>Reference</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead>{t("Date")}</TableHead>
+                  <TableHead>{t("Provider")}</TableHead>
+                  <TableHead>{t("Reference")}</TableHead>
+                  <TableHead className="text-right">{t("Amount")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {payments.map((payment) => (
                   <TableRow key={payment.id}>
                     <TableCell className="text-xs">
-                      {dateFormat.format(payment.paidAt ?? new Date())}
+                      {formatDate(locale, payment.paidAt ?? new Date())}
                     </TableCell>
-                    <TableCell>{paymentProvider[payment.provider]}</TableCell>
+                    <TableCell>{t(paymentProvider[payment.provider])}</TableCell>
                     <TableCell className="text-xs">
                       {payment.transactionId ?? "—"}
                     </TableCell>
@@ -419,14 +425,14 @@ export async function SubscriptionTab({
 
       {subscriptions.length > 1 ? (
         <Card className="gap-3 p-5">
-          <h2 className="text-xl font-medium">Subscription history</h2>
+          <h2 className="text-xl font-medium">{t("Subscription history")}</h2>
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead>Plan</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Started</TableHead>
-                <TableHead>Period end</TableHead>
+                <TableHead>{t("Plan")}</TableHead>
+                <TableHead>{t("Status")}</TableHead>
+                <TableHead>{t("Started")}</TableHead>
+                <TableHead>{t("Period end")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -436,13 +442,13 @@ export async function SubscriptionTab({
                   <TableRow key={subscription.id}>
                     <TableCell>{subscription.plan.name}</TableCell>
                     <TableCell>
-                      <Badge variant={status.variant}>{status.label}</Badge>
+                      <Badge variant={status.variant}>{t(status.label)}</Badge>
                     </TableCell>
                     <TableCell className="text-xs">
-                      {dateFormat.format(subscription.startedAt)}
+                      {formatDate(locale, subscription.startedAt)}
                     </TableCell>
                     <TableCell className="text-xs">
-                      {dateFormat.format(subscription.currentPeriodEnd)}
+                      {formatDate(locale, subscription.currentPeriodEnd)}
                     </TableCell>
                   </TableRow>
                 );

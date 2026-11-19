@@ -21,6 +21,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useT } from "@/i18n/client";
 import { emptyActionState } from "@/lib/form-state";
 import {
   deleteGlobalQuestion,
@@ -41,6 +42,7 @@ export function QuestionRowActions({
   canPublish: boolean;
   canDelete: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = React.useTransition();
 
@@ -48,11 +50,11 @@ export function QuestionRowActions({
     startTransition(async () => {
       try {
         const result = await action();
-        if (result.error) toast.error(result.error);
-        else if (result.success) toast.success(result.success);
+        if (result.error) toast.error(t.text(result.error));
+        else if (result.success) toast.success(t.text(result.success));
         router.refresh();
       } catch {
-        toast.error("Something went wrong. Please try again.");
+        toast.error(t("Something went wrong. Please try again."));
       }
     });
   }
@@ -67,7 +69,7 @@ export function QuestionRowActions({
   function remove() {
     if (
       !window.confirm(
-        "Delete this question from the global bank? Existing papers keep their copy.",
+        t("Delete this question from the global bank? Existing papers keep their copy."),
       )
     ) {
       return;
@@ -82,7 +84,7 @@ export function QuestionRowActions({
   return (
     <div className="flex items-center justify-end gap-1">
       <Button asChild variant="ghost" size="icon-sm">
-        <Link href={`/master/questions/${questionId}`} aria-label="View question">
+        <Link href={`/master/questions/${questionId}`} aria-label={t("View question")}>
           <Eye />
         </Link>
       </Button>
@@ -92,7 +94,7 @@ export function QuestionRowActions({
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Question actions"
+              aria-label={t("Question actions")}
               disabled={pending}
             >
               {pending ? <Loader2 className="animate-spin" /> : <MoreHorizontal />}
@@ -103,26 +105,26 @@ export function QuestionRowActions({
               <DropdownMenuItem asChild>
                 <Link href={`/master/questions/${questionId}`}>
                   <Pencil />
-                  Edit question
+                  {t("Edit question")}
                 </Link>
               </DropdownMenuItem>
             ) : null}
             {canPublish && status !== "PUBLISHED" ? (
               <DropdownMenuItem onSelect={() => changeStatus("PUBLISHED")}>
                 <Send />
-                Publish
+                {t("Publish")}
               </DropdownMenuItem>
             ) : null}
             {canPublish && status !== "DRAFT" ? (
               <DropdownMenuItem onSelect={() => changeStatus("DRAFT")}>
                 <Archive />
-                Move to draft
+                {t("Move to draft")}
               </DropdownMenuItem>
             ) : null}
             {canPublish && status !== "ARCHIVED" ? (
               <DropdownMenuItem onSelect={() => changeStatus("ARCHIVED")}>
                 <Archive />
-                Archive
+                {t("Archive")}
               </DropdownMenuItem>
             ) : null}
             {canDelete ? (
@@ -133,7 +135,7 @@ export function QuestionRowActions({
                   className="text-destructive focus:bg-destructive/10 focus:text-destructive"
                 >
                   <Trash2 />
-                  Delete
+                  {t("Delete")}
                 </DropdownMenuItem>
               </>
             ) : null}

@@ -14,6 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { useT } from "@/i18n/client";
 import { deletePaper } from "@/lib/paper-actions";
 
 export function DeletePaperDialog({
@@ -27,6 +28,7 @@ export function DeletePaperDialog({
   redirectTo?: string;
   trigger?: React.ReactNode;
 }) {
+  const t = useT();
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [pending, setPending] = React.useState(false);
@@ -41,7 +43,7 @@ export function DeletePaperDialog({
         setError(result.error);
         return;
       }
-      toast.success("Paper deleted.");
+      toast.success(t("Paper deleted."));
       setOpen(false);
       if (redirectTo) {
         router.push(redirectTo);
@@ -49,7 +51,7 @@ export function DeletePaperDialog({
         router.refresh();
       }
     } catch {
-      setError("Could not delete the paper. Try again.");
+      setError(t("Could not delete the paper. Try again."));
     } finally {
       setPending(false);
     }
@@ -69,8 +71,8 @@ export function DeletePaperDialog({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`Delete ${paperTitle}`}
-            title="Delete paper"
+            aria-label={`${t("Delete")} ${paperTitle}`}
+            title={t("Delete paper")}
           >
             <Trash2 className="text-destructive" />
           </Button>
@@ -78,10 +80,12 @@ export function DeletePaperDialog({
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Delete paper</DialogTitle>
+          <DialogTitle>{t("Delete paper")}</DialogTitle>
           <DialogDescription>
-            {paperTitle} will be removed from this institution. Questions stay
-            in your library and the exam slot goes back to not started.
+            {t(
+              "{paperTitle} will be removed from this institution. Questions stay in your library and the exam slot goes back to not started.",
+              { paperTitle },
+            )}
           </DialogDescription>
         </DialogHeader>
         {error ? (
@@ -95,7 +99,7 @@ export function DeletePaperDialog({
             onClick={() => setOpen(false)}
             disabled={pending}
           >
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button
             type="button"
@@ -104,7 +108,7 @@ export function DeletePaperDialog({
             disabled={pending}
           >
             {pending ? <Loader2 className="animate-spin" /> : null}
-            {pending ? "Deleting…" : "Delete paper"}
+            {pending ? t("Deleting…") : t("Delete paper")}
           </Button>
         </DialogFooter>
       </DialogContent>

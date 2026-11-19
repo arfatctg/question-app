@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { LinkListCard } from "@/components/link-list-card";
 import { StatCard } from "@/components/stat-card";
 import { PageHeader } from "@/components/ui/page-header";
+import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import {
   PERMISSIONS,
@@ -16,9 +17,10 @@ import {
   type OnboardingStep,
 } from "./onboarding-checklist";
 
-export const metadata: Metadata = {
-  title: "Home",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Home") };
+}
 
 export default async function HomePage({
   searchParams,
@@ -26,6 +28,7 @@ export default async function HomePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const tenant = await requireTenant();
+  const t = await getT();
   const query = await searchParams;
   const institutionId = tenant.institution.id;
 
@@ -107,41 +110,45 @@ export default async function HomePage({
   const onboardingSteps: OnboardingStep[] = [];
   if (can(PERMISSIONS.questionCreate)) {
     onboardingSteps.push({
-      title: "Add your first question",
-      description:
+      title: t("Add your first question"),
+      description: t(
         "Build the question bank your teachers will draw from — with text, images or both.",
+      ),
       href: "/add",
-      cta: "Add question",
+      cta: t("Add question"),
       done: questionCount > 0,
     });
   }
   if (can(PERMISSIONS.examCreate)) {
     onboardingSteps.push({
-      title: "Create an exam",
-      description:
+      title: t("Create an exam"),
+      description: t(
         "Group your papers under one exam so progress is tracked in one place.",
+      ),
       href: "/exams",
-      cta: "Create exam",
+      cta: t("Create exam"),
       done: recentExams.length > 0,
     });
   }
   if (can(PERMISSIONS.paperCreate)) {
     onboardingSteps.push({
-      title: "Build a paper",
-      description:
+      title: t("Build a paper"),
+      description: t(
         "Pick questions from the library, arrange the sections and finalise the paper.",
+      ),
       href: "/papers",
-      cta: "Build paper",
+      cta: t("Build paper"),
       done: totalPapers > 0,
     });
   }
   if (can(PERMISSIONS.staffManage)) {
     onboardingSteps.push({
-      title: "Invite your team",
-      description:
+      title: t("Invite your team"),
+      description: t(
         "Add teachers with the permissions each of them needs — nobody sees more than required.",
+      ),
       href: "/settings/team",
-      cta: "Invite staff",
+      cta: t("Invite staff"),
       done: teamCount > 1,
     });
   }
@@ -156,31 +163,35 @@ export default async function HomePage({
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Dashboard"
-        description={`${tenant.institution.name} at a glance — questions, exams and paper progress.`}
+        title={t("Dashboard")}
+        description={t(
+          "{institution} at a glance — questions, exams and paper progress.",
+          { institution: tenant.institution.name },
+        )}
       />
 
       {query.denied ? (
         <div className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          You do not have access to that page. Ask an institution admin if you
-          need it.
+          {t(
+            "You do not have access to that page. Ask an institution admin if you need it.",
+          )}
         </div>
       ) : null}
 
       {showOnboarding ? <OnboardingChecklist steps={onboardingSteps} /> : null}
 
       <div className="grid gap-6 md:grid-cols-3">
-        <StatCard label="Questions created" value={questionCount} />
+        <StatCard label={t("Questions created")} value={questionCount} />
         <StatCard
-          label="Questions added to papers"
+          label={t("Questions added to papers")}
           value={paperQuestionCount}
         />
-        <StatCard label="Completed exams" value={completedExams} />
+        <StatCard label={t("Completed exams")} value={completedExams} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <LinkListCard
-          title="Recent Questions"
+          title={t("Recent Questions")}
           href="/library"
           items={recentQuestions.map((question) => ({
             label: questionExcerpt(
@@ -189,26 +200,29 @@ export default async function HomePage({
             ),
             value: `${question.class.name} · ${question.type}`,
           }))}
-          emptyLabel="No questions in your library yet."
+          emptyLabel={t("No questions in your library yet.")}
         />
         <LinkListCard
-          title="Exam Progress"
+          title={t("Exam Progress")}
           href="/exams"
           items={recentExams.map((exam) => ({
             label: exam.name,
-            value: `${exam._count.papers}/${exam._count.slots} papers`,
+            value: t("{papers}/{slots} papers", {
+              papers: exam._count.papers,
+              slots: exam._count.slots,
+            }),
           }))}
-          emptyLabel="No exams yet. Your latest exam will appear here."
+          emptyLabel={t("No exams yet. Your latest exam will appear here.")}
         />
         <LinkListCard
-          title="Paper Status"
+          title={t("Paper Status")}
           href="/papers"
           items={[
-            { label: "Total papers", value: totalPapers },
-            { label: "Pending", value: pendingPapers },
-            { label: "Finalised", value: finalisedPapers },
+            { label: t("Total papers"), value: totalPapers },
+            { label: t("Pending"), value: pendingPapers },
+            { label: t("Finalised"), value: finalisedPapers },
           ]}
-          emptyLabel="No papers yet."
+          emptyLabel={t("No papers yet.")}
         />
       </div>
     </div>

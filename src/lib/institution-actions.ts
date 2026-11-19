@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { getT } from "@/i18n/server";
+import type { Translate } from "@/i18n/translate";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { ActionState } from "@/lib/form-state";
@@ -31,7 +33,6 @@ const profileSchema = z.object({
   principalName: z.string().trim().max(120).optional(),
   website: z.string().trim().max(200).optional(),
   timezone: z.string().trim().max(60).optional(),
-  locale: z.enum(["bn", "en"]),
 });
 
 function text(formData: FormData, key: string) {
@@ -39,8 +40,9 @@ function text(formData: FormData, key: string) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function firstIssue(error: z.ZodError) {
-  return error.issues[0]?.message ?? "Please check the values and try again.";
+function firstIssue(error: z.ZodError, t: Translate) {
+  const message = error.issues[0]?.message;
+  return message ? t.text(message) : t("Please check the values and try again.");
 }
 
 function validTimeZone(value: string) {
@@ -74,6 +76,7 @@ export async function updateInstitutionProfile(
   formData: FormData,
 ): Promise<ActionState> {
   const tenant = await requireTenant();
+  const t = await getT();
   requirePermission(tenant, PERMISSIONS.settingsManage);
   const lapsed = await lapsedPlan(tenant.institution.id);
   if (lapsed) return { error: lapsed };
@@ -89,13 +92,12 @@ export async function updateInstitutionProfile(
     principalName: text(formData, "principalName"),
     website: text(formData, "website"),
     timezone: text(formData, "timezone"),
-    locale: text(formData, "locale") || "bn",
   });
-  if (!parsed.success) return { error: firstIssue(parsed.error) };
+  if (!parsed.success) return { error: firstIssue(parsed.error, t) };
 
   const timezone = parsed.data.timezone || "Asia/Dhaka";
   if (!validTimeZone(timezone)) {
-    return { error: "Choose a valid timezone." };
+    return { error: t("Choose a valid timezone.") };
   }
 
   await db.institution.update({
@@ -110,7 +112,6 @@ export async function updateInstitutionProfile(
       principalName: parsed.data.principalName || null,
       website: parsed.data.website || null,
       timezone,
-      locale: parsed.data.locale,
     },
   });
 
@@ -124,7 +125,7 @@ export async function updateInstitutionProfile(
   });
 
   refreshInstitution();
-  return { success: "Institution profile saved." };
+  return { success: t("Institution profile saved.") };
 }
 
 export async function updateInstitutionTheme(
@@ -132,6 +133,7 @@ export async function updateInstitutionTheme(
   formData: FormData,
 ): Promise<ActionState> {
   const tenant = await requireTenant();
+  const t = await getT();
   requirePermission(tenant, PERMISSIONS.settingsManage);
   const lapsed = await lapsedPlan(tenant.institution.id);
   if (lapsed) return { error: lapsed };
@@ -139,7 +141,7 @@ export async function updateInstitutionTheme(
 
   const brandColor = hexColor.safeParse(text(formData, "brandColor"));
   if (!brandColor.success) {
-    return { error: firstIssue(brandColor.error) };
+    return { error: firstIssue(brandColor.error, t) };
   }
 
   await db.institution.update({
@@ -157,7 +159,7 @@ export async function updateInstitutionTheme(
   });
 
   refreshInstitution();
-  return { success: "Brand colour saved." };
+  return { success: t("Brand colour saved.") };
 }
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
@@ -167,17 +169,18 @@ export async function uploadInstitutionLogo(
   formData: FormData,
 ): Promise<ActionState> {
   const tenant = await requireTenant();
+  const t = await getT();
   requirePermission(tenant, PERMISSIONS.settingsManage);
   const lapsed = await lapsedPlan(tenant.institution.id);
   if (lapsed) return { error: lapsed };
 
   const file = formData.get("logo");
-  if (!(file instanceof File)) return { error: "Choose a logo image." };
+  if (!(file instanceof File)) return { error: t("Choose a logo image.") };
 
   const stored = await storeUpload(file, "institutions", {
     maxBytes: MAX_LOGO_BYTES,
   });
-  if (!stored.ok) return { error: stored.error };
+  if (!stored.ok) return { error: t.text(stored.error) };
 
   await db.institution.update({
     where: { id: tenant.institution.id },
@@ -198,11 +201,12 @@ export async function uploadInstitutionLogo(
   });
 
   refreshInstitution();
-  return { success: "Logo updated." };
+  return { success: t("Logo updated.") };
 }
 
 export async function removeInstitutionLogo(): Promise<ActionState> {
   const tenant = await requireTenant();
+  const t = await getT();
   requirePermission(tenant, PERMISSIONS.settingsManage);
   const lapsed = await lapsedPlan(tenant.institution.id);
   if (lapsed) return { error: lapsed };
@@ -221,7 +225,7 @@ export async function removeInstitutionLogo(): Promise<ActionState> {
   });
 
   refreshInstitution();
-  return { success: "Logo removed." };
+  return { success: t("Logo removed.") };
 }
 
 const MAX_ASSIGNMENTS = 200;
@@ -270,14 +274,15 @@ export async function saveTeachingAssignments(
   formData: FormData,
 ): Promise<ActionState> {
   const tenant = await requireTenant();
+  const t = await getT();
   if (!can(tenant, PERMISSIONS.staffManage)) {
-    return { error: "You do not have permission to change assignments." };
+    return { error: t("You do not have permission to change assignments.") };
   }
   const lapsed = await lapsedPlan(tenant.institution.id);
   if (lapsed) return { error: lapsed };
 
   const membershipId = text(formData, "membershipId");
-  if (!membershipId) return { error: "Choose a staff member." };
+  if (!membershipId) return { error: t("Choose a staff member.") };
 
   let cells: { classId: string; subjectId: string }[];
   try {
@@ -285,7 +290,7 @@ export async function saveTeachingAssignments(
       JSON.parse(text(formData, "cells") || "[]"),
     );
   } catch {
-    return { error: "Choose classes and subjects to assign." };
+    return { error: t("Choose classes and subjects to assign.") };
   }
 
   const membership = await db.membership.findFirst({
@@ -296,7 +301,7 @@ export async function saveTeachingAssignments(
     },
     select: { id: true, userId: true },
   });
-  if (!membership) return { error: "That staff member is unavailable." };
+  if (!membership) return { error: t("That staff member is unavailable.") };
 
   const unique = [
     ...new Map(
@@ -306,7 +311,9 @@ export async function saveTeachingAssignments(
 
   if (unique.length && !(await offeredPairs(unique))) {
     return {
-      error: "One of the selected class and subject combinations is not offered.",
+      error: t(
+        "One of the selected class and subject combinations is not offered.",
+      ),
     };
   }
 
@@ -341,7 +348,10 @@ export async function saveTeachingAssignments(
   return {
     success:
       unique.length === 0
-        ? "Assignments cleared."
-        : `Assigned ${unique.length} class and subject combination${unique.length === 1 ? "" : "s"}.`,
+        ? t("Assignments cleared.")
+        : t.plural(unique.length, {
+            one: "Assigned {count} class and subject combination.",
+            other: "Assigned {count} class and subject combinations.",
+          }),
   };
 }

@@ -12,6 +12,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatDate } from "@/i18n/format";
+import type { Locale } from "@/i18n/locales";
+import { getLocale, getT } from "@/i18n/server";
+import type { Translate } from "@/i18n/translate";
 import { bdt, invoiceStatus } from "@/lib/master-labels";
 import { PERMISSIONS } from "@/lib/permissions";
 import { loadInvoices, loadSubscription } from "@/lib/subscription";
@@ -25,7 +29,6 @@ import {
 import {
   daysUntil,
   effectiveStatus,
-  formatDate,
   limitReached,
   subscriptionNotice,
   usagePercent,
@@ -33,9 +36,10 @@ import {
 } from "@/lib/subscription-status";
 import { requirePermission, requireTenant } from "@/lib/tenant";
 
-export const metadata: Metadata = {
-  title: "Subscription",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Subscription") };
+}
 
 const STATUS_META = {
   TRIAL: { label: "Trial", variant: "brand" },
@@ -69,10 +73,12 @@ function Detail({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 function UsageBar({
+  t,
   label,
   used,
   limit,
 }: {
+  t: Translate;
   label: string;
   used: number;
   limit: number | null;
@@ -85,7 +91,9 @@ function UsageBar({
         <span className="font-medium">{label}</span>
         <span className="text-muted-foreground tabular-nums">
           {used.toLocaleString("en-US")}
-          {limit === null ? " · unlimited" : ` / ${limit.toLocaleString("en-US")}`}
+          {limit === null
+            ? ` · ${t("unlimited")}`
+            : ` / ${limit.toLocaleString("en-US")}`}
         </span>
       </div>
       {limit !== null ? (
@@ -102,21 +110,29 @@ function UsageBar({
       ) : null}
       {atLimit ? (
         <p className="text-xs text-destructive">
-          Limit reached. Renew or upgrade before adding more.
+          {t("Limit reached. Renew or upgrade before adding more.")}
         </p>
       ) : null}
     </div>
   );
 }
 
-function PlanBody({ summary }: { summary: SubscriptionSummary }) {
+function PlanBody({
+  t,
+  locale,
+  summary,
+}: {
+  t: Translate;
+  locale: Locale;
+  summary: SubscriptionSummary;
+}) {
   const level = accessLevel(summary);
   const status = effectiveStatus(summary);
   const meta =
     level === "GRACE"
-      ? { label: "Grace period", variant: "warning" as const }
-      : STATUS_META[status];
-  const notice = subscriptionNotice(summary);
+      ? { label: t("Grace period"), variant: "warning" as const }
+      : { label: t.text(STATUS_META[status].label), variant: STATUS_META[status].variant };
+  const notice = subscriptionNotice(summary, new Date(), locale);
   const periodEnd = periodEndOf(summary);
   const remaining = daysUntil(periodEnd);
   const graceLeft = daysUntil(
@@ -140,60 +156,76 @@ function PlanBody({ summary }: { summary: SubscriptionSummary }) {
             <div>
               <h2 className="text-xl font-medium">{summary.planName}</h2>
               <p className="text-sm text-muted-foreground">
-                {summary.durationDays}-day yearly package · plan{" "}
-                {summary.planCode}
+                {t("{days}-day yearly package · plan {plan}", {
+                  days: summary.durationDays,
+                  plan: summary.planCode,
+                })}
               </p>
             </div>
             <Badge variant={meta.variant}>{meta.label}</Badge>
           </div>
 
           <dl className="mt-1 grid gap-x-8 sm:grid-cols-2">
-            <Detail label="Price" value={`${money.format(summary.priceBdt)} / year`} />
             <Detail
-              label={status === "TRIAL" ? "Trial ends" : "Renews on"}
-              value={formatDate(periodEnd)}
+              label={t("Price")}
+              value={t("{price} / year", {
+                price: money.format(summary.priceBdt),
+              })}
             />
             <Detail
-              label="Days remaining"
+              label={status === "TRIAL" ? t("Trial ends") : t("Renews on")}
+              value={formatDate(locale, periodEnd)}
+            />
+            <Detail
+              label={t("Days remaining")}
               value={
                 level === "GRACE"
-                  ? `${graceLeft} day${graceLeft === 1 ? "" : "s"} of grace`
+                  ? t.plural(graceLeft, {
+                      one: "{count} day of grace",
+                      other: "{count} days of grace",
+                    })
                   : remaining > 0
-                    ? `${remaining} day${remaining === 1 ? "" : "s"}`
-                    : "Expired"
+                    ? t.plural(remaining, {
+                        one: "{count} day",
+                        other: "{count} days",
+                      })
+                    : t("Expired")
               }
             />
             <Detail
-              label="Cancellation"
+              label={t("Cancellation")}
               value={
                 summary.cancelAtPeriodEnd
-                  ? "Ends at the current period"
-                  : "Auto-renews"
+                  ? t("Ends at the current period")
+                  : t("Auto-renews")
               }
             />
           </dl>
 
           <p className="mt-2 text-sm text-muted-foreground">
-            Renewals are approved by the platform team after payment. Contact
-            them with your institution ID when you are ready to renew — online
-            payment will be available soon.
+            {t(
+              "Renewals are approved by the platform team after payment. Contact them with your institution ID when you are ready to renew — online payment will be available soon.",
+            )}
           </p>
         </Card>
 
         <Card className="gap-5 p-5">
-          <h2 className="text-xl font-medium">Usage</h2>
+          <h2 className="text-xl font-medium">{t("Usage")}</h2>
           <UsageBar
-            label="Questions"
+            t={t}
+            label={t("Questions")}
             used={summary.questionCount}
             limit={summary.maxQuestions}
           />
           <UsageBar
-            label="Papers"
+            t={t}
+            label={t("Papers")}
             used={summary.paperCount}
             limit={summary.maxPapers}
           />
           <UsageBar
-            label="Staff accounts"
+            t={t}
+            label={t("Staff accounts")}
             used={summary.staffCount}
             limit={summary.maxStaff}
           />
@@ -203,14 +235,22 @@ function PlanBody({ summary }: { summary: SubscriptionSummary }) {
   );
 }
 
-function InvoiceHistory({ invoices }: { invoices: InvoiceSummary[] }) {
+function InvoiceHistory({
+  t,
+  locale,
+  invoices,
+}: {
+  t: Translate;
+  locale: Locale;
+  invoices: InvoiceSummary[];
+}) {
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-4">
         <div>
-          <h2 className="text-xl font-medium">Invoices &amp; payments</h2>
+          <h2 className="text-xl font-medium">{t("Invoices & payments")}</h2>
           <p className="text-sm text-muted-foreground">
-            Recorded by the platform team. Online payment is coming soon.
+            {t("Recorded by the platform team. Online payment is coming soon.")}
           </p>
         </div>
       </div>
@@ -219,20 +259,20 @@ function InvoiceHistory({ invoices }: { invoices: InvoiceSummary[] }) {
         <div className="flex flex-col items-center gap-2 px-5 py-10 text-center">
           <Receipt className="size-6 text-muted-foreground" />
           <p className="text-sm text-muted-foreground">
-            No invoices yet. They appear here once a payment is recorded.
+            {t("No invoices yet. They appear here once a payment is recorded.")}
           </p>
         </div>
       ) : (
         <Table>
           <TableHeader>
             <TableRow className="bg-surface-alt/60 hover:bg-surface-alt/60">
-              <TableHead>Invoice</TableHead>
-              <TableHead>Plan</TableHead>
-              <TableHead>Issued</TableHead>
-              <TableHead>Amount</TableHead>
-              <TableHead>Status</TableHead>
+              <TableHead>{t("Invoice")}</TableHead>
+              <TableHead>{t("Plan")}</TableHead>
+              <TableHead>{t("Issued")}</TableHead>
+              <TableHead>{t("Amount")}</TableHead>
+              <TableHead>{t("Status")}</TableHead>
               <TableHead className="text-right">
-                <span className="sr-only">Open</span>
+                <span className="sr-only">{t("Open")}</span>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -248,19 +288,19 @@ function InvoiceHistory({ invoices }: { invoices: InvoiceSummary[] }) {
                     </Link>
                   </TableCell>
                   <TableCell>{invoice.planName}</TableCell>
-                  <TableCell>{formatDate(invoice.issuedAt)}</TableCell>
+                  <TableCell>{formatDate(locale, invoice.issuedAt)}</TableCell>
                   <TableCell className="tabular-nums">
                     {bdt(invoice.amountBdt)}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={meta.variant}>{meta.label}</Badge>
+                    <Badge variant={meta.variant}>{t.text(meta.label)}</Badge>
                   </TableCell>
                   <TableCell className="text-right">
                     <Link
                       href={href}
                       className="text-sm font-medium text-brand hover:underline"
                     >
-                      View
+                      {t("View")}
                     </Link>
                   </TableCell>
                 </TableRow>
@@ -275,6 +315,7 @@ function InvoiceHistory({ invoices }: { invoices: InvoiceSummary[] }) {
 
 export default async function SubscriptionPage() {
   const tenant = await requireTenant();
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   requirePermission(tenant, PERMISSIONS.subscriptionView);
   const [summary, invoices] = await Promise.all([
     loadSubscription(tenant.institution.id),
@@ -288,32 +329,38 @@ export default async function SubscriptionPage() {
         className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted-foreground transition hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
-        Setting
+        {t("Setting")}
       </Link>
 
       <PageHeader
-        title="Subscription"
-        description={`Plan, renewal date and limits for ${tenant.institution.name}.`}
+        title={t("Subscription")}
+        description={t(
+          "Plan, renewal date and limits for {institution}.",
+          { institution: tenant.institution.name },
+        )}
       />
 
       {summary ? (
-        <PlanBody summary={summary} />
+        <PlanBody t={t} locale={locale} summary={summary} />
       ) : (
         <Card className="items-start gap-3 p-6">
           <span className="flex size-11 items-center justify-center rounded-full bg-white">
             <CreditCard className="size-5" />
           </span>
-          <h2 className="text-xl font-medium">No plan on record</h2>
+          <h2 className="text-xl font-medium">{t("No plan on record")}</h2>
           <p className="text-sm text-muted-foreground">
-            {tenant.institution.name} does not have an active subscription. The
-            platform team can start a trial or a yearly package — quote
-            institution ID{" "}
-            <span className="font-mono">{tenant.institution.code}</span>.
+            {t(
+              "{institution} does not have an active subscription. The platform team can start a trial or a yearly package — quote institution ID {code}.",
+              {
+                institution: tenant.institution.name,
+                code: tenant.institution.code,
+              },
+            )}
           </p>
         </Card>
       )}
 
-      <InvoiceHistory invoices={invoices} />
+      <InvoiceHistory t={t} locale={locale} invoices={invoices} />
     </div>
   );
 }

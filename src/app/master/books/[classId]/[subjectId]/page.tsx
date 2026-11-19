@@ -19,6 +19,8 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
+import { getT } from "@/i18n/server";
+import type { MessageKey } from "@/i18n/translate";
 import {
   createBook,
   deleteBook,
@@ -36,9 +38,13 @@ const LANGUAGES = [
   { value: "BN", label: "Bangla" },
   { value: "EN", label: "English" },
   { value: "MIXED", label: "Mixed" },
-] as const;
+] as const satisfies ReadonlyArray<{
+  value: string;
+  label: MessageKey;
+}>;
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const t = await getT();
   const { classId, subjectId } = await params;
   const mapping = await db.classSubject.findUnique({
     where: { classId_subjectId: { classId, subjectId } },
@@ -49,12 +55,16 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   });
   return {
     title: mapping
-      ? `${mapping.class.name} ${mapping.subject.name} books`
-      : "Books",
+      ? t("{className} {subjectName} books", {
+          className: mapping.class.name,
+          subjectName: mapping.subject.name,
+        })
+      : t("Books"),
   };
 }
 
 export default async function SubjectBooksPage({ params }: Params) {
+  const t = await getT();
   await requireMasterAccess(PERMISSIONS.bookView);
   const { classId, subjectId } = await params;
 
@@ -104,24 +114,27 @@ export default async function SubjectBooksPage({ params }: Params) {
             {triggerLabel}
           </Button>
         }
-        title={`New book — ${classroom.name} ${subject.name}`}
-        description="Name the version first. You can upload its PDF on the next screen."
+        title={t("New book — {className} {subjectName}", {
+          className: classroom.name,
+          subjectName: subject.name,
+        })}
+        description={t("Name the version first. You can upload its PDF on the next screen.")}
         action={createBook}
-        submitLabel="Create and upload"
+        submitLabel={t("Create and upload")}
         wide
       >
         <input type="hidden" name="classSubjectId" value={mapping.id} />
         <FormGrid>
-          <Field label="Book title">
+          <Field label={t("Book title")}>
             <Input name="title" required defaultValue={subject.name} />
           </Field>
-          <Field label="Bengali title" hint="Shown to institutions when set.">
+          <Field label={t("Bengali title")} hint={t("Shown to institutions when set.")}>
             <Input name="titleBn" defaultValue={subject.nameBn} />
           </Field>
-          <Field label="Version" hint="For example “Bangla version” or “English version”.">
-            <Input name="version" required placeholder="Bangla version" />
+          <Field label={t("Version")} hint={t("For example “Bangla version” or “English version”.")}>
+            <Input name="version" required placeholder={t("Bangla version")} />
           </Field>
-          <Field label="Language">
+          <Field label={t("Language")}>
             <select
               name="language"
               defaultValue="BN"
@@ -129,7 +142,7 @@ export default async function SubjectBooksPage({ params }: Params) {
             >
               {LANGUAGES.map((item) => (
                 <option key={item.value} value={item.value}>
-                  {item.label}
+                  {t(item.label)}
                 </option>
               ))}
             </select>
@@ -139,19 +152,20 @@ export default async function SubjectBooksPage({ params }: Params) {
           {readiness.ok ? (
             readiness.capability === "image" ? (
               <p>
-                <span className="font-medium">{readiness.model}</span> reads page
-                images, so headings and bold text are preserved.
+                <span className="font-medium">{readiness.model}</span>{" "}
+                {t("reads page images, so headings and bold text are preserved.")}
               </p>
             ) : (
               <p className="text-[#7a4a00]">
-                <span className="font-medium">{readiness.model}</span> cannot read
-                image input, so extraction is blocked. Pick an image-capable model in
-                Settings before extracting.
+                <span className="font-medium">{readiness.model}</span>{" "}
+                {t("cannot read image input, so extraction is blocked. Pick an image-capable model in Settings before extracting.")}
               </p>
             )
           ) : (
             <p className="text-[#7a4a00]">
-              No AI provider is configured yet: {readiness.error}
+              {t("No AI provider is configured yet: {error}", {
+                error: t.text(readiness.error ?? ""),
+              })}
             </p>
           )}
         </div>
@@ -170,32 +184,32 @@ export default async function SubjectBooksPage({ params }: Params) {
         </Link>
         <PageHeader
           title={`${subject.name} — ${classroom.name}`}
-          description={`${subject.nameBn} · ${subject.code}. Each version is its own book with its own chapters and text.`}
-          actions={books.length > 0 ? newBookDialog("New version", "brand") : null}
+          description={`${subject.nameBn} · ${subject.code}. ${t("Each version is its own book with its own chapters and text.")}`}
+          actions={books.length > 0 ? newBookDialog(t("New version"), "brand") : null}
         />
       </div>
 
       {!mapping ? (
         <EmptyState
           icon={BookOpen}
-          title="This subject is not mapped to the class"
-          description="Map it first, then upload the textbook PDF to start extraction."
+          title={t("This subject is not mapped to the class")}
+          description={t("Map it first, then upload the textbook PDF to start extraction.")}
           action={
             <ActionForm
               action={setClassSubject}
               values={{ classId: classroom.id, subjectId: subject.id, active: "true" }}
               variant="brand"
             >
-              Map subject to class
+              {t("Map subject to class")}
             </ActionForm>
           }
         />
       ) : books.length === 0 ? (
         <EmptyState
           icon={FileText}
-          title="No textbook yet"
-          description="Name a version, upload the PDF, and the AI will find the table of contents, create the chapters and extract the text."
-          action={newBookDialog("Upload PDF", "brand")}
+          title={t("No textbook yet")}
+          description={t("Name a version, upload the PDF, and the AI will find the table of contents, create the chapters and extract the text.")}
+          action={newBookDialog(t("Upload PDF"), "brand")}
         />
       ) : (
         <div className="flex flex-col gap-3">
@@ -205,20 +219,24 @@ export default async function SubjectBooksPage({ params }: Params) {
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-lg font-semibold">{book.title}</h2>
                   <Badge variant={book.status === "PUBLISHED" ? "success" : "warning"}>
-                    {book.status === "PUBLISHED" ? "Published" : "Draft"}
+                    {book.status === "PUBLISHED" ? t("Published") : t("Draft")}
                   </Badge>
                 </div>
                 <p className="text-sm text-muted-foreground">
                   {book.version}
                   {book.titleBn ? ` · ${book.titleBn}` : ""} ·{" "}
-                  {LANGUAGES.find((item) => item.value === book.language)?.label ??
-                    book.language}
+                  {t.text(
+                    LANGUAGES.find((item) => item.value === book.language)?.label ??
+                      book.language,
+                  )}
                 </p>
                 <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                  <span>{book._count.chapters} chapters</span>
-                  <span>{contentCount(book)} pages</span>
+                  <span>{t("{count} chapters", { count: book._count.chapters })}</span>
+                  <span>{t("{count} pages", { count: contentCount(book) })}</span>
                   <span>
-                    {book.pageCount ? `${book.pageCount} PDF pages` : "No PDF uploaded"}
+                    {book.pageCount
+                      ? t("{count} PDF pages", { count: book.pageCount })
+                      : t("No PDF uploaded")}
                   </span>
                 </p>
               </div>
@@ -226,31 +244,31 @@ export default async function SubjectBooksPage({ params }: Params) {
               <div className="flex flex-wrap items-center gap-2">
                 <Button asChild variant="outline" size="sm">
                   <Link href={`/master/books/${classroom.id}/${subject.id}/${book.id}`}>
-                    Open
+                    {t("Open")}
                   </Link>
                 </Button>
                 <ActionDialog
                   trigger={
                     <Button variant="ghost" size="sm">
                       <Pencil />
-                      Edit
+                      {t("Edit")}
                     </Button>
                   }
-                  title={`Edit ${book.title}`}
+                  title={t("Edit {name}", { name: book.title })}
                   action={updateBook}
                 >
                   <input type="hidden" name="bookId" value={book.id} />
                   <FormGrid>
-                    <Field label="Book title">
+                    <Field label={t("Book title")}>
                       <Input name="title" required defaultValue={book.title} />
                     </Field>
-                    <Field label="Bengali title">
+                    <Field label={t("Bengali title")}>
                       <Input name="titleBn" defaultValue={book.titleBn ?? ""} />
                     </Field>
-                    <Field label="Version">
+                    <Field label={t("Version")}>
                       <Input name="version" required defaultValue={book.version} />
                     </Field>
-                    <Field label="Language">
+                    <Field label={t("Language")}>
                       <select
                         name="language"
                         defaultValue={book.language}
@@ -258,7 +276,7 @@ export default async function SubjectBooksPage({ params }: Params) {
                       >
                         {LANGUAGES.map((item) => (
                           <option key={item.value} value={item.value}>
-                            {item.label}
+                            {t(item.label)}
                           </option>
                         ))}
                       </select>
@@ -269,10 +287,10 @@ export default async function SubjectBooksPage({ params }: Params) {
                   <ActionForm
                     action={deleteBook}
                     values={{ bookId: book.id }}
-                    confirm={`Delete the draft version “${book.version}” and everything in it?`}
+                    confirm={t("Delete the draft version “{version}” and everything in it?", { version: book.version })}
                     variant="ghost"
                   >
-                    Delete
+                    {t("Delete")}
                   </ActionForm>
                 )}
               </div>
@@ -284,28 +302,27 @@ export default async function SubjectBooksPage({ params }: Params) {
       <Card className="gap-4 border border-[#f0d9d9] p-5">
         <div className="flex items-center gap-2">
           <TriangleAlert className="size-4 text-[#a11212]" />
-          <h2 className="text-lg font-medium">Delete this class or subject</h2>
+          <h2 className="text-lg font-medium">{t("Delete this class or subject")}</h2>
         </div>
         <p className="text-sm text-muted-foreground">
-          Both are shared with question tagging and papers, so they can only be removed
-          when nothing references them. This cannot be undone.
+          {t("Both are shared with question tagging and papers, so they can only be removed when nothing references them. This cannot be undone.")}
         </p>
         <div className="flex flex-wrap gap-2">
           <ActionForm
             action={deleteSubject}
             values={{ subjectId: subject.id }}
-            confirm={`Delete the subject “${subject.name}” from the whole platform?`}
+            confirm={t("Delete the subject “{name}” from the whole platform?", { name: subject.name })}
             variant="outline"
           >
-            Delete subject
+            {t("Delete subject")}
           </ActionForm>
           <ActionForm
             action={deleteClass}
             values={{ classId: classroom.id }}
-            confirm={`Delete the class “${classroom.name}” from the whole platform?`}
+            confirm={t("Delete the class “{name}” from the whole platform?", { name: classroom.name })}
             variant="outline"
           >
-            Delete class
+            {t("Delete class")}
           </ActionForm>
         </div>
       </Card>

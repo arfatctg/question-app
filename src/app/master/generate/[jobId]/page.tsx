@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { formatDateTime } from "@/i18n/format";
+import { getLocale, getT } from "@/i18n/server";
 import type { ExtractedQuestion, ExtractionOutput } from "@/lib/ai/extract";
 import { db } from "@/lib/db";
 import {
@@ -17,9 +19,10 @@ import {
 import { PERMISSIONS } from "@/lib/permissions";
 import { canMaster, requireMasterAccess } from "@/lib/session";
 
-export const metadata: Metadata = {
-  title: "Generation review",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Generation review") };
+}
 
 const STATUS_META = {
   QUEUED: { label: "Queued", variant: "muted" },
@@ -54,6 +57,8 @@ export default async function GenerationReviewPage({
   params: Promise<{ jobId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const t = await getT();
+  const locale = await getLocale();
   const session = await requireMasterAccess(PERMISSIONS.questionGenerate);
   const canPublish = canMaster(session, PERMISSIONS.questionPublish);
   const { jobId } = await params;
@@ -79,7 +84,7 @@ export default async function GenerationReviewPage({
   const questions: ExtractedQuestion[] = Array.isArray(output.questions)
     ? output.questions
     : [];
-  const label = output.label ?? output.fileName ?? "Questions";
+  const label = output.label ?? output.fileName ?? t("Questions");
   const committed = Boolean(output.committedAt);
   const ready = committed
     ? 0
@@ -89,10 +94,7 @@ export default async function GenerationReviewPage({
   const needsWork = questions.length - ready - added;
   const justCommitted = first(query.committed);
   const meta = STATUS_META[job.status];
-  const createdAt = new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(job.createdAt);
+  const createdAt = formatDateTime(locale, job.createdAt);
 
   const classes =
     job.status === "SUCCEEDED" && questions.length > 0
@@ -108,13 +110,18 @@ export default async function GenerationReviewPage({
       <PageHeader
         title={label}
         description={[
-          "AI generated",
-          output.source === "curriculum" ? "curriculum" : null,
-          output.webSearchUsed ? "web search" : null,
+          t("AI generated"),
+          output.source === "curriculum" ? t("curriculum") : null,
+          output.webSearchUsed ? t("web search") : null,
           output.type ?? null,
-          `${questions.length} question${questions.length === 1 ? "" : "s"}`,
+          t.plural(questions.length, {
+            one: "{count} question",
+            other: "{count} questions",
+          }),
           createdAt,
-          job.createdBy?.name ? `by ${job.createdBy.name}` : null,
+          job.createdBy?.name
+            ? t("by {name}", { name: job.createdBy.name })
+            : null,
           job.model ?? null,
         ]
           .filter(Boolean)
@@ -124,13 +131,13 @@ export default async function GenerationReviewPage({
             <Button asChild variant="outline">
               <Link href="/master/generate">
                 <ArrowLeft />
-                All generations
+                {t("All generations")}
               </Link>
             </Button>
             <Button asChild>
               <Link href="/master/generate">
                 <Sparkles />
-                Generate again
+                {t("Generate again")}
               </Link>
             </Button>
           </>
@@ -140,11 +147,22 @@ export default async function GenerationReviewPage({
       {justCommitted ? (
         <div className="flex items-center gap-2 rounded-2xl bg-[#e8f2e2] px-4 py-3 text-sm text-[#1d4a00]">
           <CheckCircle2 className="size-4 shrink-0" />
-          {`${justCommitted} question${justCommitted === "1" ? "" : "s"} ${
-            output.published ? "published in" : "added to"
-          } the global bank${output.published ? "" : " as drafts"}${
+          {`${
+            output.published
+              ? t.plural(Number(justCommitted), {
+                  one: "{count} question published in the global bank",
+                  other: "{count} questions published in the global bank",
+                })
+              : t.plural(Number(justCommitted), {
+                  one: "{count} question added to the global bank as drafts",
+                  other: "{count} questions added to the global bank as drafts",
+                })
+          }${
             output.skipped
-              ? ` · ${output.skipped} skipped as duplicate${output.skipped === 1 ? "" : "s"}`
+              ? ` · ${t.plural(output.skipped, {
+                  one: "{count} skipped as duplicate",
+                  other: "{count} skipped as duplicates",
+                })}`
               : ""
           }.`}
         </div>
@@ -152,33 +170,33 @@ export default async function GenerationReviewPage({
 
       {job.error ? (
         <div className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {job.error}
+          {t.text(job.error)}
         </div>
       ) : null}
 
       {output.notice ? (
-        <p className="text-sm text-muted-foreground">{output.notice}</p>
+        <p className="text-sm text-muted-foreground">{t.text(output.notice)}</p>
       ) : null}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Badge variant={meta.variant}>{meta.label}</Badge>
+        <Badge variant={meta.variant}>{t.text(meta.label)}</Badge>
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           {job.provider ? <span>{job.provider}</span> : null}
-          {ready > 0 ? <span>{ready} ready to add</span> : null}
-          {needsWork > 0 ? <span>{needsWork} incomplete</span> : null}
-          {added > 0 ? <span>{added} in the bank</span> : null}
-          {job.tokensUsed ? <span>{job.tokensUsed} tokens</span> : null}
+          {ready > 0 ? <span>{t("{count} ready to add", { count: ready })}</span> : null}
+          {needsWork > 0 ? <span>{t("{count} incomplete", { count: needsWork })}</span> : null}
+          {added > 0 ? <span>{t("{count} in the bank", { count: added })}</span> : null}
+          {job.tokensUsed ? <span>{t("{count} tokens", { count: job.tokensUsed })}</span> : null}
         </div>
       </div>
 
       {questions.length === 0 ? (
         <EmptyState
           icon={Sparkles}
-          title="No questions were generated"
+          title={t("No questions were generated")}
           description={
             output.source === "curriculum"
-              ? "Try fewer chapters or a lower amount, then run it again."
-              : "Try fewer chapters or a lower amount, or check that the chapters still hold text."
+              ? t("Try fewer chapters or a lower amount, then run it again.")
+              : t("Try fewer chapters or a lower amount, or check that the chapters still hold text.")
           }
         />
       ) : (

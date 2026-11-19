@@ -5,10 +5,12 @@ import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useT } from "@/i18n/client";
 import { requestPasswordReset } from "@/lib/auth-actions";
 import { emptyActionState } from "@/lib/form-state";
 
 export function ForgotPasswordForm() {
+  const t = useT();
   const [state, formAction, pending] = useActionState(
     requestPasswordReset,
     emptyActionState,
@@ -36,7 +38,7 @@ export function ForgotPasswordForm() {
       ) : null}
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="email">{t("Email")}</Label>
         <Input
           id="email"
           name="email"
@@ -50,7 +52,7 @@ export function ForgotPasswordForm() {
 
       <Button type="submit" disabled={pending} className="h-12 w-full">
         {pending ? <Loader2 className="animate-spin" /> : null}
-        {pending ? "Sending…" : "Send reset link"}
+        {pending ? t("Sending…") : t("Send reset link")}
       </Button>
     </form>
   );

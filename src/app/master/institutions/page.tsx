@@ -23,33 +23,17 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { getLocale, getT } from "@/i18n/server";
+import { formatDate } from "@/i18n/format";
 import { db } from "@/lib/db";
+import { institutionStatus, subscriptionStatus } from "@/lib/master-labels";
 import { createInstitution } from "@/lib/master-actions";
 import { SupportSessionButton } from "./support-session-button";
 
-export const metadata: Metadata = {
-  title: "Institutions",
-};
-
-const dateFormatter = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
-
-const institutionStatus = {
-  ACTIVE: { label: "Active", variant: "success" as const },
-  SUSPENDED: { label: "Suspended", variant: "warning" as const },
-  ARCHIVED: { label: "Archived", variant: "muted" as const },
-};
-
-const subscriptionStatus = {
-  TRIAL: { label: "Trial", variant: "warning" as const },
-  ACTIVE: { label: "Paid", variant: "success" as const },
-  PAST_DUE: { label: "Past due", variant: "danger" as const },
-  EXPIRED: { label: "Expired", variant: "muted" as const },
-  CANCELLED: { label: "Cancelled", variant: "muted" as const },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Institutions") };
+}
 
 type InstitutionsSearch = {
   q?: string;
@@ -63,6 +47,8 @@ export default async function InstitutionsPage({
 }: {
   searchParams: Promise<InstitutionsSearch>;
 }) {
+  const t = await getT();
+  const locale = await getLocale();
   const { q = "", status = "all", type = "all", error } = await searchParams;
 
   const [institutions, plans] = await Promise.all([
@@ -119,50 +105,50 @@ export default async function InstitutionsPage({
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Institutions"
-        description="Schools and coaching centres on the platform. Open a dashboard in support mode to help a tenant."
+        title={t("Institutions")}
+        description={t("Schools and coaching centres on the platform. Open a dashboard in support mode to help a tenant.")}
         actions={
           <ActionDialog
             trigger={
               <Button>
-                New institution
+                {t("New institution")}
                 <Plus />
               </Button>
             }
-            title="Onboard an institution"
-            description="A unique institution ID is generated automatically. You can add staff, subscription and branding on the next screen."
+            title={t("Onboard an institution")}
+            description={t("A unique institution ID is generated automatically. You can add staff, subscription and branding on the next screen.")}
             action={createInstitution}
-            submitLabel="Create institution"
+            submitLabel={t("Create institution")}
             wide
           >
             <FormGrid>
-              <Field label="Institution name" htmlFor="institution-name">
+              <Field label={t("Institution name")} htmlFor="institution-name">
                 <Input
                   id="institution-name"
                   name="name"
-                  placeholder="e.g. Motijheel Ideal School"
+                  placeholder={t("e.g. Motijheel Ideal School")}
                   required
                 />
               </Field>
-              <Field label="Institution name in Bangla" htmlFor="institution-name-bn">
+              <Field label={t("Institution name in Bangla")} htmlFor="institution-name-bn">
                 <Input
                   id="institution-name-bn"
                   name="nameBn"
                   placeholder="বাংলায় প্রতিষ্ঠানের নাম"
                 />
               </Field>
-              <Field label="Type" htmlFor="institution-type">
+              <Field label={t("Type")} htmlFor="institution-type">
                 <Select name="type" defaultValue="SCHOOL">
                   <SelectTrigger id="institution-type">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="SCHOOL">School</SelectItem>
-                    <SelectItem value="COACHING_CENTER">Coaching centre</SelectItem>
+                    <SelectItem value="SCHOOL">{t("School")}</SelectItem>
+                    <SelectItem value="COACHING_CENTER">{t("Coaching centre")}</SelectItem>
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Contact email" htmlFor="institution-email">
+              <Field label={t("Contact email")} htmlFor="institution-email">
                 <Input
                   id="institution-email"
                   name="email"
@@ -170,21 +156,21 @@ export default async function InstitutionsPage({
                   placeholder="admin@school.edu.bd"
                 />
               </Field>
-              <Field label="Phone" htmlFor="institution-phone">
+              <Field label={t("Phone")} htmlFor="institution-phone">
                 <Input
                   id="institution-phone"
                   name="phone"
                   placeholder="+8801XXXXXXXXX"
                 />
               </Field>
-              <Field label="Principal / head" htmlFor="institution-principal">
+              <Field label={t("Principal / head")} htmlFor="institution-principal">
                 <Input
                   id="institution-principal"
                   name="principalName"
-                  placeholder="Full name"
+                  placeholder={t("Full name")}
                 />
               </Field>
-              <Field label="Brand colour" htmlFor="institution-brand">
+              <Field label={t("Brand colour")} htmlFor="institution-brand">
                 <Input
                   id="institution-brand"
                   name="brandColor"
@@ -193,20 +179,20 @@ export default async function InstitutionsPage({
                   className="h-11 w-full cursor-pointer rounded-full px-2 py-1"
                 />
               </Field>
-              <Field label="Address" htmlFor="institution-address" className="sm:col-span-2">
+              <Field label={t("Address")} htmlFor="institution-address" className="sm:col-span-2">
                 <Input
                   id="institution-address"
                   name="address"
-                  placeholder="Street, area, district"
+                  placeholder={t("Street, area, district")}
                 />
               </Field>
-              <Field label="Plan" htmlFor="institution-plan">
+              <Field label={t("Plan")} htmlFor="institution-plan">
                 <Select name="planId" defaultValue="none">
                   <SelectTrigger id="institution-plan">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">No plan yet</SelectItem>
+                    <SelectItem value="none">{t("No plan yet")}</SelectItem>
                     {plans.map((plan) => (
                       <SelectItem key={plan.id} value={plan.id}>
                         {plan.name} · ৳{plan.priceBdt.toLocaleString("en-BD")}
@@ -216,9 +202,9 @@ export default async function InstitutionsPage({
                 </Select>
               </Field>
               <Field
-                label="Trial days"
+                label={t("Trial days")}
                 htmlFor="institution-trial"
-                hint="0 starts the plan immediately."
+                hint={t("0 starts the plan immediately.")}
               >
                 <Input
                   id="institution-trial"
@@ -240,8 +226,8 @@ export default async function InstitutionsPage({
           className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
           {error === "reason"
-            ? "Add a reason of at least 5 characters before opening a dashboard."
-            : "That institution could not be found. Refresh and try again."}
+            ? t("Add a reason of at least 5 characters before opening a dashboard.")
+            : t("That institution could not be found. Refresh and try again.")}
         </p>
       ) : null}
 
@@ -254,55 +240,55 @@ export default async function InstitutionsPage({
           <Input
             name="q"
             defaultValue={q}
-            placeholder="Search by name, code or slug"
+            placeholder={t("Search by name, code or slug")}
             className="pl-11"
           />
         </div>
         <div className="grid grid-cols-2 gap-3 sm:w-96">
           <Select name="status" defaultValue={status}>
-            <SelectTrigger aria-label="Filter by status">
+            <SelectTrigger aria-label={t("Filter by status")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              <SelectItem value="ACTIVE">Active</SelectItem>
-              <SelectItem value="SUSPENDED">Suspended</SelectItem>
-              <SelectItem value="ARCHIVED">Archived</SelectItem>
+              <SelectItem value="all">{t("All statuses")}</SelectItem>
+              <SelectItem value="ACTIVE">{t("Active")}</SelectItem>
+              <SelectItem value="SUSPENDED">{t("Suspended")}</SelectItem>
+              <SelectItem value="ARCHIVED">{t("Archived")}</SelectItem>
             </SelectContent>
           </Select>
           <Select name="type" defaultValue={type}>
-            <SelectTrigger aria-label="Filter by type">
+            <SelectTrigger aria-label={t("Filter by type")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All types</SelectItem>
-              <SelectItem value="SCHOOL">School</SelectItem>
-              <SelectItem value="COACHING_CENTER">Coaching</SelectItem>
+              <SelectItem value="all">{t("All types")}</SelectItem>
+              <SelectItem value="SCHOOL">{t("School")}</SelectItem>
+              <SelectItem value="COACHING_CENTER">{t("Coaching")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
         <Button type="submit" variant="outline">
-          Apply
+          {t("Apply")}
         </Button>
       </form>
 
       {institutions.length === 0 ? (
         <EmptyState
           icon={Building2}
-          title={q || status !== "all" || type !== "all" ? "No matches" : "No institutions yet"}
-          description="Onboard a school or coaching centre to create its unique institution ID, trial and subscription."
+          title={q || status !== "all" || type !== "all" ? t("No matches") : t("No institutions yet")}
+          description={t("Onboard a school or coaching centre to create its unique institution ID, trial and subscription.")}
         />
       ) : (
         <div className="overflow-hidden rounded-card bg-card p-2">
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead>Institution</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Staff</TableHead>
-                <TableHead>Subscription</TableHead>
-                <TableHead className="text-right">Support</TableHead>
+                <TableHead>{t("Institution")}</TableHead>
+                <TableHead>{t("Type")}</TableHead>
+                <TableHead>{t("Status")}</TableHead>
+                <TableHead>{t("Staff")}</TableHead>
+                <TableHead>{t("Subscription")}</TableHead>
+                <TableHead className="text-right">{t("Support")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -335,25 +321,27 @@ export default async function InstitutionsPage({
                       </div>
                     </TableCell>
                     <TableCell>
-                      {institution.type === "SCHOOL" ? "School" : "Coaching"}
+                      {institution.type === "SCHOOL" ? t("School") : t("Coaching")}
                     </TableCell>
                     <TableCell>
-                      <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
+                      <Badge variant={statusBadge.variant}>{t(statusBadge.label)}</Badge>
                     </TableCell>
                     <TableCell>{institution.memberships.length}</TableCell>
                     <TableCell>
                       {subscription && planStatus ? (
                         <div className="flex flex-col gap-1">
                           <Badge variant={planStatus.variant}>
-                            {planStatus.label}
+                            {t(planStatus.label)}
                           </Badge>
                           <span className="text-xs">
-                            {subscription.plan.name} · until{" "}
-                            {dateFormatter.format(subscription.currentPeriodEnd)}
+                            {subscription.plan.name} ·{" "}
+                            {t("until {date}", {
+                              date: formatDate(locale, subscription.currentPeriodEnd),
+                            })}
                           </span>
                         </div>
                       ) : (
-                        <span className="text-xs">No active plan</span>
+                        <span className="text-xs">{t("No active plan")}</span>
                       )}
                     </TableCell>
                     <TableCell className="text-right">
@@ -363,7 +351,7 @@ export default async function InstitutionsPage({
                           institutionName={institution.name}
                         />
                       ) : (
-                        <span className="text-xs">Unavailable</span>
+                        <span className="text-xs">{t("Unavailable")}</span>
                       )}
                     </TableCell>
                   </TableRow>

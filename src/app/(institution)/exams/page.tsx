@@ -30,6 +30,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatDate } from "@/i18n/format";
+import type { Locale } from "@/i18n/locales";
+import { getLocale, getT } from "@/i18n/server";
+import type { Translate } from "@/i18n/translate";
 import { db } from "@/lib/db";
 import {
   canAccessExam,
@@ -47,15 +51,10 @@ import { can, requirePermission, requireTenant, tenantViewer } from "@/lib/tenan
 import { DeleteExamDialog } from "./delete-exam-dialog";
 import { ExamDialog, type ExamDialogValues } from "./exam-dialog";
 
-export const metadata: Metadata = {
-  title: "Exam",
-};
-
-const dateFormatter = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Exam") };
+}
 
 const statusBadge = {
   SCHEDULED: "outline",
@@ -70,11 +69,18 @@ type ExamsSearch = {
   type?: string;
 };
 
-function dateRange(startDate: Date | null, endDate: Date | null) {
-  if (!startDate && !endDate) return "No dates";
-  if (startDate && !endDate) return dateFormatter.format(startDate);
-  if (!startDate && endDate) return `Until ${dateFormatter.format(endDate)}`;
-  return `${dateFormatter.format(startDate!)} – ${dateFormatter.format(endDate!)}`;
+function dateRange(
+  startDate: Date | null,
+  endDate: Date | null,
+  locale: Locale,
+  t: Translate,
+) {
+  if (!startDate && !endDate) return t("No dates");
+  if (startDate && !endDate) return formatDate(locale, startDate);
+  if (!startDate && endDate) {
+    return t("Until {date}", { date: formatDate(locale, endDate) });
+  }
+  return `${formatDate(locale, startDate!)} – ${formatDate(locale, endDate!)}`;
 }
 
 export default async function ExamsPage({
@@ -83,6 +89,7 @@ export default async function ExamsPage({
   searchParams: Promise<ExamsSearch>;
 }) {
   const tenant = await requireTenant();
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   requirePermission(tenant, PERMISSIONS.examView);
 
   const { q = "", status = "all", type = "all" } = await searchParams;
@@ -194,20 +201,22 @@ export default async function ExamsPage({
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Exams"
-        description="Plan exams and track how many papers each class-subject slot still needs."
+        title={t("Exams")}
+        description={t(
+          "Plan exams and track how many papers each class-subject slot still needs.",
+        )}
       />
 
       <div className="grid gap-6 md:grid-cols-3">
-        <StatCard label="Total exams created" value={total} />
-        <StatCard label="Completed exams" value={completed} />
-        <StatCard label="Running exams" value={running} />
+        <StatCard label={t("Total exams created")} value={total} />
+        <StatCard label={t("Completed exams")} value={completed} />
+        <StatCard label={t("Running exams")} value={running} />
       </div>
 
       <Card className="p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 px-1">
           <h2 className="text-3xl font-semibold tracking-tight">
-            Examination Center
+            {t("Examination Center")}
           </h2>
           {canCreate ? (
             <ExamDialog
@@ -215,7 +224,7 @@ export default async function ExamsPage({
               {...dialogTaxonomy}
               trigger={
                 <Button size="lg">
-                  Create Exam
+                  {t("Create Exam")}
                   <Plus />
                 </Button>
               }
@@ -232,29 +241,29 @@ export default async function ExamsPage({
             <Input
               name="q"
               defaultValue={q}
-              placeholder="Search exams by name"
+              placeholder={t("Search exams by name")}
               className="pl-11"
             />
           </div>
           <div className="grid grid-cols-2 gap-3 sm:w-96">
             <Select name="status" defaultValue={status}>
-              <SelectTrigger aria-label="Filter by status">
+              <SelectTrigger aria-label={t("Filter by status")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All statuses</SelectItem>
-                <SelectItem value="SCHEDULED">Scheduled</SelectItem>
-                <SelectItem value="RUNNING">Running</SelectItem>
-                <SelectItem value="COMPLETED">Completed</SelectItem>
-                <SelectItem value="ARCHIVED">Archived</SelectItem>
+                <SelectItem value="all">{t("All statuses")}</SelectItem>
+                <SelectItem value="SCHEDULED">{t("Scheduled")}</SelectItem>
+                <SelectItem value="RUNNING">{t("Running")}</SelectItem>
+                <SelectItem value="COMPLETED">{t("Completed")}</SelectItem>
+                <SelectItem value="ARCHIVED">{t("Archived")}</SelectItem>
               </SelectContent>
             </Select>
             <Select name="type" defaultValue={type}>
-              <SelectTrigger aria-label="Filter by exam type">
+              <SelectTrigger aria-label={t("Filter by exam type")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All types</SelectItem>
+                <SelectItem value="all">{t("All types")}</SelectItem>
                 {examTypes.map((item) => (
                   <SelectItem key={item.id} value={item.id}>
                     {item.name}
@@ -264,18 +273,18 @@ export default async function ExamsPage({
             </Select>
           </div>
           <Button type="submit" variant="outline">
-            Apply
+            {t("Apply")}
           </Button>
         </form>
 
         {filtered.length === 0 ? (
           <EmptyState
             icon={ClipboardList}
-            title={hasFilters ? "No matching exams" : "No exams yet"}
+            title={hasFilters ? t("No matching exams") : t("No exams yet")}
             description={
               hasFilters
-                ? "Try a different search term, status or exam type."
-                : "Create your first exam to start building papers."
+                ? t("Try a different search term, status or exam type.")
+                : t("Create your first exam to start building papers.")
             }
             action={
               !hasFilters && canCreate ? (
@@ -284,7 +293,7 @@ export default async function ExamsPage({
                   {...dialogTaxonomy}
                   trigger={
                     <Button variant="brand">
-                      Create Exam
+                      {t("Create Exam")}
                       <Plus />
                     </Button>
                   }
@@ -297,12 +306,12 @@ export default async function ExamsPage({
             <Table>
               <TableHeader className="bg-surface-alt">
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-20">SI No</TableHead>
-                  <TableHead>Exam Name</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead className="w-32">Action</TableHead>
+                  <TableHead className="w-20">{t("SI No")}</TableHead>
+                  <TableHead>{t("Exam Name")}</TableHead>
+                  <TableHead>{t("Status")}</TableHead>
+                  <TableHead>{t("Description")}</TableHead>
+                  <TableHead>{t("Date")}</TableHead>
+                  <TableHead className="w-32">{t("Action")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -340,7 +349,10 @@ export default async function ExamsPage({
                           {[
                             exam.examType?.name,
                             exam.academicYear,
-                            `${exam._count.papers}/${exam._count.slots} papers`,
+                            t("{papers}/{slots} papers", {
+                              papers: exam._count.papers,
+                              slots: exam._count.slots,
+                            }),
                           ]
                             .filter(Boolean)
                             .join(" · ")}
@@ -348,7 +360,7 @@ export default async function ExamsPage({
                       </TableCell>
                       <TableCell>
                         <Badge variant={statusBadge[exam.derivedStatus]}>
-                          {EXAM_STATUS_LABEL[exam.derivedStatus]}
+                          {t.text(EXAM_STATUS_LABEL[exam.derivedStatus])}
                         </Badge>
                       </TableCell>
                       <TableCell className="max-w-64">
@@ -357,7 +369,7 @@ export default async function ExamsPage({
                         </p>
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-sm">
-                        {dateRange(exam.startDate, exam.endDate)}
+                        {dateRange(exam.startDate, exam.endDate, locale, t)}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1">
@@ -365,9 +377,12 @@ export default async function ExamsPage({
                             asChild
                             variant="ghost"
                             size="icon-sm"
-                            title="Open exam"
+                            title={t("Open exam")}
                           >
-                            <Link href={`/exams/${exam.id}`} aria-label="Open exam">
+                            <Link
+                              href={`/exams/${exam.id}`}
+                              aria-label={t("Open exam")}
+                            >
                               <Eye />
                             </Link>
                           </Button>
@@ -380,8 +395,8 @@ export default async function ExamsPage({
                                 <Button
                                   variant="ghost"
                                   size="icon-sm"
-                                  title="Edit exam"
-                                  aria-label="Edit exam"
+                                  title={t("Edit exam")}
+                                  aria-label={t("Edit exam")}
                                 >
                                   <Pencil />
                                 </Button>
@@ -396,8 +411,8 @@ export default async function ExamsPage({
                                 <Button
                                   variant="ghost"
                                   size="icon-sm"
-                                  title="Delete exam"
-                                  aria-label="Delete exam"
+                                  title={t("Delete exam")}
+                                  aria-label={t("Delete exam")}
                                 >
                                   <Trash2 className="text-destructive" />
                                 </Button>

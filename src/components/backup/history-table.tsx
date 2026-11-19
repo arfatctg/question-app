@@ -15,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useT } from "@/i18n/client";
 import { deleteJob } from "@/lib/backup-actions";
 
 export type HistoryRow = {
@@ -48,11 +49,14 @@ function statusBadge(job: HistoryRow) {
 }
 
 export function HistoryTable({ jobs, basePath, categoryLabels }: HistoryTableProps) {
+  const t = useT();
   if (jobs.length === 0) {
     return (
       <EmptyState
-        title="No backups yet"
-        description="Backups and restores you run are listed here with a link to download or delete each file."
+        title={t("No backups yet")}
+        description={t(
+          "Backups and restores you run are listed here with a link to download or delete each file.",
+        )}
       />
     );
   }
@@ -62,12 +66,12 @@ export function HistoryTable({ jobs, basePath, categoryLabels }: HistoryTablePro
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>What</TableHead>
-            <TableHead>When</TableHead>
-            <TableHead>Categories</TableHead>
-            <TableHead>Size</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
+            <TableHead>{t("What")}</TableHead>
+            <TableHead>{t("When")}</TableHead>
+            <TableHead>{t("Categories")}</TableHead>
+            <TableHead>{t("Size")}</TableHead>
+            <TableHead>{t("Status")}</TableHead>
+            <TableHead className="text-right">{t("Actions")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -77,7 +81,7 @@ export function HistoryTable({ jobs, basePath, categoryLabels }: HistoryTablePro
               <TableRow key={job.id}>
                 <TableCell>
                   <span className="font-medium">
-                    {job.kind === "BACKUP" ? "Backup" : "Restore"}
+                    {job.kind === "BACKUP" ? t("Backup") : t("Restore")}
                   </span>
                   {job.fileName ? (
                     <span className="block truncate text-xs text-muted-foreground">
@@ -86,12 +90,12 @@ export function HistoryTable({ jobs, basePath, categoryLabels }: HistoryTablePro
                   ) : null}
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                  {job.createdAtLabel}
+                  {t.text(job.createdAtLabel)}
                 </TableCell>
                 <TableCell className="max-w-64">
                   <span className="line-clamp-2 text-xs text-muted-foreground">
                     {job.categories
-                      .map((key) => categoryLabels[key] ?? key)
+                      .map((key) => t.text(categoryLabels[key] ?? key))
                       .join(", ") || "—"}
                   </span>
                 </TableCell>
@@ -99,17 +103,20 @@ export function HistoryTable({ jobs, basePath, categoryLabels }: HistoryTablePro
                   {job.fileSizeLabel ?? "—"}
                 </TableCell>
                 <TableCell>
-                  <Badge variant={badge.variant}>{badge.text}</Badge>
+                  <Badge variant={badge.variant}>{t.text(badge.text)}</Badge>
                   {job.error ? (
                     <span className="mt-1 block max-w-48 truncate text-xs text-muted-foreground">
-                      {job.error}
+                      {t.text(job.error)}
                     </span>
                   ) : null}
                 </TableCell>
                 <TableCell>
                   <div className="flex items-center justify-end gap-1">
                     <Button asChild variant="ghost" size="icon-sm">
-                      <Link href={`${basePath}/${job.id}`} aria-label="Open this job">
+                      <Link
+                        href={`${basePath}/${job.id}`}
+                        aria-label={t("Open this job")}
+                      >
                         <ExternalLink />
                       </Link>
                     </Button>
@@ -117,7 +124,7 @@ export function HistoryTable({ jobs, basePath, categoryLabels }: HistoryTablePro
                       <Button asChild variant="ghost" size="icon-sm">
                         <a
                           href={`/api/backup/jobs/${job.id}/download`}
-                          aria-label="Download this backup"
+                          aria-label={t("Download this backup")}
                         >
                           <Download />
                         </a>
@@ -128,7 +135,9 @@ export function HistoryTable({ jobs, basePath, categoryLabels }: HistoryTablePro
                       onSubmit={(event) => {
                         if (
                           !window.confirm(
-                            "Delete this job and its file? The data itself is not touched.",
+                            t(
+                              "Delete this job and its file? The data itself is not touched.",
+                            ),
                           )
                         ) {
                           event.preventDefault();
@@ -140,7 +149,7 @@ export function HistoryTable({ jobs, basePath, categoryLabels }: HistoryTablePro
                         type="submit"
                         variant="ghost"
                         size="icon-sm"
-                        aria-label="Delete this job"
+                        aria-label={t("Delete this job")}
                         disabled={job.status === "RUNNING"}
                       >
                         <Trash2 />

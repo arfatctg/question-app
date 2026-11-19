@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { QuestionBody } from "@/components/questions/question-body";
+import { useT } from "@/i18n/client";
 import type { PaperBuilderItem } from "@/lib/paper-types";
 
 export function PreviewDialog({
@@ -33,13 +34,14 @@ export function PreviewDialog({
   };
   items: PaperBuilderItem[];
 }) {
+  const t = useT();
   const [showAnswers, setShowAnswers] = React.useState(false);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl">
         <DialogHeader>
-          <DialogTitle>{paper.title || "Untitled paper"}</DialogTitle>
+          <DialogTitle>{paper.title || t("Untitled paper")}</DialogTitle>
           <DialogDescription>
             {paper.examName ? `${paper.examName} · ` : ""}
             {paper.className} · {paper.subjectName}
@@ -49,13 +51,19 @@ export function PreviewDialog({
 
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <Badge variant="outline">{paper.paperType}</Badge>
-          <span>{items.length} questions</span>
+          <span>
+            {items.length} {t("questions")}
+          </span>
           <span aria-hidden>·</span>
-          <span>{paper.totalMarks} marks</span>
+          <span>
+            {paper.totalMarks} {t("marks")}
+          </span>
           {paper.durationMin ? (
             <>
               <span aria-hidden>·</span>
-              <span>{paper.durationMin} minutes</span>
+              <span>
+                {paper.durationMin} {t("minutes")}
+              </span>
             </>
           ) : null}
           <label className="ml-auto flex cursor-pointer items-center gap-2">
@@ -65,7 +73,7 @@ export function PreviewDialog({
               checked={showAnswers}
               onChange={(event) => setShowAnswers(event.target.checked)}
             />
-            Show answers
+            {t("Show answers")}
           </label>
         </div>
 
@@ -77,7 +85,7 @@ export function PreviewDialog({
 
         {items.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
-            This paper has no questions yet.
+            {t("This paper has no questions yet.")}
           </p>
         ) : (
           <ol className="flex flex-col gap-5">
@@ -93,7 +101,8 @@ export function PreviewDialog({
                     language={item.snapshot.language}
                   />
                   <p className="mt-1 text-right text-xs text-muted-foreground tabular-nums">
-                    {item.marks} {item.marks === 1 ? "mark" : "marks"}
+                    {item.marks}{" "}
+                    {t.plural(item.marks, { one: "mark", other: "marks" })}
                   </p>
                 </div>
               </li>

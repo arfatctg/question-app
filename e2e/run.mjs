@@ -171,10 +171,19 @@ async function signIn(page, email = EMAIL) {
   await waitForHydration(page, "#email");
   await page.type("#email", email);
   await page.type("#password", PASSWORD);
-  await clickByText(page, "button[type=submit]", "Sign in");
+  // The submit label follows the interface language, so click it by position.
+  await waitForHydration(page, "button[type=submit]");
+  await page.click("button[type=submit]");
   await page.waitForFunction(() => !window.location.pathname.startsWith("/login"), {
     timeout: 60000,
   });
+  await page
+    .waitForNetworkIdle({ idleTime: 800, timeout: 60000 })
+    .catch(() => {});
+  // Signing in applies the account's locale (or the platform default). Pin the
+  // run to English so the text assertions below are independent of that.
+  await page.setCookie({ name: "qp.locale", value: "en", url: BASE_URL });
+  await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
   await page
     .waitForNetworkIdle({ idleTime: 800, timeout: 60000 })
     .catch(() => {});
@@ -512,9 +521,8 @@ async function main() {
         waitUntil: "domcontentloaded",
         timeout: 60000,
       });
-      await clickByText(page, "button", "Open paper builder", {
-        exact: true,
-      });
+      // A slot now opens the builder by creating its first question set.
+      await clickByText(page, "button", "Create question set");
       await page.waitForFunction(
         () => /\/papers\/[^/]+\/edit$/.test(window.location.pathname),
         { timeout: 90000 },

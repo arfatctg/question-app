@@ -6,13 +6,18 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requireMasterAccess } from "@/lib/session";
 
-export const metadata: Metadata = { title: "Books" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Books") };
+}
 
 export default async function BooksOverviewPage() {
+  const t = await getT();
   await requireMasterAccess(PERMISSIONS.bookView);
 
   const [classes, openReports] = await Promise.all([
@@ -45,21 +50,21 @@ export default async function BooksOverviewPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Books"
-        description="Upload a textbook PDF for a class and subject. The AI reads its table of contents, builds the chapters, and extracts every page into readable text you review before publishing."
+        title={t("Books")}
+        description={t("Upload a textbook PDF for a class and subject. The AI reads its table of contents, builds the chapters, and extracts every page into readable text you review before publishing.")}
         actions={
           <>
             <Button asChild variant="outline">
               <Link href="/master/books/reports">
                 <Flag />
-                Reports
+                {t("Reports")}
                 {openReports > 0 ? (
                   <Badge variant="warning">{openReports}</Badge>
                 ) : null}
               </Link>
             </Button>
             <Button asChild variant="outline">
-              <Link href="/master/taxonomy">Manage classes</Link>
+              <Link href="/master/taxonomy">{t("Manage classes")}</Link>
             </Button>
           </>
         }
@@ -68,12 +73,12 @@ export default async function BooksOverviewPage() {
       {totalBooks === 0 ? (
         <EmptyState
           icon={BookOpen}
-          title="No textbooks yet"
-          description="Pick a class below, then a subject, and upload the PDF to start extracting its chapters."
+          title={t("No textbooks yet")}
+          description={t("Pick a class below, then a subject, and upload the PDF to start extracting its chapters.")}
           action={
             <Button asChild variant="brand">
               <Link href={classes[0] ? `/master/books/${classes[0].id}` : "/master/taxonomy"}>
-                Choose a class
+                {t("Choose a class")}
               </Link>
             </Button>
           }
@@ -103,9 +108,12 @@ export default async function BooksOverviewPage() {
                   </div>
                 </div>
                 <div className="flex flex-wrap justify-end gap-2">
-                  {classroom.isActive ? null : <Badge variant="muted">Disabled</Badge>}
+                  {classroom.isActive ? null : <Badge variant="muted">{t("Disabled")}</Badge>}
                   <Badge variant={books.length > 0 ? "brand" : "muted"}>
-                    {books.length} {books.length === 1 ? "book" : "books"}
+                    {t.plural(books.length, {
+                      one: "{count} book",
+                      other: "{count} books",
+                    })}
                   </Badge>
                 </div>
               </div>
@@ -126,9 +134,9 @@ export default async function BooksOverviewPage() {
                           <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
                             {mapping.books.length}
                             {subjectPublished > 0 ? (
-                              <Badge variant="success">{subjectPublished} live</Badge>
+                              <Badge variant="success">{t("{count} live", { count: subjectPublished })}</Badge>
                             ) : (
-                              <Badge variant="muted">draft</Badge>
+                              <Badge variant="muted">{t("draft")}</Badge>
                             )}
                           </span>
                         </Link>
@@ -138,18 +146,18 @@ export default async function BooksOverviewPage() {
                 </ul>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  No textbooks for this class yet. Open a subject to upload one.
+                  {t("No textbooks for this class yet. Open a subject to upload one.")}
                 </p>
               )}
 
               <div className="mt-auto flex items-center justify-between gap-3 text-sm">
                 <span className="text-muted-foreground">
                   {published > 0
-                    ? `${published} published`
-                    : `${classroom.subjects.length} subjects mapped`}
+                    ? t("{count} published", { count: published })
+                    : t("{count} subjects mapped", { count: classroom.subjects.length })}
                 </span>
                 <Button asChild variant="ghost" size="sm">
-                  <Link href={`/master/books/${classroom.id}`}>Open class</Link>
+                  <Link href={`/master/books/${classroom.id}`}>{t("Open class")}</Link>
                 </Button>
               </div>
             </Card>

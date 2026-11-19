@@ -6,6 +6,7 @@ import { Download, LoaderCircle, TriangleAlert } from "lucide-react";
 import { CategoryPicker, type CategoryChoice } from "@/components/backup/category-picker";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useT } from "@/i18n/client";
 import { startBackup } from "@/lib/backup-actions";
 import type { BackupCategoryKey, TransferScope } from "@/lib/backup/types";
 import { emptyActionState } from "@/lib/form-state";
@@ -31,6 +32,7 @@ export function BackupWorkspace({
   restore,
   history,
 }: BackupWorkspaceProps) {
+  const t = useT();
   const [tab, setTab] = useState<Tab>("backup");
   const [state, formAction, pending] = useActionState(startBackup, emptyActionState);
   const [picked, setPicked] = useState<BackupCategoryKey[]>([]);
@@ -39,7 +41,7 @@ export function BackupWorkspace({
     <div className="flex flex-col gap-5">
       <div
         role="tablist"
-        aria-label="Backup and restore"
+        aria-label={t("Backup and restore")}
         className="flex w-fit flex-wrap items-center gap-1 rounded-full bg-surface p-1"
       >
         {TABS.map((entry) => (
@@ -55,7 +57,7 @@ export function BackupWorkspace({
                 : "flex items-center gap-2 rounded-full px-5 py-2 text-sm text-muted-foreground transition hover:text-foreground"
             }
           >
-            {entry.label}
+            {t.text(entry.label)}
           </button>
         ))}
       </div>
@@ -63,10 +65,13 @@ export function BackupWorkspace({
       <div role="tabpanel" hidden={tab !== "backup"}>
         <Card className="flex flex-col gap-5 p-5">
           <div>
-            <h2 className="text-lg font-semibold tracking-tight">Back up your data</h2>
+            <h2 className="text-lg font-semibold tracking-tight">
+              {t("Back up your data")}
+            </h2>
             <p className="text-sm text-muted-foreground">
-              Choose what to include. The backup is one file you can keep, move to
-              another server, or restore here later.
+              {t(
+                "Choose what to include. The backup is one file you can keep, move to another server, or restore here later.",
+              )}
             </p>
           </div>
 
@@ -86,7 +91,7 @@ export function BackupWorkspace({
             {state.error ? (
               <p className="flex items-start gap-2 rounded-2xl bg-[#f7e7e7] px-4 py-3 text-sm text-[#650707]">
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-                <span>{state.error}</span>
+                <span>{t.text(state.error)}</span>
               </p>
             ) : null}
 
@@ -99,26 +104,30 @@ export function BackupWorkspace({
                 {pending ? (
                   <>
                     <LoaderCircle className="animate-spin" />
-                    Starting…
+                    {t("Starting…")}
                   </>
                 ) : (
                   <>
                     <Download />
-                    Start backup
+                    {t("Start backup")}
                   </>
                 )}
               </Button>
               <span className="text-xs text-muted-foreground">
                 {picked.length === 0
-                  ? "Tick at least one category."
-                  : `${picked.length} ${picked.length === 1 ? "category" : "categories"} selected.`}
+                  ? t("Tick at least one category.")
+                  : t.plural(picked.length, {
+                      one: "{count} category selected.",
+                      other: "{count} categories selected.",
+                    })}
               </span>
             </div>
           </form>
 
           <p className="text-xs text-muted-foreground">
-            Billing, invoices, usage counts, the audit log and AI job history are never
-            included, and the newest few backups are kept automatically.
+            {t(
+              "Billing, invoices, usage counts, the audit log and AI job history are never included, and the newest few backups are kept automatically.",
+            )}
           </p>
         </Card>
       </div>

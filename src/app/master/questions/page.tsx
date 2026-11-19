@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
+import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
 import {
@@ -17,9 +18,10 @@ import { canMaster, requireMasterAccess } from "@/lib/session";
 import { resolveClassSubject } from "@/lib/taxonomy-alias";
 import { QuestionTable, type QuestionTableRow } from "./question-table";
 
-export const metadata: Metadata = {
-  title: "Global Question Bank",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Global Question Bank") };
+}
 
 const PAGE_SIZE = 20;
 
@@ -39,6 +41,7 @@ export default async function GlobalQuestionsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const t = await getT();
   const session = await requireMasterAccess(PERMISSIONS.questionView);
   const params = await searchParams;
 
@@ -122,7 +125,7 @@ export default async function GlobalQuestionsPage({
       status: item.status,
       excerpt: payload
         ? questionExcerpt(payload.stem, 140)
-        : "(unreadable question)",
+        : t("(unreadable question)"),
       classLabel: labelFor(item.class.name, item.class.nameBn),
       subjectLabel: labelFor(item.subject.name, item.subject.nameBn),
       scope,
@@ -162,21 +165,21 @@ export default async function GlobalQuestionsPage({
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Global Question Bank"
-        description="Publish the shared questions every institution can browse and copy."
+        title={t("Global Question Bank")}
+        description={t("Publish the shared questions every institution can browse and copy.")}
         actions={
           <>
             {canImport ? (
               <Button asChild variant="outline">
                 <Link href="/master/imports">
                   <Upload />
-                  Import
+                  {t("Import")}
                 </Link>
               </Button>
             ) : null}
             {canCreate ? (
               <Button asChild variant="brand">
-                <Link href="/master/questions/new">New question</Link>
+                <Link href="/master/questions/new">{t("New question")}</Link>
               </Button>
             ) : null}
           </>
@@ -187,8 +190,8 @@ export default async function GlobalQuestionsPage({
         <div className="flex items-center gap-2 rounded-2xl bg-[#e8f2e2] px-4 py-3 text-sm text-[#1d4a00]">
           <CheckCircle2 className="size-4 shrink-0" />
           {first(params.created)
-            ? "Question created and saved to the global bank."
-            : "Question updated."}
+            ? t("Question created and saved to the global bank.")
+            : t("Question updated.")}
         </div>
       ) : null}
 
@@ -204,39 +207,39 @@ export default async function GlobalQuestionsPage({
               <Input
                 name="q"
                 defaultValue={q}
-                placeholder="Search question, options or answers…"
-                aria-label="Search questions"
+                placeholder={t("Search question, options or answers…")}
+                aria-label={t("Search questions")}
                 className="pl-11"
               />
             </div>
             <select
               name="type"
               defaultValue={type ?? ""}
-              aria-label="Filter by question type"
+              aria-label={t("Filter by question type")}
               className={SELECT_CLASS}
             >
-              <option value="">All types</option>
+              <option value="">{t("All types")}</option>
               <option value="MCQ">MCQ</option>
               <option value="CQ">CQ</option>
             </select>
             <select
               name="status"
               defaultValue={status ?? ""}
-              aria-label="Filter by status"
+              aria-label={t("Filter by status")}
               className={SELECT_CLASS}
             >
-              <option value="">All statuses</option>
-              <option value="DRAFT">Draft</option>
-              <option value="PUBLISHED">Published</option>
-              <option value="ARCHIVED">Archived</option>
+              <option value="">{t("All statuses")}</option>
+              <option value="DRAFT">{t("Draft")}</option>
+              <option value="PUBLISHED">{t("Published")}</option>
+              <option value="ARCHIVED">{t("Archived")}</option>
             </select>
             <select
               name="classId"
               defaultValue={classId}
-              aria-label="Filter by class"
+              aria-label={t("Filter by class")}
               className={SELECT_CLASS}
             >
-              <option value="">All classes</option>
+              <option value="">{t("All classes")}</option>
               {classes.map((item) => (
                 <option key={item.id} value={item.id}>
                   {labelFor(item.name, item.nameBn)}
@@ -246,10 +249,10 @@ export default async function GlobalQuestionsPage({
             <select
               name="subjectId"
               defaultValue={subjectId}
-              aria-label="Filter by subject"
+              aria-label={t("Filter by subject")}
               className={SELECT_CLASS}
             >
-              <option value="">All subjects</option>
+              <option value="">{t("All subjects")}</option>
               {subjects.map((item) => (
                 <option key={item.id} value={item.id}>
                   {labelFor(item.name, item.nameBn)}
@@ -260,10 +263,10 @@ export default async function GlobalQuestionsPage({
               <select
                 name="chapterId"
                 defaultValue={chapterId}
-                aria-label="Filter by chapter"
+                aria-label={t("Filter by chapter")}
                 className={SELECT_CLASS}
               >
-                <option value="">All chapters</option>
+                <option value="">{t("All chapters")}</option>
                 {chapters.map((item) => (
                   <option key={item.id} value={item.id}>
                     {labelFor(item.title, item.titleBn)}
@@ -273,11 +276,11 @@ export default async function GlobalQuestionsPage({
             ) : null}
             <div className="flex items-center gap-2 md:col-span-2 xl:col-span-4">
               <Button type="submit" size="sm">
-                Apply filters
+                {t("Apply filters")}
               </Button>
               {filtered ? (
                 <Button asChild variant="ghost" size="sm">
-                  <Link href="/master/questions">Clear</Link>
+                  <Link href="/master/questions">{t("Clear")}</Link>
                 </Button>
               ) : null}
             </div>
@@ -289,16 +292,16 @@ export default async function GlobalQuestionsPage({
             <div className="p-5 pt-0">
               <EmptyState
                 icon={BookOpenCheck}
-                title={filtered ? "No questions match those filters" : "The global bank is empty"}
+                title={filtered ? t("No questions match those filters") : t("The global bank is empty")}
                 description={
                   filtered
-                    ? "Try a different search term or clear the filters."
-                    : "Add questions manually, import a spreadsheet or extract them from PDFs and photos."
+                    ? t("Try a different search term or clear the filters.")
+                    : t("Add questions manually, import a spreadsheet or extract them from PDFs and photos.")
                 }
                 action={
                   canCreate ? (
                     <Button asChild variant="brand">
-                      <Link href="/master/questions/new">Add the first question</Link>
+                      <Link href="/master/questions/new">{t("Add the first question")}</Link>
                     </Button>
                   ) : null
                 }
@@ -318,8 +321,10 @@ export default async function GlobalQuestionsPage({
 
               <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                 <p className="text-sm text-muted-foreground">
-                  Showing {start}–{end} of {total} question
-                  {total === 1 ? "" : "s"}
+                  {t.plural(total, {
+                    one: "Showing {start}–{end} of {count} question",
+                    other: "Showing {start}–{end} of {count} questions",
+                  }, { start, end })}
                 </p>
                 {totalPages > 1 ? (
                   <div className="flex items-center gap-2">
@@ -330,13 +335,13 @@ export default async function GlobalQuestionsPage({
                       disabled={currentPage <= 1}
                     >
                       {currentPage > 1 ? (
-                        <Link href={hrefFor(currentPage - 1)}>Previous</Link>
+                        <Link href={hrefFor(currentPage - 1)}>{t("Previous")}</Link>
                       ) : (
-                        <span>Previous</span>
+                        <span>{t("Previous")}</span>
                       )}
                     </Button>
                     <span className="text-sm text-muted-foreground tabular-nums">
-                      Page {currentPage} of {totalPages}
+                      {t("Page {page} of {pageCount}", { page: currentPage, pageCount: totalPages })}
                     </span>
                     <Button
                       asChild={currentPage < totalPages}
@@ -345,9 +350,9 @@ export default async function GlobalQuestionsPage({
                       disabled={currentPage >= totalPages}
                     >
                       {currentPage < totalPages ? (
-                        <Link href={hrefFor(currentPage + 1)}>Next</Link>
+                        <Link href={hrefFor(currentPage + 1)}>{t("Next")}</Link>
                       ) : (
-                        <span>Next</span>
+                        <span>{t("Next")}</span>
                       )}
                     </Button>
                   </div>

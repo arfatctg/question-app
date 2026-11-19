@@ -1,4 +1,7 @@
+"use client";
+
 import { Badge } from "@/components/ui/badge";
+import { useT } from "@/i18n/client";
 import {
   cqPartLabel,
   isCqPayload,
@@ -32,6 +35,7 @@ export function QuestionBody({
   language?: QuestionLanguageValue;
   className?: string;
 }) {
+  const t = useT();
   const bengali = language !== "EN";
 
   return (
@@ -57,7 +61,7 @@ export function QuestionBody({
                 </span>
                 <Rich html={option} className="min-w-0 flex-1" />
                 {showAnswers && correct ? (
-                  <Badge variant="success">Correct</Badge>
+                  <Badge variant="success">{t("Correct")}</Badge>
                 ) : null}
               </li>
             );
@@ -75,7 +79,10 @@ export function QuestionBody({
                 </span>
                 <Rich html={part.text} className="min-w-0 flex-1" />
                 <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                  {part.marks} {part.marks === 1 ? "mark" : "marks"}
+                  {t.plural(part.marks, {
+                    one: "{count} mark",
+                    other: "{count} marks",
+                  })}
                 </span>
               </div>
               {part.options && part.options.length >= 2 ? (
@@ -105,7 +112,7 @@ export function QuestionBody({
               {showAnswers && part.answer ? (
                 <div className="mt-2 border-t border-border/60 pt-2 text-sm">
                   <span className="text-xs font-medium tracking-wide text-brand uppercase">
-                    Answer
+                    {t("Answer")}
                   </span>
                   <Rich html={part.answer} />
                 </div>
@@ -118,7 +125,7 @@ export function QuestionBody({
       {showAnswers && isMcqPayload(payload) && payload.explanation ? (
         <div className="rounded-2xl border border-border/60 px-3 py-2 text-sm">
           <span className="text-xs font-medium tracking-wide text-brand uppercase">
-            Explanation
+            {t("Explanation")}
           </span>
           <Rich html={payload.explanation} />
         </div>

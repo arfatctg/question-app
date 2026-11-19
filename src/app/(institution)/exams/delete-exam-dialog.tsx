@@ -14,6 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { useT } from "@/i18n/client";
 import { emptyActionState } from "@/lib/form-state";
 import { deleteExam } from "./exam-actions";
 
@@ -30,6 +31,7 @@ export function DeleteExamDialog({
   trigger,
   redirectTo,
 }: DeleteExamDialogProps) {
+  const t = useT();
   const [open, setOpen] = React.useState(false);
   const [instance, setInstance] = React.useState(0);
 
@@ -44,10 +46,12 @@ export function DeleteExamDialog({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Delete exam</DialogTitle>
+          <DialogTitle>{t("Delete exam")}</DialogTitle>
           <DialogDescription>
-            {examName} will be removed from this institution. Papers already
-            built under it are kept.
+            {t(
+              "{exam} will be removed from this institution. Papers already built under it are kept.",
+              { exam: examName },
+            )}
           </DialogDescription>
         </DialogHeader>
         {open ? (
@@ -72,6 +76,7 @@ function DeleteForm({
   redirectTo?: string;
   onClose: () => void;
 }) {
+  const t = useT();
   const router = useRouter();
   const [state, formAction, pending] = React.useActionState(
     deleteExam,
@@ -97,7 +102,7 @@ function DeleteForm({
           disabled={pending}
         >
           {pending ? <Loader2 className="animate-spin" /> : null}
-          {pending ? "Deleting…" : "Delete exam"}
+          {pending ? t("Deleting…") : t("Delete exam")}
         </Button>
       </DialogFooter>
     </form>

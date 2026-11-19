@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
+import { getT } from "@/i18n/server";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { ActionState } from "@/lib/form-state";
@@ -36,17 +37,18 @@ export async function saveGlobalQuestion(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const questionId = text(formData, "questionId");
   const session = await requireQuestionAccess(
     questionId ? PERMISSIONS.questionUpdate : PERMISSIONS.questionCreate,
   );
 
   const taxonomy = await resolveQuestionTaxonomy(formData);
-  if (!taxonomy.ok) return { error: taxonomy.error };
+  if (!taxonomy.ok) return { error: t.text(taxonomy.error) };
 
   const draft = readDraftFromForm(formData);
   const validation = validateQuestionDraft(draft);
-  if (!validation.ok) return { error: validation.error };
+  if (!validation.ok) return { error: t.text(validation.error) };
 
   const fingerprint = buildFingerprint(draft.type, validation.payload);
 
@@ -66,7 +68,7 @@ export async function saveGlobalQuestion(
 
   if (duplicate) {
     return {
-      error: "This question already exists in this subject bank.",
+      error: t("This question already exists in this subject bank."),
       duplicateId: duplicate.id,
     };
   }
@@ -76,7 +78,7 @@ export async function saveGlobalQuestion(
       where: { id: questionId, institutionId: null, deletedAt: null },
       select: { id: true },
     });
-    if (!existing) return { error: "That question could not be found." };
+    if (!existing) return { error: t("That question could not be found.") };
 
     await db.question.update({
       where: { id: questionId },
@@ -139,22 +141,23 @@ export async function setGlobalQuestionStatus(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireQuestionAccess(PERMISSIONS.questionPublish);
   const questionId = text(formData, "questionId");
   const status = text(formData, "status");
 
-  if (!questionId) return { error: "Question is missing." };
+  if (!questionId) return { error: t("Question is missing.") };
   if (!["DRAFT", "PUBLISHED", "ARCHIVED"].includes(status)) {
-    return { error: "Unknown status." };
+    return { error: t("Unknown status.") };
   }
 
   const question = await db.question.findFirst({
     where: { id: questionId, institutionId: null, deletedAt: null },
     select: { id: true, status: true },
   });
-  if (!question) return { error: "That question could not be found." };
+  if (!question) return { error: t("That question could not be found.") };
   if (question.status === status) {
-    return { success: "The question is already in that state." };
+    return { success: t("The question is already in that state.") };
   }
 
   await db.question.update({
@@ -174,10 +177,10 @@ export async function setGlobalQuestionStatus(
   return {
     success:
       status === "PUBLISHED"
-        ? "Question published to every institution."
+        ? t("Question published to every institution.")
         : status === "ARCHIVED"
-          ? "Question archived."
-          : "Question moved back to draft.",
+          ? t("Question archived.")
+          : t("Question moved back to draft."),
   };
 }
 
@@ -185,15 +188,16 @@ export async function deleteGlobalQuestion(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireQuestionAccess(PERMISSIONS.questionDelete);
   const questionId = text(formData, "questionId");
-  if (!questionId) return { error: "Question is missing." };
+  if (!questionId) return { error: t("Question is missing.") };
 
   const question = await db.question.findFirst({
     where: { id: questionId, institutionId: null, deletedAt: null },
     select: { id: true, type: true },
   });
-  if (!question) return { error: "That question could not be found." };
+  if (!question) return { error: t("That question could not be found.") };
 
   await db.question.update({
     where: { id: question.id },
@@ -209,7 +213,7 @@ export async function deleteGlobalQuestion(
   });
 
   revalidatePath("/master", "layout");
-  return { success: "Question deleted from the global bank." };
+  return { success: t("Question deleted from the global bank.") };
 }
 
 const MAX_BULK_PUBLISH = 500;
@@ -217,6 +221,7 @@ const MAX_SELECT_ALL = 1000;
 const UNPUBLISHED = { institutionId: null, deletedAt: null, status: "DRAFT" } as const;
 
 export async function publishGlobalQuestions(questionIds: string[]) {
+  const t = await getT();
   const session = await requireQuestionAccess(PERMISSIONS.questionPublish);
   const ids = Array.from(
     new Set(
@@ -225,7 +230,7 @@ export async function publishGlobalQuestions(questionIds: string[]) {
       ),
     ),
   ).slice(0, MAX_BULK_PUBLISH);
-  if (ids.length === 0) return { error: "Select at least one draft question." };
+  if (ids.length === 0) return { error: t("Select at least one draft question.") };
 
   const result = await db.question.updateMany({
     where: { ...UNPUBLISHED, id: { in: ids } },
@@ -233,7 +238,7 @@ export async function publishGlobalQuestions(questionIds: string[]) {
   });
 
   if (result.count === 0) {
-    return { error: "None of the selected questions are still drafts." };
+    return { error: t("None of the selected questions are still drafts.") };
   }
 
   await recordAudit({
@@ -245,11 +250,15 @@ export async function publishGlobalQuestions(questionIds: string[]) {
 
   revalidatePath("/master", "layout");
   return {
-    success: `Published ${result.count} question${result.count === 1 ? "" : "s"} to every institution.`,
+    success: t.plural(result.count, {
+      one: "Published {count} question to every institution.",
+      other: "Published {count} questions to every institution.",
+    }),
   };
 }
 
 export async function publishAllGlobalDrafts() {
+  const t = await getT();
   const session = await requireQuestionAccess(PERMISSIONS.questionPublish);
 
   const result = await db.question.updateMany({
@@ -257,7 +266,7 @@ export async function publishAllGlobalDrafts() {
     data: { status: "PUBLISHED" },
   });
 
-  if (result.count === 0) return { error: "There are no draft questions left." };
+  if (result.count === 0) return { error: t("There are no draft questions left.") };
 
   await recordAudit({
     action: "question.drafts_published_all",
@@ -268,7 +277,10 @@ export async function publishAllGlobalDrafts() {
 
   revalidatePath("/master", "layout");
   return {
-    success: `Published every draft: ${result.count} question${result.count === 1 ? "" : "s"}.`,
+    success: t.plural(result.count, {
+      one: "Published every draft: {count} question.",
+      other: "Published every draft: {count} questions.",
+    }),
   };
 }
 
@@ -290,21 +302,22 @@ export async function listGlobalQuestionIds(
 export async function uploadQuestionMedia(
   formData: FormData,
 ): Promise<MediaUploadResult> {
+  const t = await getT();
   const session = await auth();
   const allowed =
     canMaster(session, PERMISSIONS.questionCreate) ||
     canMaster(session, PERMISSIONS.questionUpdate);
   if (!session?.user?.id || !allowed) {
-    return { ok: false, error: "You do not have permission to upload media." };
+    return { ok: false, error: t("You do not have permission to upload media.") };
   }
 
   const file = formData.get("file");
   if (!(file instanceof File)) {
-    return { ok: false, error: "Choose an image to upload." };
+    return { ok: false, error: t("Choose an image to upload.") };
   }
 
   const stored = await storeUpload(file, "questions");
-  if (!stored.ok) return stored;
+  if (!stored.ok) return { ...stored, error: t.text(stored.error) };
 
   const asset = await db.mediaAsset.create({
     data: {

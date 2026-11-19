@@ -15,6 +15,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useT } from "@/i18n/client";
 import type { JobSnapshot } from "@/lib/backup/exporter";
 import { cancelJob, deleteJob, resumeJob } from "@/lib/backup-actions";
 
@@ -50,6 +51,7 @@ type JobProgressProps = {
 };
 
 export function JobProgress({ initial, categories, backHref }: JobProgressProps) {
+  const t = useT();
   const router = useRouter();
   const [state, setState] = useState<JobSnapshot>(initial);
 
@@ -145,18 +147,18 @@ export function JobProgress({ initial, categories, backHref }: JobProgressProps)
           >
             {running ? <LoaderCircle className="size-3 animate-spin" /> : null}
             {state.status === "SUCCEEDED"
-              ? "Completed"
+              ? t("Completed")
               : state.status === "FAILED"
-                ? "Stopped"
+                ? t("Stopped")
                 : state.status === "CANCELLED"
-                  ? "Cancelled"
+                  ? t("Cancelled")
                   : state.status === "RUNNING"
-                    ? "Running"
-                    : "Queued"}
+                    ? t("Running")
+                    : t("Queued")}
           </Badge>
           <span className="text-sm text-muted-foreground">
-            {PHASES[state.phase] ?? state.phase}
-            {state.kind === "BACKUP" ? " · backup" : " · restore"}
+            {t.text(PHASES[state.phase] ?? state.phase)}
+            {state.kind === "BACKUP" ? t(" · backup") : t(" · restore")}
           </span>
         </div>
 
@@ -169,7 +171,7 @@ export function JobProgress({ initial, categories, backHref }: JobProgressProps)
               onClick={() => setRunning(false)}
             >
               <CirclePause />
-              Stop
+              {t("Stop")}
             </Button>
           ) : null}
           {canCancel ? (
@@ -177,7 +179,7 @@ export function JobProgress({ initial, categories, backHref }: JobProgressProps)
               <input type="hidden" name="jobId" value={state.id} />
               <Button type="submit" variant="ghost" size="sm">
                 <CirclePause />
-                Cancel
+                {t("Cancel")}
               </Button>
             </form>
           ) : null}
@@ -186,7 +188,7 @@ export function JobProgress({ initial, categories, backHref }: JobProgressProps)
               <input type="hidden" name="jobId" value={state.id} />
               <Button type="submit" variant="outline" size="sm">
                 <RotateCcw />
-                Resume
+                {t("Resume")}
               </Button>
             </form>
           ) : null}
@@ -194,7 +196,7 @@ export function JobProgress({ initial, categories, backHref }: JobProgressProps)
             <Button asChild variant="brand" size="sm">
               <a href={`/api/backup/jobs/${state.id}/download`}>
                 <Download />
-                Download
+                {t("Download")}
               </a>
             </Button>
           ) : null}
@@ -203,7 +205,7 @@ export function JobProgress({ initial, categories, backHref }: JobProgressProps)
               <input type="hidden" name="jobId" value={state.id} />
               <Button type="submit" variant="ghost" size="sm">
                 <Trash2 />
-                Delete
+                {t("Delete")}
               </Button>
             </form>
           ) : null}
@@ -220,8 +222,12 @@ export function JobProgress({ initial, categories, backHref }: JobProgressProps)
         <div className="flex flex-wrap justify-between gap-2 text-sm text-muted-foreground">
           <span>
             {state.totalSteps > 0
-              ? `${state.doneSteps} of ${state.totalSteps} steps · ${percent}%`
-              : "Waiting for the first step"}
+              ? t("{done} of {total} steps · {percent}%", {
+                  done: state.doneSteps,
+                  total: state.totalSteps,
+                  percent,
+                })
+              : t("Waiting for the first step")}
           </span>
           {size ? <span>{size}</span> : null}
         </div>
@@ -234,7 +240,7 @@ export function JobProgress({ initial, categories, backHref }: JobProgressProps)
               key={category.key}
               className="rounded-full bg-surface px-3 py-1 text-xs text-muted-foreground"
             >
-              {category.label}: {category.count.toLocaleString()}
+              {t.text(category.label)}: {category.count.toLocaleString()}
             </span>
           ))}
         </div>
@@ -242,31 +248,38 @@ export function JobProgress({ initial, categories, backHref }: JobProgressProps)
 
       {unstarted ? (
         <p className="rounded-2xl bg-surface px-4 py-3 text-sm text-muted-foreground">
-          This file was uploaded but the restore was never started. Open{" "}
-          <Link href={backHref} className="font-medium text-foreground underline">
-            Backup &amp; restore
+          {t(
+            "This file was uploaded but the restore was never started. Open",
+          )}{" "}
+          <Link
+            href={backHref}
+            className="font-medium text-foreground underline"
+          >
+            {t("Backup & restore")}
           </Link>{" "}
-          to upload it again and start it.
+          {t("to upload it again and start it.")}
         </p>
       ) : null}
 
       {state.error ? (
         <p className="flex items-start gap-2 rounded-2xl bg-[#f7e7e7] px-4 py-3 text-sm text-[#650707]">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-          <span>{state.error}</span>
+          <span>{t.text(state.error)}</span>
         </p>
       ) : null}
 
       {state.warnings.length > 0 ? (
         <div className="rounded-2xl bg-[#fbf0dc] px-4 py-3 text-sm text-[#7a4a00]">
-          <p className="font-medium">Warnings</p>
+          <p className="font-medium">{t("Warnings")}</p>
           <ul className="mt-1 list-disc space-y-1 pl-5">
             {state.warnings.slice(0, 8).map((warning, index) => (
               <li key={`${index}-${warning.slice(0, 24)}`}>{warning}</li>
             ))}
           </ul>
           {state.warnings.length > 8 ? (
-            <p className="mt-1 text-xs">and {state.warnings.length - 8} more.</p>
+            <p className="mt-1 text-xs">
+              {t("and {count} more.", { count: state.warnings.length - 8 })}
+            </p>
           ) : null}
         </div>
       ) : null}

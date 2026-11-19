@@ -3,6 +3,7 @@
 import { useId } from "react";
 
 import { Checkbox } from "@/components/ui/checkbox";
+import { useT } from "@/i18n/client";
 import type { BackupCategoryKey } from "@/lib/backup/types";
 
 export type CategoryChoice = {
@@ -34,6 +35,7 @@ export function CategoryPicker({
   onChange,
   disabled = false,
 }: CategoryPickerProps) {
+  const t = useT();
   const allId = useId();
   const selected = new Set(value);
   const universe = new Set(choices.map((choice) => choice.key));
@@ -107,12 +109,15 @@ export function CategoryPicker({
         />
         <div className="min-w-0">
           <label htmlFor={allId} className="cursor-pointer text-sm font-medium">
-            Everything
+            {t("Everything")}
           </label>
           <p className="text-xs text-muted-foreground">
             {partial
-              ? `${value.length} of ${choices.length} categories ticked.`
-              : "Tick or untick every category below at once."}
+              ? t("{ticked} of {total} categories ticked.", {
+                  ticked: value.length,
+                  total: choices.length,
+                })
+              : t("Tick or untick every category below at once.")}
           </p>
         </div>
       </div>
@@ -120,7 +125,7 @@ export function CategoryPicker({
       {groups.map((group) => (
         <div key={group.key} className="flex flex-col gap-2">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {group.title}
+            {t.text(group.title)}
           </p>
           <div className="flex flex-col gap-2">
             {group.items.map((choice) => (
@@ -150,6 +155,7 @@ function CategoryRow({
   disabled: boolean;
   onToggle: (next: boolean) => void;
 }) {
+  const t = useT();
   const id = useId();
 
   return (
@@ -161,9 +167,11 @@ function CategoryRow({
         onCheckedChange={(next) => onToggle(next === true)}
       />
       <label htmlFor={id} className="min-w-0 cursor-pointer select-none">
-        <span className="block text-sm font-medium">{choice.label}</span>
+        <span className="block text-sm font-medium">
+          {t.text(choice.label)}
+        </span>
         <span className="block text-xs leading-relaxed text-muted-foreground">
-          {choice.description}
+          {t.text(choice.description)}
         </span>
       </label>
     </div>

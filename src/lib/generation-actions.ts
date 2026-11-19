@@ -17,6 +17,7 @@ import {
 } from "@/lib/ai/extract";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { getT } from "@/i18n/server";
 import type { ActionState } from "@/lib/form-state";
 import {
   listSourceChapters,
@@ -114,12 +115,15 @@ async function runGeneration(
   context: StartContext,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   if (!(await getBooksEnabled())) {
-    return { error: "Textbooks are turned off. Generate from the curriculum instead." };
+    return {
+      error: t("Textbooks are turned off. Generate from the curriculum instead."),
+    };
   }
 
   const classSubjectId = text(formData, "classSubjectId");
-  if (!classSubjectId) return { error: "Choose a class and subject." };
+  if (!classSubjectId) return { error: t("Choose a class and subject.") };
 
   const link = await db.classSubject.findFirst({
     where: {
@@ -134,12 +138,14 @@ async function runGeneration(
       subject: { select: { name: true } },
     },
   });
-  if (!link) return { error: "That class and subject pairing is not available." };
+  if (!link) return { error: t("That class and subject pairing is not available.") };
 
   const sources = await listSourceChapters(classSubjectId);
   const availableChapters = sources.filter((chapter) => chapter.pageCount > 0);
   if (availableChapters.length === 0) {
-    return { error: "This subject has no published book chapters with text yet." };
+    return {
+      error: t("This subject has no published book chapters with text yet."),
+    };
   }
 
   const parsed = parseGenerationRequest({
@@ -148,7 +154,7 @@ async function runGeneration(
     type: formData.get("type"),
     amount: formData.get("amount"),
   });
-  if (!parsed.ok) return { error: parsed.error };
+  if (!parsed.ok) return { error: t.text(parsed.error) };
 
   const request = parsed.data;
   const chosenIds = new Set(request.chapterIds);
@@ -163,15 +169,15 @@ async function runGeneration(
     MAX_SOURCE_CHARS,
   );
   if (source.characters === 0) {
-    return { error: "The chosen chapters have no readable text yet." };
+    return { error: t("The chosen chapters have no readable text yet.") };
   }
 
   const ai = await loadAiConfig();
-  if (!ai.ok) return { error: ai.error };
+  if (!ai.ok) return { error: t.text(ai.error) };
 
   if (context.institutionId) {
     const run = await consumeQuota(context.institutionId, QUOTA.generationRun, 1);
-    if (!run.ok) return { error: run.error };
+    if (!run.ok) return { error: t.text(run.error) };
 
     const questions = await consumeQuota(
       context.institutionId,
@@ -180,7 +186,7 @@ async function runGeneration(
     );
     if (!questions.ok) {
       await releaseQuota(context.institutionId, QUOTA.generationRun, 1);
-      return { error: questions.error };
+      return { error: t.text(questions.error) };
     }
   }
 
@@ -241,7 +247,7 @@ async function runGeneration(
       },
     });
     revalidatePath(context.listPath);
-    return { error: result.error };
+    return { error: t.text(result.error) };
   }
 
   const questions: ExtractedQuestion[] = result.drafts.map((draft, index) =>
@@ -295,8 +301,9 @@ async function runCurriculumGeneration(
   context: StartContext,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const classSubjectId = text(formData, "classSubjectId");
-  if (!classSubjectId) return { error: "Choose a class and subject." };
+  if (!classSubjectId) return { error: t("Choose a class and subject.") };
 
   const link = await db.classSubject.findFirst({
     where: {
@@ -311,13 +318,14 @@ async function runCurriculumGeneration(
       subject: { select: { name: true, nameBn: true } },
     },
   });
-  if (!link) return { error: "That class and subject pairing is not available." };
+  if (!link) return { error: t("That class and subject pairing is not available.") };
 
   const chapters = await listTaxonomyChapters(classSubjectId);
   if (chapters.length === 0) {
     return {
-      error:
+      error: t(
         "This subject has no chapters yet. Add them in Taxonomy → Chapters & lessons.",
+      ),
     };
   }
 
@@ -338,7 +346,7 @@ async function runCurriculumGeneration(
     webSearch: formData.get("webSearch"),
     difficulty: formData.get("difficulty"),
   });
-  if (!parsed.ok) return { error: parsed.error };
+  if (!parsed.ok) return { error: t.text(parsed.error) };
 
   const request = parsed.data;
   const effective = effectiveGenerationAmount(
@@ -368,14 +376,14 @@ async function runCurriculumGeneration(
   );
 
   const ai = await loadAiConfig();
-  if (!ai.ok) return { error: ai.error };
+  if (!ai.ok) return { error: t.text(ai.error) };
 
   const web = webCapability(ai.config);
   const webSearch = request.webSearch && web.supported;
 
   if (context.institutionId) {
     const run = await consumeQuota(context.institutionId, QUOTA.generationRun, 1);
-    if (!run.ok) return { error: run.error };
+    if (!run.ok) return { error: t.text(run.error) };
 
     const questions = await consumeQuota(
       context.institutionId,
@@ -384,7 +392,7 @@ async function runCurriculumGeneration(
     );
     if (!questions.ok) {
       await releaseQuota(context.institutionId, QUOTA.generationRun, 1);
-      return { error: questions.error };
+      return { error: t.text(questions.error) };
     }
   }
 
@@ -460,7 +468,7 @@ async function runCurriculumGeneration(
       },
     });
     revalidatePath(context.listPath);
-    return { error: result.error };
+    return { error: t.text(result.error) };
   }
 
   const questions: ExtractedQuestion[] = result.drafts.map((draft, index) => {
@@ -549,13 +557,14 @@ export async function startInstitutionCurriculumGeneration(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const tenant = await requireTenant();
 
   const denial = await generationDenial(tenant);
-  if (denial) return { error: denial };
+  if (denial) return { error: t.text(denial) };
 
   const write = await requireWriteAccess(tenant.institution.id);
-  if (!write.ok) return { error: write.error };
+  if (!write.ok) return { error: t.text(write.error) };
 
   return runCurriculumGeneration(
     {
@@ -588,13 +597,14 @@ export async function startInstitutionGeneration(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const tenant = await requireTenant();
 
   const denial = await generationDenial(tenant);
-  if (denial) return { error: denial };
+  if (denial) return { error: t.text(denial) };
 
   const write = await requireWriteAccess(tenant.institution.id);
-  if (!write.ok) return { error: write.error };
+  if (!write.ok) return { error: t.text(write.error) };
 
   return runGeneration(
     {
@@ -619,10 +629,13 @@ async function commitGeneratedQuestions(
   context: CommitContext,
   formData: FormData,
 ): Promise<ActionState> {
-  const library = context.institutionId ? "your library" : "the bank";
+  const t = await getT();
+  const inLibrary = context.institutionId
+    ? t("These questions have already been added to your library.")
+    : t("These questions have already been added to the bank.");
 
   const jobId = text(formData, "jobId");
-  if (!jobId) return { error: "Generation is missing." };
+  if (!jobId) return { error: t("Generation is missing.") };
 
   const job = await db.aiJob.findFirst({
     where: {
@@ -632,14 +645,14 @@ async function commitGeneratedQuestions(
     },
     select: { id: true, output: true },
   });
-  if (!job) return { error: "That generation could not be found." };
+  if (!job) return { error: t("That generation could not be found.") };
 
   const output = (job.output ?? {}) as Partial<GenerationOutput>;
   if (!Array.isArray(output.questions) || output.questions.length === 0) {
-    return { error: "This generation has no questions to add." };
+    return { error: t("This generation has no questions to add.") };
   }
   if (output.committedAt) {
-    return { error: `These questions have already been added to ${library}.` };
+    return { error: inLibrary };
   }
 
   const selected = new Set(
@@ -651,12 +664,12 @@ async function commitGeneratedQuestions(
     (question) => question.valid && !question.questionId && selected.has(question.id),
   );
   if (chosen.length === 0) {
-    return { error: "Select at least one ready question to add." };
+    return { error: t("Select at least one ready question to add.") };
   }
 
   const publish = formData.get("publish") === "on";
   if (publish && !context.canPublish) {
-    return { error: "You do not have permission to publish questions." };
+    return { error: t("You do not have permission to publish questions.") };
   }
 
   const classId = text(formData, "classId");
@@ -665,11 +678,11 @@ async function commitGeneratedQuestions(
   const flatLessonId = text(formData, "lessonId");
 
   if (!classId || !classSubjectId) {
-    return { error: "Choose the class and subject for these questions." };
+    return { error: t("Choose the class and subject for these questions.") };
   }
 
   const resolved = await resolveClassSubjectForWrite(classId, classSubjectId);
-  if (!resolved.ok) return { error: resolved.error };
+  if (!resolved.ok) return { error: t.text(resolved.error) };
   const link = resolved.link;
 
   /**
@@ -713,13 +726,15 @@ async function commitGeneratedQuestions(
       select: { id: true },
     });
     if (found.length !== wantedChapters.length) {
-      return { error: "One of the chosen chapters does not belong to the chosen subject." };
+      return {
+        error: t("One of the chosen chapters does not belong to the chosen subject."),
+      };
     }
   }
 
   const withLesson = placements.filter((placement) => placement.lessonId);
   if (withLesson.some((placement) => !placement.chapterId)) {
-    return { error: "Choose a chapter before the lesson." };
+    return { error: t("Choose a chapter before the lesson.") };
   }
   if (withLesson.length > 0) {
     const lessons = await db.lesson.findMany({
@@ -737,13 +752,15 @@ async function commitGeneratedQuestions(
           chapterByLesson.get(placement.lessonId as string) !== placement.chapterId,
       )
     ) {
-      return { error: "One of the chosen lessons does not belong to its question's chapter." };
+      return {
+        error: t("One of the chosen lessons does not belong to its question's chapter."),
+      };
     }
   }
 
   if (context.institutionId) {
     const capacity = await questionCapacity(context.institutionId, chosen.length);
-    if (!capacity.ok) return { error: capacity.error };
+    if (!capacity.ok) return { error: t.text(capacity.error) };
   }
 
   const existing = await db.question.findMany({
@@ -821,8 +838,10 @@ async function commitGeneratedQuestions(
     return {
       error:
         skipped > 0
-          ? `Every selected question is already in ${library}.`
-          : "Nothing could be added.",
+          ? context.institutionId
+            ? t("Every selected question is already in your library.")
+            : t("Every selected question is already in the bank.")
+          : t("Nothing could be added."),
     };
   }
 
@@ -890,10 +909,11 @@ export async function commitInstitutionGeneration(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const tenant = await requireTenant();
 
   const denial = await generationDenial(tenant);
-  if (denial) return { error: denial };
+  if (denial) return { error: t.text(denial) };
 
   return commitGeneratedQuestions(
     {
@@ -920,20 +940,23 @@ async function loadStoredGeneration(
   institutionId: string | null,
   jobId: string,
 ): Promise<StoredGeneration | { error: string }> {
+  const t = await getT();
   const job = await db.aiJob.findFirst({
     where: { id: jobId, institutionId, kind: GENERATION_KIND },
     select: { id: true, output: true },
   });
-  if (!job) return { error: "That generation could not be found." };
+  if (!job) return { error: t("That generation could not be found.") };
 
   const output = (job.output ?? {}) as Partial<GenerationOutput>;
   if (output.committedAt) {
     return {
-      error: `These questions have already been added to ${institutionId ? "your library" : "the bank"}.`,
+      error: institutionId
+        ? t("These questions have already been added to your library.")
+        : t("These questions have already been added to the bank."),
     };
   }
   if (!Array.isArray(output.questions)) {
-    return { error: "This generation has no questions." };
+    return { error: t("This generation has no questions.") };
   }
 
   return { jobId: job.id, output };
@@ -965,8 +988,9 @@ async function saveGeneratedAnswer(
   questionId: string,
   correctIndex: number,
 ): Promise<ActionState> {
+  const t = await getT();
   if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex > 3) {
-    return { error: "Choose one of the answer options." };
+    return { error: t("Choose one of the answer options.") };
   }
 
   const stored = await loadStoredGeneration(context.institutionId, jobId);
@@ -975,13 +999,17 @@ async function saveGeneratedAnswer(
   const { output } = stored;
   const questions = output.questions ?? [];
   const target = questions.find((question) => question.id === questionId);
-  if (!target) return { error: "That question is no longer in this generation." };
-  if (target.questionId) return { error: "That question has already been added." };
+  if (!target) return { error: t("That question is no longer in this generation.") };
+  if (target.questionId) return { error: t("That question has already been added.") };
   if (target.draft.type !== "MCQ") {
-    return { error: "Only multiple-choice questions need a marked answer." };
+    return { error: t("Only multiple-choice questions need a marked answer.") };
   }
   if (!target.draft.options[correctIndex]?.trim()) {
-    return { error: `Option ${"ABCD"[correctIndex]} is empty, so it cannot be the answer.` };
+    return {
+      error: t("Option {option} is empty, so it cannot be the answer.", {
+        option: "ABCD"[correctIndex],
+      }),
+    };
   }
 
   const updated = toExtractedQuestion({
@@ -1007,17 +1035,18 @@ async function saveGeneratedEdit(
   questionId: string,
   edit: ExtractionQuestionEdit,
 ): Promise<ActionState> {
+  const t = await getT();
   const stored = await loadStoredGeneration(context.institutionId, jobId);
   if ("error" in stored) return { error: stored.error };
 
   const { output } = stored;
   const questions = output.questions ?? [];
   const target = questions.find((question) => question.id === questionId);
-  if (!target) return { error: "That question is no longer in this generation." };
-  if (target.questionId) return { error: "That question has already been added." };
+  if (!target) return { error: t("That question is no longer in this generation.") };
+  if (target.questionId) return { error: t("That question has already been added.") };
 
   const normalized = normalizeExtractionEdit(edit);
-  if (!normalized.stem) return { error: "The question text is required." };
+  if (!normalized.stem) return { error: t("The question text is required.") };
 
   const draft: QuestionDraft = {
     ...target.draft,
@@ -1083,9 +1112,10 @@ export async function setInstitutionGenerationAnswer(
   questionId: string,
   correctIndex: number,
 ): Promise<ActionState> {
+  const t = await getT();
   const tenant = await requireTenant();
   const denial = await generationDenial(tenant);
-  if (denial) return { error: denial };
+  if (denial) return { error: t.text(denial) };
 
   return saveGeneratedAnswer(
     { institutionId: tenant.institution.id, reviewBase: "/add/generate" },
@@ -1100,9 +1130,10 @@ export async function setInstitutionGenerationQuestion(
   questionId: string,
   edit: ExtractionQuestionEdit,
 ): Promise<ActionState> {
+  const t = await getT();
   const tenant = await requireTenant();
   const denial = await generationDenial(tenant);
-  if (denial) return { error: denial };
+  if (denial) return { error: t.text(denial) };
 
   return saveGeneratedEdit(
     { institutionId: tenant.institution.id, reviewBase: "/add/generate" },

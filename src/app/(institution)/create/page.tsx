@@ -14,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { examScopeWhere, resolveExamScope } from "@/lib/exam-access";
 import {
@@ -28,9 +29,10 @@ import { PERMISSIONS } from "@/lib/permissions";
 import { can, requirePermission, requireTenant, tenantViewer } from "@/lib/tenant";
 import { NewSetForm } from "./new-set-form";
 
-export const metadata: Metadata = {
-  title: "Create",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Create") };
+}
 
 export default async function CreatePage({
   searchParams,
@@ -38,6 +40,7 @@ export default async function CreatePage({
   searchParams: Promise<{ slot?: string }>;
 }) {
   const tenant = await requireTenant();
+  const t = await getT();
   requirePermission(tenant, PERMISSIONS.paperView);
 
   const { slot: slotId } = await searchParams;
@@ -102,18 +105,22 @@ export default async function CreatePage({
     return (
       <div className="flex flex-col gap-5">
         <PageHeader
-          title="Create"
-          description="Pick an exam, then one of its class-subject slots, to build that paper."
+          title={t("Create")}
+          description={t(
+            "Pick an exam, then one of its class-subject slots, to build that paper.",
+          )}
         />
         {slotId ? (
           <EmptyState
             icon={SquarePen}
-            title="That paper slot is unavailable"
-            description="The slot may belong to another institution, or the exam was removed. Open the exam again and pick a slot."
+            title={t("That paper slot is unavailable")}
+            description={t(
+              "The slot may belong to another institution, or the exam was removed. Open the exam again and pick a slot.",
+            )}
             action={
               <Button asChild variant="brand">
                 <Link href="/exams">
-                  Go to exams
+                  {t("Go to exams")}
                   <ArrowRight />
                 </Link>
               </Button>
@@ -122,12 +129,14 @@ export default async function CreatePage({
         ) : examRows.length === 0 ? (
           <EmptyState
             icon={SquarePen}
-            title="Start with an exam"
-            description="Create an exam and add its class-subject slots — its papers can then be built from here."
+            title={t("Start with an exam")}
+            description={t(
+              "Create an exam and add its class-subject slots — its papers can then be built from here.",
+            )}
             action={
               <Button asChild variant="brand">
                 <Link href="/exams">
-                  Create an exam
+                  {t("Create an exam")}
                   <ArrowRight />
                 </Link>
               </Button>
@@ -138,16 +147,17 @@ export default async function CreatePage({
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 px-1">
               <div>
                 <h2 className="text-3xl font-semibold tracking-tight">
-                  Choose an exam
+                  {t("Choose an exam")}
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  Every exam splits into class-subject slots. Pick an exam to
-                  continue building its papers.
+                  {t(
+                    "Every exam splits into class-subject slots. Pick an exam to continue building its papers.",
+                  )}
                 </p>
               </div>
               <Button asChild variant="outline">
                 <Link href="/exams">
-                  All exams
+                  {t("All exams")}
                   <ArrowRight />
                 </Link>
               </Button>
@@ -157,11 +167,13 @@ export default async function CreatePage({
               <Table>
                 <TableHeader className="bg-surface-alt">
                   <TableRow className="hover:bg-transparent">
-                    <TableHead>Exam</TableHead>
-                    <TableHead>Slots</TableHead>
-                    <TableHead>Papers built</TableHead>
-                    <TableHead>Remaining</TableHead>
-                    <TableHead className="w-32 text-right">Action</TableHead>
+                    <TableHead>{t("Exam")}</TableHead>
+                    <TableHead>{t("Slots")}</TableHead>
+                    <TableHead>{t("Papers built")}</TableHead>
+                    <TableHead>{t("Remaining")}</TableHead>
+                    <TableHead className="w-32 text-right">
+                      {t("Action")}
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -184,15 +196,15 @@ export default async function CreatePage({
                       <TableCell>
                         <Badge variant={exam.remaining > 0 ? "brand" : "success"}>
                           {exam.remaining > 0
-                            ? `${exam.remaining} to build`
-                            : "Complete"}
+                            ? t("{count} to build", { count: exam.remaining })
+                            : t("Complete")}
                         </Badge>
                       </TableCell>
                       <TableCell>
                         <div className="flex justify-end gap-1">
                           <Button asChild size="sm" variant="brand">
                             <Link href={`/exams/${exam.id}`}>
-                              Open slots
+                              {t("Open slots")}
                               <ArrowRight />
                             </Link>
                           </Button>
@@ -250,17 +262,26 @@ export default async function CreatePage({
 
       <PageHeader
         title={`${slot.class.name} · ${slot.subject.name}`}
-        description="Build the paper for this exam slot from your institution's question library."
+        description={t(
+          "Build the paper for this exam slot from your institution's question library.",
+        )}
       />
 
       <Card className="p-5">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Badge variant="outline">{slot.paperType}</Badge>
           <span className="text-muted-foreground">
-            Target {targets.count} questions · {targets.marks} marks
+            {t("Target {count} questions · {marks} marks", {
+              count: targets.count,
+              marks: targets.marks,
+            })}
           </span>
           <span className="text-muted-foreground tabular-nums">
-            · {progress.selected}/{progress.target} added
+            ·{" "}
+            {t("{selected}/{target} added", {
+              selected: progress.selected,
+              target: progress.target,
+            })}
           </span>
         </div>
         <div className="mt-3 h-2 w-full max-w-md overflow-hidden rounded-full bg-surface-alt">
@@ -274,20 +295,24 @@ export default async function CreatePage({
       <Card className="p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
           <div>
-            <h2 className="text-lg font-semibold">Question sets</h2>
+            <h2 className="text-lg font-semibold">{t("Question sets")}</h2>
             <p className="text-xs text-muted-foreground">
-              One exam slot can have several sets — Set A, Set B and so on —
-              each built separately.
+              {t(
+                "One exam slot can have several sets — Set A, Set B and so on — each built separately.",
+              )}
             </p>
           </div>
           <span className="text-sm text-muted-foreground tabular-nums">
-            {sets.length} set{sets.length === 1 ? "" : "s"}
+            {t.plural(sets.length, {
+              one: "{count} set",
+              other: "{count} sets",
+            })}
           </span>
         </div>
 
         {sets.length === 0 ? (
           <p className="px-1 pb-2 text-sm text-muted-foreground">
-            No set yet. Create the first one below.
+            {t("No set yet. Create the first one below.")}
           </p>
         ) : (
           <ul className="flex flex-col gap-2">
@@ -311,20 +336,22 @@ export default async function CreatePage({
                       }
                     >
                       {set.status === "FINALIZED"
-                        ? "Finalised"
+                        ? t("Finalised")
                         : set.status === "IN_PROGRESS"
-                          ? "In progress"
-                          : "Draft"}
+                          ? t("In progress")
+                          : t("Draft")}
                     </Badge>
                   </p>
                   <p className="text-xs text-muted-foreground tabular-nums">
-                    {set._count.items} question
-                    {set._count.items === 1 ? "" : "s"} · {set.totalMarks} marks
+                    {t("{questions} questions · {marks} marks", {
+                      questions: set._count.items,
+                      marks: set.totalMarks,
+                    })}
                   </p>
                 </div>
                 <Button asChild size="sm" variant="outline">
                   <Link href={`/papers/${set.id}/edit`}>
-                    Open
+                    {t("Open")}
                     <ArrowRight />
                   </Link>
                 </Button>
@@ -338,17 +365,18 @@ export default async function CreatePage({
         {canCreate ? (
           <>
             <div className="mb-3 px-1">
-              <h2 className="text-lg font-semibold">New question set</h2>
+              <h2 className="text-lg font-semibold">{t("New question set")}</h2>
               <p className="text-xs text-muted-foreground">
-                Name the set, then add questions and finalise it like any other
-                paper.
+                {t(
+                  "Name the set, then add questions and finalise it like any other paper.",
+                )}
               </p>
             </div>
             <NewSetForm slotId={slot.id} />
           </>
         ) : (
           <p className="text-sm text-muted-foreground">
-            You do not have permission to create papers for this exam.
+            {t("You do not have permission to create papers for this exam.")}
           </p>
         )}
       </Card>

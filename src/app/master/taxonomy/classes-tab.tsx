@@ -14,10 +14,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { createClass, toggleClass, updateClass } from "@/lib/master-actions";
 
 export async function ClassesTab() {
+  const t = await getT();
   const classes = await db.class.findMany({
     orderBy: { level: "asc" },
     select: {
@@ -36,30 +38,30 @@ export async function ClassesTab() {
     <Card className="gap-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-medium">Classes</h2>
+          <h2 className="text-xl font-medium">{t("Classes")}</h2>
           <p className="text-sm text-muted-foreground">
-            The shared class ladder every institution builds its question bank on.
+            {t("The shared class ladder every institution builds its question bank on.")}
           </p>
         </div>
         <ActionDialog
           trigger={
             <Button>
               <Plus />
-              Add class
+              {t("Add class")}
             </Button>
           }
-          title="Add a class"
+          title={t("Add a class")}
           action={createClass}
-          submitLabel="Add class"
+          submitLabel={t("Add class")}
         >
           <FormGrid>
-            <Field label="English name" htmlFor="class-name">
-              <Input id="class-name" name="name" placeholder="Class 6" required />
+            <Field label={t("English name")} htmlFor="class-name">
+              <Input id="class-name" name="name" placeholder={t("Class 6")} required />
             </Field>
-            <Field label="Bangla name" htmlFor="class-name-bn">
+            <Field label={t("Bangla name")} htmlFor="class-name-bn">
               <Input id="class-name-bn" name="nameBn" placeholder="ষষ্ঠ শ্রেণি" required />
             </Field>
-            <Field label="Level" htmlFor="class-level" hint="1–20, unique. Drives ordering.">
+            <Field label={t("Level")} htmlFor="class-level" hint={t("1–20, unique. Drives ordering.")}>
               <Input
                 id="class-level"
                 name="level"
@@ -76,13 +78,13 @@ export async function ClassesTab() {
       <Table>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
-            <TableHead className="w-16">Level</TableHead>
-            <TableHead>Class</TableHead>
-            <TableHead>Subjects</TableHead>
-            <TableHead>Curriculum</TableHead>
-            <TableHead>Questions</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
+            <TableHead className="w-16">{t("Level")}</TableHead>
+            <TableHead>{t("Class")}</TableHead>
+            <TableHead>{t("Subjects")}</TableHead>
+            <TableHead>{t("Curriculum")}</TableHead>
+            <TableHead>{t("Questions")}</TableHead>
+            <TableHead>{t("Status")}</TableHead>
+            <TableHead className="text-right">{t("Actions")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -98,13 +100,13 @@ export async function ClassesTab() {
               <TableCell className="tabular-nums">{row._count.subjects}</TableCell>
               <TableCell className="text-sm text-muted-foreground">
                 {row.curriculumOwner
-                  ? `Uses ${row.curriculumOwner.name}`
-                  : "Own"}
+                  ? t("Uses {name}", { name: row.curriculumOwner.name })
+                  : t("Own")}
               </TableCell>
               <TableCell className="tabular-nums">{row._count.questions}</TableCell>
               <TableCell>
                 <Badge variant={row.isActive ? "success" : "muted"}>
-                  {row.isActive ? "Active" : "Disabled"}
+                  {row.isActive ? t("Active") : t("Disabled")}
                 </Badge>
               </TableCell>
               <TableCell>
@@ -113,16 +115,16 @@ export async function ClassesTab() {
                     trigger={
                       <Button variant="ghost" size="sm">
                         <Pencil />
-                        Edit
+                        {t("Edit")}
                       </Button>
                     }
-                    title={`Edit ${row.name}`}
+                    title={t("Edit {name}", { name: row.name })}
                     action={updateClass}
-                    submitLabel="Save class"
+                    submitLabel={t("Save class")}
                   >
                     <input type="hidden" name="classId" value={row.id} />
                     <FormGrid>
-                      <Field label="English name" htmlFor={`name-${row.id}`}>
+                      <Field label={t("English name")} htmlFor={`name-${row.id}`}>
                         <Input
                           id={`name-${row.id}`}
                           name="name"
@@ -130,7 +132,7 @@ export async function ClassesTab() {
                           required
                         />
                       </Field>
-                      <Field label="Bangla name" htmlFor={`nameBn-${row.id}`}>
+                      <Field label={t("Bangla name")} htmlFor={`nameBn-${row.id}`}>
                         <Input
                           id={`nameBn-${row.id}`}
                           name="nameBn"
@@ -139,7 +141,7 @@ export async function ClassesTab() {
                           required
                         />
                       </Field>
-                      <Field label="Level" htmlFor={`level-${row.id}`}>
+                      <Field label={t("Level")} htmlFor={`level-${row.id}`}>
                         <Input
                           id={`level-${row.id}`}
                           name="level"
@@ -151,9 +153,9 @@ export async function ClassesTab() {
                         />
                       </Field>
                       <Field
-                        label="Shares curriculum with"
+                        label={t("Shares curriculum with")}
                         htmlFor={`curriculum-${row.id}`}
-                        hint="It will use that class's subjects, chapters, lessons and questions."
+                        hint={t("It will use that class's subjects, chapters, lessons and questions.")}
                       >
                         <select
                           id={`curriculum-${row.id}`}
@@ -161,7 +163,7 @@ export async function ClassesTab() {
                           defaultValue={row.curriculumClassId ?? ""}
                           className="h-11 rounded-full border border-border bg-surface px-4 text-sm text-foreground"
                         >
-                          <option value="">Its own curriculum</option>
+                          <option value="">{t("Its own curriculum")}</option>
                           {classes
                             .filter((item) => item.id !== row.id)
                             .map((item) => (
@@ -186,11 +188,11 @@ export async function ClassesTab() {
                     variant="ghost"
                     confirm={
                       row.isActive
-                        ? `Disable ${row.name}? It stays in existing papers but disappears from pickers.`
+                        ? t("Disable {name}? It stays in existing papers but disappears from pickers.", { name: row.name })
                         : undefined
                     }
                   >
-                    {row.isActive ? "Disable" : "Enable"}
+                    {row.isActive ? t("Disable") : t("Enable")}
                   </ActionForm>
                 </div>
               </TableCell>

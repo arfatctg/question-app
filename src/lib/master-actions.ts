@@ -13,6 +13,7 @@ import {
   PLATFORM_DEFAULTS_KEY,
 } from "@/lib/branding";
 import { db } from "@/lib/db";
+import { getT } from "@/i18n/server";
 import { sendMail } from "@/lib/mailer";
 import { hashPassword } from "@/lib/password";
 import { PERMISSIONS, type PermissionKey } from "@/lib/permissions";
@@ -148,6 +149,7 @@ export async function createInstitution(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.institutionManage);
 
   const planIdInput = text(formData, "planId");
@@ -163,13 +165,13 @@ export async function createInstitution(
     planId: planIdInput === "none" ? "" : planIdInput,
     trialDays: text(formData, "trialDays") || "0",
   });
-  if (!parsed.success) return { error: firstIssue(parsed.error) };
+  if (!parsed.success) return { error: t.text(firstIssue(parsed.error)) };
 
   const plan = parsed.data.planId
     ? await db.plan.findUnique({ where: { id: parsed.data.planId } })
     : null;
   if (parsed.data.planId && !plan) {
-    return { error: "Choose a valid subscription plan." };
+    return { error: t("Choose a valid subscription plan.") };
   }
 
   const slug = await uniqueInstitutionSlug(slugify(parsed.data.name));
@@ -257,7 +259,10 @@ export async function createInstitution(
 
   refresh();
   return {
-    success: `${institution.name} created · institution ID ${institution.code}.`,
+    success: t("{name} created · institution ID {code}.", {
+      name: institution.name,
+      code: institution.code,
+    }),
   };
 }
 
@@ -270,9 +275,10 @@ export async function updateInstitution(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.institutionManage);
   const institutionId = text(formData, "institutionId");
-  if (!institutionId) return { error: "Missing institution." };
+  if (!institutionId) return { error: t("Missing institution.") };
 
   const parsed = profileSchema.safeParse({
     name: text(formData, "name"),
@@ -284,13 +290,13 @@ export async function updateInstitution(
     address: text(formData, "address"),
     principalName: text(formData, "principalName"),
   });
-  if (!parsed.success) return { error: firstIssue(parsed.error) };
+  if (!parsed.success) return { error: t.text(firstIssue(parsed.error)) };
 
   const institution = await db.institution.findUnique({
     where: { id: institutionId },
     select: { id: true, name: true },
   });
-  if (!institution) return { error: "Institution not found." };
+  if (!institution) return { error: t("Institution not found.") };
 
   await db.institution.update({
     where: { id: institutionId },
@@ -306,7 +312,6 @@ export async function updateInstitution(
       website: optionalText(formData, "website"),
       logoUrl: optionalText(formData, "logoUrl"),
       timezone: text(formData, "timezone") || "Asia/Dhaka",
-      locale: text(formData, "locale") || "bn",
     },
   });
 
@@ -320,27 +325,28 @@ export async function updateInstitution(
   });
 
   refresh();
-  return { success: "Institution profile saved." };
+  return { success: t("Institution profile saved.") };
 }
 
 export async function updateInstitutionTheme(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.institutionManage);
   const institutionId = text(formData, "institutionId");
   const brandColor = text(formData, "brandColor");
 
-  if (!institutionId) return { error: "Missing institution." };
+  if (!institutionId) return { error: t("Missing institution.") };
   if (!hexColor.safeParse(brandColor).success) {
-    return { error: "Brand colour must be a hex value like #276500." };
+    return { error: t("Brand colour must be a hex value like #276500.") };
   }
 
   const institution = await db.institution.findUnique({
     where: { id: institutionId },
     select: { id: true, name: true },
   });
-  if (!institution) return { error: "Institution not found." };
+  if (!institution) return { error: t("Institution not found.") };
 
   await db.institution.update({
     where: { id: institutionId },
@@ -360,26 +366,27 @@ export async function updateInstitutionTheme(
   });
 
   refresh();
-  return { success: `Theme saved for ${institution.name}.` };
+  return { success: t("Theme saved for {name}.", { name: institution.name }) };
 }
 
 export async function setInstitutionStatus(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.institutionManage);
   const institutionId = text(formData, "institutionId");
   const status = text(formData, "status");
   if (!["ACTIVE", "SUSPENDED", "ARCHIVED"].includes(status)) {
-    return { error: "Unknown status." };
+    return { error: t("Unknown status.") };
   }
 
   const institution = await db.institution.findUnique({
     where: { id: institutionId },
     select: { id: true, name: true, status: true },
   });
-  if (!institution) return { error: "Institution not found." };
-  if (institution.status === status) return { success: "No change." };
+  if (!institution) return { error: t("Institution not found.") };
+  if (institution.status === status) return { success: t("No change.") };
 
   await db.institution.update({
     where: { id: institutionId },
@@ -399,8 +406,11 @@ export async function setInstitutionStatus(
   return {
     success:
       status === "ACTIVE"
-        ? `${institution.name} is active.`
-        : `${institution.name} is now ${status.toLowerCase()}.`,
+        ? t("{name} is active.", { name: institution.name })
+        : t("{name} is now {status}.", {
+            name: institution.name,
+            status: t.text(status.toLowerCase()),
+          }),
   };
 }
 
@@ -412,33 +422,34 @@ export async function inviteInstitutionStaff(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.staffManage);
   const institutionId = text(formData, "institutionId");
   const email = text(formData, "email").toLowerCase();
   const roleKey = text(formData, "roleKey");
 
-  if (!institutionId) return { error: "Missing institution." };
+  if (!institutionId) return { error: t("Missing institution.") };
   if (!z.string().email().safeParse(email).success) {
-    return { error: "Enter a valid email address." };
+    return { error: t("Enter a valid email address.") };
   }
 
   const institution = await db.institution.findUnique({
     where: { id: institutionId },
     select: { id: true, name: true },
   });
-  if (!institution) return { error: "Institution not found." };
+  if (!institution) return { error: t("Institution not found.") };
 
   const role = await db.role.findFirst({
     where: { institutionId: null, scope: "INSTITUTION", key: roleKey },
     select: { id: true, name: true },
   });
-  if (!role) return { error: "Choose a role for this person." };
+  if (!role) return { error: t("Choose a role for this person.") };
 
   const member = await db.membership.findFirst({
     where: { institutionId, user: { email } },
     select: { id: true },
   });
-  if (member) return { error: "That person already belongs to this institution." };
+  if (member) return { error: t("That person already belongs to this institution.") };
 
   const token = createOpaqueToken();
   const expiresAt = datePlus(7);
@@ -449,7 +460,7 @@ export async function inviteInstitutionStaff(
 
   if (!pending) {
     const capacity = await staffCapacity(institutionId, 1, true);
-    if (!capacity.ok) return { error: capacity.error };
+    if (!capacity.ok) return { error: t.text(capacity.error) };
   }
 
   const invitation = pending
@@ -493,7 +504,7 @@ export async function inviteInstitutionStaff(
 
   refresh();
   return {
-    success: `Invitation ready for ${email}.`,
+    success: t("Invitation ready for {email}.", { email }),
     inviteUrl,
   };
 }
@@ -502,6 +513,7 @@ export async function setMembershipRole(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.staffManage);
   const membershipId = text(formData, "membershipId");
   const roleKey = text(formData, "roleKey");
@@ -510,13 +522,13 @@ export async function setMembershipRole(
     where: { id: membershipId },
     select: { id: true, institutionId: true, userId: true, roleId: true },
   });
-  if (!membership) return { error: "Member not found." };
+  if (!membership) return { error: t("Member not found.") };
 
   const role = await db.role.findFirst({
     where: { institutionId: null, scope: "INSTITUTION", key: roleKey },
     select: { id: true, name: true },
   });
-  if (!role) return { error: "Choose a valid role." };
+  if (!role) return { error: t("Choose a valid role.") };
 
   await db.membership.update({
     where: { id: membershipId },
@@ -533,25 +545,26 @@ export async function setMembershipRole(
   });
 
   refresh();
-  return { success: `Role changed to ${role.name}.` };
+  return { success: t("Role changed to {name}.", { name: role.name }) };
 }
 
 export async function setMembershipStatus(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.staffManage);
   const membershipId = text(formData, "membershipId");
   const status = text(formData, "status");
   if (!["ACTIVE", "SUSPENDED"].includes(status)) {
-    return { error: "Unknown status." };
+    return { error: t("Unknown status.") };
   }
 
   const membership = await db.membership.findUnique({
     where: { id: membershipId },
     select: { id: true, institutionId: true },
   });
-  if (!membership) return { error: "Member not found." };
+  if (!membership) return { error: t("Member not found.") };
 
   await db.membership.update({
     where: { id: membershipId },
@@ -568,13 +581,17 @@ export async function setMembershipStatus(
   });
 
   refresh();
-  return { success: status === "ACTIVE" ? "Access restored." : "Access suspended." };
+  return {
+    success:
+      status === "ACTIVE" ? t("Access restored.") : t("Access suspended."),
+  };
 }
 
 export async function revokeInstitutionInvitation(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.staffManage);
   const invitationId = text(formData, "invitationId");
 
@@ -582,8 +599,10 @@ export async function revokeInstitutionInvitation(
     where: { id: invitationId },
     select: { id: true, institutionId: true, email: true, acceptedAt: true },
   });
-  if (!invitation) return { error: "Invitation not found." };
-  if (invitation.acceptedAt) return { error: "That invitation is already accepted." };
+  if (!invitation) return { error: t("Invitation not found.") };
+  if (invitation.acceptedAt) {
+    return { error: t("That invitation is already accepted.") };
+  }
 
   await db.invitation.delete({ where: { id: invitationId } });
 
@@ -597,7 +616,7 @@ export async function revokeInstitutionInvitation(
   });
 
   refresh();
-  return { success: "Invitation revoked." };
+  return { success: t("Invitation revoked.") };
 }
 
 /* ------------------------------------------------------------------ */
@@ -608,6 +627,7 @@ export async function startSubscription(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.subscriptionManage);
   const institutionId = text(formData, "institutionId");
   const planId = text(formData, "planId");
@@ -616,10 +636,10 @@ export async function startSubscription(
   const notes = optionalText(formData, "notes");
 
   if (!["TRIAL", "ACTIVE", "PAST_DUE"].includes(mode)) {
-    return { error: "Choose a subscription status." };
+    return { error: t("Choose a subscription status.") };
   }
   if (days < 1 || days > 3650) {
-    return { error: "Enter a period between 1 and 3650 days." };
+    return { error: t("Enter a period between 1 and 3650 days.") };
   }
 
   const [institution, plan] = await Promise.all([
@@ -629,8 +649,8 @@ export async function startSubscription(
     }),
     db.plan.findUnique({ where: { id: planId }, select: { id: true, name: true } }),
   ]);
-  if (!institution) return { error: "Institution not found." };
-  if (!plan) return { error: "Choose a plan." };
+  if (!institution) return { error: t("Institution not found.") };
+  if (!plan) return { error: t("Choose a plan.") };
 
   const periodStart = new Date();
   const periodEnd = datePlus(days, periodStart);
@@ -668,7 +688,11 @@ export async function startSubscription(
 
   refresh();
   return {
-    success: `${plan.name} ${mode === "TRIAL" ? "trial" : "subscription"} started for ${institution.name}.`,
+    success: t("{plan} {kind} started for {institution}.", {
+      plan: plan.name,
+      kind: mode === "TRIAL" ? t("trial") : t("subscription"),
+      institution: institution.name,
+    }),
   };
 }
 
@@ -676,11 +700,12 @@ export async function extendSubscription(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.subscriptionManage);
   const subscriptionId = text(formData, "subscriptionId");
   const days = int(formData, "days", 0);
   if (days < 1 || days > 3650) {
-    return { error: "Enter between 1 and 3650 days." };
+    return { error: t("Enter between 1 and 3650 days.") };
   }
 
   const subscription = await db.subscription.findUnique({
@@ -692,7 +717,7 @@ export async function extendSubscription(
       currentPeriodEnd: true,
     },
   });
-  if (!subscription) return { error: "Subscription not found." };
+  if (!subscription) return { error: t("Subscription not found.") };
 
   const base =
     subscription.currentPeriodEnd > new Date()
@@ -725,25 +750,26 @@ export async function extendSubscription(
   });
 
   refresh();
-  return { success: `Subscription extended by ${days} days.` };
+  return { success: t("Subscription extended by {days} days.", { days }) };
 }
 
 export async function setSubscriptionStatus(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.subscriptionManage);
   const subscriptionId = text(formData, "subscriptionId");
   const status = text(formData, "status");
   if (!["TRIAL", "ACTIVE", "PAST_DUE", "EXPIRED", "CANCELLED"].includes(status)) {
-    return { error: "Unknown status." };
+    return { error: t("Unknown status.") };
   }
 
   const subscription = await db.subscription.findUnique({
     where: { id: subscriptionId },
     select: { id: true, institutionId: true, status: true },
   });
-  if (!subscription) return { error: "Subscription not found." };
+  if (!subscription) return { error: t("Subscription not found.") };
 
   await db.$transaction([
     db.subscription.update({
@@ -779,13 +805,18 @@ export async function setSubscriptionStatus(
   });
 
   refresh();
-  return { success: `Subscription marked ${status.toLowerCase()}.` };
+  return {
+    success: t("Subscription marked {status}.", {
+      status: t.text(status.toLowerCase()),
+    }),
+  };
 }
 
 export async function recordManualPayment(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.paymentManage);
   const institutionId = text(formData, "institutionId");
   const subscriptionId = optionalText(formData, "subscriptionId");
@@ -794,9 +825,11 @@ export async function recordManualPayment(
   const transactionId = optionalText(formData, "transactionId");
   const notes = optionalText(formData, "notes");
 
-  if (amountBdt < 1) return { error: "Enter the amount received in BDT." };
+  if (amountBdt < 1) {
+    return { error: t("Enter the amount received in BDT.") };
+  }
   if (extendDays < 0 || extendDays > 3650) {
-    return { error: "Extension days must be between 0 and 3650." };
+    return { error: t("Extension days must be between 0 and 3650.") };
   }
 
   const [institution, subscription] = await Promise.all([
@@ -816,12 +849,12 @@ export async function recordManualPayment(
         })
       : Promise.resolve(null),
   ]);
-  if (!institution) return { error: "Institution not found." };
+  if (!institution) return { error: t("Institution not found.") };
   if (subscriptionId && !subscription) {
-    return { error: "Subscription not found." };
+    return { error: t("Subscription not found.") };
   }
   if (subscription && subscription.institutionId !== institutionId) {
-    return { error: "That subscription belongs to another institution." };
+    return { error: t("That subscription belongs to another institution.") };
   }
 
   const number = await nextInvoiceNumber();
@@ -892,7 +925,10 @@ export async function recordManualPayment(
 
   refresh();
   return {
-    success: `Payment of ৳${amountBdt.toLocaleString("en-BD")} recorded on invoice ${number}.`,
+    success: t("Payment of ৳{amount} recorded on invoice {number}.", {
+      amount: amountBdt.toLocaleString("en-BD"),
+      number,
+    }),
   };
 }
 
@@ -927,6 +963,7 @@ export async function createPlan(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.subscriptionManage);
 
   const parsed = planSchema.safeParse({
@@ -939,7 +976,7 @@ export async function createPlan(
     maxPapers: text(formData, "maxPapers") || "0",
     maxStaff: text(formData, "maxStaff") || "0",
   });
-  if (!parsed.success) return { error: firstIssue(parsed.error) };
+  if (!parsed.success) return { error: t.text(firstIssue(parsed.error)) };
 
   let code = `plan_${slugify(parsed.data.name).replace(/-/g, "_")}`;
   if (await db.plan.findUnique({ where: { code }, select: { id: true } })) {
@@ -969,13 +1006,14 @@ export async function createPlan(
   });
 
   refresh();
-  return { success: `${plan.name} plan created.` };
+  return { success: t("{name} plan created.", { name: plan.name }) };
 }
 
 export async function updatePlan(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.subscriptionManage);
   const planId = text(formData, "planId");
 
@@ -989,13 +1027,13 @@ export async function updatePlan(
     maxPapers: text(formData, "maxPapers") || "0",
     maxStaff: text(formData, "maxStaff") || "0",
   });
-  if (!parsed.success) return { error: firstIssue(parsed.error) };
+  if (!parsed.success) return { error: t.text(firstIssue(parsed.error)) };
 
   const existing = await db.plan.findUnique({
     where: { id: planId },
     select: { id: true },
   });
-  if (!existing) return { error: "Plan not found." };
+  if (!existing) return { error: t("Plan not found.") };
 
   await db.plan.update({
     where: { id: planId },
@@ -1020,13 +1058,14 @@ export async function updatePlan(
   });
 
   refresh();
-  return { success: "Plan updated." };
+  return { success: t("Plan updated.") };
 }
 
 export async function togglePlan(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.subscriptionManage);
   const planId = text(formData, "planId");
 
@@ -1034,7 +1073,7 @@ export async function togglePlan(
     where: { id: planId },
     select: { id: true, name: true, isActive: true },
   });
-  if (!plan) return { error: "Plan not found." };
+  if (!plan) return { error: t("Plan not found.") };
 
   await db.plan.update({
     where: { id: planId },
@@ -1051,7 +1090,10 @@ export async function togglePlan(
 
   refresh();
   return {
-    success: `${plan.name} ${plan.isActive ? "retired" : "activated"}.`,
+    success: t("{name} {action}.", {
+      name: plan.name,
+      action: plan.isActive ? t("retired") : t("activated"),
+    }),
   };
 }
 
@@ -1063,15 +1105,24 @@ export async function createClass(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.taxonomyManage);
   const name = text(formData, "name");
   const nameBn = text(formData, "nameBn");
   const level = int(formData, "level", 0);
-  if (!name || !nameBn) return { error: "Enter both English and Bangla names." };
-  if (level < 1 || level > 20) return { error: "Level must be between 1 and 20." };
+  if (!name || !nameBn) {
+    return { error: t("Enter both English and Bangla names.") };
+  }
+  if (level < 1 || level > 20) {
+    return { error: t("Level must be between 1 and 20.") };
+  }
 
   const exists = await db.class.findUnique({ where: { level }, select: { id: true } });
-  if (exists) return { error: `Level ${level} is already used by another class.` };
+  if (exists) {
+    return {
+      error: t("Level {level} is already used by another class.", { level }),
+    };
+  }
 
   const created = await db.class.create({ data: { name, nameBn, level } });
   await recordAudit({
@@ -1083,31 +1134,34 @@ export async function createClass(
   });
 
   refresh();
-  return { success: `${name} added.` };
+  return { success: t("{name} added.", { name }) };
 }
 
 export async function updateClass(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.taxonomyManage);
   const classId = text(formData, "classId");
   const name = text(formData, "name");
   const nameBn = text(formData, "nameBn");
   const level = int(formData, "level", 0);
-  if (!name || !nameBn) return { error: "Enter both English and Bangla names." };
+  if (!name || !nameBn) {
+    return { error: t("Enter both English and Bangla names.") };
+  }
 
   const alias = await validateCurriculumAlias(
     classId,
     text(formData, "curriculumClassId") || null,
   );
-  if (!alias.ok) return { error: alias.error };
+  if (!alias.ok) return { error: t.text(alias.error) };
 
   const clash = await db.class.findFirst({
     where: { level, NOT: { id: classId } },
     select: { id: true },
   });
-  if (clash) return { error: `Level ${level} is already used.` };
+  if (clash) return { error: t("Level {level} is already used.", { level }) };
 
   await db.class.update({
     where: { id: classId },
@@ -1122,20 +1176,21 @@ export async function updateClass(
   });
 
   refresh();
-  return { success: "Class updated." };
+  return { success: t("Class updated.") };
 }
 
 export async function toggleClass(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.taxonomyManage);
   const classId = text(formData, "classId");
   const current = await db.class.findUnique({
     where: { id: classId },
     select: { id: true, name: true, isActive: true },
   });
-  if (!current) return { error: "Class not found." };
+  if (!current) return { error: t("Class not found.") };
 
   await db.class.update({
     where: { id: classId },
@@ -1150,13 +1205,19 @@ export async function toggleClass(
   });
 
   refresh();
-  return { success: `${current.name} ${current.isActive ? "disabled" : "enabled"}.` };
+  return {
+    success: t("{name} {state}.", {
+      name: current.name,
+      state: current.isActive ? t("disabled") : t("enabled"),
+    }),
+  };
 }
 
 export async function deleteClass(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.taxonomyManage);
   const classId = text(formData, "classId");
 
@@ -1175,7 +1236,7 @@ export async function deleteClass(
       },
     },
   });
-  if (!classroom) return { error: "Class not found." };
+  if (!classroom) return { error: t("Class not found.") };
 
   const [chapters, books] = await Promise.all([
     db.chapter.count({ where: { classSubject: { classId } } }),
@@ -1184,25 +1245,36 @@ export async function deleteClass(
 
   const blockers: string[] = [];
   if (classroom._count.questions > 0) {
-    blockers.push(`${classroom._count.questions} question(s)`);
+    blockers.push(
+      t("{count} question(s)", { count: classroom._count.questions }),
+    );
   }
   if (classroom._count.papers > 0) {
-    blockers.push(`${classroom._count.papers} paper(s)`);
+    blockers.push(t("{count} paper(s)", { count: classroom._count.papers }));
   }
   if (classroom._count.examSlots > 0) {
-    blockers.push(`${classroom._count.examSlots} exam slot(s)`);
+    blockers.push(
+      t("{count} exam slot(s)", { count: classroom._count.examSlots }),
+    );
   }
   if (classroom._count.curriculumAliases > 0) {
     blockers.push(
-      `${classroom._count.curriculumAliases} class(es) sharing its curriculum`,
+      t("{count} class(es) sharing its curriculum", {
+        count: classroom._count.curriculumAliases,
+      }),
     );
   }
-  if (chapters > 0) blockers.push(`${chapters} curriculum chapter(s)`);
-  if (books > 0) blockers.push(`${books} textbook(s)`);
+  if (chapters > 0) {
+    blockers.push(t("{count} curriculum chapter(s)", { count: chapters }));
+  }
+  if (books > 0) blockers.push(t("{count} textbook(s)", { count: books }));
 
   if (blockers.length > 0) {
     return {
-      error: `${classroom.name} still has ${blockers.join(", ")}. Move or delete those first.`,
+      error: t("{name} still has {blockers}. Move or delete those first.", {
+        name: classroom.name,
+        blockers: blockers.join(", "),
+      }),
     };
   }
 
@@ -1216,24 +1288,29 @@ export async function deleteClass(
   });
 
   refresh();
-  return { success: `${classroom.name} deleted.` };
+  return { success: t("{name} deleted.", { name: classroom.name }) };
 }
 
 export async function createSubject(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.taxonomyManage);
   const name = text(formData, "name");
   const nameBn = text(formData, "nameBn");
   const code = text(formData, "code").toUpperCase();
-  if (!name || !nameBn) return { error: "Enter both English and Bangla names." };
+  if (!name || !nameBn) {
+    return { error: t("Enter both English and Bangla names.") };
+  }
   if (!/^[A-Z0-9_-]{2,12}$/.test(code)) {
-    return { error: "Subject code must be 2–12 letters, numbers, - or _." };
+    return {
+      error: t("Subject code must be 2–12 letters, numbers, - or _."),
+    };
   }
 
   const exists = await db.subject.findUnique({ where: { code }, select: { id: true } });
-  if (exists) return { error: `Code ${code} is already used.` };
+  if (exists) return { error: t("Code {code} is already used.", { code }) };
 
   const created = await db.subject.create({ data: { name, nameBn, code } });
   await recordAudit({
@@ -1245,18 +1322,21 @@ export async function createSubject(
   });
 
   refresh();
-  return { success: `${name} added.` };
+  return { success: t("{name} added.", { name }) };
 }
 
 export async function updateSubject(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.taxonomyManage);
   const subjectId = text(formData, "subjectId");
   const name = text(formData, "name");
   const nameBn = text(formData, "nameBn");
-  if (!name || !nameBn) return { error: "Enter both English and Bangla names." };
+  if (!name || !nameBn) {
+    return { error: t("Enter both English and Bangla names.") };
+  }
 
   await db.subject.update({ where: { id: subjectId }, data: { name, nameBn } });
   await recordAudit({
@@ -1268,20 +1348,21 @@ export async function updateSubject(
   });
 
   refresh();
-  return { success: "Subject updated." };
+  return { success: t("Subject updated.") };
 }
 
 export async function toggleSubject(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.taxonomyManage);
   const subjectId = text(formData, "subjectId");
   const current = await db.subject.findUnique({
     where: { id: subjectId },
     select: { id: true, name: true, isActive: true },
   });
-  if (!current) return { error: "Subject not found." };
+  if (!current) return { error: t("Subject not found.") };
 
   await db.subject.update({
     where: { id: subjectId },
@@ -1296,13 +1377,19 @@ export async function toggleSubject(
   });
 
   refresh();
-  return { success: `${current.name} ${current.isActive ? "disabled" : "enabled"}.` };
+  return {
+    success: t("{name} {state}.", {
+      name: current.name,
+      state: current.isActive ? t("disabled") : t("enabled"),
+    }),
+  };
 }
 
 export async function deleteSubject(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.taxonomyManage);
   const subjectId = text(formData, "subjectId");
 
@@ -1315,7 +1402,7 @@ export async function deleteSubject(
       _count: { select: { questions: true, papers: true, examSlots: true } },
     },
   });
-  if (!subject) return { error: "Subject not found." };
+  if (!subject) return { error: t("Subject not found.") };
 
   const [chapters, books] = await Promise.all([
     db.chapter.count({ where: { classSubject: { subjectId } } }),
@@ -1324,18 +1411,25 @@ export async function deleteSubject(
 
   const blockers: string[] = [];
   if (subject._count.questions > 0) {
-    blockers.push(`${subject._count.questions} question(s)`);
+    blockers.push(t("{count} question(s)", { count: subject._count.questions }));
   }
-  if (subject._count.papers > 0) blockers.push(`${subject._count.papers} paper(s)`);
+  if (subject._count.papers > 0) {
+    blockers.push(t("{count} paper(s)", { count: subject._count.papers }));
+  }
   if (subject._count.examSlots > 0) {
-    blockers.push(`${subject._count.examSlots} exam slot(s)`);
+    blockers.push(t("{count} exam slot(s)", { count: subject._count.examSlots }));
   }
-  if (chapters > 0) blockers.push(`${chapters} curriculum chapter(s)`);
-  if (books > 0) blockers.push(`${books} textbook(s)`);
+  if (chapters > 0) {
+    blockers.push(t("{count} curriculum chapter(s)", { count: chapters }));
+  }
+  if (books > 0) blockers.push(t("{count} textbook(s)", { count: books }));
 
   if (blockers.length > 0) {
     return {
-      error: `${subject.name} still has ${blockers.join(", ")}. Move or delete those first.`,
+      error: t("{name} still has {blockers}. Move or delete those first.", {
+        name: subject.name,
+        blockers: blockers.join(", "),
+      }),
     };
   }
 
@@ -1349,17 +1443,18 @@ export async function deleteSubject(
   });
 
   refresh();
-  return { success: `${subject.name} deleted.` };
+  return { success: t("{name} deleted.", { name: subject.name }) };
 }
 
 export async function createExamType(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.taxonomyManage);
   const name = text(formData, "name");
   const nameBn = text(formData, "nameBn");
-  if (!name) return { error: "Enter an exam type name." };
+  if (!name) return { error: t("Enter an exam type name.") };
 
   let code = slugify(name).replace(/-/g, "_");
   if (await db.examType.findUnique({ where: { code }, select: { id: true } })) {
@@ -1383,18 +1478,19 @@ export async function createExamType(
   });
 
   refresh();
-  return { success: `${name} added.` };
+  return { success: t("{name} added.", { name }) };
 }
 
 export async function updateExamType(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.taxonomyManage);
   const examTypeId = text(formData, "examTypeId");
   const name = text(formData, "name");
   const nameBn = text(formData, "nameBn");
-  if (!name) return { error: "Enter an exam type name." };
+  if (!name) return { error: t("Enter an exam type name.") };
 
   await db.examType.update({
     where: { id: examTypeId },
@@ -1409,20 +1505,21 @@ export async function updateExamType(
   });
 
   refresh();
-  return { success: "Exam type updated." };
+  return { success: t("Exam type updated.") };
 }
 
 export async function toggleExamType(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.taxonomyManage);
   const examTypeId = text(formData, "examTypeId");
   const current = await db.examType.findUnique({
     where: { id: examTypeId },
     select: { id: true, name: true, isActive: true },
   });
-  if (!current) return { error: "Exam type not found." };
+  if (!current) return { error: t("Exam type not found.") };
 
   await db.examType.update({
     where: { id: examTypeId },
@@ -1437,18 +1534,26 @@ export async function toggleExamType(
   });
 
   refresh();
-  return { success: `${current.name} ${current.isActive ? "disabled" : "enabled"}.` };
+  return {
+    success: t("{name} {state}.", {
+      name: current.name,
+      state: current.isActive ? t("disabled") : t("enabled"),
+    }),
+  };
 }
 
 export async function setClassSubject(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.taxonomyManage);
   const classId = text(formData, "classId");
   const subjectId = text(formData, "subjectId");
   const active = text(formData, "active") === "true";
-  if (!classId || !subjectId) return { error: "Choose a class and a subject." };
+  if (!classId || !subjectId) {
+    return { error: t("Choose a class and a subject.") };
+  }
 
   const classroom = await db.class.findUnique({
     where: { id: classId },
@@ -1456,8 +1561,9 @@ export async function setClassSubject(
   });
   if (classroom?.curriculumClassId) {
     return {
-      error:
+      error: t(
         "This class shares another class's curriculum. Map the subject on the class it shares from.",
+      ),
     };
   }
 
@@ -1491,12 +1597,15 @@ export async function createChapter(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.taxonomyManage);
   const classSubjectId = text(formData, "classSubjectId");
   const title = text(formData, "title");
   const titleBn = text(formData, "titleBn");
-  if (!classSubjectId) return { error: "Choose a class and subject first." };
-  if (!title) return { error: "Enter a chapter title." };
+  if (!classSubjectId) {
+    return { error: t("Choose a class and subject first.") };
+  }
+  if (!title) return { error: t("Enter a chapter title.") };
 
   const last = await db.chapter.findFirst({
     where: { classSubjectId },
@@ -1521,16 +1630,19 @@ export async function createChapter(
   });
 
   refresh();
-  return { success: `Chapter “${title}” added.` };
+  return { success: t("Chapter “{title}” added.", { title }) };
 }
 
 export async function bulkCreateChapters(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.taxonomyManage);
   const classSubjectId = text(formData, "classSubjectId");
-  if (!classSubjectId) return { error: "Choose a class and subject first." };
+  if (!classSubjectId) {
+    return { error: t("Choose a class and subject first.") };
+  }
 
   const mapping = await db.classSubject.findUnique({
     where: { id: classSubjectId },
@@ -1542,12 +1654,14 @@ export async function bulkCreateChapters(
   });
   if (!mapping?.isActive || !mapping.class.isActive || !mapping.subject.isActive) {
     return {
-      error: "This class and subject are not active, so chapters cannot be added.",
+      error: t(
+        "This class and subject are not active, so chapters cannot be added.",
+      ),
     };
   }
 
   const parsed = parseChapterImport(text(formData, "chapters"));
-  if (!parsed.ok) return { error: parsed.error };
+  if (!parsed.ok) return { error: t.text(parsed.error) };
 
   const [existing, last] = await Promise.all([
     db.chapter.findMany({
@@ -1571,7 +1685,9 @@ export async function bulkCreateChapters(
   const skipped = parsed.chapters.length - fresh.length;
   if (fresh.length === 0) {
     return {
-      error: "Every chapter in this list already exists here. Nothing was added.",
+      error: t(
+        "Every chapter in this list already exists here. Nothing was added.",
+      ),
     };
   }
 
@@ -1606,7 +1722,9 @@ export async function bulkCreateChapters(
       error.code === "P2002"
     ) {
       return {
-        error: "Someone else added chapters at the same time. Reload and try again.",
+        error: t(
+          "Someone else added chapters at the same time. Reload and try again.",
+        ),
       };
     }
     throw error;
@@ -1625,13 +1743,24 @@ export async function bulkCreateChapters(
   });
 
   refresh();
-  const added = `Added ${fresh.length} chapter${fresh.length === 1 ? "" : "s"}${
-    lessons > 0 ? ` and ${lessons} lesson${lessons === 1 ? "" : "s"}` : ""
+  const added = `${t.plural(fresh.length, {
+    one: "Added {count} chapter",
+    other: "Added {count} chapters",
+  })}${
+    lessons > 0
+      ? t.plural(lessons, {
+          one: " and {count} lesson",
+          other: " and {count} lessons",
+        })
+      : ""
   }.`;
   return {
     success:
       skipped > 0
-        ? `${added} Skipped ${skipped} duplicate${skipped === 1 ? "" : "s"}.`
+        ? `${added} ${t.plural(skipped, {
+            one: "Skipped {count} duplicate.",
+            other: "Skipped {count} duplicates.",
+          })}`
         : added,
   };
 }
@@ -1640,11 +1769,12 @@ export async function updateChapter(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.taxonomyManage);
   const chapterId = text(formData, "chapterId");
   const title = text(formData, "title");
   const titleBn = text(formData, "titleBn");
-  if (!title) return { error: "Enter a chapter title." };
+  if (!title) return { error: t("Enter a chapter title.") };
 
   await db.chapter.update({
     where: { id: chapterId },
@@ -1659,13 +1789,14 @@ export async function updateChapter(
   });
 
   refresh();
-  return { success: "Chapter renamed." };
+  return { success: t("Chapter renamed.") };
 }
 
 export async function moveChapter(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.taxonomyManage);
   const chapterId = text(formData, "chapterId");
   const direction = text(formData, "direction");
@@ -1674,7 +1805,7 @@ export async function moveChapter(
     where: { id: chapterId },
     select: { id: true, classSubjectId: true, order: true },
   });
-  if (!chapter) return { error: "Chapter not found." };
+  if (!chapter) return { error: t("Chapter not found.") };
 
   const siblings = await db.chapter.findMany({
     where: { classSubjectId: chapter.classSubjectId },
@@ -1683,7 +1814,7 @@ export async function moveChapter(
   });
   const index = siblings.findIndex((item) => item.id === chapterId);
   const neighbour = siblings[direction === "up" ? index - 1 : index + 1];
-  if (!neighbour) return { error: "Already at the edge." };
+  if (!neighbour) return { error: t("Already at the edge.") };
 
   await db.$transaction([
     db.chapter.update({ where: { id: chapterId }, data: { order: -1 } }),
@@ -1706,13 +1837,14 @@ export async function moveChapter(
   });
 
   refresh();
-  return { success: "Chapter reordered." };
+  return { success: t("Chapter reordered.") };
 }
 
 export async function deleteChapter(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.taxonomyManage);
   const chapterId = text(formData, "chapterId");
 
@@ -1724,10 +1856,13 @@ export async function deleteChapter(
       _count: { select: { questions: true, lessons: true } },
     },
   });
-  if (!chapter) return { error: "Chapter not found." };
+  if (!chapter) return { error: t("Chapter not found.") };
   if (chapter._count.questions > 0) {
     return {
-      error: `This chapter has ${chapter._count.questions} question(s). Move or archive them first.`,
+      error: t(
+        "This chapter has {count} question(s). Move or archive them first.",
+        { count: chapter._count.questions },
+      ),
     };
   }
 
@@ -1741,19 +1876,20 @@ export async function deleteChapter(
   });
 
   refresh();
-  return { success: `Chapter “${chapter.title}” deleted.` };
+  return { success: t("Chapter “{title}” deleted.", { title: chapter.title }) };
 }
 
 export async function createLesson(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.taxonomyManage);
   const chapterId = text(formData, "chapterId");
   const title = text(formData, "title");
   const titleBn = text(formData, "titleBn");
-  if (!chapterId) return { error: "Choose a chapter first." };
-  if (!title) return { error: "Enter a lesson title." };
+  if (!chapterId) return { error: t("Choose a chapter first.") };
+  if (!title) return { error: t("Enter a lesson title.") };
 
   const last = await db.lesson.findFirst({
     where: { chapterId },
@@ -1778,18 +1914,19 @@ export async function createLesson(
   });
 
   refresh();
-  return { success: `Lesson “${title}” added.` };
+  return { success: t("Lesson “{title}” added.", { title }) };
 }
 
 export async function updateLesson(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.taxonomyManage);
   const lessonId = text(formData, "lessonId");
   const title = text(formData, "title");
   const titleBn = text(formData, "titleBn");
-  if (!title) return { error: "Enter a lesson title." };
+  if (!title) return { error: t("Enter a lesson title.") };
 
   await db.lesson.update({
     where: { id: lessonId },
@@ -1804,13 +1941,14 @@ export async function updateLesson(
   });
 
   refresh();
-  return { success: "Lesson renamed." };
+  return { success: t("Lesson renamed.") };
 }
 
 export async function deleteLesson(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.taxonomyManage);
   const lessonId = text(formData, "lessonId");
 
@@ -1822,10 +1960,13 @@ export async function deleteLesson(
       _count: { select: { questions: true } },
     },
   });
-  if (!lesson) return { error: "Lesson not found." };
+  if (!lesson) return { error: t("Lesson not found.") };
   if (lesson._count.questions > 0) {
     return {
-      error: `This lesson has ${lesson._count.questions} question(s). Move or archive them first.`,
+      error: t(
+        "This lesson has {count} question(s). Move or archive them first.",
+        { count: lesson._count.questions },
+      ),
     };
   }
 
@@ -1839,7 +1980,7 @@ export async function deleteLesson(
   });
 
   refresh();
-  return { success: `Lesson “${lesson.title}” deleted.` };
+  return { success: t("Lesson “{title}” deleted.", { title: lesson.title }) };
 }
 
 /* ------------------------------------------------------------------ */
@@ -1854,21 +1995,22 @@ export async function createPlatformStaff(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.staffManage);
   const name = text(formData, "name");
   const email = text(formData, "email").toLowerCase();
   const roleId = text(formData, "roleId");
 
-  if (!name) return { error: "Enter the person's name." };
+  if (!name) return { error: t("Enter the person's name.") };
   if (!z.string().email().safeParse(email).success) {
-    return { error: "Enter a valid email address." };
+    return { error: t("Enter a valid email address.") };
   }
 
   const role = await db.role.findFirst({
     where: { id: roleId, scope: "PLATFORM" },
     select: { id: true, name: true, key: true },
   });
-  if (!role) return { error: "Choose a platform role." };
+  if (!role) return { error: t("Choose a platform role.") };
 
   const existing = await db.user.findUnique({
     where: { email },
@@ -1876,8 +2018,9 @@ export async function createPlatformStaff(
   });
   if (existing) {
     return {
-      error:
+      error: t(
         "An account already uses that email. Assign platform access to the existing account instead.",
+      ),
     };
   }
 
@@ -1905,7 +2048,10 @@ export async function createPlatformStaff(
 
   refresh();
   return {
-    success: `${name} can now sign in as ${role.name}. Share this password securely — it is shown only once.`,
+    success: t(
+      "{name} can now sign in as {role}. Share this password securely — it is shown only once.",
+      { name, role: role.name },
+    ),
     tempPassword: password,
   };
 }
@@ -1914,6 +2060,7 @@ export async function setPlatformStaffRole(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.staffManage);
   const userId = text(formData, "userId");
   const roleId = text(formData, "roleId");
@@ -1922,13 +2069,13 @@ export async function setPlatformStaffRole(
     where: { id: roleId, scope: "PLATFORM" },
     select: { id: true, name: true, key: true },
   });
-  if (!role) return { error: "Choose a platform role." };
+  if (!role) return { error: t("Choose a platform role.") };
 
   const user = await db.user.findUnique({
     where: { id: userId },
     select: { id: true, email: true },
   });
-  if (!user) return { error: "Staff account not found." };
+  if (!user) return { error: t("Staff account not found.") };
 
   await db.user.update({ where: { id: userId }, data: { platformRoleId: role.id } });
   await recordAudit({
@@ -1940,28 +2087,34 @@ export async function setPlatformStaffRole(
   });
 
   refresh();
-  return { success: `${user.email} is now ${role.name}. They gain access on next sign-in.` };
+  return {
+    success: t("{email} is now {role}. They gain access on next sign-in.", {
+      email: user.email,
+      role: role.name,
+    }),
+  };
 }
 
 export async function setPlatformStaffStatus(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.staffManage);
   const userId = text(formData, "userId");
   const status = text(formData, "status");
   if (!["ACTIVE", "SUSPENDED"].includes(status)) {
-    return { error: "Unknown status." };
+    return { error: t("Unknown status.") };
   }
   if (userId === session.user.id) {
-    return { error: "You cannot change your own account status." };
+    return { error: t("You cannot change your own account status.") };
   }
 
   const user = await db.user.findUnique({
     where: { id: userId },
     select: { id: true, email: true, status: true },
   });
-  if (!user) return { error: "Staff account not found." };
+  if (!user) return { error: t("Staff account not found.") };
 
   await db.user.update({
     where: { id: userId },
@@ -1979,8 +2132,8 @@ export async function setPlatformStaffStatus(
   return {
     success:
       status === "ACTIVE"
-        ? `${user.email} reactivated.`
-        : `${user.email} suspended.`,
+        ? t("{email} reactivated.", { email: user.email })
+        : t("{email} suspended.", { email: user.email }),
   };
 }
 
@@ -1988,21 +2141,24 @@ export async function removePlatformAccess(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.staffManage);
   const userId = text(formData, "userId");
   if (userId === session.user.id) {
-    return { error: "You cannot remove your own platform access." };
+    return { error: t("You cannot remove your own platform access.") };
   }
 
   const user = await db.user.findUnique({
     where: { id: userId },
     select: { id: true, email: true, isPlatformAdmin: true, platformRoleId: true },
   });
-  if (!user) return { error: "Staff account not found." };
+  if (!user) return { error: t("Staff account not found.") };
   if (user.isPlatformAdmin) {
-    return { error: "Super admin access cannot be removed here." };
+    return { error: t("Super admin access cannot be removed here.") };
   }
-  if (!user.platformRoleId) return { error: "This account has no platform access." };
+  if (!user.platformRoleId) {
+    return { error: t("This account has no platform access.") };
+  }
 
   await db.user.update({ where: { id: userId }, data: { platformRoleId: null } });
   await recordAudit({
@@ -2014,7 +2170,9 @@ export async function removePlatformAccess(
   });
 
   refresh();
-  return { success: `Platform access removed from ${user.email}.` };
+  return {
+    success: t("Platform access removed from {email}.", { email: user.email }),
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -2025,10 +2183,11 @@ export async function createPlatformRole(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.roleManage);
   const name = text(formData, "name");
   const description = optionalText(formData, "description");
-  if (name.length < 2) return { error: "Enter a role name." };
+  if (name.length < 2) return { error: t("Enter a role name.") };
 
   let key = `platform_${slugify(name).replace(/-/g, "_")}`;
   if (
@@ -2053,24 +2212,27 @@ export async function createPlatformRole(
   });
 
   refresh();
-  return { success: `${name} created. Set its permissions next.` };
+  return {
+    success: t("{name} created. Set its permissions next.", { name }),
+  };
 }
 
 export async function updatePlatformRole(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.roleManage);
   const roleId = text(formData, "roleId");
   const name = text(formData, "name");
   const description = optionalText(formData, "description");
-  if (name.length < 2) return { error: "Enter a role name." };
+  if (name.length < 2) return { error: t("Enter a role name.") };
 
   const role = await db.role.findFirst({
     where: { id: roleId, scope: "PLATFORM" },
     select: { id: true },
   });
-  if (!role) return { error: "Platform role not found." };
+  if (!role) return { error: t("Platform role not found.") };
 
   await db.role.update({ where: { id: roleId }, data: { name, description } });
   await recordAudit({
@@ -2082,13 +2244,14 @@ export async function updatePlatformRole(
   });
 
   refresh();
-  return { success: "Role updated." };
+  return { success: t("Role updated.") };
 }
 
 export async function saveRolePermissions(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.roleManage);
   const roleId = text(formData, "roleId");
 
@@ -2096,7 +2259,7 @@ export async function saveRolePermissions(
     where: { id: roleId, scope: "PLATFORM" },
     select: { id: true, name: true },
   });
-  if (!role) return { error: "Platform role not found." };
+  if (!role) return { error: t("Platform role not found.") };
 
   const permissions = await db.permission.findMany({
     select: { id: true, key: true },
@@ -2130,13 +2293,19 @@ export async function saveRolePermissions(
   });
 
   refresh();
-  return { success: `${role.name}: ${entries.length} permission(s) saved. Team members get the change on next sign-in.` };
+  return {
+    success: t(
+      "{name}: {count} permission(s) saved. Team members get the change on next sign-in.",
+      { name: role.name, count: entries.length },
+    ),
+  };
 }
 
 export async function deletePlatformRole(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.roleManage);
   const roleId = text(formData, "roleId");
 
@@ -2149,10 +2318,14 @@ export async function deletePlatformRole(
       _count: { select: { platformMembers: true } },
     },
   });
-  if (!role) return { error: "Platform role not found." };
-  if (role.isSystem) return { error: "Built-in roles cannot be deleted." };
+  if (!role) return { error: t("Platform role not found.") };
+  if (role.isSystem) {
+    return { error: t("Built-in roles cannot be deleted.") };
+  }
   if (role._count.platformMembers > 0) {
-    return { error: "Reassign the staff on this role before deleting it." };
+    return {
+      error: t("Reassign the staff on this role before deleting it."),
+    };
   }
 
   await db.role.delete({ where: { id: roleId } });
@@ -2165,7 +2338,7 @@ export async function deletePlatformRole(
   });
 
   refresh();
-  return { success: `${role.name} deleted.` };
+  return { success: t("{name} deleted.", { name: role.name }) };
 }
 
 /* ------------------------------------------------------------------ */
@@ -2209,6 +2382,7 @@ export async function savePlatformSettings(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.settingsManage);
 
   const supportEmail = text(formData, "supportEmail");
@@ -2220,13 +2394,13 @@ export async function savePlatformSettings(
   const booksEnabled = formData.get("booksEnabled") === "on";
 
   if (supportEmail && !z.string().email().safeParse(supportEmail).success) {
-    return { error: "Enter a valid support email." };
+    return { error: t("Enter a valid support email.") };
   }
   if (!hexColor.safeParse(defaultBrandColor).success) {
-    return { error: "Brand colour must be a hex value like #276500." };
+    return { error: t("Brand colour must be a hex value like #276500.") };
   }
   if (defaultTrialDays < 0 || defaultTrialDays > 365) {
-    return { error: "Default trial must be between 0 and 365 days." };
+    return { error: t("Default trial must be between 0 and 365 days.") };
   }
 
   await writePlatformDefaults({
@@ -2248,7 +2422,7 @@ export async function savePlatformSettings(
   });
 
   refresh();
-  return { success: "Platform defaults saved." };
+  return { success: t("Platform defaults saved.") };
 }
 
 const MAX_BRAND_IMAGE_BYTES = 1024 * 1024;
@@ -2257,12 +2431,15 @@ export async function saveBrandingSettings(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.settingsManage);
 
   const platformName = text(formData, "platformName");
-  if (platformName.length < 2) return { error: "Enter the platform name." };
+  if (platformName.length < 2) {
+    return { error: t("Enter the platform name.") };
+  }
   if (platformName.length > 60) {
-    return { error: "The platform name must be 60 characters or fewer." };
+    return { error: t("The platform name must be 60 characters or fewer.") };
   }
 
   const patch: Record<string, Prisma.InputJsonValue | null> = { platformName };
@@ -2278,7 +2455,7 @@ export async function saveBrandingSettings(
       const stored = await storeUpload(upload, "platform", {
         maxBytes: MAX_BRAND_IMAGE_BYTES,
       });
-      if (!stored.ok) return { error: stored.error };
+      if (!stored.ok) return { error: t.text(stored.error) };
       patch[image.key] = stored.file.url;
     } else if (formData.get(image.remove) === "on") {
       patch[image.key] = "";
@@ -2296,13 +2473,14 @@ export async function saveBrandingSettings(
   });
 
   refresh();
-  return { success: "Branding saved." };
+  return { success: t("Branding saved.") };
 }
 
 export async function saveAiSettings(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.settingsManage);
   const provider = text(formData, "provider");
   const model = text(formData, "model");
@@ -2313,9 +2491,9 @@ export async function saveAiSettings(
       provider,
     )
   ) {
-    return { error: "Choose an AI provider." };
+    return { error: t("Choose an AI provider.") };
   }
-  if (!model) return { error: "Enter the model name." };
+  if (!model) return { error: t("Enter the model name.") };
 
   const existing = await db.platformSetting.findUnique({
     where: { key: AI_KEY },
@@ -2326,7 +2504,7 @@ export async function saveAiSettings(
   };
 
   if (!apiKey && !previous.apiKeyEnc) {
-    return { error: "Paste the provider API key." };
+    return { error: t("Paste the provider API key.") };
   }
 
   const value = {
@@ -2352,20 +2530,21 @@ export async function saveAiSettings(
   });
 
   refresh();
-  return { success: "AI provider settings saved." };
+  return { success: t("AI provider settings saved.") };
 }
 
 export async function clearAiKey(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.settingsManage);
   void formData;
 
   const existing = await db.platformSetting.findUnique({
     where: { key: AI_KEY },
   });
-  if (!existing) return { success: "No AI settings stored." };
+  if (!existing) return { success: t("No AI settings stored.") };
 
   const previous = (existing.value ?? {}) as {
     provider?: string | null;
@@ -2386,22 +2565,23 @@ export async function clearAiKey(
   });
 
   refresh();
-  return { success: "Stored API key removed." };
+  return { success: t("Stored API key removed.") };
 }
 
 export async function saveVoiceSettings(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.settingsManage);
   const provider = text(formData, "provider");
   const model = text(formData, "model");
   const apiKey = text(formData, "apiKey");
 
   if (!["openai", "google", "gemini"].includes(provider)) {
-    return { error: "Choose a voice provider." };
+    return { error: t("Choose a voice provider.") };
   }
-  if (!model) return { error: "Enter the model name." };
+  if (!model) return { error: t("Enter the model name.") };
 
   const existing = await db.platformSetting.findUnique({
     where: { key: VOICE_KEY },
@@ -2412,7 +2592,7 @@ export async function saveVoiceSettings(
   };
 
   if (!apiKey && !previous.apiKeyEnc) {
-    return { error: "Paste the provider API key." };
+    return { error: t("Paste the provider API key.") };
   }
 
   const value = {
@@ -2438,20 +2618,21 @@ export async function saveVoiceSettings(
   });
 
   refresh();
-  return { success: "Voice transcription settings saved." };
+  return { success: t("Voice transcription settings saved.") };
 }
 
 export async function clearVoiceKey(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.settingsManage);
   void formData;
 
   const existing = await db.platformSetting.findUnique({
     where: { key: VOICE_KEY },
   });
-  if (!existing) return { success: "No voice settings stored." };
+  if (!existing) return { success: t("No voice settings stored.") };
 
   const previous = (existing.value ?? {}) as {
     provider?: string | null;
@@ -2475,5 +2656,5 @@ export async function clearVoiceKey(
   });
 
   refresh();
-  return { success: "Stored voice key removed." };
+  return { success: t("Stored voice key removed.") };
 }

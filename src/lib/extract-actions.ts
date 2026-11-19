@@ -15,6 +15,7 @@ import {
 } from "@/lib/ai/extract";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { getT } from "@/i18n/server";
 import type { ActionState } from "@/lib/form-state";
 import { PERMISSIONS } from "@/lib/permissions";
 import { buildFingerprint } from "@/lib/question-fingerprint";
@@ -42,18 +43,19 @@ export async function startQuestionExtraction(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireExtractionAccess();
 
   const file = formData.get("file");
   if (!(file instanceof File)) {
-    return { error: "Choose an image or PDF of the question paper." };
+    return { error: t("Choose an image or PDF of the question paper.") };
   }
 
   const ai = await loadAiConfig();
-  if (!ai.ok) return { error: ai.error };
+  if (!ai.ok) return { error: t.text(ai.error) };
 
   const stored = await storeUpload(file, "extractions", { allowPdf: true });
-  if (!stored.ok) return { error: stored.error };
+  if (!stored.ok) return { error: t.text(stored.error) };
 
   const kind: AiJobKind =
     stored.file.mimeType === "application/pdf" ? "EXTRACT_PDF" : "EXTRACT_IMAGE";
@@ -90,7 +92,7 @@ export async function startQuestionExtraction(
       },
     });
     revalidatePath("/master/imports");
-    return { error: result.error };
+    return { error: t.text(result.error) };
   }
 
   const questions: ExtractedQuestion[] = result.drafts.map((draft, index) =>
@@ -111,7 +113,7 @@ export async function startQuestionExtraction(
       },
     });
     revalidatePath("/master/imports");
-    return { error };
+    return { error: t.text(error) };
   }
 
   await db.aiJob.update({
@@ -143,10 +145,11 @@ export async function commitExtraction(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireExtractionAccess();
 
   const jobId = text(formData, "jobId");
-  if (!jobId) return { error: "Extraction is missing." };
+  if (!jobId) return { error: t("Extraction is missing.") };
 
   const job = await db.aiJob.findFirst({
     where: {
@@ -156,14 +159,14 @@ export async function commitExtraction(
     },
     select: { id: true, status: true, output: true },
   });
-  if (!job) return { error: "That extraction could not be found." };
+  if (!job) return { error: t("That extraction could not be found.") };
 
   const output = (job.output ?? {}) as Partial<ExtractionOutput>;
   if (!Array.isArray(output.questions) || output.questions.length === 0) {
-    return { error: "This extraction has no questions to add." };
+    return { error: t("This extraction has no questions to add.") };
   }
   if (output.committedAt) {
-    return { error: "These questions have already been added to the bank." };
+    return { error: t("These questions have already been added to the bank.") };
   }
 
   const selected = new Set(
@@ -175,7 +178,7 @@ export async function commitExtraction(
     (question) => question.valid && !question.questionId && selected.has(question.id),
   );
   if (chosen.length === 0) {
-    return { error: "Select at least one ready question to add." };
+    return { error: t("Select at least one ready question to add.") };
   }
 
   const classId = text(formData, "classId");
@@ -184,11 +187,11 @@ export async function commitExtraction(
   const lessonId = text(formData, "lessonId");
 
   if (!classId || !classSubjectId) {
-    return { error: "Choose the class and subject for these questions." };
+    return { error: t("Choose the class and subject for these questions.") };
   }
 
   const resolved = await resolveClassSubjectForWrite(classId, classSubjectId);
-  if (!resolved.ok) return { error: resolved.error };
+  if (!resolved.ok) return { error: t.text(resolved.error) };
   const link = resolved.link;
 
   if (chapterId) {
@@ -196,16 +199,20 @@ export async function commitExtraction(
       where: { id: chapterId, classSubjectId: link.id },
       select: { id: true },
     });
-    if (!chapter) return { error: "That chapter does not belong to the chosen subject." };
+    if (!chapter) {
+      return { error: t("That chapter does not belong to the chosen subject.") };
+    }
   }
 
   if (lessonId) {
-    if (!chapterId) return { error: "Choose a chapter before the lesson." };
+    if (!chapterId) return { error: t("Choose a chapter before the lesson.") };
     const lesson = await db.lesson.findFirst({
       where: { id: lessonId, chapterId },
       select: { id: true },
     });
-    if (!lesson) return { error: "That lesson does not belong to the chosen chapter." };
+    if (!lesson) {
+      return { error: t("That lesson does not belong to the chosen chapter.") };
+    }
   }
 
   const existing = await db.question.findMany({
@@ -271,7 +278,10 @@ export async function commitExtraction(
 
   if (created.size === 0) {
     return {
-      error: skipped > 0 ? "Every selected question is already in the bank." : "Nothing could be added.",
+      error:
+        skipped > 0
+          ? t("Every selected question is already in the bank.")
+          : t("Nothing could be added."),
     };
   }
 
@@ -309,10 +319,11 @@ export async function setExtractionAnswer(
   questionId: string,
   correctIndex: number,
 ): Promise<ActionState> {
+  const t = await getT();
   await requireExtractionAccess();
 
   if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex > 3) {
-    return { error: "Choose one of the answer options." };
+    return { error: t("Choose one of the answer options.") };
   }
 
   const job = await db.aiJob.findFirst({
@@ -323,24 +334,28 @@ export async function setExtractionAnswer(
     },
     select: { id: true, output: true },
   });
-  if (!job) return { error: "That extraction could not be found." };
+  if (!job) return { error: t("That extraction could not be found.") };
 
   const output = (job.output ?? {}) as Partial<ExtractionOutput>;
   if (output.committedAt) {
-    return { error: "These questions have already been added to the bank." };
+    return { error: t("These questions have already been added to the bank.") };
   }
   if (!Array.isArray(output.questions)) {
-    return { error: "This extraction has no questions." };
+    return { error: t("This extraction has no questions.") };
   }
 
   const target = output.questions.find((question) => question.id === questionId);
-  if (!target) return { error: "That question is no longer in this extraction." };
-  if (target.questionId) return { error: "That question has already been added." };
+  if (!target) return { error: t("That question is no longer in this extraction.") };
+  if (target.questionId) return { error: t("That question has already been added.") };
   if (target.draft.type !== "MCQ") {
-    return { error: "Only multiple-choice questions need a marked answer." };
+    return { error: t("Only multiple-choice questions need a marked answer.") };
   }
   if (!target.draft.options[correctIndex]?.trim()) {
-    return { error: `Option ${"ABCD"[correctIndex]} is empty, so it cannot be the answer.` };
+    return {
+      error: t("Option {option} is empty, so it cannot be the answer.", {
+        option: "ABCD"[correctIndex],
+      }),
+    };
   }
 
   const updated = toExtractedQuestion({
@@ -372,6 +387,7 @@ export async function updateExtractionQuestion(
   questionId: string,
   edit: ExtractionQuestionEdit,
 ): Promise<ActionState> {
+  const t = await getT();
   await requireExtractionAccess();
 
   const job = await db.aiJob.findFirst({
@@ -382,25 +398,25 @@ export async function updateExtractionQuestion(
     },
     select: { id: true, output: true },
   });
-  if (!job) return { error: "That extraction could not be found." };
+  if (!job) return { error: t("That extraction could not be found.") };
 
   const output = (job.output ?? {}) as Partial<ExtractionOutput>;
   if (output.committedAt) {
-    return { error: "These questions have already been added to the bank." };
+    return { error: t("These questions have already been added to the bank.") };
   }
   if (!Array.isArray(output.questions)) {
-    return { error: "This extraction has no questions." };
+    return { error: t("This extraction has no questions.") };
   }
 
   const target = output.questions.find((question) => question.id === questionId);
-  if (!target) return { error: "That question is no longer in this extraction." };
-  if (target.questionId) return { error: "That question has already been added." };
+  if (!target) return { error: t("That question is no longer in this extraction.") };
+  if (target.questionId) return { error: t("That question has already been added.") };
   if (target.draft.type !== "CQ") {
-    return { error: "Only a CQ question can be edited here." };
+    return { error: t("Only a CQ question can be edited here.") };
   }
 
   const normalized = normalizeExtractionEdit(edit);
-  if (!normalized.stem) return { error: "The question text is required." };
+  if (!normalized.stem) return { error: t("The question text is required.") };
 
   const updated = toExtractedQuestion({
     id: target.id,

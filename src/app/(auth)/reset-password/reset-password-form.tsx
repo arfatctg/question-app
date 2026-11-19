@@ -5,10 +5,12 @@ import { AlertCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useT } from "@/i18n/client";
 import { resetPassword } from "@/lib/auth-actions";
 import { emptyActionState } from "@/lib/form-state";
 
 export function ResetPasswordForm({ token }: { token: string }) {
+  const t = useT();
   const [state, formAction, pending] = useActionState(
     resetPassword,
     emptyActionState,
@@ -29,7 +31,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
       <input type="hidden" name="token" value={token} />
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="password">New password</Label>
+        <Label htmlFor="password">{t("New password")}</Label>
         <Input
           id="password"
           name="password"
@@ -42,7 +44,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="confirmPassword">Confirm new password</Label>
+        <Label htmlFor="confirmPassword">{t("Confirm new password")}</Label>
         <Input
           id="confirmPassword"
           name="confirmPassword"
@@ -56,7 +58,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
       <Button type="submit" disabled={pending} className="h-12 w-full">
         {pending ? <Loader2 className="animate-spin" /> : null}
-        {pending ? "Saving…" : "Reset password"}
+        {pending ? t("Saving…") : t("Reset password")}
       </Button>
     </form>
   );

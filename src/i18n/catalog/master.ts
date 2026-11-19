@@ -1,0 +1,1387 @@
+/** Platform administration screens and label maps. */
+export const master = {
+  "Platform": "প্ল্যাটফর্ম",
+  "Usage": "ব্যবহার",
+
+  // Status labels
+  "Suspended": "সাসপেন্ডেড",
+  "Archived": "সংরক্ষণাগারভুক্ত",
+  "Paid": "পরিশোধিত",
+  "Past due": "পরিশোধ বিলম্বিত",
+  "Expired": "মেয়াদ শেষ",
+  "Cancelled": "বাতিলকৃত",
+  "Draft": "খসড়া",
+  "Open#invoiceStatus": "অপরিশোধিত",
+  "Void": "বাতিল",
+  "Overdue": "মেয়াদোত্তীর্ণ",
+  "Invited": "আমন্ত্রিত",
+  "Manual": "ম্যানুয়াল",
+  "PipraPay": "PipraPay",
+
+  // Shared dialog text
+  "Copied.": "কপি হয়েছে।",
+  "Could not copy. Select the text and copy manually.":
+    "কপি করা যায়নি। লেখাটি নির্বাচন করে নিজে কপি করুন।",
+  "Invitation link": "আমন্ত্রণ লিংক",
+  "Temporary password": "সাময়িক পাসওয়ার্ড",
+  "Copied": "কপি হয়েছে",
+  "Copy": "কপি করুন",
+
+  // Server action messages
+  " and {count} lesson": " এবং {count}টি পাঠ",
+  " and {count} lessons": " এবং {count}টি পাঠ",
+  "AI provider settings saved.": "AI প্রোভাইডারের সেটিংস সংরক্ষিত হয়েছে।",
+  "Access restored.": "অ্যাক্সেস পুনরুদ্ধার করা হয়েছে।",
+  "Access suspended.": "অ্যাক্সেস স্থগিত করা হয়েছে।",
+  "Add {count} chapter": "{count}টি অধ্যায় যোগ করুন",
+  "Add {count} chapters": "{count}টি অধ্যায় যোগ করুন",
+  "Add chapters": "অধ্যায় যোগ করুন",
+  "Added {count} chapter": "{count}টি অধ্যায় যোগ করা হয়েছে",
+  "Added {count} chapters": "{count}টি অধ্যায় যোগ করা হয়েছে",
+  "Adding…": "যোগ করা হচ্ছে…",
+  "An account already uses that email. Assign platform access to the existing account instead.":
+    "এই ইমেইলটি ইতিমধ্যে একটি অ্যাকাউন্টে ব্যবহৃত হচ্ছে। এর বদলে বিদ্যমান অ্যাকাউন্টকে প্ল্যাটফর্ম অ্যাক্সেস দিন।",
+  "Brand colour must be a hex value like #276500.":
+    "ব্র্যান্ড রঙ #276500-এর মতো একটি হেক্স মান হতে হবে।",
+  "Branding saved.": "ব্র্যান্ডিং সংরক্ষিত হয়েছে।",
+  "Built-in roles cannot be deleted.": "অন্তর্নির্মিত রোল মুছে ফেলা যায় না।",
+  "Chapter renamed.": "অধ্যায়ের নাম পরিবর্তন করা হয়েছে।",
+  "Choose a class and a subject.": "একটি শ্রেণি ও একটি বিষয় নির্বাচন করুন।",
+  "Choose a plan.": "একটি প্ল্যান নির্বাচন করুন।",
+  "Choose a platform role.": "একটি প্ল্যাটফর্ম রোল নির্বাচন করুন।",
+  "Choose a role for this person.": "এই ব্যক্তির জন্য একটি রোল নির্বাচন করুন।",
+  "Choose a subscription status.": "একটি সাবস্ক্রিপশন স্ট্যাটাস নির্বাচন করুন।",
+  "Choose a valid role.": "একটি বৈধ রোল নির্বাচন করুন।",
+  "Choose a valid subscription plan.":
+    "একটি বৈধ সাবস্ক্রিপশন প্ল্যান নির্বাচন করুন।",
+  "Choose a voice provider.": "একটি ভয়েস প্রোভাইডার নির্বাচন করুন।",
+  "Choose an AI provider.": "একটি AI প্রোভাইডার নির্বাচন করুন।",
+  "Class not found.": "শ্রেণি খুঁজে পাওয়া যায়নি।",
+  "Class updated.": "শ্রেণি হালনাগাদ করা হয়েছে।",
+  "Code {code} is already used.": "কোড {code} ইতিমধ্যে ব্যবহৃত হচ্ছে।",
+  "Default trial must be between 0 and 365 days.":
+    "ডিফল্ট ট্রায়াল 0 থেকে 365 দিনের মধ্যে হতে হবে।",
+  "Enter a lesson title.": "পাঠের শিরোনাম লিখুন।",
+  "Enter a period between 1 and 3650 days.":
+    "1 থেকে 3650 দিনের মধ্যে একটি সময়কাল লিখুন।",
+  "Enter a role name.": "রোলের নাম লিখুন।",
+  "Enter a valid support email.": "সঠিক সাপোর্ট ইমেইল লিখুন।",
+  "Enter an exam type name.": "পরীক্ষার ধরনের নাম লিখুন।",
+  "Enter between 1 and 3650 days.": "1 থেকে 3650 দিনের মধ্যে লিখুন।",
+  "Enter both English and Bangla names.": "ইংরেজি ও বাংলা উভয় নাম লিখুন।",
+  "Enter the amount received in BDT.": "গৃহীত পরিমাণ টাকায় (BDT) লিখুন।",
+  "Enter the model name.": "মডেলের নাম লিখুন।",
+  "Enter the person's name.": "ব্যক্তির নাম লিখুন।",
+  "Enter the platform name.": "প্ল্যাটফর্মের নাম লিখুন।",
+  "Every chapter in this list already exists here. Nothing was added.":
+    "এই তালিকার প্রতিটি অধ্যায় ইতিমধ্যে এখানে রয়েছে। কিছুই যোগ করা হয়নি।",
+  "Exam type not found.": "পরীক্ষার ধরন খুঁজে পাওয়া যায়নি।",
+  "Exam type updated.": "পরীক্ষার ধরন হালনাগাদ করা হয়েছে।",
+  "Extension days must be between 0 and 3650.":
+    "বর্ধিত দিন 0 থেকে 3650-এর মধ্যে হতে হবে।",
+  "Institution not found.": "প্রতিষ্ঠান খুঁজে পাওয়া যায়নি।",
+  "Institution profile saved.": "প্রতিষ্ঠানের প্রোফাইল সংরক্ষিত হয়েছে।",
+  "Invitation not found.": "আমন্ত্রণ খুঁজে পাওয়া যায়নি।",
+  "Invitation ready for {email}.": "{email}-এর জন্য আমন্ত্রণ প্রস্তুত।",
+  "Invitation revoked.": "আমন্ত্রণ বাতিল করা হয়েছে।",
+  "Lesson not found.": "পাঠ খুঁজে পাওয়া যায়নি।",
+  "Lesson renamed.": "পাঠের নাম পরিবর্তন করা হয়েছে।",
+  "Lesson “{title}” added.": "পাঠ “{title}” যোগ করা হয়েছে।",
+  "Lesson “{title}” deleted.": "পাঠ “{title}” মুছে ফেলা হয়েছে।",
+  "Level must be between 1 and 20.": "লেভেল 1 থেকে 20-এর মধ্যে হতে হবে।",
+  "Level {level} is already used by another class.":
+    "লেভেল {level} ইতিমধ্যে অন্য একটি শ্রেণি ব্যবহার করছে।",
+  "Level {level} is already used.": "লেভেল {level} ইতিমধ্যে ব্যবহৃত হচ্ছে।",
+  "Member not found.": "সদস্য খুঁজে পাওয়া যায়নি।",
+  "Missing institution.": "প্রতিষ্ঠান অনুপস্থিত।",
+  "No AI settings stored.": "কোনো AI সেটিংস সংরক্ষিত নেই।",
+  "No change.": "কোনো পরিবর্তন নেই।",
+  "No voice settings stored.": "কোনো ভয়েস সেটিংস সংরক্ষিত নেই।",
+  "Paste the provider API key.": "প্রোভাইডারের API key পেস্ট করুন।",
+  "Payment of ৳{amount} recorded on invoice {number}.":
+    "ইনভয়েস {number}-এ ৳{amount} পরিশোধ নথিভুক্ত করা হয়েছে।",
+  "Plan not found.": "প্ল্যান খুঁজে পাওয়া যায়নি।",
+  "Plan updated.": "প্ল্যান হালনাগাদ করা হয়েছে।",
+  "Platform access removed from {email}.":
+    "{email} থেকে প্ল্যাটফর্ম অ্যাক্সেস সরানো হয়েছে।",
+  "Platform defaults saved.": "প্ল্যাটফর্ম ডিফল্ট সংরক্ষিত হয়েছে।",
+  "Platform role not found.": "প্ল্যাটফর্ম রোল খুঁজে পাওয়া যায়নি।",
+  "Reassign the staff on this role before deleting it.":
+    "এই রোলটি মুছে ফেলার আগে এর অধীনস্থ স্টাফদের অন্য রোলে বদলান।",
+  "Remove {title}": "{title} সরান",
+  "Role changed to {name}.": "রোল {name}-এ পরিবর্তন করা হয়েছে।",
+  "Role updated.": "রোল হালনাগাদ করা হয়েছে।",
+  "Skipped {count} duplicate.": "{count}টি ডুপ্লিকেট বাদ দেওয়া হয়েছে।",
+  "Skipped {count} duplicates.": "{count}টি ডুপ্লিকেট বাদ দেওয়া হয়েছে।",
+  "Someone else added chapters at the same time. Reload and try again.":
+    "একই সময়ে অন্য কেউ অধ্যায় যোগ করেছেন। পুনরায় লোড করে আবার চেষ্টা করুন।",
+  "Staff account not found.": "স্টাফ অ্যাকাউন্ট খুঁজে পাওয়া যায়নি।",
+  "Stored API key removed.": "সংরক্ষিত API key সরানো হয়েছে।",
+  "Stored voice key removed.": "সংরক্ষিত ভয়েস key সরানো হয়েছে।",
+  "Subject code must be 2–12 letters, numbers, - or _.":
+    "বিষয় কোড 2–12 অক্ষর, সংখ্যা, - বা _ হতে হবে।",
+  "Subject not found.": "বিষয় খুঁজে পাওয়া যায়নি।",
+  "Subject updated.": "বিষয় হালনাগাদ করা হয়েছে।",
+  "Subscription extended by {days} days.":
+    "সাবস্ক্রিপশন {days} দিন বাড়ানো হয়েছে।",
+  "Subscription marked {status}.": "সাবস্ক্রিপশন {status} হিসেবে চিহ্নিত করা হয়েছে।",
+  "Subscription not found.": "সাবস্ক্রিপশন খুঁজে পাওয়া যায়নি।",
+  "Super admin access cannot be removed here.":
+    "সুপার অ্যাডমিন অ্যাক্সেস এখান থেকে সরানো যায় না।",
+  "That invitation is already accepted.": "এই আমন্ত্রণ ইতিমধ্যে গ্রহণ করা হয়েছে।",
+  "That person already belongs to this institution.":
+    "এই ব্যক্তি ইতিমধ্যে এই প্রতিষ্ঠানের সদস্য।",
+  "That subscription belongs to another institution.":
+    "এই সাবস্ক্রিপশনটি অন্য একটি প্রতিষ্ঠানের।",
+  "The platform name must be 60 characters or fewer.":
+    "প্ল্যাটফর্মের নাম 60 অক্ষরের বেশি হতে পারবে না।",
+  "Theme saved for {name}.": "{name}-এর জন্য থিম সংরক্ষিত হয়েছে।",
+  "This account has no platform access.":
+    "এই অ্যাকাউন্টের কোনো প্ল্যাটফর্ম অ্যাক্সেস নেই।",
+  "This chapter has {count} question(s). Move or archive them first.":
+    "এই অধ্যায়ে {count}টি প্রশ্ন রয়েছে। প্রথমে সেগুলো সরান বা আর্কাইভ করুন।",
+  "This class and subject are not active, so chapters cannot be added.":
+    "এই শ্রেণি ও বিষয় সক্রিয় নয়, তাই অধ্যায় যোগ করা যাবে না।",
+  "This class shares another class's curriculum. Map the subject on the class it shares from.":
+    "এই শ্রেণি অন্য একটি শ্রেণির কারিকুলাম শেয়ার করে। যে শ্রেণি থেকে শেয়ার করছে সেখানেই বিষয়টি ম্যাপ করুন।",
+  "This lesson has {count} question(s). Move or archive them first.":
+    "এই পাঠে {count}টি প্রশ্ন রয়েছে। প্রথমে সেগুলো সরান বা আর্কাইভ করুন।",
+  "Voice transcription settings saved.":
+    "ভয়েস ট্রান্সক্রিপশন সেটিংস সংরক্ষিত হয়েছে।",
+  "You cannot change your own account status.":
+    "আপনি নিজের অ্যাকাউন্টের স্ট্যাটাস পরিবর্তন করতে পারবেন না।",
+  "You cannot remove your own platform access.":
+    "আপনি নিজের প্ল্যাটফর্ম অ্যাক্সেস সরাতে পারবেন না।",
+  "activated": "সক্রিয় করা হয়েছে",
+  "already exists": "ইতিমধ্যে রয়েছে",
+  "disabled": "নিষ্ক্রিয় করা হয়েছে",
+  "enabled": "সক্রিয় করা হয়েছে",
+  "retired": "অবসরপ্রাপ্ত করা হয়েছে",
+  "subscription": "সাবস্ক্রিপশন",
+  "trial": "ট্রায়াল",
+  "{count} already here, will be skipped":
+    "{count}টি ইতিমধ্যে এখানে রয়েছে, বাদ দেওয়া হবে",
+  "{count} class(es) sharing its curriculum":
+    "কারিকুলাম শেয়ার করা {count}টি শ্রেণি",
+  "{count} curriculum chapter(s)": "{count}টি কারিকুলাম অধ্যায়",
+  "{count} exam slot(s)": "{count}টি পরীক্ষা স্লট",
+  "{count} lesson": "{count}টি পাঠ",
+  "{count} lessons": "{count}টি পাঠ",
+  "{count} paper(s)": "{count}টি প্রশ্নপত্র",
+  "{count} question(s)": "{count}টি প্রশ্ন",
+  "{count} textbook(s)": "{count}টি পাঠ্যবই",
+  "{email} is now {role}. They gain access on next sign-in.":
+    "{email} এখন {role}। পরবর্তী সাইন-ইনে তারা অ্যাক্সেস পাবেন।",
+  "{email} reactivated.": "{email} পুনরায় সক্রিয় করা হয়েছে।",
+  "{email} suspended.": "{email} স্থগিত করা হয়েছে।",
+  "{name} added.": "{name} যোগ করা হয়েছে।",
+  "{name} can now sign in as {role}. Share this password securely — it is shown only once.":
+    "{name} এখন {role} হিসেবে সাইন ইন করতে পারবেন। এই পাসওয়ার্ডটি নিরাপদে শেয়ার করুন — এটি কেবল একবারই দেখানো হয়।",
+  "{name} created · institution ID {code}.":
+    "{name} তৈরি হয়েছে · প্রতিষ্ঠান ID {code}।",
+  "{name} created. Set its permissions next.":
+    "{name} তৈরি হয়েছে। এরপর এর অনুমতিগুলো ঠিক করুন।",
+  "{name} deleted.": "{name} মুছে ফেলা হয়েছে।",
+  "{name} is active.": "{name} সক্রিয় আছে।",
+  "{name} is now {status}.": "{name} এখন {status}।",
+  "{name} plan created.": "{name} প্ল্যান তৈরি হয়েছে।",
+  "{name} still has {blockers}. Move or delete those first.":
+    "{name}-এ এখনও {blockers} রয়েছে। প্রথমে সেগুলো সরান বা মুছে ফেলুন।",
+  "{name} {action}.": "{name} {action}।",
+  "{name} {state}.": "{name} {state}।",
+  "{name}: {count} permission(s) saved. Team members get the change on next sign-in.":
+    "{name}: {count}টি অনুমতি সংরক্ষিত হয়েছে। দলের সদস্যরা পরবর্তী সাইন-ইনে পরিবর্তনটি পাবেন।",
+  "{plan} {kind} started for {institution}.":
+    "{institution}-এর জন্য {plan} {kind} শুরু হয়েছে।",
+
+  // Values built at runtime (status words and validation messages)
+  "suspended": "স্থগিত",
+  "archived": "সংরক্ষণাগারভুক্ত",
+  "active": "সক্রিয়",
+  "past_due": "পরিশোধ বিলম্বিত",
+  "expired": "মেয়াদ শেষ",
+  "cancelled": "বাতিলকৃত",
+  "Enter the institution name.": "প্রতিষ্ঠানের নাম লিখুন।",
+  "Enter a plan name.": "প্ল্যানের নাম লিখুন।",
+  "Please check the values and try again.":
+    "মানগুলো যাচাই করে আবার চেষ্টা করুন।",
+
+  // Master dashboard screens and components
+  " — pick a subject for this class to start its syllabus":
+    " — এই শ্রেণির সিলেবাস শুরু করতে একটি বিষয় বেছে নিন",
+  " — uses {name}'s curriculum, {count} chapter":
+    " — {name}-এর কারিকুলাম ব্যবহার করে, {count}টি অধ্যায়",
+  " — uses {name}'s curriculum, {count} chapters":
+    " — {name}-এর কারিকুলাম ব্যবহার করে, {count}টি অধ্যায়",
+  " — uses {name}'s curriculum; map this subject on {name}":
+    " — {name}-এর কারিকুলাম ব্যবহার করে; এই বিষয়টি {name}-এ ম্যাপ করুন",
+  " — {count} chapter": " — {count}টি অধ্যায়",
+  " — {count} chapters": " — {count}টি অধ্যায়",
+  "(disabled)": "(নিষ্ক্রিয়)",
+  "(no question text)": "(প্রশ্নের লেখা নেই)",
+  "(unreadable question)": "(অপাঠ্য প্রশ্ন)",
+  "/ {count} day": "/ {count} দিন",
+  "/ {count} days": "/ {count} দিন",
+  "0 gives new institutions no trial on this plan.":
+    "0 দিলে নতুন প্রতিষ্ঠান এই প্ল্যানে কোনো ট্রায়াল পাবে না।",
+  "0 means unlimited.": "0 মানে সীমাহীন।",
+  "0 starts the plan immediately.": "0 দিলে প্ল্যানটি সঙ্গে সঙ্গে শুরু হবে।",
+  "1–20, unique. Drives ordering.": "1–20, অনন্য। ক্রম নির্ধারণ করে।",
+  "2FA": "2FA",
+  "2–12 characters, uppercase. Used in paper codes.":
+    "2–12 অক্ষর, বড় হাতের। প্রশ্নপত্রের কোডে ব্যবহৃত হয়।",
+  "A square PNG works best, at least 64 × 64 and up to 1 MB.":
+    "বর্গাকার PNG সবচেয়ে ভালো কাজ করে, কমপক্ষে 64 × 64 এবং সর্বোচ্চ 1 MB।",
+  "A subject needs a mapping to this class before a book can be added. Missing a subject? Add it under":
+    "বই যোগ করার আগে একটি বিষয়কে এই শ্রেণির সাথে ম্যাপ করতে হবে। বিষয় নেই? এটি যোগ করুন",
+  "A temporary password is generated and shown once. Share it with the team member so they can sign in and change it.":
+    "একটি সাময়িক পাসওয়ার্ড তৈরি হয় এবং কেবল একবার দেখানো হয়। দলের সদস্যকে এটি দিন যাতে তিনি সাইন ইন করে এটি পরিবর্তন করতে পারেন।",
+  "A unique institution ID is generated automatically. You can add staff, subscription and branding on the next screen.":
+    "একটি অনন্য প্রতিষ্ঠান ID স্বয়ংক্রিয়ভাবে তৈরি হয়। পরের স্ক্রিনে আপনি স্টাফ, সাবস্ক্রিপশন ও ব্র্যান্ডিং যোগ করতে পারবেন।",
+  "AI": "AI",
+  "AI generated": "AI-তে তৈরি",
+  "AI provider": "AI প্রোভাইডার",
+  "API key": "API key",
+  "Access on the platform": "প্ল্যাটফর্মে অ্যাক্সেস",
+  "Account {status}": "অ্যাকাউন্ট {status}",
+  "Action": "কার্যক্রম",
+  "Action, entity, person or email": "কার্যক্রম, সত্তা, ব্যক্তি বা ইমেইল",
+  "Activate": "সক্রিয় করুন",
+  "Activate institution": "প্রতিষ্ঠান সক্রিয় করুন",
+  "Activate payments, extend trials and track renewals for every institution.":
+    "প্রতিটি প্রতিষ্ঠানের পেমেন্ট সক্রিয় করুন, ট্রায়াল বাড়ান এবং নবায়ন ট্র্যাক করুন।",
+  "Activity": "কার্যকলাপ",
+  "Add a chapter to {className} {subjectName}":
+    "{className} {subjectName}-এ একটি অধ্যায় যোগ করুন",
+  "Add a chapter to {name}": "{name}-এ একটি অধ্যায় যোগ করুন",
+  "Add a class": "একটি শ্রেণি যোগ করুন",
+  "Add a lesson to “{title}”": "“{title}”-এ একটি পাঠ যোগ করুন",
+  "Add a page to “{title}”": "“{title}”-এ একটি পৃষ্ঠা যোগ করুন",
+  "Add a reason of at least 5 characters before opening a dashboard.":
+    "ড্যাশবোর্ড খোলার আগে কমপক্ষে 5 অক্ষরের একটি কারণ লিখুন।",
+  "Add a subject": "একটি বিষয় যোগ করুন",
+  "Add a team member and give them a master role such as reviewer, support or finance.":
+    "একজন দলের সদস্য যোগ করুন এবং তাকে রিভিউয়ার, সাপোর্ট বা ফিন্যান্সের মতো একটি মাস্টার রোল দিন।",
+  "Add an exam type": "একটি পরীক্ষার ধরন যোগ করুন",
+  "Add an institution before starting a subscription.":
+    "সাবস্ক্রিপশন শুরু করার আগে একটি প্রতিষ্ঠান যোগ করুন।",
+  "Add as many parts as the paper has. Total marks appear on the right.":
+    "প্রশ্নপত্রে যত অংশ আছে ততগুলো যোগ করুন। মোট নম্বর ডানদিকে দেখা যাবে।",
+  "Add at least one class and one subject before building chapters.":
+    "অধ্যায় তৈরি করার আগে কমপক্ষে একটি শ্রেণি ও একটি বিষয় যোগ করুন।",
+  "Add chapter": "অধ্যায় যোগ করুন",
+  "Add class": "শ্রেণি যোগ করুন",
+  "Add exam type": "পরীক্ষার ধরন যোগ করুন",
+  "Add lesson": "পাঠ যোগ করুন",
+  "Add more images": "আরও ছবি যোগ করুন",
+  "Add page": "পৃষ্ঠা যোগ করুন",
+  "Add questions manually, import a spreadsheet or extract them from PDFs and photos.":
+    "হাতে প্রশ্ন যোগ করুন, স্প্রেডশিট আমদানি করুন বা PDF ও ছবি থেকে এক্সট্রাক্ট করুন।",
+  "Add staff": "স্টাফ যোগ করুন",
+  "Add subject": "বিষয় যোগ করুন",
+  "Add the first question": "প্রথম প্রশ্নটি যোগ করুন",
+  "Add {count} question to the global bank as drafts?":
+    "গ্লোবাল ব্যাংকে {count}টি প্রশ্ন খসড়া হিসেবে যোগ করবেন?",
+  "Add {count} questions to the global bank as drafts?":
+    "গ্লোবাল ব্যাংকে {count}টি প্রশ্ন খসড়া হিসেবে যোগ করবেন?",
+  "Address": "ঠিকানা",
+  "All areas": "সব ক্ষেত্র",
+  "All four options are required. Pick the correct one.":
+    "চারটি অপশনই আবশ্যক। সঠিকটি বেছে নিন।",
+  "All generations": "সব জেনারেশন",
+  "All imports": "সব আমদানি",
+  "All institutions": "সব প্রতিষ্ঠান",
+  "All roles": "সব রোল",
+  "All rows": "সব সারি",
+  "All statuses": "সব স্ট্যাটাস",
+  "All types": "সব ধরন",
+  "Amount received (BDT)": "গৃহীত পরিমাণ (BDT)",
+  "Answer options": "উত্তরের অপশন",
+  "Apply": "প্রয়োগ করুন",
+  "Apply filters": "ফিল্টার প্রয়োগ করুন",
+  "Archive": "আর্কাইভ করুন",
+  "Archive institution": "প্রতিষ্ঠান আর্কাইভ করুন",
+  "Archive this institution? It disappears from active lists but its records stay.":
+    "এই প্রতিষ্ঠান আর্কাইভ করবেন? এটি সক্রিয় তালিকা থেকে সরে যাবে তবে এর রেকর্ড থাকবে।",
+  "Area": "ক্ষেত্র",
+  "Attach diagrams or scans. Up to {count} images.":
+    "চিত্র বা স্ক্যান সংযুক্ত করুন। সর্বোচ্চ {count}টি ছবি।",
+  "Attach image": "ছবি সংযুক্ত করুন",
+  "Audit": "অডিট",
+  "Audit log": "অডিট লগ",
+  "Back to Backup & restore": "ব্যাকআপ ও রিস্টোর-এ ফিরুন",
+  "Back to question bank": "প্রশ্ন ব্যাংকে ফিরুন",
+  "Back up the platform's taxonomy, books, global question bank, plans and settings — and, if you tick it, every institute's own content. Restoring replaces what the file holds.":
+    "প্ল্যাটফর্মের ট্যাক্সোনমি, বই, গ্লোবাল প্রশ্ন ব্যাংক, প্ল্যান ও সেটিংস ব্যাক আপ করুন — এবং টিক দিলে প্রতিটি প্রতিষ্ঠানের নিজস্ব কনটেন্টও। রিস্টোর করলে ফাইলে যা আছে তা প্রতিস্থাপিত হয়।",
+  "Bangla name": "বাংলা নাম",
+  "Bangla title": "বাংলা শিরোনাম",
+  "Bangla version": "বাংলা সংস্করণ",
+  "Bengali title": "বাংলা শিরোনাম",
+  "Book": "বই",
+  "Book contents": "বইয়ের বিষয়বস্তু",
+  "Book pages are sent as images, so the model must accept image input.":
+    "বইয়ের পৃষ্ঠাগুলো ছবি হিসেবে পাঠানো হয়, তাই মডেলকে image input গ্রহণ করতে হবে।",
+  "Book title": "বইয়ের শিরোনাম",
+  "Both are shared with question tagging and papers, so they can only be removed when nothing references them. This cannot be undone.":
+    "দুটোই প্রশ্ন ট্যাগিং ও প্রশ্নপত্রের সাথে শেয়ার হয়, তাই কোনো কিছু এগুলো ব্যবহার না করলে তবেই মুছে ফেলা যাবে। এটি ফিরিয়ে আনা যাবে না।",
+  "Brand colour": "ব্র্যান্ড রঙ",
+  "Branding": "ব্র্যান্ডিং",
+  "Browser tab icon": "ব্রাউজার ট্যাব আইকন",
+  "Built-in": "অন্তর্নির্মিত",
+  "Bulk-load questions from CSV or XLSX, or send a photo of a printed paper. Every row and every extracted question is reviewed before it reaches the global bank.":
+    "CSV বা XLSX থেকে বাল্কে প্রশ্ন লোড করুন, বা মুদ্রিত প্রশ্নপত্রের ছবি পাঠান। গ্লোবাল ব্যাংকে যাওয়ার আগে প্রতিটি সারি ও প্রতিটি এক্সট্রাক্ট করা প্রশ্ন পর্যালোচনা করা হয়।",
+  "By": "কর্তৃক",
+  "CQ parts": "CQ অংশ",
+  "Change role": "রোল পরিবর্তন করুন",
+  "Change status for {name}": "{name}-এর স্ট্যাটাস পরিবর্তন করুন",
+  "Change the role for {name}": "{name}-এর রোল পরিবর্তন করুন",
+  "Change theme": "থিম পরিবর্তন করুন",
+  "Changes apply to every institution that sees the global bank.":
+    "পরিবর্তনগুলো গ্লোবাল ব্যাংক দেখা প্রতিটি প্রতিষ্ঠানে প্রযোজ্য হবে।",
+  "Chapter 1": "অধ্যায় 1",
+  "Chapter list as JSON": "JSON হিসেবে অধ্যায়ের তালিকা",
+  "Chapter {number}": "অধ্যায় {number}",
+  "Chapters": "অধ্যায়",
+  "Chapters & lessons": "অধ্যায় ও পাঠ",
+  "Chapters and lessons are edited on {name}.":
+    "অধ্যায় ও পাঠ {name}-এ সম্পাদনা করা হয়।",
+  "Chapters found": "অধ্যায় পাওয়া গেছে",
+  "Choose PDF": "PDF বেছে নিন",
+  "Choose a CSV or XLSX file": "একটি CSV বা XLSX ফাইল বেছে নিন",
+  "Choose a chapter": "একটি অধ্যায় বেছে নিন",
+  "Choose a class": "একটি শ্রেণি বেছে নিন",
+  "Choose a different PDF": "অন্য একটি PDF বেছে নিন",
+  "Choose a photo of the contents page": "সূচিপত্রের একটি ছবি বেছে নিন",
+  "Choose a photo of the contents page first.":
+    "প্রথমে সূচিপত্রের একটি ছবি বেছে নিন।",
+  "Choose a photo or PDF": "একটি ছবি বা PDF বেছে নিন",
+  "Choose a plan": "একটি প্ল্যান বেছে নিন",
+  "Choose a role": "একটি রোল বেছে নিন",
+  "Choose an institution": "একটি প্রতিষ্ঠান বেছে নিন",
+  "Choose page images": "পৃষ্ঠার ছবি বেছে নিন",
+  "Choose the chapter PDF first.": "প্রথমে অধ্যায়ের PDF বেছে নিন।",
+  "Choose the master dashboard areas this role can open. Changes apply when staff next sign in.":
+    "এই রোলটি কোন কোন মাস্টার ড্যাশবোর্ড ক্ষেত্র খুলতে পারবে তা বেছে নিন। স্টাফরা পরবর্তী সাইন-ইনে পরিবর্তন পাবেন।",
+  "Choose the textbook PDF first.": "প্রথমে পাঠ্যবইয়ের PDF বেছে নিন।",
+  "Class 6": "শ্রেণি 6",
+  "Classes": "শ্রেণি",
+  "Clear the filter to see every row in this import.":
+    "এই আমদানির প্রতিটি সারি দেখতে ফিল্টারটি সরান।",
+  "Close preview": "প্রিভিউ বন্ধ করুন",
+  "Coaching": "কোচিং",
+  "Coaching centre": "কোচিং সেন্টার",
+  "Code": "কোড",
+  "Code {code} is fixed once created.":
+    "তৈরি হওয়ার পর কোড {code} পরিবর্তন করা যায় না।",
+  "Columns are matched by name, so order does not matter. Class, subject, chapter and lesson must already exist in the taxonomy.":
+    "কলামগুলো নাম অনুসারে মেলানো হয়, তাই ক্রম গুরুত্বপূর্ণ নয়। শ্রেণি, বিষয়, অধ্যায় ও পাঠ ইতিমধ্যে ট্যাক্সোনমিতে থাকতে হবে।",
+  "Completed": "সম্পন্ন",
+  "Connected": "সংযুক্ত",
+  "Contact email": "যোগাযোগের ইমেইল",
+  "Content reviewer": "কনটেন্ট রিভিউয়ার",
+  "Converts dictated Bangla or English into question text in the composer. The key is encrypted before it is stored.":
+    "কম্পোজারে ডিকটেট করা বাংলা বা ইংরেজিকে প্রশ্নের লেখায় রূপান্তর করে। কী সংরক্ষণের আগে এনক্রিপ্ট করা হয়।",
+  "Copy the text of this page…": "এই পৃষ্ঠার লেখা কপি করুন…",
+  "Correct answer": "সঠিক উত্তর",
+  "Could not load chapters for that subject.":
+    "ওই বিষয়ের অধ্যায়গুলো লোড করা যায়নি।",
+  "Could not load subjects for that class.":
+    "ওই শ্রেণির বিষয়গুলো লোড করা যায়নি।",
+  "Could not load the matching questions. Please try again.":
+    "মিলে যাওয়া প্রশ্নগুলো লোড করা যায়নি। আবার চেষ্টা করুন।",
+  "Could not read that file.": "ওই ফাইলটি পড়া যায়নি।",
+  "Could not read the image.": "ছবিটি পড়া যায়নি।",
+  "Create a platform role": "একটি প্ল্যাটফর্ম রোল তৈরি করুন",
+  "Create a platform staff account":
+    "একটি প্ল্যাটফর্ম স্টাফ অ্যাকাউন্ট তৈরি করুন",
+  "Create a role first": "প্রথমে একটি রোল তৈরি করুন",
+  "Create a role, then grant it the areas its staff need.":
+    "একটি রোল তৈরি করুন, তারপর তার স্টাফদের প্রয়োজনীয় ক্ষেত্রগুলো দিন।",
+  "Create a subscription plan": "একটি সাবস্ক্রিপশন প্ল্যান তৈরি করুন",
+  "Create a yearly package with a question allowance and optional trial period.":
+    "প্রশ্নের সীমা ও ঐচ্ছিক ট্রায়াল সময়সহ একটি বার্ষিক প্যাকেজ তৈরি করুন।",
+  "Create account": "অ্যাকাউন্ট তৈরি করুন",
+  "Create an active plan before starting a subscription.":
+    "সাবস্ক্রিপশন শুরু করার আগে একটি সক্রিয় প্ল্যান তৈরি করুন।",
+  "Create and upload": "তৈরি করুন ও আপলোড করুন",
+  "Create institution": "প্রতিষ্ঠান তৈরি করুন",
+  "Create invitation": "আমন্ত্রণ তৈরি করুন",
+  "Create plan": "প্ল্যান তৈরি করুন",
+  "Create role": "রোল তৈরি করুন",
+  "Create the role now, then choose its permissions on the role's own screen.":
+    "এখনই রোলটি তৈরি করুন, তারপর রোলের নিজস্ব স্ক্রিনে এর অনুমতিগুলো বেছে নিন।",
+  "Created": "তৈরি হয়েছে",
+  "Current default: {color}": "বর্তমান ডিফল্ট: {color}",
+  "Currently active": "বর্তমানে সক্রিয়",
+  "Curriculum": "কারিকুলাম",
+  "Curriculum chapter": "কারিকুলাম অধ্যায়",
+  "Days are added from the current period end, or from today if it already lapsed.":
+    "দিনগুলো বর্তমান সময়কালের শেষ তারিখ থেকে যোগ হয়, অথবা সময়কাল ইতিমধ্যে শেষ হলে আজ থেকে।",
+  "Days left": "বাকি দিন",
+  "Days to add": "যোগ করার দিন",
+  "Default for {provider}: {model}": "{provider}-এর ডিফল্ট: {model}",
+  "Default for {provider}: {model}. It must accept image input to read book pages.":
+    "{provider}-এর ডিফল্ট: {model}। বইয়ের পৃষ্ঠা পড়তে এটিকে image input গ্রহণ করতে হবে।",
+  "Default language": "ডিফল্ট ভাষা",
+  "Default plan": "ডিফল্ট প্ল্যান",
+  "Defaults to 1 mark.": "ডিফল্টে 1 নম্বর।",
+  "Defaults to the plan's duration. Use the trial length for a trial.":
+    "ডিফল্টে প্ল্যানের সময়কাল। ট্রায়ালের জন্য ট্রায়ালের দৈর্ঘ্য ব্যবহার করুন।",
+  "Delete book": "বই মুছুন",
+  "Delete chapter": "অধ্যায় মুছুন",
+  "Delete class": "শ্রেণি মুছুন",
+  "Delete lesson": "পাঠ মুছুন",
+  "Delete page": "পৃষ্ঠা মুছুন",
+  "Delete page {number}? Its pictures are deleted too.":
+    "পৃষ্ঠা {number} মুছবেন? এর ছবিগুলোও মুছে যাবে।",
+  "Delete subject": "বিষয় মুছুন",
+  "Delete the class “{name}” from the whole platform?":
+    "পুরো প্ল্যাটফর্ম থেকে “{name}” শ্রেণিটি মুছবেন?",
+  "Delete the draft version “{version}” and everything in it?":
+    "খসড়া সংস্করণ “{version}” এবং এর সবকিছু মুছবেন?",
+  "Delete the lesson “{title}”?": "“{title}” পাঠটি মুছবেন?",
+  "Delete the subject “{name}” from the whole platform?":
+    "পুরো প্ল্যাটফর্ম থেকে “{name}” বিষয়টি মুছবেন?",
+  "Delete this class or subject": "এই শ্রেণি বা বিষয় মুছুন",
+  "Delete this draft version": "এই খসড়া সংস্করণ মুছুন",
+  "Delete this question from the global bank? Existing papers keep their copy.":
+    "গ্লোবাল ব্যাংক থেকে এই প্রশ্নটি মুছবেন? বিদ্যমান প্রশ্নপত্রে এর কপি থাকবে।",
+  "Delete {name}? This removes its permission set.":
+    "{name} মুছবেন? এতে এর অনুমতি সেটটি সরে যাবে।",
+  "Delete “{title}” ({version}) and everything in it?":
+    "“{title}” ({version}) এবং এর সবকিছু মুছবেন?",
+  "Delete “{title}” and its {count} lesson? This cannot be undone.":
+    "“{title}” এবং এর {count}টি পাঠ মুছবেন? এটি ফিরিয়ে আনা যাবে না।",
+  "Delete “{title}” and its {count} lessons? This cannot be undone.":
+    "“{title}” এবং এর {count}টি পাঠ মুছবেন? এটি ফিরিয়ে আনা যাবে না।",
+  "Delete “{title}” and its {count} page?":
+    "“{title}” এবং এর {count}টি পৃষ্ঠা মুছবেন?",
+  "Delete “{title}” and its {count} pages?":
+    "“{title}” এবং এর {count}টি পৃষ্ঠা মুছবেন?",
+  "Deleted after extraction": "এক্সট্রাকশনের পর মুছে ফেলা হবে",
+  "Deleted user": "মুছে ফেলা ব্যবহারকারী",
+  "Deletes its chapters, pages and the stored PDF. This cannot be undone.":
+    "এর অধ্যায়, পৃষ্ঠা ও সংরক্ষিত PDF মুছে ফেলে। এটি ফিরিয়ে আনা যাবে না।",
+  "Deny {name}": "{name}-কে অনুমতি দেবেন না",
+  "Description": "বিবরণ",
+  "Details": "বিস্তারিত",
+  "Disable": "নিষ্ক্রিয় করুন",
+  "Disable mapping": "ম্যাপিং নিষ্ক্রিয় করুন",
+  "Disable this subject for the class? Chapters and questions are kept.":
+    "শ্রেণির জন্য এই বিষয়টি নিষ্ক্রিয় করবেন? অধ্যায় ও প্রশ্ন থাকবে।",
+  "Disable {name}? Existing exams keep it, but it can no longer be chosen.":
+    "{name} নিষ্ক্রিয় করবেন? বিদ্যমান পরীক্ষায় এটি থাকবে, তবে আর বেছে নেওয়া যাবে না।",
+  "Disable {name}? It disappears from pickers but keeps its questions.":
+    "{name} নিষ্ক্রিয় করবেন? এটি পিকার থেকে সরে যাবে তবে এর প্রশ্ন থাকবে।",
+  "Disable {name}? It stays in existing papers but disappears from pickers.":
+    "{name} নিষ্ক্রিয় করবেন? বিদ্যমান প্রশ্নপত্রে থাকবে তবে পিকার থেকে সরে যাবে।",
+  "Disabled": "নিষ্ক্রিয়",
+  "Dismiss": "খারিজ করুন",
+  "Dismiss this report without changing the text?":
+    "লেখা না বদলে এই রিপোর্টটি খারিজ করবেন?",
+  "Dismissed": "খারিজ",
+  "Download CSV template": "CSV টেমপ্লেট ডাউনলোড করুন",
+  "Drafts": "খসড়া",
+  "Duration (days)": "সময়কাল (দিন)",
+  "Each institution runs one subscription at a time. Starting a new one replaces its billing record from today.":
+    "প্রতিটি প্রতিষ্ঠান একসাথে একটি সাবস্ক্রিপশন চালায়। নতুন একটি শুরু করলে আজ থেকে এর বিলিং রেকর্ড প্রতিস্থাপিত হবে।",
+  "Each version is its own book with its own chapters and text.":
+    "প্রতিটি সংস্করণ নিজস্ব অধ্যায় ও লেখাসহ আলাদা একটি বই।",
+  "Edit book details": "বইয়ের বিবরণ সম্পাদনা করুন",
+  "Edit chapter": "অধ্যায় সম্পাদনা করুন",
+  "Edit institution profile": "প্রতিষ্ঠানের প্রোফাইল সম্পাদনা করুন",
+  "Edit page": "পৃষ্ঠা সম্পাদনা করুন",
+  "Edit page {number}": "পৃষ্ঠা {number} সম্পাদনা করুন",
+  "Edit plan": "প্ল্যান সম্পাদনা করুন",
+  "Edit question": "প্রশ্ন সম্পাদনা করুন",
+  "Edit {name}": "{name} সম্পাদনা করুন",
+  "Edit “{title}”": "“{title}” সম্পাদনা করুন",
+  "Email address": "ইমেইল ঠিকানা",
+  "Enable": "সক্রিয় করুন",
+  "Enable books and textbook-based generation":
+    "বই ও পাঠ্যবই-ভিত্তিক জেনারেশন সক্রিয় করুন",
+  "Enable mapping": "ম্যাপিং সক্রিয় করুন",
+  "English name": "ইংরেজি নাম",
+  "English title": "ইংরেজি শিরোনাম",
+  "Entity": "সত্তা",
+  "Every global question belongs to one class, subject and lesson bank.":
+    "প্রতিটি গ্লোবাল প্রশ্ন একটি নির্দিষ্ট শ্রেণি, বিষয় ও পাঠ ব্যাংকের অন্তর্গত।",
+  "Every sensitive action taken on the platform, newest first.":
+    "প্ল্যাটফর্মে নেওয়া প্রতিটি সংবেদনশীল কার্যক্রম, নতুনটি আগে।",
+  "Exam type": "পরীক্ষার ধরন",
+  "Exam types": "পরীক্ষার ধরন",
+  "Exams": "পরীক্ষা",
+  "Expires": "মেয়াদ শেষ",
+  "Expiring or cancelling a subscription closes access at the end of today.":
+    "সাবস্ক্রিপশনের মেয়াদ শেষ করা বা বাতিল করলে আজকের শেষে অ্যাক্সেস বন্ধ হয়ে যাবে।",
+  "Export the chapter’s pages as PNG, JPEG or WebP and upload them in order. Each image becomes one page of this chapter.":
+    "অধ্যায়ের পৃষ্ঠাগুলো PNG, JPEG বা WebP হিসেবে এক্সপোর্ট করে ক্রম অনুসারে আপলোড করুন। প্রতিটি ছবি এই অধ্যায়ের একটি পৃষ্ঠা হবে।",
+  "Extend": "বাড়ান",
+  "Extend by (days)": "যত দিন বাড়াবেন (দিন)",
+  "Extend period": "সময়কাল বাড়ান",
+  "Extend {name}": "{name} বাড়ান",
+  "Extract another": "আরেকটি এক্সট্রাক্ট করুন",
+  "Extract chapter": "অধ্যায় এক্সট্রাক্ট করুন",
+  "Extract chapters with AI": "AI দিয়ে অধ্যায় এক্সট্রাক্ট করুন",
+  "Extract from a photo": "ছবি থেকে এক্সট্রাক্ট করুন",
+  "Extract pages": "পৃষ্ঠা এক্সট্রাক্ট করুন",
+  "Extract questions": "প্রশ্ন এক্সট্রাক্ট করুন",
+  "Extract {count} page": "{count}টি পৃষ্ঠা এক্সট্রাক্ট করুন",
+  "Extract {count} pages": "{count}টি পৃষ্ঠা এক্সট্রাক্ট করুন",
+  "Extracting": "এক্সট্রাক্ট হচ্ছে",
+  "Extracting pages": "পৃষ্ঠা এক্সট্রাক্ট হচ্ছে",
+  "Extracting {title}": "{title} এক্সট্রাক্ট হচ্ছে",
+  "Extraction": "এক্সট্রাকশন",
+  "Extraction finished": "এক্সট্রাকশন শেষ",
+  "Extraction review": "এক্সট্রাকশন পর্যালোচনা",
+  "Extractions": "এক্সট্রাকশন",
+  "File": "ফাইল",
+  "Filter": "ফিল্টার",
+  "Filter by chapter": "অধ্যায় অনুসারে ফিল্টার",
+  "Filter by class": "শ্রেণি অনুসারে ফিল্টার",
+  "Filter by question type": "প্রশ্নের ধরন অনুসারে ফিল্টার",
+  "Filter by status": "স্ট্যাটাস অনুসারে ফিল্টার",
+  "Filter by subject": "বিষয় অনুসারে ফিল্টার",
+  "Filter by type": "ধরন অনুসারে ফিল্টার",
+  "Filter rows by status": "স্ট্যাটাস অনুসারে সারি ফিল্টার করুন",
+  "Finished with warnings": "সতর্কতা সহ শেষ",
+  "First PDF page": "প্রথম PDF পৃষ্ঠা",
+  "First image is page": "প্রথম ছবিটি পৃষ্ঠা",
+  "For example “Bangla version” or “English version”.":
+    "যেমন “বাংলা সংস্করণ” বা “ইংরেজি সংস্করণ”।",
+  "From a chapter PDF": "অধ্যায়ের PDF থেকে",
+  "From curriculum": "কারিকুলাম থেকে",
+  "From page images": "পৃষ্ঠার ছবি থেকে",
+  "From textbooks": "পাঠ্যবই থেকে",
+  "Generate again": "আবার জেনারেট করুন",
+  "Generate questions": "প্রশ্ন জেনারেট করুন",
+  "Generation review": "জেনারেশন পর্যালোচনা",
+  "Global Question Bank": "গ্লোবাল প্রশ্ন ব্যাংক",
+  "Global question bank": "গ্লোবাল প্রশ্ন ব্যাংক",
+  "Grant all": "সব অনুমতি দিন",
+  "Grant {name}": "{name}-কে অনুমতি দিন",
+  "Granted": "অনুমতি দেওয়া হয়েছে",
+  "Guessed from headings": "শিরোনাম থেকে অনুমান করা হয়েছে",
+  "Half yearly": "অর্ধবার্ষিক",
+  "Hides the Books section and the textbook-based generator from everyone. Nothing is deleted, so ticking this again brings it all back.":
+    "সবার কাছ থেকে Books বিভাগ ও পাঠ্যবই-ভিত্তিক জেনারেটর লুকিয়ে রাখে। কিছুই মুছে যায় না, তাই আবার টিক দিলে সব ফিরে আসে।",
+  "How this question reads with its answers shown.":
+    "উত্তরসহ এই প্রশ্নটি কেমন দেখাবে।",
+  "Image": "ছবি",
+  "Image attached.": "ছবি সংযুক্ত করা হয়েছে।",
+  "Images": "ছবি",
+  "Import": "আমদানি",
+  "Import chapters": "অধ্যায় আমদানি করুন",
+  "Import chapters into {className} {subjectName}":
+    "{className} {subjectName}-এ অধ্যায় আমদানি করুন",
+  "Import history": "আমদানির ইতিহাস",
+  "Import pages": "পৃষ্ঠা আমদানি করুন",
+  "Import run": "আমদানি রান",
+  "Import the chapter’s page images or its PDF above, or write the first page by hand.":
+    "উপরে অধ্যায়ের পৃষ্ঠার ছবি বা এর PDF আমদানি করুন, অথবা প্রথম পৃষ্ঠাটি হাতে লিখুন।",
+  "Import {count} ready row": "{count}টি প্রস্তুত সারি আমদানি করুন",
+  "Import {count} ready rows": "{count}টি প্রস্তুত সারি আমদানি করুন",
+  "Imported": "আমদানি হয়েছে",
+  "In context": "প্রেক্ষাপটে",
+  "Institution changes, role updates and payment approvals will be recorded here.":
+    "প্রতিষ্ঠানের পরিবর্তন, রোল হালনাগাদ ও পেমেন্ট অনুমোদন এখানে নথিভুক্ত হবে।",
+  "Institution name": "প্রতিষ্ঠানের নাম",
+  "Institution name in Bangla": "বাংলায় প্রতিষ্ঠানের নাম",
+  "Institution roles are created per school from that institution's People tab. This screen only controls access to the master dashboard.":
+    "প্রতিষ্ঠানের রোল প্রতিটি স্কুলের জন্য সেই প্রতিষ্ঠানের People ট্যাব থেকে তৈরি হয়। এই স্ক্রিন কেবল মাস্টার ড্যাশবোর্ডের অ্যাক্সেস নিয়ন্ত্রণ করে।",
+  "Institution sections": "প্রতিষ্ঠানের বিভাগ",
+  "Institution teachers and admins are managed from each institution's People tab. This screen covers platform-only access to the master dashboard.":
+    "প্রতিষ্ঠানের শিক্ষক ও অ্যাডমিনরা প্রতিটি প্রতিষ্ঠানের People ট্যাব থেকে পরিচালিত হন। এই স্ক্রিন মাস্টার ড্যাশবোর্ডে কেবল প্ল্যাটফর্ম-অ্যাক্সেস কভার করে।",
+  "Institutions are subscribed to one plan at a time. Retiring a plan keeps existing subscriptions running.":
+    "প্রতিষ্ঠানগুলো একসাথে একটি প্ল্যানে সাবস্ক্রাইব থাকে। প্ল্যান অবসর দিলেও বিদ্যমান সাবস্ক্রিপশন চালু থাকে।",
+  "Institutions flag wrong or misspelled pages. Open a report to land on the exact page it came from.":
+    "প্রতিষ্ঠানগুলো ভুল বা বানান-ভুল পৃষ্ঠা চিহ্নিত করে। রিপোর্ট খুললে ঠিক যে পৃষ্ঠা থেকে এসেছে সেখানে পৌঁছাবেন।",
+  "Invalid": "অবৈধ",
+  "Invite person": "ব্যক্তি আমন্ত্রণ করুন",
+  "Invite the school admin first — they can then add teachers from their dashboard.":
+    "প্রথমে স্কুল অ্যাডমিনকে আমন্ত্রণ জানান — এরপর তিনি নিজের ড্যাশবোর্ড থেকে শিক্ষক যোগ করতে পারবেন।",
+  "Invite to the institution": "প্রতিষ্ঠানে আমন্ত্রণ জানান",
+  "It will use that class's subjects, chapters, lessons and questions.":
+    "এটি ওই শ্রেণির বিষয়, অধ্যায়, পাঠ ও প্রশ্ন ব্যবহার করবে।",
+  "Its own curriculum": "নিজস্ব কারিকুলাম",
+  "Key ending": "কী-এর শেষ অংশ",
+  "Last PDF page": "শেষ PDF পৃষ্ঠা",
+  "Last extraction": "সর্বশেষ এক্সট্রাকশন",
+  "Last sign-in": "সর্বশেষ সাইন-ইন",
+  "Latest {count} record for this institution.":
+    "এই প্রতিষ্ঠানের সর্বশেষ {count}টি রেকর্ড।",
+  "Latest {count} records for this institution.":
+    "এই প্রতিষ্ঠানের সর্বশেষ {count}টি রেকর্ড।",
+  "Leave blank to keep the key ending {last4}.":
+    "কী-এর শেষ অংশ {last4} রাখতে খালি রাখুন।",
+  "Leave blank to use the name mark.": "নামের চিহ্ন ব্যবহার করতে খালি রাখুন।",
+  "Leave the page number empty to store the pages without a printed number.":
+    "মুদ্রিত নম্বর ছাড়া পৃষ্ঠাগুলো সংরক্ষণ করতে পৃষ্ঠা নম্বরটি খালি রাখুন।",
+  "Lesson 1": "পাঠ 1",
+  "Lessons": "পাঠ",
+  "Level": "লেভেল",
+  "Link curriculum chapter": "কারিকুলাম অধ্যায় লিংক করুন",
+  "Link to a curriculum chapter": "একটি কারিকুলাম অধ্যায়ে লিংক করুন",
+  "Linking lets questions tagged with that chapter point at this text.":
+    "লিংক করলে ওই অধ্যায়ে ট্যাগ করা প্রশ্নগুলো এই লেখায় নির্দেশ করবে।",
+  "Load a .json file": "একটি .json ফাইল লোড করুন",
+  "Loading chapters…": "অধ্যায় লোড হচ্ছে…",
+  "Loading subjects…": "বিষয় লোড হচ্ছে…",
+  "Logo": "লোগো",
+  "Logo URL": "লোগো URL",
+  "Manage classes": "শ্রেণি পরিচালনা করুন",
+  "Manage institutions, subscriptions and the shared question bank.":
+    "প্রতিষ্ঠান, সাবস্ক্রিপশন ও শেয়ার্ড প্রশ্ন ব্যাংক পরিচালনা করুন।",
+  "Managed by seed": "সিড দ্বারা পরিচালিত",
+  "Map a subject to a class, then build its chapters and lessons.":
+    "একটি বিষয়কে শ্রেণির সাথে ম্যাপ করুন, তারপর এর অধ্যায় ও পাঠ তৈরি করুন।",
+  "Map a subject to this class in Taxonomy, then come back to upload its textbook.":
+    "ট্যাক্সোনমিতে একটি বিষয়কে এই শ্রেণির সাথে ম্যাপ করুন, তারপর ফিরে এসে এর পাঠ্যবই আপলোড করুন।",
+  "Map it first, then upload the textbook PDF to start extraction.":
+    "প্রথমে এটি ম্যাপ করুন, তারপর এক্সট্রাকশন শুরু করতে পাঠ্যবইয়ের PDF আপলোড করুন।",
+  "Map subject to class": "বিষয়কে শ্রেণির সাথে ম্যাপ করুন",
+  "Mapped": "ম্যাপ করা হয়েছে",
+  "Mapped, disabled": "ম্যাপ করা, নিষ্ক্রিয়",
+  "Marks": "নম্বর",
+  "Marks are capped at 100.": "নম্বর সর্বোচ্চ 100।",
+  "Master Overview": "মাস্টার ওভারভিউ",
+  "Master Settings": "মাস্টার সেটিংস",
+  "Master overview": "মাস্টার ওভারভিউ",
+  "Master settings": "মাস্টার সেটিংস",
+  "Mathematics": "গণিত",
+  "Missing text": "লেখা অনুপস্থিত",
+  "Model": "মডেল",
+  "Move down": "নিচে সরান",
+  "Move page": "পৃষ্ঠা সরান",
+  "Move page down": "পৃষ্ঠা নিচে সরান",
+  "Move page up": "পৃষ্ঠা উপরে সরান",
+  "Move page {number} to another chapter":
+    "পৃষ্ঠা {number} অন্য অধ্যায়ে সরান",
+  "Move to another chapter": "অন্য অধ্যায়ে সরান",
+  "Move to draft": "খসড়ায় সরান",
+  "Move up": "উপরে সরান",
+  "Name a version, upload the PDF, and the AI will find the table of contents, create the chapters and extract the text.":
+    "একটি সংস্করণের নাম দিন, PDF আপলোড করুন, AI সূচিপত্র খুঁজে অধ্যায় তৈরি করবে ও লেখা এক্সট্রাক্ট করবে।",
+  "Name the version first. You can upload its PDF on the next screen.":
+    "প্রথমে সংস্করণের নাম দিন। পরের স্ক্রিনে এর PDF আপলোড করতে পারবেন।",
+  "Never": "কখনো নয়",
+  "New book — {className} {subjectName}":
+    "নতুন বই — {className} {subjectName}",
+  "New import": "নতুন আমদানি",
+  "New institution": "নতুন প্রতিষ্ঠান",
+  "New plan": "নতুন প্ল্যান",
+  "New question": "নতুন প্রশ্ন",
+  "New role": "নতুন রোল",
+  "New subscription": "নতুন সাবস্ক্রিপশন",
+  "New version": "নতুন সংস্করণ",
+  "Next 7 days": "আগামী 7 দিন",
+  "No AI provider is configured yet: {error}":
+    "এখনো কোনো AI প্রোভাইডার কনফিগার করা হয়নি: {error}",
+  "No API key stored yet. Extraction stays off until one is saved.":
+    "এখনো কোনো API key সংরক্ষিত নেই। একটি সংরক্ষণ না করা পর্যন্ত এক্সট্রাকশন বন্ধ থাকবে।",
+  "No PDF uploaded": "কোনো PDF আপলোড করা হয়নি",
+  "No access": "অ্যাক্সেস নেই",
+  "No activity recorded yet. Profile edits, subscription changes and staff invitations all land here.":
+    "এখনো কোনো কার্যকলাপ নথিভুক্ত হয়নি। প্রোফাইল সম্পাদনা, সাবস্ক্রিপশন পরিবর্তন ও স্টাফ আমন্ত্রণ সব এখানে আসবে।",
+  "No audit entries yet": "এখনো কোনো অডিট এন্ট্রি নেই",
+  "No book yet": "এখনো কোনো বই নেই",
+  "No chapter": "কোনো অধ্যায় নেই",
+  "No chapters were identified. Check the book and run the extraction again.":
+    "কোনো অধ্যায় শনাক্ত হয়নি। বইটি যাচাই করে আবার এক্সট্রাকশন চালান।",
+  "No chapters yet. Add the first one to start the syllabus.":
+    "এখনো কোনো অধ্যায় নেই। সিলেবাস শুরু করতে প্রথমটি যোগ করুন।",
+  "No chapters yet. Run the extraction, or add them by hand.":
+    "এখনো কোনো অধ্যায় নেই। এক্সট্রাকশন চালান, অথবা হাতে যোগ করুন।",
+  "No default plan": "কোনো ডিফল্ট প্ল্যান নেই",
+  "No draft questions match the filters.":
+    "ফিল্টারের সাথে কোনো খসড়া প্রশ্ন মেলে না।",
+  "No exam types yet. Add the ones your institutions run so papers can be labelled.":
+    "এখনো কোনো পরীক্ষার ধরন নেই। আপনার প্রতিষ্ঠানগুলো যেগুলো চালায় সেগুলো যোগ করুন যাতে প্রশ্নপত্রে লেবেল দেওয়া যায়।",
+  "No extractions yet": "এখনো কোনো এক্সট্রাকশন নেই",
+  "No images attached yet.": "এখনো কোনো ছবি সংযুক্ত করা হয়নি।",
+  "No imports yet": "এখনো কোনো আমদানি নেই",
+  "No institutions onboarded yet.": "এখনো কোনো প্রতিষ্ঠান অনবোর্ড করা হয়নি।",
+  "No institutions yet": "এখনো কোনো প্রতিষ্ঠান নেই",
+  "No lesson": "কোনো পাঠ নেই",
+  "No lessons yet.": "এখনো কোনো পাঠ নেই।",
+  "No link": "কোনো লিংক নেই",
+  "No matches": "কোনো মিল নেই",
+  "No matching entries": "মিলে যাওয়া কোনো এন্ট্রি নেই",
+  "No open reports": "কোনো খোলা রিপোর্ট নেই",
+  "No page range": "কোনো পৃষ্ঠা পরিসর নেই",
+  "No pages in this chapter yet": "এই অধ্যায়ে এখনো কোনো পৃষ্ঠা নেই",
+  "No pending invitations. Invited people appear here until they accept.":
+    "কোনো অপেক্ষমাণ আমন্ত্রণ নেই। আমন্ত্রিত ব্যক্তিরা গ্রহণ না করা পর্যন্ত এখানে দেখা যাবে।",
+  "No plan yet": "এখনো কোনো প্ল্যান নেই",
+  "No plans yet": "এখনো কোনো প্ল্যান নেই",
+  "No platform roles": "কোনো প্ল্যাটফর্ম রোল নেই",
+  "No questions match those filters":
+    "ওই ফিল্টারগুলোর সাথে কোনো প্রশ্ন মেলে না",
+  "No questions were generated": "কোনো প্রশ্ন জেনারেট হয়নি",
+  "No questions yet.": "এখনো কোনো প্রশ্ন নেই।",
+  "No readable text on this page.": "এই পৃষ্ঠায় পাঠযোগ্য কোনো লেখা নেই।",
+  "No renewals due in the next 30 days.":
+    "আগামী 30 দিনে কোনো নবায়ন বাকি নেই।",
+  "No reports have this status.": "এই স্ট্যাটাসের কোনো রিপোর্ট নেই।",
+  "No rows match that filter": "ওই ফিল্টারের সাথে কোনো সারি মেলে না",
+  "No staff accounts": "কোনো স্টাফ অ্যাকাউন্ট নেই",
+  "No subjects mapped to this class": "এই শ্রেণিতে কোনো বিষয় ম্যাপ করা নেই",
+  "No subscriptions yet": "এখনো কোনো সাবস্ক্রিপশন নেই",
+  "No team members yet": "এখনো কোনো দলের সদস্য নেই",
+  "No textbook yet": "এখনো কোনো পাঠ্যবই নেই",
+  "No textbooks for this class yet. Open a subject to upload one.":
+    "এই শ্রেণিতে এখনো কোনো পাঠ্যবই নেই। আপলোড করতে একটি বিষয় খুলুন।",
+  "No textbooks yet": "এখনো কোনো পাঠ্যবই নেই",
+  "No voice key stored yet. The microphone stays hidden in the composer until one is saved.":
+    "এখনো কোনো ভয়েস key সংরক্ষিত নেই। একটি সংরক্ষণ না করা পর্যন্ত কম্পোজারে মাইক্রোফোন লুকানো থাকবে।",
+  "Not mapped": "ম্যাপ করা হয়নি",
+  "Not uploaded": "আপলোড করা হয়নি",
+  "Notes": "নোট",
+  "Nothing here": "এখানে কিছু নেই",
+  "Nothing was extracted": "কিছুই এক্সট্রাক্ট হয়নি",
+  "Off": "বন্ধ",
+  "On": "চালু",
+  "On trial": "ট্রায়ালে",
+  "Onboard a school or coaching centre to create its unique institution ID, trial and subscription.":
+    "অনন্য প্রতিষ্ঠান ID, ট্রায়াল ও সাবস্ক্রিপশন তৈরি করতে একটি স্কুল বা কোচিং সেন্টার অনবোর্ড করুন।",
+  "Onboard an institution": "একটি প্রতিষ্ঠান অনবোর্ড করুন",
+  "Open Taxonomy": "ট্যাক্সোনমি খুলুন",
+  "Open a run to review row-level errors and commit the valid rows.":
+    "সারি-স্তরের ত্রুটি পর্যালোচনা ও বৈধ সারি কমিট করতে একটি রান খুলুন।",
+  "Open class": "শ্রেণি খুলুন",
+  "Open dashboard": "ড্যাশবোর্ড খুলুন",
+  "Open extraction": "এক্সট্রাকশন খুলুন",
+  "Open question": "প্রশ্ন খুলুন",
+  "Open subject": "বিষয় খুলুন",
+  "Open the book": "বইটি খুলুন",
+  "Open the existing question": "বিদ্যমান প্রশ্নটি খুলুন",
+  "Open the page": "পৃষ্ঠাটি খুলুন",
+  "Open {institution}": "{institution} খুলুন",
+  "Option {key}": "অপশন {key}",
+  "Optional if the title already is.": "শিরোনামটি ইতিমধ্যে বাংলায় হলে ঐচ্ছিক।",
+  "Optional, but recommended.": "ঐচ্ছিক, তবে সুপারিশকৃত।",
+  "Optional.": "ঐচ্ছিক।",
+  "Optional. Shown with answers in previews and papers.":
+    "ঐচ্ছিক। প্রিভিউ ও প্রশ্নপত্রে উত্তরসহ দেখানো হয়।",
+  "Outlined": "রূপরেখা",
+  "Own": "নিজস্ব",
+  "PDF": "PDF",
+  "PDF page {number}": "PDF পৃষ্ঠা {number}",
+  "PDF pages {start}–{end}": "PDF পৃষ্ঠা {start}–{end}",
+  "PNG, JPEG or WebP · up to 10 MB": "PNG, JPEG বা WebP · সর্বোচ্চ 10 MB",
+  "PNG, JPEG, WEBP or GIF up to 10 MB.": "PNG, JPEG, WEBP বা GIF সর্বোচ্চ 10 MB।",
+  "PNG, JPEG, WebP or PDF · up to 10 MB. Reading usually takes up to a minute.":
+    "PNG, JPEG, WebP বা PDF · সর্বোচ্চ 10 MB। পড়তে সাধারণত এক মিনিট পর্যন্ত লাগে।",
+  "Page content": "পৃষ্ঠার বিষয়বস্তু",
+  "Page ranges": "পৃষ্ঠা পরিসর",
+  "Page {number}": "পৃষ্ঠা {number}",
+  "Page {page} of {pageCount}": "পৃষ্ঠা {page}/{pageCount}",
+  "Pages": "পৃষ্ঠা",
+  "Pages {start}–{end} will be recorded.":
+    "পৃষ্ঠা {start}–{end} নথিভুক্ত হবে।",
+  "Paid & active": "পরিশোধিত ও সক্রিয়",
+  "Paid / active": "পরিশোধিত / সক্রিয়",
+  "Paid subscriptions": "পরিশোধিত সাবস্ক্রিপশন",
+  "Paper limit": "প্রশ্নপত্রের সীমা",
+  "Papers": "প্রশ্নপত্র",
+  "Past due or expired": "পরিশোধ বিলম্বিত বা মেয়াদোত্তীর্ণ",
+  "Paste a JSON list or read a photo of the contents page, then check the list before it is saved.":
+    "একটি JSON তালিকা পেস্ট করুন বা সূচিপত্রের ছবি পড়ুন, তারপর সংরক্ষণের আগে তালিকাটি যাচাই করুন।",
+  "Paste the provider API key. It is shown only as its last four characters.":
+    "প্রোভাইডারের API key পেস্ট করুন। এটি কেবল শেষ চার অক্ষর হিসেবে দেখানো হয়।",
+  "Paste the speech provider's API key. It is shown only as its last four characters.":
+    "স্পিচ প্রোভাইডারের API key পেস্ট করুন। এটি কেবল শেষ চার অক্ষর হিসেবে দেখানো হয়।",
+  "Payment": "পেমেন্ট",
+  "Payment reference or anything the team should know.":
+    "পেমেন্ট রেফারেন্স বা দলের জানা প্রয়োজন এমন কিছু।",
+  "Payments are approved manually for now. When PipraPay is connected, its credentials will live here alongside the AI provider.":
+    "পেমেন্ট এখন হাতে অনুমোদন করা হয়। PipraPay সংযুক্ত হলে এর ক্রেডেনশিয়াল AI প্রোভাইডারের পাশে এখানে থাকবে।",
+  "Pending invitations": "অপেক্ষমাণ আমন্ত্রণ",
+  "People": "জনবল",
+  "Period ends": "সময়কাল শেষ",
+  "Period length (days)": "সময়কালের দৈর্ঘ্য (দিন)",
+  "Permissions": "অনুমতি",
+  "Person": "ব্যক্তি",
+  "Photos and PDFs that were read by the AI. Open one to pick the questions that enter the bank.":
+    "AI যে ছবি ও PDF পড়েছে। ব্যাংকে ঢুকবে এমন প্রশ্ন বেছে নিতে একটি খুলুন।",
+  "Pick a class below, then a subject, and upload the PDF to start extracting its chapters.":
+    "নিচে একটি শ্রেণি, তারপর একটি বিষয় বেছে নিন এবং এর অধ্যায় এক্সট্রাক্ট শুরু করতে PDF আপলোড করুন।",
+  "Pick a class first.": "প্রথমে একটি শ্রেণি বেছে নিন।",
+  "Pick a class, subject and chapters from the curriculum. The AI writes new questions from its own knowledge of the syllabus, online when you ask; you review and edit every one before it enters the global bank.":
+    "কারিকুলাম থেকে একটি শ্রেণি, বিষয় ও অধ্যায় বেছে নিন। AI সিলেবাস সম্পর্কে নিজস্ব জ্ঞান থেকে নতুন প্রশ্ন লেখে, আপনি চাইলে অনলাইনে; গ্লোবাল ব্যাংকে ঢোকার আগে প্রতিটি প্রশ্ন আপনি পর্যালোচনা ও সম্পাদনা করেন।",
+  "Pick a class, subject and chapters from the published books. The AI writes new questions from that text; you review and edit every one before it enters the global bank.":
+    "প্রকাশিত বই থেকে একটি শ্রেণি, বিষয় ও অধ্যায় বেছে নিন। AI ওই লেখা থেকে নতুন প্রশ্ন লেখে; গ্লোবাল ব্যাংকে ঢোকার আগে প্রতিটি প্রশ্ন আপনি পর্যালোচনা ও সম্পাদনা করেন।",
+  "Pick a colour and, optionally, a logo. The palette below updates as you choose.":
+    "একটি রঙ এবং ঐচ্ছিকভাবে একটি লোগো বেছে নিন। আপনি বেছে নিলে নিচের প্যালেট হালনাগাদ হয়।",
+  "Placement": "স্থান",
+  "Plan": "প্ল্যান",
+  "Plan name": "প্ল্যানের নাম",
+  "Platform backup": "প্ল্যাটফর্ম ব্যাকআপ",
+  "Platform backup job": "প্ল্যাটফর্ম ব্যাকআপ কাজ",
+  "Platform branding and defaults, plus the providers used for question extraction and voice dictation.":
+    "প্ল্যাটফর্মের ব্র্যান্ডিং ও ডিফল্ট, সাথে প্রশ্ন এক্সট্রাকশন ও ভয়েস ডিকটেশনে ব্যবহৃত প্রোভাইডার।",
+  "Platform defaults": "প্ল্যাটফর্ম ডিফল্ট",
+  "Platform name": "প্ল্যাটফর্মের নাম",
+  "Platform restore": "প্ল্যাটফর্ম রিস্টোর",
+  "Platform staff who can reach the master dashboard, and the role that limits what they see.":
+    "যে প্ল্যাটফর্ম স্টাফরা মাস্টার ড্যাশবোর্ডে পৌঁছাতে পারেন, এবং যে রোল তাদের দেখার পরিধি সীমিত করে।",
+  "Powers image and PDF question extraction. The key is encrypted before it is stored.":
+    "ছবি ও PDF প্রশ্ন এক্সট্রাকশন চালায়। কী সংরক্ষণের আগে এনক্রিপ্ট করা হয়।",
+  "Pre-selected when starting a subscription.":
+    "সাবস্ক্রিপশন শুরু করার সময় আগে থেকে নির্বাচিত।",
+  "Price (BDT)": "মূল্য (BDT)",
+  "Price and limits apply to renewals. Existing subscriptions keep their current period.":
+    "মূল্য ও সীমা নবায়নে প্রযোজ্য। বিদ্যমান সাবস্ক্রিপশন তাদের বর্তমান সময়কাল ধরে রাখে।",
+  "Primary action": "প্রধান কার্যক্রম",
+  "Principal": "প্রধান শিক্ষক",
+  "Principal / head": "প্রধান শিক্ষক / প্রধান",
+  "Printed page number": "মুদ্রিত পৃষ্ঠা নম্বর",
+  "Provider": "প্রোভাইডার",
+  "Publish": "প্রকাশ করুন",
+  "Publish all drafts ({count})": "সব খসড়া প্রকাশ করুন ({count})",
+  "Publish all {count} draft question in the global bank? Every institution will be able to browse and copy them.":
+    "গ্লোবাল ব্যাংকে {count}টি খসড়া প্রশ্ন প্রকাশ করবেন? প্রতিটি প্রতিষ্ঠান সেগুলো ব্রাউজ ও কপি করতে পারবে।",
+  "Publish all {count} draft questions in the global bank? Every institution will be able to browse and copy them.":
+    "গ্লোবাল ব্যাংকে {count}টি খসড়া প্রশ্ন প্রকাশ করবেন? প্রতিটি প্রতিষ্ঠান সেগুলো ব্রাউজ ও কপি করতে পারবে।",
+  "Publish selected": "নির্বাচিত প্রকাশ করুন",
+  "Publish the shared questions every institution can browse and copy.":
+    "শেয়ার্ড প্রশ্নগুলো প্রকাশ করুন যাতে প্রতিটি প্রতিষ্ঠান ব্রাউজ ও কপি করতে পারে।",
+  "Publish this book so every institution can read it?":
+    "এই বইটি প্রকাশ করবেন যাতে প্রতিটি প্রতিষ্ঠান এটি পড়তে পারে?",
+  "Published questions": "প্রকাশিত প্রশ্ন",
+  "Question actions": "প্রশ্নের কার্যক্রম",
+  "Question attachment": "প্রশ্নের সংযুক্তি",
+  "Question created and saved to the global bank.":
+    "প্রশ্ন তৈরি হয়ে গ্লোবাল ব্যাংকে সংরক্ষিত হয়েছে।",
+  "Question limit": "প্রশ্নের সীমা",
+  "Question preview": "প্রশ্নের প্রিভিউ",
+  "Question source": "প্রশ্নের উৎস",
+  "Questions saved here become available to every institution.":
+    "এখানে সংরক্ষিত প্রশ্ন প্রতিটি প্রতিষ্ঠানের জন্য উপলব্ধ হবে।",
+  "Queued": "সারিতে আছে",
+  "Reactivate": "পুনরায় সক্রিয় করুন",
+  "Read a chapter’s page images or a chapter PDF into pages of this chapter, or upload the whole book and let the extraction split it into chapters.":
+    "এই অধ্যায়ের পৃষ্ঠাগুলোতে একটি অধ্যায়ের পৃষ্ঠার ছবি বা অধ্যায় PDF পড়ুন, অথবা পুরো বই আপলোড করে এক্সট্রাকশনকে অধ্যায়ে ভাগ করতে দিন।",
+  "Read with AI": "AI দিয়ে পড়ুন",
+  "Read {count} chapter. Check them before adding.":
+    "{count}টি অধ্যায় পড়া হয়েছে। যোগ করার আগে যাচাই করুন।",
+  "Read {count} chapters. Check them before adding.":
+    "{count}টি অধ্যায় পড়া হয়েছে। যোগ করার আগে যাচাই করুন।",
+  "Reading page {page} of {total}": "পৃষ্ঠা {page}/{total} পড়া হচ্ছে",
+  "Reading the contents page": "সূচিপত্র পড়া হচ্ছে",
+  "Reading the page…": "পৃষ্ঠাটি পড়া হচ্ছে…",
+  "Reading the paper…": "প্রশ্নপত্রটি পড়া হচ্ছে…",
+  "Reading…": "পড়া হচ্ছে…",
+  "Ready to import": "আমদানির জন্য প্রস্তুত",
+  "Reason for access": "অ্যাক্সেসের কারণ",
+  "Recent Institutions": "সাম্প্রতিক প্রতিষ্ঠান",
+  "Record a payment from {name}": "{name} থেকে পেমেন্ট নথিভুক্ত করুন",
+  "Record payment": "পেমেন্ট নথিভুক্ত করুন",
+  "Records a paid invoice and optionally pushes the period end forward.":
+    "একটি পরিশোধিত ইনভয়েস নথিভুক্ত করে এবং ঐচ্ছিকভাবে সময়কালের শেষ তারিখ এগিয়ে দেয়।",
+  "Reference book or board paper. Optional.":
+    "রেফারেন্স বই বা বোর্ড প্রশ্নপত্র। ঐচ্ছিক।",
+  "Remove access": "অ্যাক্সেস সরান",
+  "Remove image": "ছবি সরান",
+  "Remove key": "কী সরান",
+  "Remove master access from {email}? Their account stays, but the dashboard closes to them.":
+    "{email} থেকে মাস্টার অ্যাক্সেস সরাবেন? তার অ্যাকাউন্ট থাকবে, তবে ড্যাশবোর্ড বন্ধ হয়ে যাবে।",
+  "Remove the stored API key? Question extraction stops until a new key is saved.":
+    "সংরক্ষিত API key সরাবেন? নতুন key সংরক্ষণ না করা পর্যন্ত প্রশ্ন এক্সট্রাকশন বন্ধ থাকবে।",
+  "Remove the stored voice key? Voice dictation stops until a new key is saved.":
+    "সংরক্ষিত ভয়েস key সরাবেন? নতুন key সংরক্ষণ না করা পর্যন্ত ভয়েস ডিকটেশন বন্ধ থাকবে।",
+  "Remove {name}": "{name} সরান",
+  "Rename": "নাম পরিবর্তন করুন",
+  "Rename lesson": "পাঠের নাম পরিবর্তন করুন",
+  "Rename “{title}”": "“{title}”-এর নাম পরিবর্তন করুন",
+  "Renders the pages to images, reads the contents page, then every page in batches of eight.":
+    "পৃষ্ঠাগুলো ছবিতে রেন্ডার করে সূচিপত্র পড়ে, তারপর আটটি করে ব্যাচে প্রতিটি পৃষ্ঠা পড়ে।",
+  "Renewals Due": "নবায়ন বাকি",
+  "Renewals due (30d)": "নবায়ন বাকি (30 দিন)",
+  "Renewing in 30 days": "30 দিনে নবায়ন",
+  "Replace PDF": "PDF প্রতিস্থাপন করুন",
+  "Replaces the product name across the app and in the page title.":
+    "অ্যাপজুড়ে ও পৃষ্ঠার শিরোনামে পণ্যের নাম প্রতিস্থাপন করে।",
+  "Reports": "রিপোর্ট",
+  "Resolved": "সমাধান হয়েছে",
+  "Resume": "চালু করুন",
+  "Retire": "অবসর দিন",
+  "Retire {name}? It can no longer be picked for new subscriptions.":
+    "{name} অবসর দেবেন? নতুন সাবস্ক্রিপশনে আর এটি বেছে নেওয়া যাবে না।",
+  "Retired": "অবসরপ্রাপ্ত",
+  "Retry": "আবার চেষ্টা করুন",
+  "Retry failed pages": "ব্যর্থ পৃষ্ঠা আবার চেষ্টা করুন",
+  "Review": "পর্যালোচনা",
+  "Revoke": "বাতিল করুন",
+  "Revoke the invitation for {email}?": "{email}-এর আমন্ত্রণ বাতিল করবেন?",
+  "Role": "রোল",
+  "Role for {name}": "{name}-এর রোল",
+  "Role name": "রোলের নাম",
+  "Role permissions": "রোলের অনুমতি",
+  "Roles decide which master areas this person can open.":
+    "রোল নির্ধারণ করে এই ব্যক্তি কোন কোন মাস্টার ক্ষেত্র খুলতে পারবেন।",
+  "Row": "সারি",
+  "Rows": "সারি",
+  "Rumana Haque": "রুমানা হক",
+  "Save AI settings": "AI সেটিংস সংরক্ষণ করুন",
+  "Save branding": "ব্র্যান্ডিং সংরক্ষণ করুন",
+  "Save chapter": "অধ্যায় সংরক্ষণ করুন",
+  "Save class": "শ্রেণি সংরক্ষণ করুন",
+  "Save defaults": "ডিফল্ট সংরক্ষণ করুন",
+  "Save exam type": "পরীক্ষার ধরন সংরক্ষণ করুন",
+  "Save lesson": "পাঠ সংরক্ষণ করুন",
+  "Save link": "লিংক সংরক্ষণ করুন",
+  "Save page": "পৃষ্ঠা সংরক্ষণ করুন",
+  "Save permissions": "অনুমতি সংরক্ষণ করুন",
+  "Save plan": "প্ল্যান সংরক্ষণ করুন",
+  "Save profile": "প্রোফাইল সংরক্ষণ করুন",
+  "Save question": "প্রশ্ন সংরক্ষণ করুন",
+  "Save role": "রোল সংরক্ষণ করুন",
+  "Save subject": "বিষয় সংরক্ষণ করুন",
+  "Save theme": "থিম সংরক্ষণ করুন",
+  "Save voice settings": "ভয়েস সেটিংস সংরক্ষণ করুন",
+  "Scanned paper": "স্ক্যান করা প্রশ্নপত্র",
+  "Scanned paper.pdf": "স্ক্যান করা প্রশ্নপত্র.pdf",
+  "School": "স্কুল",
+  "School admins manage their own team. You can step in to invite, change a role or suspend access.":
+    "স্কুল অ্যাডমিনরা নিজেদের দল পরিচালনা করেন। আপনি আমন্ত্রণ, রোল পরিবর্তন বা অ্যাক্সেস স্থগিত করতে হস্তক্ষেপ করতে পারেন।",
+  "Schools and coaching centres on the platform. Open a dashboard in support mode to help a tenant.":
+    "প্ল্যাটফর্মের স্কুল ও কোচিং সেন্টার। কোনো টেন্যান্টকে সাহায্য করতে সাপোর্ট মোডে ড্যাশবোর্ড খুলুন।",
+  "Search by name, code or slug": "নাম, কোড বা slug দিয়ে খুঁজুন",
+  "Search question, options or answers…": "প্রশ্ন, অপশন বা উত্তর খুঁজুন…",
+  "Select a class": "একটি শ্রেণি নির্বাচন করুন",
+  "Select a subject": "একটি বিষয় নির্বাচন করুন",
+  "Select all {count} matching": "মিলে যাওয়া সব {count}টি নির্বাচন করুন",
+  "Select every draft on this page": "এই পৃষ্ঠার প্রতিটি খসড়া নির্বাচন করুন",
+  "Select this draft": "এই খসড়াটি নির্বাচন করুন",
+  "Send a photo or PDF of a question paper to see what the AI read here.":
+    "AI এখানে কী পড়েছে দেখতে প্রশ্নপত্রের একটি ছবি বা PDF পাঠান।",
+  "Send a picture or PDF of a printed paper. The AI reads every question, and you choose what to add.":
+    "মুদ্রিত প্রশ্নপত্রের একটি ছবি বা PDF পাঠান। AI প্রতিটি প্রশ্ন পড়ে, আর কী যোগ করবেন তা আপনি বেছে নেন।",
+  "Shares curriculum with": "কারিকুলাম শেয়ার করে",
+  "Showing {start}–{end} of {count} question":
+    "{count}টি প্রশ্নের মধ্যে {start}–{end} দেখানো হচ্ছে",
+  "Showing {start}–{end} of {count} questions":
+    "{count}টি প্রশ্নের মধ্যে {start}–{end} দেখানো হচ্ছে",
+  "Shown in the sidebar and on the sign-in page. PNG, JPEG or WebP, up to 1 MB. A wide image with the name already in it works best.":
+    "সাইডবারে ও সাইন-ইন পৃষ্ঠায় দেখানো হয়। PNG, JPEG বা WebP, সর্বোচ্চ 1 MB। নামসহ চওড়া ছবি সবচেয়ে ভালো কাজ করে।",
+  "Shown to institutions on billing and account screens.":
+    "বিলিং ও অ্যাকাউন্ট স্ক্রিনে প্রতিষ্ঠানগুলোকে দেখানো হয়।",
+  "Shown to institutions when set.":
+    "নির্ধারণ করা হলে প্রতিষ্ঠানগুলোকে দেখানো হয়।",
+  "Skipped duplicates": "বাদ দেওয়া ডুপ্লিকেট",
+  "Something went wrong. Please try again.":
+    "কিছু একটা ভুল হয়েছে। আবার চেষ্টা করুন।",
+  "Source PDF": "উৎস PDF",
+  "Spelling mistake": "বানান ভুল",
+  "Staff limit": "স্টাফের সীমা",
+  "Start a subscription": "একটি সাবস্ক্রিপশন শুরু করুন",
+  "Start subscription": "সাবস্ক্রিপশন শুরু করুন",
+  "Started {date} by the platform team. You can leave this page — the job keeps going and is listed under History.":
+    "প্ল্যাটফর্ম দল {date}-এ শুরু করেছে। আপনি এই পৃষ্ঠা ছাড়তে পারেন — কাজ চলতে থাকবে এবং History-তে তালিকাভুক্ত হবে।",
+  "Starter yearly": "স্টার্টার বার্ষিক",
+  "Starting…": "শুরু হচ্ছে…",
+  "Stop": "থামান",
+  "Stop after this page": "এই পৃষ্ঠার পর থামুন",
+  "Stopped": "থামানো হয়েছে",
+  "Street, area, district": "রাস্তা, এলাকা, জেলা",
+  "Subject chip": "বিষয় চিপ",
+  "Subject disabled": "বিষয় নিষ্ক্রিয়",
+  "Subject off": "বিষয় বন্ধ",
+  "Subjects": "বিষয়",
+  "Subjects are shared across classes and mapped to each class in the Curriculum tab.":
+    "বিষয়গুলো শ্রেণিজুড়ে শেয়ার হয় এবং Curriculum ট্যাবে প্রতিটি শ্রেণিতে ম্যাপ করা হয়।",
+  "Subscription ends": "সাবস্ক্রিপশন শেষ",
+  "Subscriptions appear here once an institution is onboarded onto a plan.":
+    "একটি প্রতিষ্ঠান কোনো প্ল্যানে অনবোর্ড হলে সাবস্ক্রিপশন এখানে দেখা যাবে।",
+  "Super admin": "সুপার অ্যাডমিন",
+  "Support": "সাপোর্ট",
+  "Support email": "সাপোর্ট ইমেইল",
+  "Suspend": "স্থগিত করুন",
+  "Suspend access": "অ্যাক্সেস স্থগিত করুন",
+  "Suspend this institution? Everyone there loses access until you reactivate it.":
+    "এই প্রতিষ্ঠান স্থগিত করবেন? আপনি পুনরায় সক্রিয় না করা পর্যন্ত সেখানকার সবার অ্যাক্সেস থাকবে না।",
+  "Suspend {email}? They keep their account but lose access to this institution.":
+    "{email}-কে স্থগিত করবেন? তার অ্যাকাউন্ট থাকবে তবে এই প্রতিষ্ঠানের অ্যাক্সেস থাকবে না।",
+  "Suspend {email}? They will be signed out and cannot sign in.":
+    "{email}-কে স্থগিত করবেন? তাকে সাইন আউট করা হবে এবং তিনি সাইন ইন করতে পারবেন না।",
+  "Suspending blocks sign-in for everyone at this institution without deleting any data. Archiving keeps records but removes the tenant from active lists.":
+    "স্থগিত করলে কোনো ডেটা না মুছেই এই প্রতিষ্ঠানের সবার সাইন-ইন বন্ধ হয়। আর্কাইভ করলে রেকর্ড থাকে তবে টেন্যান্ট সক্রিয় তালিকা থেকে সরে যায়।",
+  "System": "সিস্টেম",
+  "Taxonomy sections": "ট্যাক্সোনমি বিভাগ",
+  "Text starts at page {page}": "লেখা শুরু হয় পৃষ্ঠা {page} থেকে",
+  "Textbook reports": "পাঠ্যবই রিপোর্ট",
+  "Textbooks": "পাঠ্যবই",
+  "That file is larger than 120 MB. Split it and upload a smaller PDF.":
+    "ফাইলটি 120 MB-এর চেয়ে বড়। ভাগ করে ছোট একটি PDF আপলোড করুন।",
+  "That file is larger than 120 MB. Split the chapter and try again.":
+    "ফাইলটি 120 MB-এর চেয়ে বড়। অধ্যায়টি ভাগ করে আবার চেষ্টা করুন।",
+  "That image could not be read.": "ওই ছবিটি পড়া যায়নি।",
+  "That institution could not be found. Refresh and try again.":
+    "ওই প্রতিষ্ঠান খুঁজে পাওয়া যায়নি। রিফ্রেশ করে আবার চেষ্টা করুন।",
+  "The AI read {count} chapter. Remove anything it got wrong before adding.":
+    "AI {count}টি অধ্যায় পড়েছে। যোগ করার আগে ভুলগুলো সরান।",
+  "The AI read {count} chapters. Remove anything it got wrong before adding.":
+    "AI {count}টি অধ্যায় পড়েছে। যোগ করার আগে ভুলগুলো সরান।",
+  "The PDF is deleted from the server once extraction finishes. Institutions only ever read the extracted text.":
+    "এক্সট্রাকশন শেষ হলে PDF সার্ভার থেকে মুছে ফেলা হয়। প্রতিষ্ঠানগুলো কেবল এক্সট্রাক্ট করা লেখাই পড়ে।",
+  "The brand colour repaints the whole dashboard for {name} — buttons, tabs, highlights and focus rings.":
+    "ব্র্যান্ড রঙ {name}-এর পুরো ড্যাশবোর্ড নতুন রঙে রাঙায় — বোতাম, ট্যাব, হাইলাইট ও ফোকাস রিং।",
+  "The connection dropped during the upload. Try again.":
+    "আপলোডের সময় সংযোগ বিচ্ছিন্ন হয়েছে। আবার চেষ্টা করুন।",
+  "The connection dropped while starting the extraction.":
+    "এক্সট্রাকশন শুরু করার সময় সংযোগ বিচ্ছিন্ন হয়েছে।",
+  "The connection dropped. Try this image again.":
+    "সংযোগ বিচ্ছিন্ন হয়েছে। এই ছবিটি আবার চেষ্টা করুন।",
+  "The extraction could not be started.": "এক্সট্রাকশন শুরু করা যায়নি।",
+  "The global bank is empty": "গ্লোবাল ব্যাংক খালি",
+  "The image could not be uploaded.": "ছবিটি আপলোড করা যায়নি।",
+  "The image must be 10 MB or smaller.": "ছবিটি 10 MB বা তার ছোট হতে হবে।",
+  "The invitation link is valid for 7 days and is shown once, so copy it before closing.":
+    "আমন্ত্রণ লিংকটি 7 দিন বৈধ এবং কেবল একবার দেখানো হয়, তাই বন্ধ করার আগে কপি করুন।",
+  "The name and artwork shown in the sidebar, on the sign-in page and in the browser tab.":
+    "সাইডবারে, সাইন-ইন পৃষ্ঠায় ও ব্রাউজার ট্যাবে দেখানো নাম ও চিত্র।",
+  "The new permissions take effect the next time they sign in.":
+    "নতুন অনুমতিগুলো তারা পরবর্তীবার সাইন ইন করলে কার্যকর হবে।",
+  "The number printed on the page, if it has one. This is what the reader shows.":
+    "পৃষ্ঠায় মুদ্রিত নম্বরটি, যদি থাকে। রিডার এটিই দেখায়।",
+  "The page is added at the end of that chapter.":
+    "পৃষ্ঠাটি ওই অধ্যায়ের শেষে যোগ হয়।",
+  "The reader shows these in this order.": "রিডার এগুলো এই ক্রমে দেখায়।",
+  "The server rejected this file as too large. Split the PDF and upload a smaller one.":
+    "সার্ভার ফাইলটি খুব বড় বলে প্রত্যাখ্যান করেছে। PDF ভাগ করে ছোট একটি আপলোড করুন।",
+  "The shared class ladder every institution builds its question bank on.":
+    "শেয়ার্ড শ্রেণি-ক্রম যার ওপর প্রতিটি প্রতিষ্ঠান নিজের প্রশ্ন ব্যাংক গড়ে।",
+  "The shared class, subject, chapter and lesson structure every institution builds on.":
+    "শেয়ার্ড শ্রেণি, বিষয়, অধ্যায় ও পাঠ কাঠামো যার ওপর প্রতিটি প্রতিষ্ঠান গড়ে।",
+  "The upload failed. Try again.": "আপলোড ব্যর্থ হয়েছে। আবার চেষ্টা করুন।",
+  "Theme": "থিম",
+  "Theme for {name}": "{name}-এর থিম",
+  "This PDF is read page by page. Start the extraction of “{title}” now?":
+    "এই PDF পৃষ্ঠা ধরে ধরে পড়া হয়। এখনই “{title}”-এর এক্সট্রাকশন শুরু করবেন?",
+  "This book already has extracted text, so its PDF cannot be replaced. Create a new version for a different file.":
+    "এই বইয়ে ইতিমধ্যে এক্সট্রাক্ট করা লেখা আছে, তাই এর PDF প্রতিস্থাপন করা যাবে না। ভিন্ন ফাইলের জন্য নতুন সংস্করণ তৈরি করুন।",
+  "This book has {count} pages, so extraction will take a while and use a lot of tokens. Start it now?":
+    "এই বইয়ে {count}টি পৃষ্ঠা, তাই এক্সট্রাকশনে সময় লাগবে এবং অনেক টোকেন খরচ হবে। এখনই শুরু করবেন?",
+  "This chapter": "এই অধ্যায়",
+  "This chapter already holds {count} page, so a chapter PDF cannot be started until those pages are deleted.":
+    "এই অধ্যায়ে ইতিমধ্যে {count}টি পৃষ্ঠা আছে, তাই ওই পৃষ্ঠাগুলো মোছা পর্যন্ত অধ্যায় PDF শুরু করা যাবে না।",
+  "This chapter already holds {count} pages, so a chapter PDF cannot be started until those pages are deleted.":
+    "এই অধ্যায়ে ইতিমধ্যে {count}টি পৃষ্ঠা আছে, তাই ওই পৃষ্ঠাগুলো মোছা পর্যন্ত অধ্যায় PDF শুরু করা যাবে না।",
+  "This is the only chapter in the book, so a page cannot be moved elsewhere yet.":
+    "বইটিতে এটি একমাত্র অধ্যায়, তাই এখনো পৃষ্ঠা অন্যত্র সরানো যাবে না।",
+  "This page has no text yet. Use Edit to write it.":
+    "এই পৃষ্ঠায় এখনো লেখা নেই। লিখতে Edit ব্যবহার করুন।",
+  "This subject is not mapped to the class": "এই বিষয়টি শ্রেণির সাথে ম্যাপ করা নেই",
+  "This version is ready. Upload its PDF below, then run the extraction.":
+    "এই সংস্করণটি প্রস্তুত। নিচে এর PDF আপলোড করুন, তারপর এক্সট্রাকশন চালান।",
+  "Tick drafts to publish them together.":
+    "একসাথে প্রকাশ করতে খসড়াগুলোতে টিক দিন।",
+  "Timezone": "টাইমজোন",
+  "Title": "শিরোনাম",
+  "Tokens used: {used} of {budget}": "ব্যবহৃত টোকেন: {budget}-এর মধ্যে {used}",
+  "Transaction ID": "লেনদেন ID",
+  "Trial (days)": "ট্রায়াল (দিন)",
+  "Trial days": "ট্রায়াল দিন",
+  "Trial ends": "ট্রায়াল শেষ",
+  "Trial length proposed when onboarding a new institution.":
+    "নতুন প্রতিষ্ঠান অনবোর্ড করার সময় প্রস্তাবিত ট্রায়ালের দৈর্ঘ্য।",
+  "Trials ending": "শেষ হচ্ছে এমন ট্রায়াল",
+  "Try a clearer photo or a text-based PDF, or add the questions by hand.":
+    "আরও পরিষ্কার ছবি বা টেক্সট-ভিত্তিক PDF চেষ্টা করুন, অথবা হাতে প্রশ্ন যোগ করুন।",
+  "Try a different search term or area.":
+    "অন্য একটি অনুসন্ধান শব্দ বা ক্ষেত্র চেষ্টা করুন।",
+  "Try a different search term or clear the filters.":
+    "অন্য একটি অনুসন্ধান শব্দ চেষ্টা করুন বা ফিল্টার সরান।",
+  "Try fewer chapters or a lower amount, or check that the chapters still hold text.":
+    "কম অধ্যায় বা কম পরিমাণ চেষ্টা করুন, অথবা অধ্যায়গুলোতে এখনো লেখা আছে কি না যাচাই করুন।",
+  "Try fewer chapters or a lower amount, then run it again.":
+    "কম অধ্যায় বা কম পরিমাণ চেষ্টা করে আবার চালান।",
+  "Type": "ধরন",
+  "Type, or tap Voice to dictate in Bangla or English.":
+    "লিখুন, অথবা বাংলা বা ইংরেজিতে ডিকটেট করতে Voice চাপুন।",
+  "Unavailable": "অনুপলব্ধ",
+  "Unlimited": "সীমাহীন",
+  "Unpublish": "প্রকাশ বাতিল করুন",
+  "Unpublish this book? Institutions will no longer see it.":
+    "এই বইয়ের প্রকাশ বাতিল করবেন? প্রতিষ্ঠানগুলো আর এটি দেখবে না।",
+  "Up to 2,000 rows and 8 MB per file.":
+    "প্রতি ফাইলে সর্বোচ্চ 2,000 সারি ও 8 MB।",
+  "Update status": "স্ট্যাটাস হালনাগাদ করুন",
+  "Upload PDF": "PDF আপলোড করুন",
+  "Upload a PDF that holds only this chapter. Its pages are rendered to images, read, and added to “{title}”. The PDF is deleted when it finishes.":
+    "শুধু এই অধ্যায়ের জন্য একটি PDF আপলোড করুন। এর পৃষ্ঠাগুলো ছবিতে রেন্ডার করে পড়া হয় এবং “{title}”-এ যোগ করা হয়। শেষ হলে PDF মুছে ফেলা হয়।",
+  "Upload a textbook PDF for a class and subject. The AI reads its table of contents, builds the chapters, and extracts every page into readable text you review before publishing.":
+    "একটি শ্রেণি ও বিষয়ের জন্য পাঠ্যবইয়ের PDF আপলোড করুন। AI এর সূচিপত্র পড়ে অধ্যায় তৈরি করে এবং প্রতিটি পৃষ্ঠা পাঠযোগ্য লেখায় এক্সট্রাক্ট করে, যা প্রকাশের আগে আপনি পর্যালোচনা করেন।",
+  "Upload your first spreadsheet to see validation results here.":
+    "যাচাইয়ের ফলাফল এখানে দেখতে আপনার প্রথম স্প্রেডশিট আপলোড করুন।",
+  "Uploaded": "আপলোড হয়েছে",
+  "Uploading {percent}%": "আপলোড হচ্ছে {percent}%",
+  "Uploading…": "আপলোড হচ্ছে…",
+  "Use the shipped icon instead": "এর বদলে অন্তর্ভুক্ত আইকন ব্যবহার করুন",
+  "Use the shipped logo instead": "এর বদলে অন্তর্ভুক্ত লোগো ব্যবহার করুন",
+  "Used for new institutions and the master dashboard itself. Institutions can still override the brand colour from their own settings.":
+    "নতুন প্রতিষ্ঠান ও মাস্টার ড্যাশবোর্ডে ব্যবহৃত হয়। প্রতিষ্ঠানগুলো নিজেদের সেটিংস থেকে ব্র্যান্ড রঙ পরিবর্তন করতে পারে।",
+  "Uses {name}": "{name} ব্যবহার করে",
+  "Valid rows were added to the global bank as drafts.":
+    "বৈধ সারিগুলো খসড়া হিসেবে গ্লোবাল ব্যাংকে যোগ করা হয়েছে।",
+  "Validate file": "ফাইল যাচাই করুন",
+  "Validating rows…": "সারি যাচাই হচ্ছে…",
+  "View question": "প্রশ্ন দেখুন",
+  "Voice transcription": "ভয়েস ট্রান্সক্রিপশন",
+  "Warnings": "সতর্কতা",
+  "Website": "ওয়েবসাইট",
+  "What each platform staff member can see and do on the master dashboard.":
+    "প্রতিটি প্ল্যাটফর্ম স্টাফ মাস্টার ড্যাশবোর্ডে কী দেখতে ও করতে পারবেন।",
+  "What kind of exam a paper is for — first term, annual, model test and so on.":
+    "প্রশ্নপত্রটি কোন ধরনের পরীক্ষার জন্য — প্রথম সাময়িক, বার্ষিক, মডেল টেস্ট ইত্যাদি।",
+  "What this package includes, shown on the institution's billing screen.":
+    "এই প্যাকেজে যা থাকবে, প্রতিষ্ঠানের বিলিং স্ক্রিনে দেখানো হয়।",
+  "What this person does on the master dashboard.":
+    "এই ব্যক্তি মাস্টার ড্যাশবোর্ডে কী করেন।",
+  "What went wrong": "কী ভুল হয়েছে",
+  "When": "কখন",
+  "When an institution flags a mistake in a textbook, it appears here with a link to the exact page.":
+    "কোনো প্রতিষ্ঠান পাঠ্যবইয়ে ভুল চিহ্নিত করলে সেটি ঠিক পৃষ্ঠার লিংকসহ এখানে দেখা যায়।",
+  "Whole book": "পুরো বই",
+  "Why is this answer correct?": "এই উত্তরটি কেন সঠিক?",
+  "Write the page by hand. It is added at the end of the chapter.":
+    "পৃষ্ঠাটি হাতে লিখুন। এটি অধ্যায়ের শেষে যোগ হয়।",
+  "Write the prompt students will see. Use the toolbar for formatting, superscripts and lists.":
+    "শিক্ষার্থীরা যে নির্দেশনা দেখবে তা লিখুন। ফরম্যাটিং, সুপারস্ক্রিপ্ট ও তালিকার জন্য টুলবার ব্যবহার করুন।",
+  "Written by hand": "হাতে লেখা",
+  "Wrong content": "ভুল বিষয়বস্তু",
+  "Yearly subscription packages, question limits and trial length.":
+    "বার্ষিক সাবস্ক্রিপশন প্যাকেজ, প্রশ্নের সীমা ও ট্রায়ালের দৈর্ঘ্য।",
+  "You can attach up to {count} images.":
+    "আপনি সর্বোচ্চ {count}টি ছবি সংযুক্ত করতে পারেন।",
+  "You will see this institution's dashboard while still signed in as yourself. The session lasts 8 hours and the reason is saved to the audit log.":
+    "আপনি নিজেই সাইন ইন করা অবস্থায় এই প্রতিষ্ঠানের ড্যাশবোর্ড দেখবেন। সেশন 8 ঘণ্টা স্থায়ী হয় এবং কারণটি অডিট লগে সংরক্ষিত হয়।",
+  "Your platform role does not include access to that area.":
+    "আপনার প্ল্যাটফর্ম রোলে ওই ক্ষেত্রে অ্যাক্সেস নেই।",
+  "bKash / bank reference": "bKash / ব্যাংক রেফারেন্স",
+  "cannot read image input, so extraction is blocked. Choose an image-capable model in Settings.":
+    "image input পড়তে পারে না, তাই এক্সট্রাকশন বন্ধ। সেটিংসে image-সক্ষম মডেল বেছে নিন।",
+  "cannot read image input, so extraction is blocked. Pick an image-capable model in Settings before extracting.":
+    "image input পড়তে পারে না, তাই এক্সট্রাকশন বন্ধ। এক্সট্রাক্ট করার আগে সেটিংসে image-সক্ষম মডেল বেছে নিন।",
+  "cannot read image input. Use page images, or choose an image-capable model in Settings.":
+    "image input পড়তে পারে না। পৃষ্ঠার ছবি ব্যবহার করুন, অথবা সেটিংসে image-সক্ষম মডেল বেছে নিন।",
+  "contents page {pages}": "সূচিপত্র পৃষ্ঠা {pages}",
+  "contents page {page}": "সূচিপত্র পৃষ্ঠা {page}",
+  "curriculum": "কারিকুলাম",
+  "dismissed": "খারিজ",
+  "draft": "খসড়া",
+  "e.g. Helping the school with a paper export issue":
+    "যেমন প্রশ্নপত্র এক্সপোর্টে স্কুলকে সাহায্য করা",
+  "e.g. Motijheel Ideal School": "যেমন মোটিঝিল আইডিয়াল স্কুল",
+  "e.g. NCTB 2024, Dhaka Board": "যেমন NCTB 2024, ঢাকা বোর্ড",
+  "enter the model id": "মডেল আইডি লিখুন",
+  "failed": "ব্যর্থ",
+  "image": "ছবি",
+  "imported": "আমদানি হয়েছে",
+  "invalid": "অবৈধ",
+  "no contents page": "সূচিপত্র পৃষ্ঠা নেই",
+  "no model": "কোনো মডেল নেই",
+  "on {date}": "{date}-এ",
+  "open": "খোলা",
+  "optional": "ঐচ্ছিক",
+  "page added": "পৃষ্ঠা যোগ হয়েছে",
+  "page {number}": "পৃষ্ঠা {number}",
+  "pending": "অপেক্ষমাণ",
+  "printed page {number}": "মুদ্রিত পৃষ্ঠা {number}",
+  "reads each page image and rebuilds the page’s text, keeping its headings, lists, tables and pictures in place.":
+    "প্রতিটি পৃষ্ঠার ছবি পড়ে পৃষ্ঠার লেখা পুনর্গঠন করে, শিরোনাম, তালিকা, টেবিল ও ছবি যথাস্থানে রেখে।",
+  "reads page images, so each page is rendered to an image before it is sent. Cover pages, headings and bold text are handled without OCR.":
+    "পৃষ্ঠার ছবি পড়ে, তাই পাঠানোর আগে প্রতিটি পৃষ্ঠা ছবিতে রেন্ডার করা হয়। প্রচ্ছদ, শিরোনাম ও বোল্ড লেখা OCR ছাড়াই সামলানো হয়।",
+  "reads page images, so headings and bold text are preserved.":
+    "পৃষ্ঠার ছবি পড়ে, তাই শিরোনাম ও বোল্ড লেখা অক্ষুণ্ণ থাকে।",
+  "ready": "প্রস্তুত",
+  "resolved": "সমাধান হয়েছে",
+  "running": "চলছে",
+  "skipped": "বাদ দেওয়া হয়েছে",
+  "succeeded": "সফল",
+  "this provider": "এই প্রোভাইডার",
+  "until {date}": "{date} পর্যন্ত",
+  "web search": "ওয়েব সার্চ",
+  "you": "আপনি",
+  "{chapters} chapters · {pages} pages":
+    "{chapters}টি অধ্যায় · {pages}টি পৃষ্ঠা",
+  "{className} {subjectName} books": "{className} {subjectName}-এর বই",
+  "{count} PDF pages": "{count}টি PDF পৃষ্ঠা",
+  "{count} active tenant": "{count}টি সক্রিয় টেন্যান্ট",
+  "{count} active tenants": "{count}টি সক্রিয় টেন্যান্ট",
+  "{count} added": "{count}টি যোগ হয়েছে",
+  "{count} attempt": "{count}টি চেষ্টা",
+  "{count} attempts": "{count}টি চেষ্টা",
+  "{count} day": "{count} দিন",
+  "{count} days": "{count} দিন",
+  "{count} draft": "{count}টি খসড়া",
+  "{count} draft question selected": "{count}টি খসড়া প্রশ্ন নির্বাচিত",
+  "{count} draft question selected.": "{count}টি খসড়া প্রশ্ন নির্বাচিত।",
+  "{count} draft questions selected": "{count}টি খসড়া প্রশ্ন নির্বাচিত",
+  "{count} draft questions selected.": "{count}টি খসড়া প্রশ্ন নির্বাচিত।",
+  "{count} entries": "{count}টি এন্ট্রি",
+  "{count} entry": "{count}টি এন্ট্রি",
+  "{count} failed": "{count}টি ব্যর্থ",
+  "{count} image": "{count}টি ছবি",
+  "{count} images": "{count}টি ছবি",
+  "{count} in the bank": "ব্যাংকে {count}টি",
+  "{count} incomplete": "{count}টি অসম্পূর্ণ",
+  "{count} live": "{count}টি সক্রিয়",
+  "{count} of {total} permissions granted":
+    "{total}টির মধ্যে {count}টি অনুমতি দেওয়া হয়েছে",
+  "{count} page added": "{count}টি পৃষ্ঠা যোগ হয়েছে",
+  "{count} pages added": "{count}টি পৃষ্ঠা যোগ হয়েছে",
+  "{count} paper": "{count}টি প্রশ্নপত্র",
+  "{count} papers": "{count}টি প্রশ্নপত্র",
+  "{count} published": "{count}টি প্রকাশিত",
+  "{count} q": "{count}টি প্রশ্ন",
+  "{count} question added to the global bank as drafts":
+    "গ্লোবাল ব্যাংকে {count}টি প্রশ্ন খসড়া হিসেবে যোগ করা হয়েছে",
+  "{count} question published in the global bank":
+    "গ্লোবাল ব্যাংকে {count}টি প্রশ্ন প্রকাশিত হয়েছে",
+  "{count} questions added to the global bank as drafts":
+    "গ্লোবাল ব্যাংকে {count}টি প্রশ্ন খসড়া হিসেবে যোগ করা হয়েছে",
+  "{count} questions published in the global bank":
+    "গ্লোবাল ব্যাংকে {count}টি প্রশ্ন প্রকাশিত হয়েছে",
+  "{count} read": "{count}টি পড়া হয়েছে",
+  "{count} ready to add": "{count}টি যোগ করার জন্য প্রস্তুত",
+  "{count} row": "{count}টি সারি",
+  "{count} rows": "{count}টি সারি",
+  "{count} skipped as duplicate": "ডুপ্লিকেট হিসেবে {count}টি বাদ দেওয়া হয়েছে",
+  "{count} skipped as duplicates": "ডুপ্লিকেট হিসেবে {count}টি বাদ দেওয়া হয়েছে",
+  "{count} staff": "{count} জন স্টাফ",
+  "{count} staff member": "{count} জন স্টাফ সদস্য",
+  "{count} subjects mapped": "{count}টি বিষয় ম্যাপ করা হয়েছে",
+  "{count} tokens": "{count}টি টোকেন",
+  "{count} tokens used": "{count}টি টোকেন ব্যবহৃত",
+  "{count} total": "মোট {count}টি",
+  "{count} {status}": "{count}টি {status}",
+  "{count}d": "{count} দিন",
+  "{count}d overdue": "{count} দিন বিলম্বিত",
+  "{done} of {total} page ranges done":
+    "{total}টির মধ্যে {done}টি পৃষ্ঠা পরিসর সম্পন্ন",
+  "{done} of {total} page ranges · {tokens} tokens":
+    "{total}টির মধ্যে {done}টি পৃষ্ঠা পরিসর · {tokens}টি টোকেন",
+  "{granted}/{total} permissions": "{granted}/{total} অনুমতি",
+  "{kind} extraction · {count} question read · {date}":
+    "{kind} এক্সট্রাকশন · {count}টি প্রশ্ন পড়া হয়েছে · {date}",
+  "{kind} extraction · {count} questions read · {date}":
+    "{kind} এক্সট্রাকশন · {count}টি প্রশ্ন পড়া হয়েছে · {date}",
+  "{kind} import · {count} row · started {date}":
+    "{kind} আমদানি · {count}টি সারি · শুরু {date}",
+  "{kind} import · {count} rows · started {date}":
+    "{kind} আমদানি · {count}টি সারি · শুরু {date}",
+  "{name} access": "{name} অ্যাক্সেস",
+  "{name} is larger than 15 MB.": "{name} 15 MB-এর চেয়ে বড়।",
+  "{name} is not a PNG, JPEG or WebP.": "{name} PNG, JPEG বা WebP নয়।",
+  "{name} logo": "{name} লোগো",
+  "{name} — choose a subject to see its textbook versions.":
+    "{name} — এর পাঠ্যবই সংস্করণ দেখতে একটি বিষয় বেছে নিন।",
+  "{price} · {days}d": "{price} · {days} দিন",
+  "{rows} of {total}": "{total}-এর মধ্যে {rows}",
+  "{title} ({version})": "{title} ({version})",
+
+  // Institution subscription, usage and generation tabs
+  "Bangla (bn)": "বাংলা (bn)",
+  "English (en)": "ইংরেজি (en)",
+  "Paste JSON": "JSON পেস্ট করুন",
+  "From a photo": "ছবি থেকে",
+  "No paid subscriptions": "কোনো পরিশোধিত সাবস্ক্রিপশন নেই",
+  "No trial subscriptions": "কোনো ট্রায়াল সাবস্ক্রিপশন নেই",
+  "No past due subscriptions": "কোনো বিলম্বিত সাবস্ক্রিপশন নেই",
+  "No expired subscriptions": "কোনো মেয়াদোত্তীর্ণ সাবস্ক্রিপশন নেই",
+  "No cancelled subscriptions": "কোনো বাতিলকৃত সাবস্ক্রিপশন নেই",
+  "Start a subscription for {name}": "{name}-এর জন্য একটি সাবস্ক্রিপশন শুরু করুন",
+  "Manual activation. Payment is recorded separately and can be backfilled later.":
+    "হাতে সক্রিয়করণ। পেমেন্ট আলাদাভাবে নথিভুক্ত হয় এবং পরে পূরণ করা যেতে পারে।",
+  "{plan} · {price} per {count} days": "{plan} · প্রতি {count} দিনে {price}",
+  "Cancels at period end": "সময়কালের শেষে বাতিল হবে",
+  "No subscription yet. Start a trial or a paid period.":
+    "এখনো কোনো সাবস্ক্রিপশন নেই। একটি ট্রায়াল বা পরিশোধিত সময়কাল শুরু করুন।",
+  "Period start": "সময়কালের শুরু",
+  "Extend {name} by days": "{name}-কে দিন যোগ করে বাড়ান",
+  "Extra days": "অতিরিক্ত দিন",
+  "Added to the current period end, or to today if it has already lapsed.":
+    "বর্তমান সময়কালের শেষ তারিখে যোগ হয়, অথবা সময়কাল ইতিমধ্যে শেষ হলে আজ থেকে।",
+  "Change subscription status": "সাবস্ক্রিপশনের স্ট্যাটাস পরিবর্তন করুন",
+  "Save status": "স্ট্যাটাস সংরক্ষণ করুন",
+  "Record a manual payment": "একটি ম্যানুয়াল পেমেন্ট নথিভুক্ত করুন",
+  "Creates a paid invoice and a manual payment entry. Pending PipraPay integration uses the same records.":
+    "একটি পরিশোধিত ইনভয়েস ও একটি ম্যানুয়াল পেমেন্ট এন্ট্রি তৈরি করে। অপেক্ষমাণ PipraPay ইন্টিগ্রেশনও একই রেকর্ড ব্যবহার করবে।",
+  "0 keeps the current period unchanged.":
+    "0 দিলে বর্তমান সময়কাল অপরিবর্তিত থাকে।",
+  "No invoices yet.": "এখনো কোনো ইনভয়েস নেই।",
+  "Number": "নম্বর",
+  "Issued": "ইস্যু করা হয়েছে",
+  "Amount": "পরিমাণ",
+  "No payments recorded.": "কোনো পেমেন্ট নথিভুক্ত হয়নি।",
+  "Reference": "রেফারেন্স",
+  "Invoices": "ইনভয়েস",
+  "Payments": "পেমেন্ট",
+  "Subscription history": "সাবস্ক্রিপশনের ইতিহাস",
+  "Started": "শুরু হয়েছে",
+  "Subscription": "সাবস্ক্রিপশন",
+  "renews {date}": "নবায়ন {date}",
+  "No plan attached": "কোনো প্ল্যান সংযুক্ত নেই",
+  "/ unlimited": "/ সীমাহীন",
+  "Question status": "প্রশ্নের স্ট্যাটাস",
+  "Metered counters": "মিটারযুক্ত কাউন্টার",
+  "Nothing metered yet. Counters appear here once the institution starts using metered features such as AI extraction.":
+    "এখনো কিছু মিটার হয়নি। প্রতিষ্ঠান AI এক্সট্রাকশনের মতো মিটারযুক্ত সুবিধা ব্যবহার শুরু করলে কাউন্টার এখানে দেখা যাবে।",
+  "Counter": "কাউন্টার",
+  "Period": "সময়কাল",
+  "Used": "ব্যবহৃত",
+  "Limit": "সীমা",
+  "Questions": "প্রশ্ন",
+  "Staff": "স্টাফ",
+  "Question papers": "প্রশ্নপত্র",
+  "AI generation for {name}": "{name}-এর জন্য AI জেনারেশন",
+  "Grant AI generation to {name}": "{name}-কে AI জেনারেশন দিন",
+  "The chosen roles can generate questions from published book chapters. Limits reset on the 1st of every month.":
+    "নির্বাচিত রোলগুলো প্রকাশিত বইয়ের অধ্যায় থেকে প্রশ্ন তৈরি করতে পারবে। প্রতি মাসের 1 তারিখে সীমা রিসেট হয়।",
+  "Save access": "অ্যাক্সেস সংরক্ষণ করুন",
+  "Questions per month": "প্রতি মাসে প্রশ্ন",
+  "0 blocks every generation.": "0 দিলে সব জেনারেশন বন্ধ থাকে।",
+  "Runs per month": "প্রতি মাসে রান",
+  "One run produces up to 30 questions.":
+    "একটি রানে সর্বোচ্চ 30টি প্রশ্ন তৈরি হয়।",
+  "Who may generate": "কে জেনারেট করতে পারবেন",
+  "This institution has no institution-scoped roles yet.":
+    "এই প্রতিষ্ঠানে এখনো প্রতিষ্ঠান-ভিত্তিক কোনো রোল নেই।",
+  "Shared role": "শেয়ার্ড রোল",
+  "Custom role": "কাস্টম রোল",
+  " · includes institution admin": " · প্রতিষ্ঠান অ্যাডমিনসহ",
+  "Platform admins can always generate from this institution's books in support mode. Tick no role to leave generation closed.":
+    "প্ল্যাটফর্ম অ্যাডমিনরা সাপোর্ট মোডে সবসময় এই প্রতিষ্ঠানের বই থেকে জেনারেট করতে পারেন। কোনো রোলে টিক না দিলে জেনারেশন বন্ধ থাকবে।",
+  "Revoke AI generation for {name}": "{name}-এর AI জেনারেশন বাতিল করুন",
+  "Revoke access": "অ্যাক্সেস বাতিল করুন",
+  "Questions already added to the library are not affected.":
+    "ইতিমধ্যে লাইব্রেরিতে যোগ করা প্রশ্ন প্রভাবিত হবে না।",
+  "AI question generation": "AI প্রশ্ন জেনারেশন",
+  "{questions} questions and {runs} runs per month":
+    "প্রতি মাসে {questions}টি প্রশ্ন ও {runs}টি রান",
+  "updated {date}": "হালনাগাদ {date}",
+  "Not granted. Without a grant, this institution's staff cannot generate questions from their textbooks — the platform team can still generate for the global bank.":
+    "অনুমতি দেওয়া হয়নি। অনুমতি ছাড়া এই প্রতিষ্ঠানের স্টাফরা তাদের পাঠ্যবই থেকে প্রশ্ন তৈরি করতে পারবেন না — প্ল্যাটফর্ম দল এখনো গ্লোবাল ব্যাংকের জন্য জেনারেট করতে পারে।",
+  "Questions this month": "এই মাসের প্রশ্ন",
+  "Runs this month": "এই মাসের রান",
+  "Resets on {date}. No role is ticked, so nobody in this institution can generate yet.":
+    "{date}-এ রিসেট হবে। কোনো রোলে টিক দেওয়া নেই, তাই এই প্রতিষ্ঠানের কেউ এখনো জেনারেট করতে পারবে না।",
+  "Resets on {date}. Available to {roles}.":
+    "{date}-এ রিসেট হবে। {roles}-এর জন্য উপলব্ধ।",
+  "Generation reads the text of published books only. Chapters without text are skipped, and every run is reviewed before questions reach the institution's library.":
+    "জেনারেশন কেবল প্রকাশিত বইয়ের লেখা পড়ে। লেখা নেই এমন অধ্যায় বাদ দেওয়া হয়, এবং প্রশ্ন প্রতিষ্ঠানের লাইব্রেরিতে পৌঁছানোর আগে প্রতিটি রান পর্যালোচনা করা হয়।",
+  "Edit access": "অ্যাক্সেস সম্পাদনা করুন",
+  "Grant access": "অ্যাক্সেস দিন",
+  "Paused": "বিরত",
+  "The institution loses the generation tab immediately. This month's usage counters stay for the audit trail.":
+    "প্রতিষ্ঠানটি সঙ্গে সঙ্গে জেনারেশন ট্যাব হারাবে। অডিট ট্রেইলের জন্য এই মাসের ব্যবহারের কাউন্টার থাকবে।",
+  "Period (days)": "সময়কাল (দিন)",
+  "Optional context for the audit log": "অডিট লগের জন্য ঐচ্ছিক প্রেক্ষাপট",
+  "Period end": "সময়কালের শেষ",
+  "Change status": "স্ট্যাটাস পরিবর্তন করুন",
+  "Amount (BDT)": "পরিমাণ (BDT)",
+  "Extend by days": "দিন যোগ করে বাড়ান",
+  "Plan limits": "প্ল্যানের সীমা",
+};

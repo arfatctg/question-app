@@ -14,6 +14,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import { getT } from "@/i18n/server";
+import type { MessageKey } from "@/i18n/translate";
 import { readBranding } from "@/lib/branding";
 import { db } from "@/lib/db";
 import { bdt } from "@/lib/master-labels";
@@ -30,9 +32,10 @@ import { AiProviderFields, type AiProviderOption } from "./ai-provider-fields";
 import { SettingsForm } from "./settings-form";
 import { VoiceProviderFields } from "./voice-provider-fields";
 
-export const metadata: Metadata = {
-    title: "Master Settings",
-};
+export async function generateMetadata(): Promise<Metadata> {
+    const t = await getT();
+    return { title: t("Master Settings") };
+}
 
 const TIMEZONES = [
     "Asia/Dhaka",
@@ -46,7 +49,7 @@ const TIMEZONES = [
 const LOCALES = [
     { value: "bn", label: "Bangla (bn)" },
     { value: "en", label: "English (en)" },
-];
+] as const satisfies ReadonlyArray<{ value: string; label: MessageKey }>;
 
 const PROVIDERS: AiProviderOption[] = [
     { value: "anthropic", label: "Anthropic", model: "claude-sonnet-5-5" },
@@ -103,6 +106,7 @@ type VoiceSettings = {
 };
 
 export default async function MasterSettingsPage() {
+    const t = await getT();
     const [defaultsRow, aiRow, voiceRow, plans] = await Promise.all([
         db.platformSetting.findUnique({ where: { key: "platform.defaults" } }),
         db.platformSetting.findUnique({ where: { key: "platform.ai" } }),
@@ -174,8 +178,8 @@ export default async function MasterSettingsPage() {
     return (
         <div className="flex flex-col gap-5">
             <PageHeader
-                title="Master settings"
-                description="Platform branding and defaults, plus the providers used for question extraction and voice dictation."
+                title={t("Master settings")}
+                description={t("Platform branding and defaults, plus the providers used for question extraction and voice dictation.")}
             />
 
             <div className="grid gap-4 xl:grid-cols-2">
@@ -185,23 +189,22 @@ export default async function MasterSettingsPage() {
                             <ImageIcon className="size-5" />
                         </div>
                         <div>
-                            <h2 className="text-lg font-medium">Branding</h2>
+                            <h2 className="text-lg font-medium">{t("Branding")}</h2>
                             <p className="text-sm text-muted-foreground">
-                                The name and artwork shown in the sidebar, on the
-                                sign-in page and in the browser tab.
+                                {t("The name and artwork shown in the sidebar, on the sign-in page and in the browser tab.")}
                             </p>
                         </div>
                     </div>
 
                     <SettingsForm
                         action={saveBrandingSettings}
-                        submitLabel="Save branding"
+                        submitLabel={t("Save branding")}
                     >
                         <FormGrid>
                             <Field
-                                label="Platform name"
+                                label={t("Platform name")}
                                 htmlFor="platformName"
-                                hint="Replaces the product name across the app and in the page title."
+                                hint={t("Replaces the product name across the app and in the page title.")}
                                 className="sm:col-span-2"
                             >
                                 <Input
@@ -214,16 +217,16 @@ export default async function MasterSettingsPage() {
                             </Field>
 
                             <Field
-                                label="Logo"
+                                label={t("Logo")}
                                 htmlFor="logo"
-                                hint="Shown in the sidebar and on the sign-in page. PNG, JPEG or WebP, up to 1 MB. A wide image with the name already in it works best."
+                                hint={t("Shown in the sidebar and on the sign-in page. PNG, JPEG or WebP, up to 1 MB. A wide image with the name already in it works best.")}
                                 className="sm:col-span-2"
                             >
                                 <div className="flex flex-wrap items-center gap-4">
                                     <div className="flex h-16 w-[200px] shrink-0 items-center justify-center rounded-2xl bg-surface p-2">
                                         <Image
                                             src={branding.logoUrl}
-                                            alt={`${defaults.platformName} logo`}
+                                            alt={t("{name} logo", { name: defaults.platformName })}
                                             width={198}
                                             height={42}
                                             unoptimized
@@ -244,7 +247,7 @@ export default async function MasterSettingsPage() {
                                                     type="checkbox"
                                                     name="removeLogo"
                                                 />
-                                                Use the shipped logo instead
+                                                {t("Use the shipped logo instead")}
                                             </label>
                                         ) : null}
                                     </div>
@@ -252,9 +255,9 @@ export default async function MasterSettingsPage() {
                             </Field>
 
                             <Field
-                                label="Browser tab icon"
+                                label={t("Browser tab icon")}
                                 htmlFor="favicon"
-                                hint="A square PNG works best, at least 64 × 64 and up to 1 MB."
+                                hint={t("A square PNG works best, at least 64 × 64 and up to 1 MB.")}
                                 className="sm:col-span-2"
                             >
                                 <div className="flex flex-wrap items-center gap-4">
@@ -282,7 +285,7 @@ export default async function MasterSettingsPage() {
                                                     type="checkbox"
                                                     name="removeFavicon"
                                                 />
-                                                Use the shipped icon instead
+                                                {t("Use the shipped icon instead")}
                                             </label>
                                         ) : null}
                                     </div>
@@ -299,26 +302,23 @@ export default async function MasterSettingsPage() {
                         </div>
                         <div>
                             <h2 className="text-lg font-medium">
-                                Platform defaults
+                                {t("Platform defaults")}
                             </h2>
                             <p className="text-sm text-muted-foreground">
-                                Used for new institutions and the master
-                                dashboard itself. Institutions can still
-                                override the brand colour from their own
-                                settings.
+                                {t("Used for new institutions and the master dashboard itself. Institutions can still override the brand colour from their own settings.")}
                             </p>
                         </div>
                     </div>
 
                     <SettingsForm
                         action={savePlatformSettings}
-                        submitLabel="Save defaults"
+                        submitLabel={t("Save defaults")}
                     >
                         <FormGrid>
                             <Field
-                                label="Support email"
+                                label={t("Support email")}
                                 htmlFor="supportEmail"
-                                hint="Shown to institutions on billing and account screens."
+                                hint={t("Shown to institutions on billing and account screens.")}
                             >
                                 <Input
                                     id="supportEmail"
@@ -330,9 +330,9 @@ export default async function MasterSettingsPage() {
                             </Field>
 
                             <Field
-                                label="Brand colour"
+                                label={t("Brand colour")}
                                 htmlFor="defaultBrandColor"
-                                hint={`Current default: ${defaults.defaultBrandColor}`}
+                                hint={t("Current default: {color}", { color: defaults.defaultBrandColor })}
                             >
                                 <div className="flex items-center gap-3">
                                     <input
@@ -349,7 +349,7 @@ export default async function MasterSettingsPage() {
                                     </span>
                                 </div>
                             </Field>
-                            <Field label="Timezone" htmlFor="timezone">
+                            <Field label={t("Timezone")} htmlFor="timezone">
                                 <Select
                                     name="timezone"
                                     defaultValue={defaults.timezone}
@@ -367,7 +367,7 @@ export default async function MasterSettingsPage() {
                                 </Select>
                             </Field>
 
-                            <Field label="Default language" htmlFor="locale">
+                            <Field label={t("Default language")} htmlFor="locale">
                                 <Select
                                     name="locale"
                                     defaultValue={defaults.locale}
@@ -381,16 +381,16 @@ export default async function MasterSettingsPage() {
                                                 key={item.value}
                                                 value={item.value}
                                             >
-                                                {item.label}
+                                                {t(item.label)}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
                                 </Select>
                             </Field>
                             <Field
-                                label="Trial days"
+                                label={t("Trial days")}
                                 htmlFor="defaultTrialDays"
-                                hint="Trial length proposed when onboarding a new institution."
+                                hint={t("Trial length proposed when onboarding a new institution.")}
                             >
                                 <Input
                                     id="defaultTrialDays"
@@ -403,9 +403,9 @@ export default async function MasterSettingsPage() {
                             </Field>
 
                             <Field
-                                label="Default plan"
+                                label={t("Default plan")}
                                 htmlFor="defaultPlanId"
-                                hint="Pre-selected when starting a subscription."
+                                hint={t("Pre-selected when starting a subscription.")}
                                 className="sm:col-span-2"
                             >
                                 <select
@@ -414,20 +414,23 @@ export default async function MasterSettingsPage() {
                                     defaultValue={defaults.defaultPlanId}
                                     className="h-11 w-full rounded-full border border-border bg-surface px-5 text-sm text-foreground"
                                 >
-                                    <option value="">No default plan</option>
+                                    <option value="">{t("No default plan")}</option>
                                     {plans.map((plan) => (
                                         <option key={plan.id} value={plan.id}>
                                             {plan.name} — {bdt(plan.priceBdt)} /{" "}
-                                            {plan.durationDays} days
+                                            {t.plural(plan.durationDays, {
+                                                one: "{count} day",
+                                                other: "{count} days",
+                                            })}
                                         </option>
                                     ))}
                                 </select>
                             </Field>
 
                             <Field
-                                label="Textbooks"
+                                label={t("Textbooks")}
                                 htmlFor="booksEnabled"
-                                hint="Hides the Books section and the textbook-based generator from everyone. Nothing is deleted, so ticking this again brings it all back."
+                                hint={t("Hides the Books section and the textbook-based generator from everyone. Nothing is deleted, so ticking this again brings it all back.")}
                                 className="sm:col-span-2"
                             >
                                 <label className="flex items-center gap-2 text-sm">
@@ -437,7 +440,7 @@ export default async function MasterSettingsPage() {
                                         name="booksEnabled"
                                         defaultChecked={defaults.booksEnabled}
                                     />
-                                    Enable books and textbook-based generation
+                                    {t("Enable books and textbook-based generation")}
                                 </label>
                             </Field>
                         </FormGrid>
@@ -450,10 +453,9 @@ export default async function MasterSettingsPage() {
                             <Bot className="size-5" />
                         </div>
                         <div>
-                            <h2 className="text-lg font-medium">AI provider</h2>
+                            <h2 className="text-lg font-medium">{t("AI provider")}</h2>
                             <p className="text-sm text-muted-foreground">
-                                Powers image and PDF question extraction. The
-                                key is encrypted before it is stored.
+                                {t("Powers image and PDF question extraction. The key is encrypted before it is stored.")}
                             </p>
                         </div>
                     </div>
@@ -462,23 +464,22 @@ export default async function MasterSettingsPage() {
                         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface px-4 py-3">
                             <div className="flex items-center gap-2 text-sm">
                                 <Plug className="size-4 text-muted-foreground" />
-                                <span>Key ending</span>
+                                <span>{t("Key ending")}</span>
                                 <span className="font-mono">
                                     ••••{ai.apiKeyLast4}
                                 </span>
                             </div>
-                            <Badge variant="success">Connected</Badge>
+                            <Badge variant="success">{t("Connected")}</Badge>
                         </div>
                     ) : (
                         <div className="rounded-2xl bg-surface px-4 py-3 text-sm text-muted-foreground">
-                            No API key stored yet. Extraction stays off until
-                            one is saved.
+                            {t("No API key stored yet. Extraction stays off until one is saved.")}
                         </div>
                     )}
 
                     <SettingsForm
                         action={saveAiSettings}
-                        submitLabel="Save AI settings"
+                        submitLabel={t("Save AI settings")}
                     >
                         <div className="flex flex-col gap-4">
                             <AiProviderFields
@@ -487,12 +488,12 @@ export default async function MasterSettingsPage() {
                                 model={ai.model}
                             />
                             <Field
-                                label="API key"
+                                label={t("API key")}
                                 htmlFor="apiKey"
                                 hint={
                                     ai.apiKeyLast4
-                                        ? `Leave blank to keep the key ending ${ai.apiKeyLast4}.`
-                                        : "Paste the provider API key. It is shown only as its last four characters."
+                                        ? t("Leave blank to keep the key ending {last4}.", { last4: ai.apiKeyLast4 })
+                                        : t("Paste the provider API key. It is shown only as its last four characters.")
                                 }
                             >
                                 <Input
@@ -513,10 +514,10 @@ export default async function MasterSettingsPage() {
                             <ActionForm
                                 action={clearAiKey}
                                 variant="ghost"
-                                confirm="Remove the stored API key? Question extraction stops until a new key is saved."
+                                confirm={t("Remove the stored API key? Question extraction stops until a new key is saved.")}
                             >
                                 <Trash2 />
-                                Remove key
+                                {t("Remove key")}
                             </ActionForm>
                         </div>
                     ) : null}
@@ -529,12 +530,10 @@ export default async function MasterSettingsPage() {
                         </div>
                         <div>
                             <h2 className="text-lg font-medium">
-                                Voice transcription
+                                {t("Voice transcription")}
                             </h2>
                             <p className="text-sm text-muted-foreground">
-                                Converts dictated Bangla or English into
-                                question text in the composer. The key is
-                                encrypted before it is stored.
+                                {t("Converts dictated Bangla or English into question text in the composer. The key is encrypted before it is stored.")}
                             </p>
                         </div>
                     </div>
@@ -543,23 +542,22 @@ export default async function MasterSettingsPage() {
                         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface px-4 py-3">
                             <div className="flex items-center gap-2 text-sm">
                                 <Plug className="size-4 text-muted-foreground" />
-                                <span>Key ending</span>
+                                <span>{t("Key ending")}</span>
                                 <span className="font-mono">
                                     ••••{voice.apiKeyLast4}
                                 </span>
                             </div>
-                            <Badge variant="success">Connected</Badge>
+                            <Badge variant="success">{t("Connected")}</Badge>
                         </div>
                     ) : (
                         <div className="rounded-2xl bg-surface px-4 py-3 text-sm text-muted-foreground">
-                            No voice key stored yet. The microphone stays hidden
-                            in the composer until one is saved.
+                            {t("No voice key stored yet. The microphone stays hidden in the composer until one is saved.")}
                         </div>
                     )}
 
                     <SettingsForm
                         action={saveVoiceSettings}
-                        submitLabel="Save voice settings"
+                        submitLabel={t("Save voice settings")}
                     >
                         <div className="flex flex-col gap-4">
                             <VoiceProviderFields
@@ -568,12 +566,12 @@ export default async function MasterSettingsPage() {
                                 model={voice.model}
                             />
                             <Field
-                                label="API key"
+                                label={t("API key")}
                                 htmlFor="voiceApiKey"
                                 hint={
                                     voice.apiKeyLast4
-                                        ? `Leave blank to keep the key ending ${voice.apiKeyLast4}.`
-                                        : "Paste the speech provider's API key. It is shown only as its last four characters."
+                                        ? t("Leave blank to keep the key ending {last4}.", { last4: voice.apiKeyLast4 })
+                                        : t("Paste the speech provider's API key. It is shown only as its last four characters.")
                                 }
                             >
                                 <Input
@@ -596,10 +594,10 @@ export default async function MasterSettingsPage() {
                             <ActionForm
                                 action={clearVoiceKey}
                                 variant="ghost"
-                                confirm="Remove the stored voice key? Voice dictation stops until a new key is saved."
+                                confirm={t("Remove the stored voice key? Voice dictation stops until a new key is saved.")}
                             >
                                 <Trash2 />
-                                Remove key
+                                {t("Remove key")}
                             </ActionForm>
                         </div>
                     ) : null}
@@ -607,9 +605,7 @@ export default async function MasterSettingsPage() {
             </div>
 
             <Card className="p-4 text-sm text-muted-foreground">
-                Payments are approved manually for now. When PipraPay is
-                connected, its credentials will live here alongside the AI
-                provider.
+                {t("Payments are approved manually for now. When PipraPay is connected, its credentials will live here alongside the AI provider.")}
             </Card>
         </div>
     );

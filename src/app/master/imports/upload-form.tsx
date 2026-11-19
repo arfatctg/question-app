@@ -4,10 +4,12 @@ import * as React from "react";
 import { useFormStatus } from "react-dom";
 import { FileSpreadsheet, Loader2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/i18n/client";
 import { emptyActionState } from "@/lib/form-state";
 import { startQuestionImport } from "@/lib/import-actions";
 
 export function ImportUploadForm() {
+  const t = useT();
   const [state, formAction] = React.useActionState(
     startQuestionImport,
     emptyActionState,
@@ -21,17 +23,17 @@ export function ImportUploadForm() {
           role="alert"
           className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
-          {state.error}
+          {t.text(state.error)}
         </p>
       ) : null}
 
       <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-surface px-6 py-8 text-center transition hover:border-brand/50 hover:bg-brand-50/40">
         <FileSpreadsheet className="size-6 text-muted-foreground" />
         <span className="text-sm font-medium">
-          {fileName || "Choose a CSV or XLSX file"}
+          {fileName || t("Choose a CSV or XLSX file")}
         </span>
         <span className="text-xs text-muted-foreground">
-          Up to 2,000 rows and 8 MB per file.
+          {t("Up to 2,000 rows and 8 MB per file.")}
         </span>
         <input
           type="file"
@@ -46,7 +48,7 @@ export function ImportUploadForm() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button asChild variant="ghost" size="sm">
           <a href="/api/master/imports/template" download>
-            Download CSV template
+            {t("Download CSV template")}
           </a>
         </Button>
         <SubmitButton />
@@ -56,11 +58,12 @@ export function ImportUploadForm() {
 }
 
 function SubmitButton() {
+  const t = useT();
   const { pending } = useFormStatus();
   return (
     <Button type="submit" variant="brand" size="sm" disabled={pending}>
       {pending ? <Loader2 className="animate-spin" /> : <Upload />}
-      {pending ? "Validating rows…" : "Validate file"}
+      {pending ? t("Validating rows…") : t("Validate file")}
     </Button>
   );
 }

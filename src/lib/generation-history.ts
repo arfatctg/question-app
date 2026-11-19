@@ -1,4 +1,6 @@
 import type { GenerationRunSummary } from "@/components/generation/generate-panel";
+import { formatDateTime } from "@/i18n/format";
+import type { Locale } from "@/i18n/locales";
 import { db } from "@/lib/db";
 
 type StoredGeneration = {
@@ -12,6 +14,7 @@ type StoredGeneration = {
 /** The picker's "Recent runs" list, already formatted for the client. */
 export async function listRecentGenerations(
   institutionId: string | null,
+  locale: Locale,
   take = 10,
 ): Promise<GenerationRunSummary[]> {
   const jobs = await db.aiJob.findMany({
@@ -32,10 +35,7 @@ export async function listRecentGenerations(
         job.status === "SUCCEEDED" || job.status === "FAILED"
           ? job.status
           : "PROCESSING",
-      when: new Intl.DateTimeFormat("en-GB", {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }).format(job.createdAt),
+      when: formatDateTime(locale, job.createdAt),
       source: output.source === "curriculum" ? "curriculum" : "book",
       webSearch: output.webSearchUsed === true,
     };

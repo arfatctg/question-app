@@ -224,6 +224,7 @@ model User {
   image            String?
   phone            String?
   passwordHash     String?
+  locale           String?
   status           UserStatus @default(ACTIVE)
   isPlatformAdmin  Boolean    @default(false)
   platformRoleId   String?

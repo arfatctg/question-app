@@ -4,29 +4,23 @@ import { redirect } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
+import { formatDate } from "@/i18n/format";
+import { getLocale, getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
 import { loadSubscription } from "@/lib/subscription";
-import {
-  effectiveStatus,
-  formatDate,
-  usagePercent,
-} from "@/lib/subscription-status";
+import { effectiveStatus, usagePercent } from "@/lib/subscription-status";
 import { can, requireTenant } from "@/lib/tenant";
 import { TwoFactorCard } from "./two-factor-card";
 
-export const metadata: Metadata = {
-  title: "Profile",
-};
-
-const dateFormatter = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Profile") };
+}
 
 export default async function ProfilePage() {
   const tenant = await requireTenant();
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   const user = await db.user.findUnique({
     where: { id: tenant.user.id },
     select: {
@@ -48,56 +42,61 @@ export default async function ProfilePage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Profile"
-        description="Your account details and sign-in security."
+        title={t("Profile")}
+        description={t("Your account details and sign-in security.")}
       />
 
       <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
         <div className="rounded-card bg-card p-6">
-          <h2 className="text-lg font-semibold">Account</h2>
+          <h2 className="text-lg font-semibold">{t("Account")}</h2>
           <dl className="mt-4 grid gap-4 sm:grid-cols-2">
             <div>
               <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                Name
+                {t("Name")}
               </dt>
               <dd className="mt-1 text-sm font-medium">{user.name ?? "—"}</dd>
             </div>
             <div>
               <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                Email
+                {t("Email")}
               </dt>
               <dd className="mt-1 truncate text-sm">{user.email}</dd>
             </div>
             <div>
               <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                Role at {tenant.institution.name}
+                {t("Role at {institution}", {
+                  institution: tenant.institution.name,
+                })}
               </dt>
               <dd className="mt-1 text-sm">
                 {tenant.user.isPlatformAdmin && tenant.isSupport
-                  ? "Platform admin (support)"
-                  : (tenant.membership?.roleName ?? "No role")}
+                  ? t("Platform admin (support)")
+                  : (tenant.membership?.roleName ?? t("No role"))}
               </dd>
             </div>
             <div>
               <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                Member since
+                {t("Member since")}
               </dt>
-              <dd className="mt-1 text-sm">{dateFormatter.format(user.createdAt)}</dd>
+              <dd className="mt-1 text-sm">
+                {formatDate(locale, user.createdAt)}
+              </dd>
             </div>
             <div>
               <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                Last sign-in
+                {t("Last sign-in")}
               </dt>
               <dd className="mt-1 text-sm">
                 {user.lastLoginAt
-                  ? dateFormatter.format(user.lastLoginAt)
-                  : "This is your first session"}
+                  ? formatDate(locale, user.lastLoginAt)
+                  : t("This is your first session")}
               </dd>
             </div>
           </dl>
           <p className="mt-6 rounded-2xl bg-white/70 px-4 py-3 text-sm text-muted-foreground">
-            Changing your password here is coming soon. If you need to reset
-            it now, sign out and use “Forgot password” on the sign-in page.
+            {t(
+              "Changing your password here is coming soon. If you need to reset it now, sign out and use “Forgot password” on the sign-in page.",
+            )}
           </p>
         </div>
 
@@ -108,16 +107,18 @@ export default async function ProfilePage() {
         <div className="rounded-card bg-card p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold">Subscription</h2>
+              <h2 className="text-lg font-semibold">{t("Subscription")}</h2>
               <p className="text-sm text-muted-foreground">
-                Plan for {tenant.institution.name}.
+                {t("Plan for {institution}.", {
+                  institution: tenant.institution.name,
+                })}
               </p>
             </div>
             <Link
               href="/settings/subscription"
               className="inline-flex items-center gap-1.5 text-sm font-medium hover:underline"
             >
-              View plan
+              {t("View plan")}
               <ArrowRight className="size-4" />
             </Link>
           </div>
@@ -135,29 +136,33 @@ export default async function ProfilePage() {
                   }
                 >
                   {status === "ACTIVE"
-                    ? "Active"
+                    ? t("Active")
                     : status === "TRIAL"
-                      ? "Trial"
-                      : "Needs attention"}
+                      ? t("Trial")
+                      : t("Needs attention")}
                 </Badge>
                 <span className="text-sm font-medium">
                   {summary.planName}
                 </span>
                 <span className="text-sm text-muted-foreground">
                   {summary.status === "TRIAL" && summary.trialEndsAt
-                    ? `trial until ${formatDate(summary.trialEndsAt)}`
-                    : `renews ${formatDate(summary.currentPeriodEnd)}`}
+                    ? t("trial until {date}", {
+                        date: formatDate(locale, summary.trialEndsAt),
+                      })
+                    : t("renews {date}", {
+                        date: formatDate(locale, summary.currentPeriodEnd),
+                      })}
                 </span>
               </div>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <div className="rounded-2xl bg-white/70 px-4 py-3">
                   <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                    Questions
+                    {t("Questions")}
                   </p>
                   <p className="mt-1 text-sm tabular-nums">
                     {summary.questionCount.toLocaleString("en-US")}
                     {summary.maxQuestions === null
-                      ? " · unlimited"
+                      ? ` · ${t("unlimited")}`
                       : ` / ${summary.maxQuestions.toLocaleString("en-US")}`}
                   </p>
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-alt">
@@ -171,12 +176,12 @@ export default async function ProfilePage() {
                 </div>
                 <div className="rounded-2xl bg-white/70 px-4 py-3">
                   <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                    Staff accounts
+                    {t("Staff accounts")}
                   </p>
                   <p className="mt-1 text-sm tabular-nums">
                     {summary.staffCount.toLocaleString("en-US")}
                     {summary.maxStaff === null
-                      ? " · unlimited"
+                      ? ` · ${t("unlimited")}`
                       : ` / ${summary.maxStaff.toLocaleString("en-US")}`}
                   </p>
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-alt">
@@ -192,7 +197,7 @@ export default async function ProfilePage() {
             </>
           ) : (
             <p className="mt-3 text-sm text-muted-foreground">
-              No active plan is on record for this institution yet.
+              {t("No active plan is on record for this institution yet.")}
             </p>
           )}
         </div>

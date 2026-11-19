@@ -3,6 +3,7 @@
 import type { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { getT } from "@/i18n/server";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { canAccessExam, examScopeWhere, resolveExamScope, type ExamViewer } from "@/lib/exam-access";
@@ -80,9 +81,10 @@ async function openPaper(
   key: PaperPermissionKey,
   allowFinalized = true,
 ): Promise<{ ok: true; session: PaperSession } | { ok: false; error: string }> {
+  const t = await getT();
   const tenant = await getTenantContext();
   if (!tenant) {
-    return { ok: false, error: "Your session expired. Sign in again." };
+    return { ok: false, error: t("Your session expired. Sign in again.") };
   }
   const viewer = tenantViewer(tenant);
   const scope = resolvePaperScope(viewer, tenant.membership?.permissions, key);
@@ -95,16 +97,16 @@ async function openPaper(
     select: paperSelect,
   });
   if (!paper || !canAccessPaper(viewer, scope, paper)) {
-    return { ok: false, error: "This paper is unavailable." };
+    return { ok: false, error: t("This paper is unavailable.") };
   }
   if (!allowFinalized && paper.status === "FINALIZED") {
     return {
       ok: false,
-      error: "This paper is finalised. Create a new paper to make changes.",
+      error: t("This paper is finalised. Create a new paper to make changes."),
     };
   }
   const write = await requireWriteAccess(tenant.institution.id);
-  if (!write.ok) return { ok: false, error: write.error };
+  if (!write.ok) return { ok: false, error: t.text(write.error) };
   return { ok: true, session: { tenant, viewer, paper } };
 }
 
@@ -112,14 +114,15 @@ export async function createPaperFromSlot(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const tenant = await getTenantContext();
   if (!tenant) redirect("/login?callbackUrl=/create");
   if (!can(tenant, PERMISSIONS.paperCreate)) {
-    return { error: "You do not have permission to create papers." };
+    return { error: t("You do not have permission to create papers.") };
   }
 
   const slotId = String(formData.get("slotId") ?? "").trim();
-  if (!slotId) return { error: "Choose a paper slot first." };
+  if (!slotId) return { error: t("Choose a paper slot first.") };
 
   const viewer = tenantViewer(tenant);
   const examScope = resolveExamScope(
@@ -158,14 +161,14 @@ export async function createPaperFromSlot(
   });
 
   if (!slot || !canAccessExam(viewer, examScope, slot.exam)) {
-    return { error: "That paper slot is unavailable." };
+    return { error: t("That paper slot is unavailable.") };
   }
 
   const setName = String(formData.get("setName") ?? "").trim().slice(0, 40);
   const setNameBn = String(formData.get("setNameBn") ?? "").trim().slice(0, 40);
 
   const capacity = await paperCapacity(tenant.institution.id);
-  if (!capacity.ok) return { error: capacity.error };
+  if (!capacity.ok) return { error: t.text(capacity.error) };
 
   // A single paper for the slot needs no set name; only print one when given.
   const label = setName || setNameBn;
@@ -207,6 +210,7 @@ export async function autosavePaper(
   paperId: string,
   payload: PaperAutosavePayload,
 ): Promise<PaperAutosaveResult> {
+  const t = await getT();
   const access = await openPaper(paperId, PERMISSIONS.paperUpdate, false);
   if (!access.ok) return { ok: false, error: access.error };
   const { tenant, viewer, paper } = access.session;
@@ -279,7 +283,7 @@ export async function autosavePaper(
     if (rows.length !== missingFromPaper.length) {
       return {
         ok: false,
-        error: "Some selected questions are no longer available to you.",
+        error: t("Some selected questions are no longer available to you."),
       };
     }
     snapshots = new Map(existingSnapshots);
@@ -299,7 +303,7 @@ export async function autosavePaper(
     }
     const validated = validateQuestionDraft(item.edit.draft);
     if (!validated.ok) {
-      return { ok: false, error: validated.error };
+      return { ok: false, error: t.text(validated.error) };
     }
     items.push({
       questionId: item.questionId,
@@ -393,12 +397,13 @@ export async function finalizePaper(input: {
   paperId: string;
   reason?: string;
 }): Promise<FinalizeResult> {
+  const t = await getT();
   const access = await openPaper(input.paperId, PERMISSIONS.paperFinalize, false);
   if (!access.ok) return { ok: false, error: access.error };
   const { tenant, viewer, paper } = access.session;
 
   if (!canAccessPaper(viewer, resolvePaperScope(viewer, tenant.membership?.permissions, PERMISSIONS.paperUpdate), paper)) {
-    return { ok: false, error: "You cannot finalise this paper." };
+    return { ok: false, error: t("You cannot finalise this paper.") };
   }
 
   const [items, meta] = await Promise.all([
@@ -441,7 +446,7 @@ export async function finalizePaper(input: {
   ]);
 
   if (items.length === 0) {
-    return { ok: false, error: "Add at least one question before finalising." };
+    return { ok: false, error: t("Add at least one question before finalising.") };
   }
 
   const builderItems: PaperBuilderItem[] = [];
@@ -458,7 +463,7 @@ export async function finalizePaper(input: {
   }
 
   if (builderItems.length === 0) {
-    return { ok: false, error: "The paper's questions could not be read." };
+    return { ok: false, error: t("The paper's questions could not be read.") };
   }
 
   const totalMarks = builderItems.reduce((sum, item) => sum + item.marks, 0);
@@ -566,10 +571,11 @@ type ForkResult =
 export async function forkQuestionToInstitution(
   questionId: string,
 ): Promise<ForkResult> {
+  const t = await getT();
   const tenant = await getTenantContext();
-  if (!tenant) return { ok: false, error: "Your session expired. Sign in again." };
+  if (!tenant) return { ok: false, error: t("Your session expired. Sign in again.") };
   if (!can(tenant, PERMISSIONS.questionCreate)) {
-    return { ok: false, error: "You do not have permission to copy questions." };
+    return { ok: false, error: t("You do not have permission to copy questions.") };
   }
 
   const source = await db.question.findFirst({
@@ -595,7 +601,7 @@ export async function forkQuestionToInstitution(
     },
   });
   if (!source) {
-    return { ok: false, error: "That global question is unavailable." };
+    return { ok: false, error: t("That global question is unavailable.") };
   }
 
   const existing = await db.question.findFirst({
@@ -626,18 +632,18 @@ export async function forkQuestionToInstitution(
   if (existing) {
     const snapshot = buildQuestionSnapshot(existing);
     if (!snapshot) {
-      return { ok: false, error: "That saved copy could not be read." };
+      return { ok: false, error: t("That saved copy could not be read.") };
     }
     return { ok: true, questionId: existing.id, existed: true, snapshot };
   }
 
   const payload = parseQuestionPayload(source.payload);
   if (!payload) {
-    return { ok: false, error: "That question's content could not be read." };
+    return { ok: false, error: t("That question's content could not be read.") };
   }
 
   const capacity = await questionCapacity(tenant.institution.id);
-  if (!capacity.ok) return { ok: false, error: capacity.error };
+  if (!capacity.ok) return { ok: false, error: t.text(capacity.error) };
 
   const copy = await db.question.create({
     data: {
@@ -690,7 +696,7 @@ export async function forkQuestionToInstitution(
   revalidatePath("/papers");
   const snapshot = buildQuestionSnapshot(copy);
   if (!snapshot) {
-    return { ok: false, error: "The copy was saved but could not be read." };
+    return { ok: false, error: t("The copy was saved but could not be read.") };
   }
   return { ok: true, questionId: copy.id, existed: false, snapshot };
 }
@@ -721,17 +727,18 @@ type SaveQuestionResult =
 export async function saveInstitutionQuestion(
   input: InstitutionQuestionInput,
 ): Promise<SaveQuestionResult> {
+  const t = await getT();
   const tenant = await getTenantContext();
-  if (!tenant) return { ok: false, error: "Your session expired. Sign in again." };
+  if (!tenant) return { ok: false, error: t("Your session expired. Sign in again.") };
 
   const write = await requireWriteAccess(tenant.institution.id);
-  if (!write.ok) return { ok: false, error: write.error };
+  if (!write.ok) return { ok: false, error: t.text(write.error) };
 
   const scope = tenant.user.isPlatformAdmin
     ? "ALL"
     : permissionScope(tenant.membership?.permissions, PERMISSIONS.questionUpdate);
   if (!scope) {
-    return { ok: false, error: "You do not have permission to edit questions." };
+    return { ok: false, error: t("You do not have permission to edit questions.") };
   }
 
   const question = await db.question.findFirst({
@@ -750,7 +757,7 @@ export async function saveInstitutionQuestion(
     },
   });
   if (!question) {
-    return { ok: false, error: "Only your institution's own questions can be edited." };
+    return { ok: false, error: t("Only your institution's own questions can be edited.") };
   }
 
   const draft: QuestionDraft = {
@@ -765,7 +772,7 @@ export async function saveInstitutionQuestion(
     source: input.source,
   };
   const validation = validateQuestionDraft(draft);
-  if (!validation.ok) return { ok: false, error: validation.error };
+  if (!validation.ok) return { ok: false, error: t.text(validation.error) };
 
   const updated = await db.question.update({
     where: { id: question.id },
@@ -812,8 +819,9 @@ type VersionResult =
   | { ok: false; error: string };
 
 export async function loadPaperVersion(versionId: string): Promise<VersionResult> {
+  const t = await getT();
   const tenant = await getTenantContext();
-  if (!tenant) return { ok: false, error: "Your session expired. Sign in again." };
+  if (!tenant) return { ok: false, error: t("Your session expired. Sign in again.") };
 
   const viewer = tenantViewer(tenant);
   const scope = resolvePaperScope(viewer, tenant.membership?.permissions, PERMISSIONS.paperView);
@@ -837,11 +845,11 @@ export async function loadPaperVersion(versionId: string): Promise<VersionResult
   });
 
   if (!version || !canAccessPaper(viewer, scope, version.paper)) {
-    return { ok: false, error: "That version is unavailable." };
+    return { ok: false, error: t("That version is unavailable.") };
   }
 
   const snapshot = parseVersionSnapshot(version.snapshot);
-  if (!snapshot) return { ok: false, error: "That version could not be read." };
+  if (!snapshot) return { ok: false, error: t("That version could not be read.") };
   return { ok: true, snapshot };
 }
 
@@ -857,6 +865,7 @@ export async function copyPaperContent(input: {
   targetPaperId: string;
   sourcePaperId: string;
 }): Promise<CopyContentResult> {
+  const t = await getT();
   const access = await openPaper(
     input.targetPaperId,
     PERMISSIONS.paperUpdate,
@@ -866,7 +875,7 @@ export async function copyPaperContent(input: {
   const { tenant, viewer, paper: target } = access.session;
 
   if (input.sourcePaperId === target.id) {
-    return { ok: false, error: "Choose a different set to copy from." };
+    return { ok: false, error: t("Choose a different set to copy from.") };
   }
 
   const source = await db.paper.findFirst({
@@ -896,7 +905,7 @@ export async function copyPaperContent(input: {
     PERMISSIONS.paperView,
   );
   if (!source || !canAccessPaper(viewer, viewScope, source)) {
-    return { ok: false, error: "That set is unavailable." };
+    return { ok: false, error: t("That set is unavailable.") };
   }
   const [sourceClasses, targetClasses] = await Promise.all([
     curriculumClassIds(source.classId),
@@ -909,7 +918,7 @@ export async function copyPaperContent(input: {
   ) {
     return {
       ok: false,
-      error: "That set is for a different class, subject or question type.",
+      error: t("That set is for a different class, subject or question type."),
     };
   }
 
@@ -954,7 +963,7 @@ export async function copyPaperContent(input: {
   }
 
   if (items.length === 0) {
-    return { ok: false, error: "That set has no questions to copy." };
+    return { ok: false, error: t("That set has no questions to copy.") };
   }
 
   const totalMarks = items.reduce((sum, item) => sum + item.marks, 0);
@@ -1010,12 +1019,13 @@ export async function savePaperItemToLibrary(input: {
   paperId: string;
   questionId: string;
 }): Promise<SaveFromPaperResult> {
+  const t = await getT();
   const access = await openPaper(input.paperId, PERMISSIONS.paperView);
   if (!access.ok) return { ok: false, error: access.error };
   const { tenant, paper } = access.session;
 
   if (!can(tenant, PERMISSIONS.questionCreate)) {
-    return { ok: false, error: "You do not have permission to add questions." };
+    return { ok: false, error: t("You do not have permission to add questions.") };
   }
 
   const item = await db.paperItem.findFirst({
@@ -1024,7 +1034,7 @@ export async function savePaperItemToLibrary(input: {
   });
   const snapshot = item ? parsePaperSnapshot(item.snapshot) : null;
   if (!snapshot) {
-    return { ok: false, error: "That question's content could not be read." };
+    return { ok: false, error: t("That question's content could not be read.") };
   }
 
   const fingerprint = buildFingerprint(snapshot.type, snapshot.payload);
@@ -1067,7 +1077,7 @@ export async function savePaperItemToLibrary(input: {
   }
 
   const capacity = await questionCapacity(tenant.institution.id);
-  if (!capacity.ok) return { ok: false, error: capacity.error };
+  if (!capacity.ok) return { ok: false, error: t.text(capacity.error) };
 
   const created = await db.question.create({
     data: {
@@ -1104,7 +1114,7 @@ export async function savePaperItemToLibrary(input: {
 
   const saved = buildQuestionSnapshot(created);
   if (!saved) {
-    return { ok: false, error: "The copy was saved but could not be read." };
+    return { ok: false, error: t("The copy was saved but could not be read.") };
   }
   return { ok: true, questionId: created.id, existed: false, snapshot: saved };
 }

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { PrintSheet } from "@/components/papers/print-sheet";
 import { SharePrintBar } from "@/components/papers/share-print-bar";
+import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import {
   defaultPrintOptions,
@@ -11,10 +12,13 @@ import {
 } from "@/lib/pdf/print-options";
 import { getPaperPrintData } from "@/lib/paper-print";
 
-export const metadata: Metadata = {
-  title: "Question paper",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: t("Question paper"),
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function SharedPaperPage({
   params,

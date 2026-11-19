@@ -13,6 +13,7 @@ import {
   Superscript,
   Underline,
 } from "lucide-react";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 import { sanitizeRichHtml } from "@/lib/questions";
 import { VoiceButton } from "@/components/questions/voice-dictation";
@@ -30,7 +31,7 @@ const TOOLS = [
 export function RichTextEditor({
   name,
   defaultValue = "",
-  placeholder = "Type here…",
+  placeholder,
   minHeight = 120,
   ariaLabel,
   voiceLanguage,
@@ -53,6 +54,8 @@ export function RichTextEditor({
   imageUpload?: (file: File) => Promise<string>;
   onChange?: (html: string) => void;
 }) {
+  const t = useT();
+  const placeholderText = placeholder ?? t("Type here…");
   const initialHtml = React.useMemo(
     () => sanitize(defaultValue),
     [sanitize, defaultValue],
@@ -101,7 +104,9 @@ export function RichTextEditor({
       sync();
     } catch (error) {
       setUploadError(
-        error instanceof Error ? error.message : "The image could not be uploaded.",
+        error instanceof Error
+          ? error.message
+          : t("The image could not be uploaded."),
       );
     } finally {
       setUploading(false);
@@ -116,8 +121,8 @@ export function RichTextEditor({
           <button
             key={tool.command}
             type="button"
-            title={tool.label}
-            aria-label={tool.label}
+            title={t.text(tool.label)}
+            aria-label={t.text(tool.label)}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => run(tool.command)}
             className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-white hover:text-foreground"
@@ -128,8 +133,8 @@ export function RichTextEditor({
         <span className="mx-1 h-5 w-px bg-border" aria-hidden />
         <button
           type="button"
-          title="Clear formatting"
-          aria-label="Clear formatting"
+          title={t("Clear formatting")}
+          aria-label={t("Clear formatting")}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => run("removeFormat")}
           className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-white hover:text-foreground"
@@ -157,8 +162,8 @@ export function RichTextEditor({
             />
             <button
               type="button"
-              title="Insert image"
-              aria-label="Insert image"
+              title={t("Insert image")}
+              aria-label={t("Insert image")}
               disabled={uploading}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => fileRef.current?.click()}
@@ -181,10 +186,10 @@ export function RichTextEditor({
         ref={editorRef}
         role="textbox"
         aria-multiline="true"
-        aria-label={ariaLabel ?? placeholder}
+        aria-label={ariaLabel ?? placeholderText}
         contentEditable
         suppressContentEditableWarning
-        data-placeholder={placeholder}
+        data-placeholder={placeholderText}
         onInput={sync}
         onBlur={() => {
           const editor = editorRef.current;

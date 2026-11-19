@@ -20,6 +20,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
+import { getT } from "@/i18n/server";
+import type { MessageKey } from "@/i18n/translate";
 import {
   createBookChapter,
   deleteBook,
@@ -40,25 +42,31 @@ type Params = {
   searchParams: Promise<{ upload?: string }>;
 };
 
-const JOB_LABELS: Record<string, string> = {
+const JOB_LABELS = {
   QUEUED: "Queued",
   EXTRACTING: "Extracting",
   REVIEW: "Finished with warnings",
   COMPLETED: "Completed",
   FAILED: "Stopped",
   CANCELLED: "Cancelled",
-};
+} as const satisfies Record<string, MessageKey>;
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const t = await getT();
   const { bookId } = await params;
   const book = await db.book.findUnique({
     where: { id: bookId },
     select: { title: true, version: true },
   });
-  return { title: book ? `${book.title} (${book.version})` : "Book" };
+  return {
+    title: book
+      ? t("{title} ({version})", { title: book.title, version: book.version })
+      : t("Book"),
+  };
 }
 
 export default async function BookPage({ params, searchParams }: Params) {
+  const t = await getT();
   await requireMasterAccess(PERMISSIONS.bookView);
   const { classId, subjectId, bookId } = await params;
   const { upload } = await searchParams;
@@ -148,42 +156,48 @@ export default async function BookPage({ params, searchParams }: Params) {
         </Link>
         <PageHeader
           title={book.title}
-          description={`${book.version}${book.titleBn ? ` · ${book.titleBn}` : ""} · ${book.language === "BN" ? "Bangla" : book.language === "EN" ? "English" : "Mixed"}`}
+          description={`${book.version}${book.titleBn ? ` · ${book.titleBn}` : ""} · ${
+            book.language === "BN"
+              ? t("Bangla")
+              : book.language === "EN"
+                ? t("English")
+                : t("Mixed")
+          }`}
           actions={
             <>
               <Badge variant={book.status === "PUBLISHED" ? "success" : "warning"}>
-                {book.status === "PUBLISHED" ? "Published" : "Draft"}
+                {book.status === "PUBLISHED" ? t("Published") : t("Draft")}
               </Badge>
               <ActionDialog
                 trigger={
                   <Button variant="outline" size="sm">
                     <Pencil />
-                    Edit
+                    {t("Edit")}
                   </Button>
                 }
-                title="Edit book details"
+                title={t("Edit book details")}
                 action={updateBook}
               >
                 <input type="hidden" name="bookId" value={book.id} />
                 <FormGrid>
-                  <Field label="Book title">
+                  <Field label={t("Book title")}>
                     <Input name="title" required defaultValue={book.title} />
                   </Field>
-                  <Field label="Bengali title">
+                  <Field label={t("Bengali title")}>
                     <Input name="titleBn" defaultValue={book.titleBn ?? ""} />
                   </Field>
-                  <Field label="Version">
+                  <Field label={t("Version")}>
                     <Input name="version" required defaultValue={book.version} />
                   </Field>
-                  <Field label="Language">
+                  <Field label={t("Language")}>
                     <select
                       name="language"
                       defaultValue={book.language}
                       className="h-11 rounded-full border border-border bg-surface px-4 text-sm text-foreground"
                     >
-                      <option value="BN">Bangla</option>
-                      <option value="EN">English</option>
-                      <option value="MIXED">Mixed</option>
+                      <option value="BN">{t("Bangla")}</option>
+                      <option value="EN">{t("English")}</option>
+                      <option value="MIXED">{t("Mixed")}</option>
                     </select>
                   </Field>
                 </FormGrid>
@@ -197,11 +211,11 @@ export default async function BookPage({ params, searchParams }: Params) {
                 variant={book.status === "PUBLISHED" ? "outline" : "brand"}
                 confirm={
                   book.status === "PUBLISHED"
-                    ? "Unpublish this book? Institutions will no longer see it."
-                    : "Publish this book so every institution can read it?"
+                    ? t("Unpublish this book? Institutions will no longer see it.")
+                    : t("Publish this book so every institution can read it?")
                 }
               >
-                {book.status === "PUBLISHED" ? "Unpublish" : "Publish"}
+                {book.status === "PUBLISHED" ? t("Unpublish") : t("Publish")}
               </ActionForm>
             </>
           }
@@ -210,7 +224,7 @@ export default async function BookPage({ params, searchParams }: Params) {
 
       {upload ? (
         <p className="rounded-2xl bg-brand-50 px-4 py-3 text-sm text-brand-800">
-          This version is ready. Upload its PDF below, then run the extraction.
+          {t("This version is ready. Upload its PDF below, then run the extraction.")}
         </p>
       ) : null}
 
@@ -233,16 +247,19 @@ export default async function BookPage({ params, searchParams }: Params) {
       {latestJob ? (
         <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
           <div>
-            <h2 className="text-lg font-medium">Last extraction</h2>
+            <h2 className="text-lg font-medium">{t("Last extraction")}</h2>
             <p className="text-sm text-muted-foreground">
-              {JOB_LABELS[latestJob.status] ?? latestJob.status} ·{" "}
-              {latestJob.chunksDone} of {latestJob.chunksTotal} page ranges ·{" "}
-              {latestJob.tokensUsed.toLocaleString()} tokens
+              {t.text(JOB_LABELS[latestJob.status] ?? latestJob.status)} ·{" "}
+              {t("{done} of {total} page ranges · {tokens} tokens", {
+                done: latestJob.chunksDone,
+                total: latestJob.chunksTotal,
+                tokens: latestJob.tokensUsed.toLocaleString(),
+              })}
             </p>
           </div>
           <Button asChild variant="outline" size="sm">
             <Link href={`/master/books/extractions/${latestJob.id}`}>
-              Open extraction
+              {t("Open extraction")}
             </Link>
           </Button>
         </Card>
@@ -251,34 +268,37 @@ export default async function BookPage({ params, searchParams }: Params) {
       <Card className="flex flex-col gap-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-medium">Chapters</h2>
+            <h2 className="text-lg font-medium">{t("Chapters")}</h2>
             <p className="text-sm text-muted-foreground">
-              {book.chapters.length} chapters · {pageTotal} pages
+              {t("{chapters} chapters · {pages} pages", {
+                chapters: book.chapters.length,
+                pages: pageTotal,
+              })}
             </p>
           </div>
           <ActionDialog
             trigger={
               <Button size="sm">
                 <Plus />
-                Add chapter
+                {t("Add chapter")}
               </Button>
             }
-            title={`Add a chapter to ${book.title}`}
+            title={t("Add a chapter to {name}", { name: book.title })}
             action={createBookChapter}
-            submitLabel="Add chapter"
+            submitLabel={t("Add chapter")}
           >
             <input type="hidden" name="bookId" value={book.id} />
             <FormGrid>
-              <Field label="Title">
+              <Field label={t("Title")}>
                 <Input name="title" required placeholder="অধ্যায় ১: …" />
               </Field>
-              <Field label="Bengali title" hint="Optional if the title already is.">
+              <Field label={t("Bengali title")} hint={t("Optional if the title already is.")}>
                 <Input name="titleBn" />
               </Field>
-              <Field label="First PDF page">
+              <Field label={t("First PDF page")}>
                 <Input name="pageStart" type="number" min={1} />
               </Field>
-              <Field label="Last PDF page">
+              <Field label={t("Last PDF page")}>
                 <Input name="pageEnd" type="number" min={1} />
               </Field>
             </FormGrid>
@@ -289,7 +309,7 @@ export default async function BookPage({ params, searchParams }: Params) {
           <div className="rounded-2xl bg-surface px-4 py-6 text-center">
             <BookOpen className="mx-auto size-6 text-muted-foreground" />
             <p className="mt-2 text-sm text-muted-foreground">
-              No chapters yet. Run the extraction, or add them by hand.
+              {t("No chapters yet. Run the extraction, or add them by hand.")}
             </p>
           </div>
         ) : (
@@ -308,7 +328,10 @@ export default async function BookPage({ params, searchParams }: Params) {
                       {chapter.title}
                     </Link>
                     <Badge variant="muted">
-                      {chapter._count.pages} page{chapter._count.pages === 1 ? "" : "s"}
+                      {t.plural(chapter._count.pages, {
+                        one: "{count} page",
+                        other: "{count} pages",
+                      })}
                     </Badge>
                     {chapter.chapterId ? (
                       <Badge variant="success">
@@ -319,8 +342,11 @@ export default async function BookPage({ params, searchParams }: Params) {
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {chapter.pageStart || chapter.pageEnd
-                      ? `PDF pages ${chapter.pageStart ?? "?"}–${chapter.pageEnd ?? "?"}`
-                      : "No page range"}
+                      ? t("PDF pages {start}–{end}", {
+                          start: chapter.pageStart ?? "?",
+                          end: chapter.pageEnd ?? "?",
+                        })
+                      : t("No page range")}
                     {chapter.titleBn ? ` · ${chapter.titleBn}` : ""}
                   </p>
                 </div>
@@ -333,7 +359,7 @@ export default async function BookPage({ params, searchParams }: Params) {
                     disabled={index === 0}
                   >
                     <ChevronUp />
-                    <span className="sr-only">Move up</span>
+                    <span className="sr-only">{t("Move up")}</span>
                   </ActionForm>
                   <ActionForm
                     action={moveBookChapter}
@@ -342,27 +368,27 @@ export default async function BookPage({ params, searchParams }: Params) {
                     disabled={index === book.chapters.length - 1}
                   >
                     <ChevronDown />
-                    <span className="sr-only">Move down</span>
+                    <span className="sr-only">{t("Move down")}</span>
                   </ActionForm>
                   <ActionDialog
                     trigger={
                       <Button variant="ghost" size="sm">
                         <Pencil />
-                        <span className="sr-only">Edit chapter</span>
+                        <span className="sr-only">{t("Edit chapter")}</span>
                       </Button>
                     }
-                    title={`Edit “${chapter.title}”`}
+                    title={t("Edit “{title}”", { title: chapter.title })}
                     action={updateBookChapter}
                   >
                     <input type="hidden" name="bookChapterId" value={chapter.id} />
                     <FormGrid>
-                      <Field label="Title">
+                      <Field label={t("Title")}>
                         <Input name="title" required defaultValue={chapter.title} />
                       </Field>
-                      <Field label="Bengali title">
+                      <Field label={t("Bengali title")}>
                         <Input name="titleBn" defaultValue={chapter.titleBn ?? ""} />
                       </Field>
-                      <Field label="First PDF page">
+                      <Field label={t("First PDF page")}>
                         <Input
                           name="pageStart"
                           type="number"
@@ -370,7 +396,7 @@ export default async function BookPage({ params, searchParams }: Params) {
                           defaultValue={chapter.pageStart ?? ""}
                         />
                       </Field>
-                      <Field label="Last PDF page">
+                      <Field label={t("Last PDF page")}>
                         <Input
                           name="pageEnd"
                           type="number"
@@ -384,22 +410,22 @@ export default async function BookPage({ params, searchParams }: Params) {
                     trigger={
                       <Button variant="ghost" size="sm">
                         <Link2 />
-                        <span className="sr-only">Link curriculum chapter</span>
+                        <span className="sr-only">{t("Link curriculum chapter")}</span>
                       </Button>
                     }
-                    title="Link to a curriculum chapter"
-                    description="Linking lets questions tagged with that chapter point at this text."
+                    title={t("Link to a curriculum chapter")}
+                    description={t("Linking lets questions tagged with that chapter point at this text.")}
                     action={linkBookChapter}
-                    submitLabel="Save link"
+                    submitLabel={t("Save link")}
                   >
                     <input type="hidden" name="bookChapterId" value={chapter.id} />
-                    <Field label="Curriculum chapter">
+                    <Field label={t("Curriculum chapter")}>
                       <select
                         name="chapterId"
                         defaultValue={chapter.chapterId ?? ""}
                         className="h-11 w-full rounded-full border border-border bg-surface px-4 text-sm text-foreground"
                       >
-                        <option value="">No link</option>
+                        <option value="">{t("No link")}</option>
                         {curriculum.map((item) => (
                           <option key={item.id} value={item.id}>
                             {item.title}
@@ -411,11 +437,14 @@ export default async function BookPage({ params, searchParams }: Params) {
                   <ActionForm
                     action={deleteBookChapter}
                     values={{ bookChapterId: chapter.id }}
-                    confirm={`Delete “${chapter.title}” and its ${chapter._count.pages} page${chapter._count.pages === 1 ? "" : "s"}?`}
+                    confirm={t.plural(chapter._count.pages, {
+                      one: "Delete “{title}” and its {count} page?",
+                      other: "Delete “{title}” and its {count} pages?",
+                    }, { title: chapter.title })}
                     variant="ghost"
                   >
                     <Trash2 />
-                    <span className="sr-only">Delete chapter</span>
+                    <span className="sr-only">{t("Delete chapter")}</span>
                   </ActionForm>
                 </div>
               </li>
@@ -427,18 +456,21 @@ export default async function BookPage({ params, searchParams }: Params) {
       {book.status === "PUBLISHED" ? null : (
         <Card className="flex flex-wrap items-center justify-between gap-3 border border-[#f0d9d9] p-5">
           <div>
-            <h2 className="text-lg font-medium">Delete this draft version</h2>
+            <h2 className="text-lg font-medium">{t("Delete this draft version")}</h2>
             <p className="text-sm text-muted-foreground">
-              Deletes its chapters, pages and the stored PDF. This cannot be undone.
+              {t("Deletes its chapters, pages and the stored PDF. This cannot be undone.")}
             </p>
           </div>
           <ActionForm
             action={deleteBook}
             values={{ bookId: book.id }}
-            confirm={`Delete “${book.title}” (${book.version}) and everything in it?`}
+            confirm={t("Delete “{title}” ({version}) and everything in it?", {
+              title: book.title,
+              version: book.version,
+            })}
             variant="outline"
           >
-            Delete book
+            {t("Delete book")}
           </ActionForm>
         </Card>
       )}

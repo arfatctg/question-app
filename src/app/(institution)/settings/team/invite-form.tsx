@@ -13,12 +13,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useT } from "@/i18n/client";
 import { inviteStaff } from "@/lib/auth-actions";
 import { emptyActionState } from "@/lib/form-state";
 
 type RoleOption = { key: string; name: string };
 
 export function InviteStaffForm({ roles }: { roles: RoleOption[] }) {
+  const t = useT();
   const [state, formAction, pending] = React.useActionState(
     inviteStaff,
     emptyActionState,
@@ -29,10 +31,10 @@ export function InviteStaffForm({ roles }: { roles: RoleOption[] }) {
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
-      toast.success("Invitation link copied.");
+      toast.success(t("Invitation link copied."));
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast.error("Could not copy the link. Select it and copy manually.");
+      toast.error(t("Could not copy the link. Select it and copy manually."));
     }
   }
 
@@ -43,10 +45,11 @@ export function InviteStaffForm({ roles }: { roles: RoleOption[] }) {
           <UserPlus className="size-4" />
         </span>
         <div>
-          <h2 className="text-lg font-semibold">Invite a teammate</h2>
+          <h2 className="text-lg font-semibold">{t("Invite a teammate")}</h2>
           <p className="text-sm text-muted-foreground">
-            They receive a link to create an account and join your
-            institution.
+            {t(
+              "They receive a link to create an account and join your institution.",
+            )}
           </p>
         </div>
       </div>
@@ -58,14 +61,14 @@ export function InviteStaffForm({ roles }: { roles: RoleOption[] }) {
             className="flex items-start gap-2 rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
-            {state.error}
+            {t.text(state.error)}
           </p>
         ) : null}
         {state.success ? (
           <div className="flex flex-col gap-3 rounded-2xl bg-brand-50 px-4 py-3 text-sm text-brand-800">
             <p className="flex items-center gap-2 font-medium">
               <Check className="size-4 shrink-0" />
-              {state.success}
+              {t.text(state.success)}
             </p>
             {state.inviteUrl ? (
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -80,7 +83,7 @@ export function InviteStaffForm({ roles }: { roles: RoleOption[] }) {
                   onClick={() => copyInviteUrl(state.inviteUrl!)}
                 >
                   {copied ? <Check /> : <Copy />}
-                  {copied ? "Copied" : "Copy link"}
+                  {copied ? t("Copied") : t("Copy link")}
                 </Button>
               </div>
             ) : null}
@@ -89,22 +92,22 @@ export function InviteStaffForm({ roles }: { roles: RoleOption[] }) {
 
         <div className="grid gap-4 sm:grid-cols-[1fr_180px]">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="invite-email">Email address</Label>
+            <Label htmlFor="invite-email">{t("Email address")}</Label>
             <Input
               id="invite-email"
               name="email"
               type="email"
               autoComplete="email"
               required
-              placeholder="teacher@school.edu"
+              placeholder={t("teacher@school.edu")}
               className="bg-white"
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="invite-role">Role</Label>
+            <Label htmlFor="invite-role">{t("Role")}</Label>
             <Select name="roleKey" defaultValue="teacher">
               <SelectTrigger id="invite-role" className="bg-white">
-                <SelectValue placeholder="Choose a role" />
+                <SelectValue placeholder={t("Choose a role")} />
               </SelectTrigger>
               <SelectContent>
                 {roles.map((role) => (
@@ -119,7 +122,7 @@ export function InviteStaffForm({ roles }: { roles: RoleOption[] }) {
 
         <Button type="submit" disabled={pending} className="w-fit">
           {pending ? <Loader2 className="animate-spin" /> : null}
-          {pending ? "Sending…" : "Send invitation"}
+          {pending ? t("Sending…") : t("Send invitation")}
         </Button>
       </form>
     </div>

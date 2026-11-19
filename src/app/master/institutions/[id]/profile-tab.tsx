@@ -12,8 +12,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { formatDate } from "@/i18n/format";
+import { getLocale, getT } from "@/i18n/server";
+import type { MessageKey } from "@/i18n/translate";
 import { db } from "@/lib/db";
-import { dateFormat } from "@/lib/master-labels";
 import {
   setInstitutionStatus,
   updateInstitution,
@@ -22,7 +24,7 @@ import {
 const typeLabel = {
   SCHOOL: "School",
   COACHING_CENTER: "Coaching centre",
-};
+} satisfies Record<string, MessageKey>;
 
 function Detail({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -36,6 +38,8 @@ function Detail({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export async function ProfileTab({ institutionId }: { institutionId: string }) {
+  const t = await getT();
+  const locale = await getLocale();
   const institution = await db.institution.findUnique({
     where: { id: institutionId },
     select: {
@@ -51,7 +55,6 @@ export async function ProfileTab({ institutionId }: { institutionId: string }) {
       website: true,
       logoUrl: true,
       timezone: true,
-      locale: true,
       status: true,
       createdAt: true,
       trialEndsAt: true,
@@ -65,22 +68,22 @@ export async function ProfileTab({ institutionId }: { institutionId: string }) {
     <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
       <Card className="gap-2 p-5">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-xl font-medium">Profile</h2>
+          <h2 className="text-xl font-medium">{t("Profile")}</h2>
           <ActionDialog
             trigger={
               <Button variant="outline" size="sm">
                 <Pencil />
-                Edit
+                {t("Edit")}
               </Button>
             }
-            title="Edit institution profile"
+            title={t("Edit institution profile")}
             action={updateInstitution}
-            submitLabel="Save profile"
+            submitLabel={t("Save profile")}
             wide
           >
             <input type="hidden" name="institutionId" value={institution.id} />
             <FormGrid>
-              <Field label="Institution name" htmlFor="edit-name">
+              <Field label={t("Institution name")} htmlFor="edit-name">
                 <Input
                   id="edit-name"
                   name="name"
@@ -88,7 +91,7 @@ export async function ProfileTab({ institutionId }: { institutionId: string }) {
                   required
                 />
               </Field>
-              <Field label="Institution name in Bangla" htmlFor="edit-name-bn">
+              <Field label={t("Institution name in Bangla")} htmlFor="edit-name-bn">
                 <Input
                   id="edit-name-bn"
                   name="nameBn"
@@ -96,18 +99,18 @@ export async function ProfileTab({ institutionId }: { institutionId: string }) {
                   placeholder="বাংলায় প্রতিষ্ঠানের নাম"
                 />
               </Field>
-              <Field label="Type" htmlFor="edit-type">
+              <Field label={t("Type")} htmlFor="edit-type">
                 <Select name="type" defaultValue={institution.type}>
                   <SelectTrigger id="edit-type">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="SCHOOL">School</SelectItem>
-                    <SelectItem value="COACHING_CENTER">Coaching centre</SelectItem>
+                    <SelectItem value="SCHOOL">{t("School")}</SelectItem>
+                    <SelectItem value="COACHING_CENTER">{t("Coaching centre")}</SelectItem>
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Contact email" htmlFor="edit-email">
+              <Field label={t("Contact email")} htmlFor="edit-email">
                 <Input
                   id="edit-email"
                   name="email"
@@ -115,35 +118,35 @@ export async function ProfileTab({ institutionId }: { institutionId: string }) {
                   defaultValue={institution.email ?? ""}
                 />
               </Field>
-              <Field label="Phone" htmlFor="edit-phone">
+              <Field label={t("Phone")} htmlFor="edit-phone">
                 <Input
                   id="edit-phone"
                   name="phone"
                   defaultValue={institution.phone ?? ""}
                 />
               </Field>
-              <Field label="Principal / head" htmlFor="edit-principal">
+              <Field label={t("Principal / head")} htmlFor="edit-principal">
                 <Input
                   id="edit-principal"
                   name="principalName"
                   defaultValue={institution.principalName ?? ""}
                 />
               </Field>
-              <Field label="Website" htmlFor="edit-website">
+              <Field label={t("Website")} htmlFor="edit-website">
                 <Input
                   id="edit-website"
                   name="website"
                   defaultValue={institution.website ?? ""}
                 />
               </Field>
-              <Field label="Address" htmlFor="edit-address" className="sm:col-span-2">
+              <Field label={t("Address")} htmlFor="edit-address" className="sm:col-span-2">
                 <Input
                   id="edit-address"
                   name="address"
                   defaultValue={institution.address ?? ""}
                 />
               </Field>
-              <Field label="Logo URL" htmlFor="edit-logo" className="sm:col-span-2">
+              <Field label={t("Logo URL")} htmlFor="edit-logo" className="sm:col-span-2">
                 <Input
                   id="edit-logo"
                   name="logoUrl"
@@ -151,7 +154,7 @@ export async function ProfileTab({ institutionId }: { institutionId: string }) {
                   placeholder="https://…"
                 />
               </Field>
-              <Field label="Timezone" htmlFor="edit-timezone">
+              <Field label={t("Timezone")} htmlFor="edit-timezone">
                 <Select name="timezone" defaultValue={institution.timezone}>
                   <SelectTrigger id="edit-timezone">
                     <SelectValue />
@@ -163,44 +166,29 @@ export async function ProfileTab({ institutionId }: { institutionId: string }) {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Interface language" htmlFor="edit-locale">
-                <Select name="locale" defaultValue={institution.locale}>
-                  <SelectTrigger id="edit-locale">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="bn">বাংলা (Bangla)</SelectItem>
-                    <SelectItem value="en">English</SelectItem>
-                  </SelectContent>
-                </Select>
-              </Field>
             </FormGrid>
           </ActionDialog>
         </div>
 
         <dl className="mt-2 grid gap-x-8 sm:grid-cols-2">
-          <Detail label="Bangla name" value={institution.nameBn} />
-          <Detail label="Type" value={typeLabel[institution.type]} />
-          <Detail label="Contact email" value={institution.email} />
-          <Detail label="Phone" value={institution.phone} />
-          <Detail label="Principal" value={institution.principalName} />
-          <Detail label="Website" value={institution.website} />
-          <Detail label="Address" value={institution.address} />
-          <Detail label="Timezone" value={institution.timezone} />
+          <Detail label={t("Bangla name")} value={institution.nameBn} />
+          <Detail label={t("Type")} value={t(typeLabel[institution.type])} />
+          <Detail label={t("Contact email")} value={institution.email} />
+          <Detail label={t("Phone")} value={institution.phone} />
+          <Detail label={t("Principal")} value={institution.principalName} />
+          <Detail label={t("Website")} value={institution.website} />
+          <Detail label={t("Address")} value={institution.address} />
+          <Detail label={t("Timezone")} value={institution.timezone} />
+          <Detail label={t("Created")} value={formatDate(locale, institution.createdAt)} />
           <Detail
-            label="Interface language"
-            value={institution.locale === "bn" ? "বাংলা" : "English"}
-          />
-          <Detail label="Created" value={dateFormat.format(institution.createdAt)} />
-          <Detail
-            label="Trial ends"
-            value={institution.trialEndsAt ? dateFormat.format(institution.trialEndsAt) : null}
+            label={t("Trial ends")}
+            value={institution.trialEndsAt ? formatDate(locale, institution.trialEndsAt) : null}
           />
           <Detail
-            label="Subscription ends"
+            label={t("Subscription ends")}
             value={
               institution.subscriptionEndsAt
-                ? dateFormat.format(institution.subscriptionEndsAt)
+                ? formatDate(locale, institution.subscriptionEndsAt)
                 : null
             }
           />
@@ -208,10 +196,9 @@ export async function ProfileTab({ institutionId }: { institutionId: string }) {
       </Card>
 
       <Card className="gap-3 p-5">
-        <h2 className="text-xl font-medium">Access on the platform</h2>
+        <h2 className="text-xl font-medium">{t("Access on the platform")}</h2>
         <p className="text-sm text-muted-foreground">
-          Suspending blocks sign-in for everyone at this institution without deleting
-          any data. Archiving keeps records but removes the tenant from active lists.
+          {t("Suspending blocks sign-in for everyone at this institution without deleting any data. Archiving keeps records but removes the tenant from active lists.")}
         </p>
         <div className="flex flex-col gap-2">
           {institution.status !== "ACTIVE" ? (
@@ -222,29 +209,29 @@ export async function ProfileTab({ institutionId }: { institutionId: string }) {
               size="default"
             >
               <PlayCircle />
-              Activate institution
+              {t("Activate institution")}
             </ActionForm>
           ) : null}
           {institution.status !== "SUSPENDED" ? (
             <ActionForm
               action={setInstitutionStatus}
               values={{ institutionId: institution.id, status: "SUSPENDED" }}
-              confirm="Suspend this institution? Everyone there loses access until you reactivate it."
+              confirm={t("Suspend this institution? Everyone there loses access until you reactivate it.")}
               size="default"
             >
               <PauseCircle />
-              Suspend access
+              {t("Suspend access")}
             </ActionForm>
           ) : null}
           {institution.status !== "ARCHIVED" ? (
             <ActionForm
               action={setInstitutionStatus}
               values={{ institutionId: institution.id, status: "ARCHIVED" }}
-              confirm="Archive this institution? It disappears from active lists but its records stay."
+              confirm={t("Archive this institution? It disappears from active lists but its records stay.")}
               size="default"
             >
               <Archive />
-              Archive institution
+              {t("Archive institution")}
             </ActionForm>
           ) : null}
         </div>

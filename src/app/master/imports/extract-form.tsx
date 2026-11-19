@@ -4,10 +4,12 @@ import * as React from "react";
 import { useFormStatus } from "react-dom";
 import { Loader2, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/i18n/client";
 import { startQuestionExtraction } from "@/lib/extract-actions";
 import { emptyActionState } from "@/lib/form-state";
 
 export function ExtractUploadForm() {
+  const t = useT();
   const [state, formAction] = React.useActionState(
     startQuestionExtraction,
     emptyActionState,
@@ -21,17 +23,17 @@ export function ExtractUploadForm() {
           role="alert"
           className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
-          {state.error}
+          {t.text(state.error)}
         </p>
       ) : null}
 
       <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-surface px-6 py-8 text-center transition hover:border-brand/50 hover:bg-brand-50/40">
         <ScanLine className="size-6 text-muted-foreground" />
         <span className="text-sm font-medium">
-          {fileName || "Choose a photo or PDF"}
+          {fileName || t("Choose a photo or PDF")}
         </span>
         <span className="text-xs text-muted-foreground">
-          PNG, JPEG, WebP or PDF · up to 10 MB. Reading usually takes up to a minute.
+          {t("PNG, JPEG, WebP or PDF · up to 10 MB. Reading usually takes up to a minute.")}
         </span>
         <input
           type="file"
@@ -51,11 +53,12 @@ export function ExtractUploadForm() {
 }
 
 function SubmitButton() {
+  const t = useT();
   const { pending } = useFormStatus();
   return (
     <Button type="submit" variant="brand" size="sm" disabled={pending}>
       {pending ? <Loader2 className="animate-spin" /> : <ScanLine />}
-      {pending ? "Reading the paper…" : "Extract questions"}
+      {pending ? t("Reading the paper…") : t("Extract questions")}
     </Button>
   );
 }

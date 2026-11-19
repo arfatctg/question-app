@@ -26,8 +26,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatDate } from "@/i18n/format";
+import { getLocale, getT } from "@/i18n/server";
 import { db } from "@/lib/db";
-import { dateFormat, userStatus } from "@/lib/master-labels";
+import { userStatus } from "@/lib/master-labels";
 import {
   createPlatformStaff,
   removePlatformAccess,
@@ -35,11 +37,14 @@ import {
   setPlatformStaffStatus,
 } from "@/lib/master-actions";
 
-export const metadata: Metadata = {
-  title: "Staff",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Staff") };
+}
 
 export default async function StaffPage() {
+  const t = await getT();
+  const locale = await getLocale();
   const session = await auth();
 
   const [staff, roles] = await Promise.all([
@@ -72,20 +77,20 @@ export default async function StaffPage() {
         trigger={
           <Button>
             <Plus />
-            Add staff
+            {t("Add staff")}
           </Button>
         }
-        title="Create a platform staff account"
-        description="A temporary password is generated and shown once. Share it with the team member so they can sign in and change it."
+        title={t("Create a platform staff account")}
+        description={t("A temporary password is generated and shown once. Share it with the team member so they can sign in and change it.")}
         action={createPlatformStaff}
-        submitLabel="Create account"
+        submitLabel={t("Create account")}
         closeOnSuccess={false}
       >
         <FormGrid>
-          <Field label="Full name" htmlFor="staff-name">
-            <Input id="staff-name" name="name" placeholder="Rumana Haque" required />
+          <Field label={t("Full name")} htmlFor="staff-name">
+            <Input id="staff-name" name="name" placeholder={t("Rumana Haque")} required />
           </Field>
-          <Field label="Email" htmlFor="staff-email">
+          <Field label={t("Email")} htmlFor="staff-email">
             <Input
               id="staff-email"
               name="email"
@@ -95,14 +100,14 @@ export default async function StaffPage() {
             />
           </Field>
           <Field
-            label="Role"
+            label={t("Role")}
             htmlFor="staff-role"
-            hint="Roles decide which master areas this person can open."
+            hint={t("Roles decide which master areas this person can open.")}
             className="sm:col-span-2"
           >
             <Select name="roleId" defaultValue={roles[0]?.id}>
               <SelectTrigger id="staff-role">
-                <SelectValue placeholder="Choose a role" />
+                <SelectValue placeholder={t("Choose a role")} />
               </SelectTrigger>
               <SelectContent>
                 {roles.map((role) => (
@@ -119,7 +124,7 @@ export default async function StaffPage() {
       <Button asChild>
         <Link href="/master/roles">
           <ShieldCheck />
-          Create a role first
+          {t("Create a role first")}
         </Link>
       </Button>
     );
@@ -127,28 +132,28 @@ export default async function StaffPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Staff"
-        description="Platform staff who can reach the master dashboard, and the role that limits what they see."
+        title={t("Staff")}
+        description={t("Platform staff who can reach the master dashboard, and the role that limits what they see.")}
         actions={inviteButton}
       />
 
       {staff.length === 0 ? (
         <EmptyState
           icon={ShieldCheck}
-          title="No staff accounts"
-          description="Add a team member and give them a master role such as reviewer, support or finance."
+          title={t("No staff accounts")}
+          description={t("Add a team member and give them a master role such as reviewer, support or finance.")}
         />
       ) : (
         <Card className="p-0">
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead>Staff</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>2FA</TableHead>
-                <TableHead>Last sign-in</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>{t("Staff")}</TableHead>
+                <TableHead>{t("Role")}</TableHead>
+                <TableHead>{t("Status")}</TableHead>
+                <TableHead>{t("2FA")}</TableHead>
+                <TableHead>{t("Last sign-in")}</TableHead>
+                <TableHead className="text-right">{t("Actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -162,7 +167,7 @@ export default async function StaffPage() {
                         {person.name}
                         {isSelf ? (
                           <span className="ml-2 text-xs font-normal text-muted-foreground">
-                            you
+                            {t("you")}
                           </span>
                         ) : null}
                       </p>
@@ -170,28 +175,28 @@ export default async function StaffPage() {
                     </TableCell>
                     <TableCell>
                       {person.isPlatformAdmin ? (
-                        <Badge variant="brand">Super admin</Badge>
+                        <Badge variant="brand">{t("Super admin")}</Badge>
                       ) : person.platformRole ? (
                         <span className="text-sm">{person.platformRole.name}</span>
                       ) : (
-                        <span className="text-sm text-muted-foreground">No access</span>
+                        <span className="text-sm text-muted-foreground">{t("No access")}</span>
                       )}
                     </TableCell>
                     <TableCell>
-                      <Badge variant={status.variant}>{status.label}</Badge>
+                      <Badge variant={status.variant}>{t(status.label)}</Badge>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
-                      {person.twoFactorEnabled ? "On" : "Off"}
+                      {person.twoFactorEnabled ? t("On") : t("Off")}
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       {person.lastLoginAt
-                        ? dateFormat.format(person.lastLoginAt)
-                        : "Never"}
+                        ? formatDate(locale, person.lastLoginAt)
+                        : t("Never")}
                     </TableCell>
                     <TableCell>
                       {person.isPlatformAdmin ? (
                         <p className="text-right text-xs text-muted-foreground">
-                          Managed by seed
+                          {t("Managed by seed")}
                         </p>
                       ) : (
                         <div className="flex flex-wrap items-center justify-end gap-1">
@@ -199,22 +204,22 @@ export default async function StaffPage() {
                             trigger={
                               <Button variant="ghost" size="sm">
                                 <Pencil />
-                                Role
+                                {t("Role")}
                               </Button>
                             }
-                            title={`Change the role for ${person.name}`}
-                            description="The new permissions take effect the next time they sign in."
+                            title={t("Change the role for {name}", { name: person.name })}
+                            description={t("The new permissions take effect the next time they sign in.")}
                             action={setPlatformStaffRole}
-                            submitLabel="Save role"
+                            submitLabel={t("Save role")}
                           >
                             <input type="hidden" name="userId" value={person.id} />
-                            <Field label="Role" htmlFor={`role-${person.id}`}>
+                            <Field label={t("Role")} htmlFor={`role-${person.id}`}>
                               <Select
                                 name="roleId"
                                 defaultValue={person.platformRole?.id ?? roles[0]?.id}
                               >
                                 <SelectTrigger id={`role-${person.id}`}>
-                                  <SelectValue placeholder="Choose a role" />
+                                  <SelectValue placeholder={t("Choose a role")} />
                                 </SelectTrigger>
                                 <SelectContent>
                                   {roles.map((role) => (
@@ -239,19 +244,19 @@ export default async function StaffPage() {
                                 variant="ghost"
                                 confirm={
                                   person.status === "ACTIVE"
-                                    ? `Suspend ${person.email}? They will be signed out and cannot sign in.`
+                                    ? t("Suspend {email}? They will be signed out and cannot sign in.", { email: person.email })
                                     : undefined
                                 }
                               >
-                                {person.status === "ACTIVE" ? "Suspend" : "Reactivate"}
+                                {person.status === "ACTIVE" ? t("Suspend") : t("Reactivate")}
                               </ActionForm>
                               <ActionForm
                                 action={removePlatformAccess}
                                 values={{ userId: person.id }}
                                 variant="ghost"
-                                confirm={`Remove master access from ${person.email}? Their account stays, but the dashboard closes to them.`}
+                                confirm={t("Remove master access from {email}? Their account stays, but the dashboard closes to them.", { email: person.email })}
                               >
-                                Remove access
+                                {t("Remove access")}
                               </ActionForm>
                             </>
                           )}
@@ -267,9 +272,7 @@ export default async function StaffPage() {
       )}
 
       <Card className="gap-1 p-4 text-sm text-muted-foreground">
-        Institution teachers and admins are managed from each institution&apos;s
-        People tab. This screen covers platform-only access to the master
-        dashboard.
+        {t("Institution teachers and admins are managed from each institution's People tab. This screen covers platform-only access to the master dashboard.")}
       </Card>
     </div>
   );

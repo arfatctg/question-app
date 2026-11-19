@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
+import { getT } from "@/i18n/server";
 import { LoginForm } from "./login-form";
 
-export const metadata: Metadata = {
-  title: "Sign in",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Sign in") };
+}
 
 export default async function LoginPage({
   searchParams,
 }: {
   searchParams: Promise<{ callbackUrl?: string; reset?: string }>;
 }) {
-  const params = await searchParams;
+  const [params, t] = await Promise.all([searchParams, getT()]);
   const callbackUrl =
     params.callbackUrl?.startsWith("/") && !params.callbackUrl.startsWith("//")
       ? params.callbackUrl
@@ -25,7 +27,7 @@ export default async function LoginPage({
 
       {process.env.NODE_ENV !== "production" ? (
         <div className="rounded-2xl border border-border/70 bg-white/60 px-4 py-3 text-xs text-muted-foreground">
-          <p className="font-medium text-foreground">Demo accounts</p>
+          <p className="font-medium text-foreground">{t("Demo accounts")}</p>
           <p className="mt-1">
             Platform admin: admin@questionpaper.app · ChangeMe123!
           </p>

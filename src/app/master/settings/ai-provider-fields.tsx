@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useT } from "@/i18n/client";
 
 export type AiProviderOption = {
   value: string;
@@ -26,6 +27,7 @@ export function AiProviderFields({
   provider: string;
   model: string;
 }) {
+  const t = useT();
   const [provider, setProvider] = React.useState(initialProvider);
   const [model, setModel] = React.useState(initialModel);
 
@@ -42,7 +44,7 @@ export function AiProviderFields({
 
   return (
     <>
-      <Field label="Provider" htmlFor="provider">
+      <Field label={t("Provider")} htmlFor="provider">
         <Select name="provider" value={provider} onValueChange={changeProvider}>
           <SelectTrigger id="provider">
             <SelectValue />
@@ -57,18 +59,21 @@ export function AiProviderFields({
         </Select>
       </Field>
       <Field
-        label="Model"
+        label={t("Model")}
         htmlFor="model"
         hint={
           suggestedModel
-            ? `Default for ${selected?.label}: ${suggestedModel}. It must accept image input to read book pages.`
-            : "Book pages are sent as images, so the model must accept image input."
+            ? t("Default for {provider}: {model}. It must accept image input to read book pages.", {
+                provider: selected?.label ?? "",
+                model: suggestedModel,
+              })
+            : t("Book pages are sent as images, so the model must accept image input.")
         }
       >
         <Input
           id="model"
           name="model"
-          placeholder={suggestedModel || "enter the model id"}
+          placeholder={suggestedModel || t("enter the model id")}
           value={model}
           onChange={(event) => setModel(event.target.value)}
           required

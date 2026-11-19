@@ -32,6 +32,7 @@ import {
 } from "@/components/questions/cq-parts-editor";
 import { QuestionBody } from "@/components/questions/question-body";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
+import { useT } from "@/i18n/client";
 import { emptyActionState } from "@/lib/form-state";
 import {
   uploadQuestionMedia,
@@ -109,6 +110,7 @@ export function QuestionEditor({
   question?: EditorQuestion;
   classes: EditorClass[];
 }) {
+  const t = useT();
   const [type, setType] = React.useState<QuestionTypeValue>(
     question?.type ?? "MCQ",
   );
@@ -163,8 +165,8 @@ export function QuestionEditor({
   );
 
   React.useEffect(() => {
-    if (state.error) toast.error(state.error);
-  }, [state]);
+    if (state.error) toast.error(t.text(state.error));
+  }, [state, t]);
 
   React.useEffect(() => {
     if (!classId) {
@@ -179,7 +181,7 @@ export function QuestionEditor({
         if (!cancelled) setSubjects(data.subjects ?? []);
       })
       .catch(() => {
-        if (!cancelled) toast.error("Could not load subjects for that class.");
+        if (!cancelled) toast.error(t("Could not load subjects for that class."));
       })
       .finally(() => {
         if (!cancelled) setLoadingSubjects(false);
@@ -187,7 +189,7 @@ export function QuestionEditor({
     return () => {
       cancelled = true;
     };
-  }, [classId]);
+  }, [classId, t]);
 
   React.useEffect(() => {
     if (!classSubjectId) {
@@ -205,7 +207,7 @@ export function QuestionEditor({
       })
       .catch(() => {
         if (!cancelled)
-          toast.error("Could not load chapters for that subject.");
+          toast.error(t("Could not load chapters for that subject."));
       })
       .finally(() => {
         if (!cancelled) setLoadingChapters(false);
@@ -213,7 +215,7 @@ export function QuestionEditor({
     return () => {
       cancelled = true;
     };
-  }, [classSubjectId]);
+  }, [classSubjectId, t]);
 
   const activeChapter = chapters.find((chapter) => chapter.id === chapterId);
   const totalMarks = parts.reduce((sum, part) => sum + (part.marks || 0), 0);
@@ -267,7 +269,7 @@ export function QuestionEditor({
   async function handleUpload(file: File | undefined) {
     if (!file) return;
     if (media.length >= MAX_MEDIA) {
-      toast.error(`You can attach up to ${MAX_MEDIA} images.`);
+      toast.error(t("You can attach up to {count} images.", { count: MAX_MEDIA }));
       return;
     }
     setUploading(true);
@@ -276,13 +278,13 @@ export function QuestionEditor({
       data.append("file", file);
       const result = await uploadQuestionMedia(data);
       if (!result.ok) {
-        toast.error(result.error);
+        toast.error(t.text(result.error));
         return;
       }
       setMedia((current) => [...current, result.media]);
-      toast.success("Image attached.");
+      toast.success(t("Image attached."));
     } catch {
-      toast.error("The image could not be uploaded.");
+      toast.error(t("The image could not be uploaded."));
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -294,7 +296,7 @@ export function QuestionEditor({
     if (!form) return;
     const result = validateQuestionDraft(readDraftFromForm(new FormData(form)));
     if (!result.ok) {
-      toast.error(result.error);
+      toast.error(t.text(result.error));
       return;
     }
     setPreviewPayload(result.payload);
@@ -316,16 +318,15 @@ export function QuestionEditor({
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <CardTitle>Question</CardTitle>
+                <CardTitle>{t("Question")}</CardTitle>
                 <CardDescription>
-                  Write the prompt students will see. Use the toolbar for
-                  formatting, superscripts and lists.
+                  {t("Write the prompt students will see. Use the toolbar for formatting, superscripts and lists.")}
                 </CardDescription>
               </div>
               <div
                 className="inline-flex rounded-full bg-surface p-1"
                 role="group"
-                aria-label="Question type"
+                aria-label={t("Question type")}
               >
                 {QUESTION_TYPES.map((option) => (
                   <button
@@ -348,14 +349,14 @@ export function QuestionEditor({
           </CardHeader>
           <CardContent>
             <Field
-              label="Question text"
-              hint="Type, or tap Voice to dictate in Bangla or English."
+              label={t("Question text")}
+              hint={t("Type, or tap Voice to dictate in Bangla or English.")}
             >
               <RichTextEditor
                 name="stem"
                 defaultValue={sanitizeRichHtml(stemDefault)}
-                placeholder="Write the question…"
-                ariaLabel="Question text"
+                placeholder={t("Write the question…")}
+                ariaLabel={t("Question text")}
                 minHeight={150}
                 voiceLanguage={language}
               />
@@ -366,13 +367,13 @@ export function QuestionEditor({
         <Card>
           <CardHeader>
             <CardTitle>
-              {type === "MCQ" ? "Answer options" : "CQ parts"}
+              {type === "MCQ" ? t("Answer options") : t("CQ parts")}
             </CardTitle>
             <CardDescription>
               {type === "MCQ"
-                ? "All four options are required. Pick the correct one."
-                : `Add as many parts as the paper has. Total marks appear on the right.${
-                    totalMarks > 100 ? " Marks are capped at 100." : ""
+                ? t("All four options are required. Pick the correct one.")
+                : `${t("Add as many parts as the paper has. Total marks appear on the right.")}${
+                    totalMarks > 100 ? ` ${t("Marks are capped at 100.")}` : ""
                   }`}
             </CardDescription>
           </CardHeader>
@@ -387,8 +388,8 @@ export function QuestionEditor({
                     <RichTextEditor
                       name={`option_${index}`}
                       defaultValue={sanitizeRichHtml(optionDefaults[index] ?? "")}
-                      placeholder={`Option ${key}`}
-                      ariaLabel={`Option ${key}`}
+                      placeholder={t("Option {key}", { key })}
+                      ariaLabel={t("Option {key}", { key })}
                       minHeight={64}
                       voiceLanguage={language}
                     />
@@ -397,7 +398,7 @@ export function QuestionEditor({
               ))}
 
               <div className="mt-2 grid gap-4 sm:grid-cols-2">
-                <Field label="Correct answer">
+                <Field label={t("Correct answer")}>
                   <select
                     name="correctIndex"
                     value={correctIndex}
@@ -408,12 +409,12 @@ export function QuestionEditor({
                   >
                     {MCQ_OPTION_KEYS.map((key, index) => (
                       <option key={key} value={index}>
-                        Option {key}
+                        {t("Option {key}", { key })}
                       </option>
                     ))}
                   </select>
                 </Field>
-                <Field label="Marks" hint="Defaults to 1 mark.">
+                <Field label={t("Marks")} hint={t("Defaults to 1 mark.")}>
                   <Input
                     type="number"
                     name={type === "MCQ" ? "marks" : "mcq-marks"}
@@ -429,14 +430,14 @@ export function QuestionEditor({
               </div>
 
               <Field
-                label="Explanation"
-                hint="Optional. Shown with answers in previews and papers."
+                label={t("Explanation")}
+                hint={t("Optional. Shown with answers in previews and papers.")}
               >
                 <RichTextEditor
                   name="explanation"
                   defaultValue={sanitizeRichHtml(explanationDefault)}
-                  placeholder="Why is this answer correct?"
-                  ariaLabel="Explanation"
+                  placeholder={t("Why is this answer correct?")}
+                  ariaLabel={t("Explanation")}
                   minHeight={80}
                   voiceLanguage={language}
                 />
@@ -460,14 +461,13 @@ export function QuestionEditor({
       <aside className="flex flex-col gap-4 xl:sticky xl:top-6">
         <Card>
           <CardHeader>
-            <CardTitle>Placement</CardTitle>
+            <CardTitle>{t("Placement")}</CardTitle>
             <CardDescription>
-              Every global question belongs to one class, subject and lesson
-              bank.
+              {t("Every global question belongs to one class, subject and lesson bank.")}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <Field label="Class">
+            <Field label={t("Class")}>
               <select
                 name="classId"
                 required
@@ -475,7 +475,7 @@ export function QuestionEditor({
                 onChange={(event) => changeClass(event.target.value)}
                 className={SELECT_CLASS}
               >
-                <option value="">Select a class</option>
+                <option value="">{t("Select a class")}</option>
                 {classes.map((item) => (
                   <option key={item.id} value={item.id}>
                     {labelFor(item.name, item.nameBn)}
@@ -485,8 +485,8 @@ export function QuestionEditor({
             </Field>
 
             <Field
-              label="Subject"
-              hint={classId ? undefined : "Pick a class first."}
+              label={t("Subject")}
+              hint={classId ? undefined : t("Pick a class first.")}
             >
               <select
                 name="classSubjectId"
@@ -497,7 +497,7 @@ export function QuestionEditor({
                 className={SELECT_CLASS}
               >
                 <option value="">
-                  {loadingSubjects ? "Loading subjects…" : "Select a subject"}
+                  {loadingSubjects ? t("Loading subjects…") : t("Select a subject")}
                 </option>
                 {subjects.map((item) => (
                   <option key={item.classSubjectId} value={item.classSubjectId}>
@@ -508,7 +508,7 @@ export function QuestionEditor({
               <input type="hidden" name="subjectId" value={subjectId} />
             </Field>
 
-            <Field label="Chapter" hint="Optional, but recommended.">
+            <Field label={t("Chapter")} hint={t("Optional, but recommended.")}>
               <select
                 name="chapterId"
                 value={chapterId}
@@ -517,7 +517,7 @@ export function QuestionEditor({
                 className={SELECT_CLASS}
               >
                 <option value="">
-                  {loadingChapters ? "Loading chapters…" : "No chapter"}
+                  {loadingChapters ? t("Loading chapters…") : t("No chapter")}
                 </option>
                 {chapters.map((chapter) => (
                   <option key={chapter.id} value={chapter.id}>
@@ -527,7 +527,7 @@ export function QuestionEditor({
               </select>
             </Field>
 
-            <Field label="Lesson" hint="Optional.">
+            <Field label={t("Lesson")} hint={t("Optional.")}>
               <select
                 name="lessonId"
                 value={lessonId}
@@ -535,7 +535,7 @@ export function QuestionEditor({
                 onChange={(event) => setLessonId(event.target.value)}
                 className={SELECT_CLASS}
               >
-                <option value="">No lesson</option>
+                <option value="">{t("No lesson")}</option>
                 {(activeChapter?.lessons ?? []).map((lesson) => (
                   <option key={lesson.id} value={lesson.id}>
                     {labelFor(lesson.title, lesson.titleBn)}
@@ -544,7 +544,7 @@ export function QuestionEditor({
               </select>
             </Field>
 
-            <Field label="Language">
+            <Field label={t("Language")}>
               <select
                 name="language"
                 value={language}
@@ -555,30 +555,30 @@ export function QuestionEditor({
               >
                 {QUESTION_LANGUAGES.map((item) => (
                   <option key={item.value} value={item.value}>
-                    {item.label}
+                    {t.text(item.label)}
                   </option>
                 ))}
               </select>
             </Field>
 
-            <Field label="Source" hint="Reference book or board paper. Optional.">
+            <Field label={t("Source")} hint={t("Reference book or board paper. Optional.")}>
               <Input
                 name="source"
                 defaultValue={question?.source ?? ""}
                 maxLength={200}
-                placeholder="e.g. NCTB 2024, Dhaka Board"
+                placeholder={t("e.g. NCTB 2024, Dhaka Board")}
               />
             </Field>
 
             {meta ? (
               <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Status</span>
-                <Badge variant={meta.variant}>{meta.label}</Badge>
+                <span className="text-muted-foreground">{t("Status")}</span>
+                <Badge variant={meta.variant}>{t.text(meta.label)}</Badge>
               </div>
             ) : (
               <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Status</span>
-                <Badge variant="muted">Draft</Badge>
+                <span className="text-muted-foreground">{t("Status")}</span>
+                <Badge variant="muted">{t("Draft")}</Badge>
               </div>
             )}
           </CardContent>
@@ -586,9 +586,9 @@ export function QuestionEditor({
 
         <Card>
           <CardHeader>
-            <CardTitle>Images</CardTitle>
+            <CardTitle>{t("Images")}</CardTitle>
             <CardDescription>
-              Attach diagrams or scans. Up to {MAX_MEDIA} images.
+              {t("Attach diagrams or scans. Up to {count} images.", { count: MAX_MEDIA })}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
@@ -601,7 +601,7 @@ export function QuestionEditor({
                   >
                     <Image
                       src={item.url}
-                      alt="Question attachment"
+                      alt={t("Question attachment")}
                       fill
                       sizes="120px"
                       className="object-cover"
@@ -609,7 +609,7 @@ export function QuestionEditor({
                     <input type="hidden" name="mediaId" value={item.id} />
                     <button
                       type="button"
-                      aria-label="Remove image"
+                      aria-label={t("Remove image")}
                       onClick={() =>
                         setMedia((current) =>
                           current.filter((entry) => entry.id !== item.id),
@@ -624,7 +624,7 @@ export function QuestionEditor({
               </ul>
             ) : (
               <p className="text-sm text-muted-foreground">
-                No images attached yet.
+                {t("No images attached yet.")}
               </p>
             )}
 
@@ -647,10 +647,10 @@ export function QuestionEditor({
               ) : (
                 <Upload />
               )}
-              {uploading ? "Uploading…" : "Attach image"}
+              {uploading ? t("Uploading…") : t("Attach image")}
             </Button>
             <p className="text-xs text-muted-foreground">
-              PNG, JPEG, WEBP or GIF up to 10 MB.
+              {t("PNG, JPEG, WEBP or GIF up to 10 MB.")}
             </p>
           </CardContent>
         </Card>
@@ -659,7 +659,7 @@ export function QuestionEditor({
           <CardContent className="flex flex-col gap-3 pt-6">
             {state.error ? (
               <div className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
-                {state.error}
+                {t.text(state.error)}
                 {state.duplicateId ? (
                   <>
                     {" "}
@@ -667,7 +667,7 @@ export function QuestionEditor({
                       href={`/master/questions/${state.duplicateId}`}
                       className="font-medium underline underline-offset-2"
                     >
-                      Open the existing question
+                      {t("Open the existing question")}
                     </Link>
                   </>
                 ) : null}
@@ -680,7 +680,7 @@ export function QuestionEditor({
               disabled={pending || uploading}
             >
               {pending ? <Loader2 className="animate-spin" /> : null}
-              {mode === "create" ? "Save question" : "Save changes"}
+              {mode === "create" ? t("Save question") : t("Save changes")}
             </Button>
             <Button
               type="button"
@@ -688,10 +688,10 @@ export function QuestionEditor({
               onClick={handlePreview}
               disabled={pending}
             >
-              Preview
+              {t("Preview")}
             </Button>
             <Button asChild variant="ghost">
-              <Link href="/master/questions">Cancel</Link>
+              <Link href="/master/questions">{t("Cancel")}</Link>
             </Button>
           </CardContent>
         </Card>
@@ -705,9 +705,9 @@ export function QuestionEditor({
       >
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Question preview</DialogTitle>
+            <DialogTitle>{t("Question preview")}</DialogTitle>
             <DialogDescription>
-              How this question reads with its answers shown.
+              {t("How this question reads with its answers shown.")}
             </DialogDescription>
           </DialogHeader>
           {previewPayload ? (
@@ -723,7 +723,7 @@ export function QuestionEditor({
               variant="brand"
               onClick={() => setPreviewPayload(null)}
             >
-              Close preview
+              {t("Close preview")}
             </Button>
           </DialogFooter>
         </DialogContent>

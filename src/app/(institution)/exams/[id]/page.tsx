@@ -23,6 +23,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatDate } from "@/i18n/format";
+import { getLocale, getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { canAccessExam, resolveExamScope } from "@/lib/exam-access";
 import {
@@ -39,12 +41,6 @@ import { can, requirePermission, requireTenant, tenantViewer } from "@/lib/tenan
 import { SlotTargetsDialog } from "./slot-targets-dialog";
 import { DeleteExamDialog } from "../delete-exam-dialog";
 import { ExamDialog, type ExamDialogValues } from "../exam-dialog";
-
-const dateFormatter = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
 
 const examStatusBadge = {
   SCHEDULED: "outline",
@@ -69,15 +65,19 @@ export async function generateMetadata({
 }: ExamDetailProps): Promise<Metadata> {
   const { id } = await params;
   const tenant = await requireTenant();
-  const exam = await db.exam.findFirst({
-    where: { id, institutionId: tenant.institution.id, deletedAt: null },
-    select: { name: true },
-  });
-  return { title: exam?.name ?? "Exam" };
+  const [exam, t] = await Promise.all([
+    db.exam.findFirst({
+      where: { id, institutionId: tenant.institution.id, deletedAt: null },
+      select: { name: true },
+    }),
+    getT(),
+  ]);
+  return { title: exam?.name ?? t("Exam") };
 }
 
 export default async function ExamDetailPage({ params }: ExamDetailProps) {
   const tenant = await requireTenant();
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   requirePermission(tenant, PERMISSIONS.examView);
 
   const { id } = await params;
@@ -229,7 +229,7 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
         className="flex w-fit items-center gap-2 text-sm text-muted-foreground transition hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
-        Exams
+        {t("Exams")}
       </Link>
 
       <PageHeader
@@ -247,7 +247,7 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
                 examTypes={examTypes}
                 trigger={
                   <Button variant="outline">
-                    Edit exam
+                    {t("Edit exam")}
                     <Pencil />
                   </Button>
                 }
@@ -259,7 +259,7 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
                 examName={exam.name}
                 redirectTo="/exams"
                 trigger={
-                  <Button variant="ghost" aria-label="Delete exam">
+                  <Button variant="ghost" aria-label={t("Delete exam")}>
                     <Trash2 className="text-destructive" />
                   </Button>
                 }
@@ -271,49 +271,56 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
 
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         <Badge variant={examStatusBadge[derivedStatus]}>
-          {EXAM_STATUS_LABEL[derivedStatus]}
+          {t.text(EXAM_STATUS_LABEL[derivedStatus])}
         </Badge>
         {exam.examType ? <Badge variant="outline">{exam.examType.name}</Badge> : null}
         <span>
           {exam.startDate || exam.endDate
             ? [
-                exam.startDate ? dateFormatter.format(exam.startDate) : "No start",
-                exam.endDate ? dateFormatter.format(exam.endDate) : "No end",
+                exam.startDate
+                  ? formatDate(locale, exam.startDate)
+                  : t("No start"),
+                exam.endDate ? formatDate(locale, exam.endDate) : t("No end"),
               ].join(" – ")
-            : "No dates set"}
+            : t("No dates set")}
         </span>
         {exam.academicYear ? <span>· {exam.academicYear}</span> : null}
         {exam.createdBy ? (
-          <span>· Created by {exam.createdBy.name}</span>
+          <span>
+            · {t("Created by {name}", { name: exam.createdBy.name })}
+          </span>
         ) : null}
       </div>
 
       <div className="grid gap-6 md:grid-cols-3">
-        <StatCard label="Paper slots" value={exam.slots.length} />
-        <StatCard label="Papers started" value={paperCount} />
-        <StatCard label="Slots complete" value={completedSlots} />
+        <StatCard label={t("Paper slots")} value={exam.slots.length} />
+        <StatCard label={t("Papers started")} value={paperCount} />
+        <StatCard label={t("Slots complete")} value={completedSlots} />
       </div>
 
       <Card className="p-5">
         <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold">Subject teachers</h2>
+            <h2 className="text-lg font-semibold">{t("Subject teachers")}</h2>
             <p className="text-sm text-muted-foreground">
-              Teachers see and build the papers for the classes and subjects
-              assigned to them in team settings.
+              {t(
+                "Teachers see and build the papers for the classes and subjects assigned to them in team settings.",
+              )}
             </p>
           </div>
           {canManageTeam ? (
             <Button asChild variant="outline" size="sm">
               <Link href="/settings/team">
-                Manage in team settings
+                {t("Manage in team settings")}
                 <Users />
               </Link>
             </Button>
           ) : null}
         </div>
         {exam.slots.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No subjects in this exam yet.</p>
+          <p className="text-sm text-muted-foreground">
+            {t("No subjects in this exam yet.")}
+          </p>
         ) : (
           <ul className="max-h-80 divide-y divide-border/60 overflow-y-auto pr-1 text-sm">
             {exam.slots.map((slot) => {
@@ -334,7 +341,7 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
                         : "text-muted-foreground"
                     }
                   >
-                    {names.length ? names.join(", ") : "No teacher assigned"}
+                    {names.length ? names.join(", ") : t("No teacher assigned")}
                   </span>
                 </li>
               );
@@ -346,34 +353,40 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
       <Card className="p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 px-1">
           <div>
-            <h2 className="text-xl font-semibold">Paper blueprint</h2>
+            <h2 className="text-xl font-semibold">{t("Paper blueprint")}</h2>
             <p className="text-sm text-muted-foreground">
-              One slot per class and subject. Track how many questions each
-              paper still needs.
+              {t(
+                "One slot per class and subject. Track how many questions each paper still needs.",
+              )}
             </p>
           </div>
           <span className="text-sm text-muted-foreground tabular-nums">
-            {exam.slots.length} slot{exam.slots.length === 1 ? "" : "s"}
+            {t.plural(exam.slots.length, {
+              one: "{count} slot",
+              other: "{count} slots",
+            })}
           </span>
         </div>
 
         {exam.slots.length === 0 ? (
           <EmptyState
-            title="No slots yet"
-            description="Edit this exam to add classes, subjects and paper types."
+            title={t("No slots yet")}
+            description={t(
+              "Edit this exam to add classes, subjects and paper types.",
+            )}
           />
         ) : (
           <div className="overflow-hidden rounded-[22px] bg-white/60">
             <Table>
               <TableHeader className="bg-surface-alt">
                 <TableRow className="hover:bg-transparent">
-                  <TableHead>Class</TableHead>
-                  <TableHead>Subject</TableHead>
-                  <TableHead>Paper</TableHead>
-                  <TableHead>Target</TableHead>
-                  <TableHead>Progress</TableHead>
-                  <TableHead>Paper status</TableHead>
-                  <TableHead className="w-28 text-right">Action</TableHead>
+                  <TableHead>{t("Class")}</TableHead>
+                  <TableHead>{t("Subject")}</TableHead>
+                  <TableHead>{t("Paper")}</TableHead>
+                  <TableHead>{t("Target")}</TableHead>
+                  <TableHead>{t("Progress")}</TableHead>
+                  <TableHead>{t("Paper status")}</TableHead>
+                  <TableHead className="w-28 text-right">{t("Action")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -396,7 +409,10 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
                         <Badge variant="outline">{slot.paperType}</Badge>
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-sm text-muted-foreground tabular-nums">
-                        {targets.count} questions · {targets.marks} marks
+                        {t("{count} questions · {marks} marks", {
+                          count: targets.count,
+                          marks: targets.marks,
+                        })}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
@@ -421,7 +437,7 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
                                 className="flex items-center gap-2 hover:underline"
                               >
                                 <Badge variant={paperStatusBadge[item.status]}>
-                                  {PAPER_STATUS_LABEL[item.status]}
+                                  {t.text(PAPER_STATUS_LABEL[item.status])}
                                 </Badge>
                                 <span className="max-w-40 truncate text-xs">
                                   {item.setName || item.setNameBn || item.title}
@@ -434,7 +450,7 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
                           </div>
                         ) : (
                           <span className="text-xs text-muted-foreground">
-                            Not started
+                            {t("Not started")}
                           </span>
                         )}
                       </TableCell>
@@ -450,8 +466,8 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
                                 <Button
                                   variant="ghost"
                                   size="icon-sm"
-                                  title="Edit targets"
-                                  aria-label="Edit targets"
+                                  title={t("Edit targets")}
+                                  aria-label={t("Edit targets")}
                                 >
                                   <Settings2 />
                                 </Button>
@@ -461,7 +477,7 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
                           {canCreatePaper ? (
                             <Button asChild size="sm" variant="outline">
                               <Link href={`/create?slot=${slot.id}`}>
-                                New set
+                                {t("New set")}
                                 <Plus />
                               </Link>
                             </Button>

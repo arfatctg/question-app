@@ -27,6 +27,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useLocale, useT } from "@/i18n/client";
 import {
   QUESTION_LANGUAGES,
   questionExcerpt,
@@ -135,7 +136,17 @@ export function PaperBuilder({
   userId: string;
   institutionId: string;
 }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
+  const timeFormat = React.useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale === "bn" ? "bn-BD-u-nu-latn" : "en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+    [locale],
+  );
   const [status, setStatus] = React.useState(paper.status);
   const readOnly = status === "FINALIZED";
   const editable = canEdit && !readOnly;
@@ -215,7 +226,9 @@ export function PaperBuilder({
         else pendingRef.current = true;
         return true;
       } catch {
-        setSaveError("Could not reach the server. Your changes are still here.");
+        setSaveError(
+          t("Could not reach the server. Your changes are still here."),
+        );
         setSaveState("error");
         return false;
       } finally {
@@ -229,7 +242,7 @@ export function PaperBuilder({
     })();
     activeSaveRef.current = promise;
     return promise;
-  }, [editable, paper.id]);
+  }, [editable, paper.id, t]);
 
   React.useEffect(() => {
     if (!editable) return;
@@ -286,11 +299,15 @@ export function PaperBuilder({
   ) {
     if (!editable) return;
     if (items.length >= MAX_PAPER_ITEMS) {
-      toast.error(`A paper can hold up to ${MAX_PAPER_ITEMS} questions.`);
+      toast.error(
+        t("A paper can hold up to {count} questions.", {
+          count: MAX_PAPER_ITEMS,
+        }),
+      );
       return;
     }
     if (items.some((item) => item.questionId === snapshot.questionId)) {
-      toast.info("That question is already in this paper.");
+      toast.info(t("That question is already in this paper."));
       return;
     }
     setItems((prev) => [
@@ -399,7 +416,7 @@ export function PaperBuilder({
   function handlePaperEdited(questionId: string, edit: PaperItemEdit) {
     const validation = validateQuestionDraft(edit.draft);
     if (!validation.ok) {
-      toast.error(validation.error);
+      toast.error(t.text(validation.error));
       return;
     }
     const apply = (snapshot: PaperQuestionSnapshot): PaperQuestionSnapshot => ({
@@ -443,7 +460,7 @@ export function PaperBuilder({
       }
       return next;
     });
-    toast.success("Question order randomized.");
+    toast.success(t("Question order randomized."));
   }
 
   function applyCopied(next: PaperBuilderItem[]) {
@@ -470,16 +487,15 @@ export function PaperBuilder({
   const modalCanEditQuestion = modalCanEditBank || modalCanEditInPaper;
 
   const saveLabel = (() => {
-    if (saveState === "saving") return "Saving…";
-    if (saveState === "error") return "Not saved";
-    if (dirty) return "Unsaved changes";
+    if (saveState === "saving") return t("Saving…");
+    if (saveState === "error") return t("Not saved");
+    if (dirty) return t("Unsaved changes");
     if (savedAt) {
-      return `Saved ${new Date(savedAt).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      })}`;
+      return t("Saved {time}", {
+        time: timeFormat.format(new Date(savedAt)),
+      });
     }
-    return "All changes saved";
+    return t("All changes saved");
   })();
 
   const targetPercent =
@@ -495,17 +511,17 @@ export function PaperBuilder({
           className="flex w-fit items-center gap-2 text-sm text-muted-foreground transition hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
-          {paper.examName ?? "Papers"}
+          {paper.examName ?? t("Papers")}
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
             <Eye />
-            Preview
+            {t("Preview")}
           </Button>
           <Button asChild variant="outline" size="sm">
             <Link href={`/papers/${paper.id}/preview`} target="_blank">
               <Printer />
-              Print
+              {t("Print")}
             </Link>
           </Button>
           <Button
@@ -514,7 +530,7 @@ export function PaperBuilder({
             onClick={() => setVersionsOpen(true)}
           >
             <History />
-            Versions
+            {t("Versions")}
             {versions.length > 0 ? (
               <span className="text-muted-foreground tabular-nums">
                 {versions.length}
@@ -529,12 +545,12 @@ export function PaperBuilder({
               disabled={finalizedSets.length === 0}
               title={
                 finalizedSets.length === 0
-                  ? "Finalise another set of this subject to copy from it"
+                  ? t("Finalise another set of this subject to copy from it")
                   : undefined
               }
             >
               <Copy />
-              Copy from set
+              {t("Copy from set")}
             </Button>
           ) : null}
           {editable ? (
@@ -545,7 +561,7 @@ export function PaperBuilder({
               disabled={items.length < 2}
             >
               <Shuffle />
-              Randomize
+              {t("Randomize")}
             </Button>
           ) : null}
           {editable ? (
@@ -556,7 +572,7 @@ export function PaperBuilder({
               disabled={saveState === "saving" || !dirty}
             >
               {saveState === "saving" ? <Loader2 className="animate-spin" /> : <Save />}
-              Save
+              {t("Save")}
             </Button>
           ) : null}
           {canFinalize && !readOnly ? (
@@ -566,7 +582,7 @@ export function PaperBuilder({
               onClick={() => setFinalizeOpen(true)}
             >
               <Check />
-              Finalise
+              {t("Finalise")}
             </Button>
           ) : null}
           {canDelete ? (
@@ -575,7 +591,7 @@ export function PaperBuilder({
               paperTitle={title || paper.title}
               redirectTo={paper.examId ? `/exams/${paper.examId}` : "/papers"}
               trigger={
-                <Button variant="ghost" size="sm" aria-label="Delete paper">
+                <Button variant="ghost" size="sm" aria-label={t("Delete paper")}>
                   <Trash2 className="text-destructive" />
                 </Button>
               }
@@ -616,7 +632,7 @@ export function PaperBuilder({
                   className="font-medium text-brand underline-offset-2 hover:underline"
                   onClick={() => void runSave()}
                 >
-                  Retry
+                  {t("Retry")}
                 </button>
               ) : null}
             </span>
@@ -625,9 +641,9 @@ export function PaperBuilder({
 
         {editable ? (
           <>
-            <h1 className="sr-only">{title || "Untitled paper"}</h1>
+            <h1 className="sr-only">{title || t("Untitled paper")}</h1>
             <Input
-              aria-label="Paper title"
+              aria-label={t("Paper title")}
               value={title}
               maxLength={160}
               onChange={(event) => setTitle(event.target.value)}
@@ -640,15 +656,15 @@ export function PaperBuilder({
         {editable ? (
           <div className="flex flex-wrap items-center gap-2">
             <Input
-              aria-label="Set name"
-              placeholder="Set A"
+              aria-label={t("Set name")}
+              placeholder={t("Set A")}
               value={setName}
               maxLength={40}
               onChange={(event) => setSetName(event.target.value)}
               className="h-8 w-32 text-sm"
             />
             <Input
-              aria-label="Set name in Bangla"
+              aria-label={t("Set name in Bangla")}
               placeholder="ক সেট"
               value={setNameBn}
               maxLength={40}
@@ -656,7 +672,7 @@ export function PaperBuilder({
               className="h-8 w-32 text-sm"
             />
             <span className="text-xs text-muted-foreground">
-              Set name printed on the paper
+              {t("Set name printed on the paper")}
             </span>
           </div>
         ) : paper.setName || paper.setNameBn ? (
@@ -667,8 +683,9 @@ export function PaperBuilder({
         ) : null}
         {readOnly ? (
           <p className="text-sm text-muted-foreground">
-            This paper is finalised and read-only. Open a version to see exactly
-            what was saved.
+            {t(
+              "This paper is finalised and read-only. Open a version to see exactly what was saved.",
+            )}
           </p>
         ) : null}
       </div>
@@ -681,10 +698,10 @@ export function PaperBuilder({
               {paper.targetCount ? (
                 <span className="text-muted-foreground">
                   {" "}
-                  / {paper.targetCount} questions
+                  / {paper.targetCount} {t("questions")}
                 </span>
               ) : (
-                <span className="text-muted-foreground"> questions</span>
+                <span className="text-muted-foreground"> {t("questions")}</span>
               )}
             </span>
             <span className="tabular-nums">
@@ -692,17 +709,19 @@ export function PaperBuilder({
               {paper.targetMarks ? (
                 <span className="text-muted-foreground">
                   {" "}
-                  / {paper.targetMarks} marks
+                  / {paper.targetMarks} {t("marks")}
                 </span>
               ) : (
-                <span className="text-muted-foreground"> marks</span>
+                <span className="text-muted-foreground"> {t("marks")}</span>
               )}
             </span>
             {duplicateIds.length > 0 ? (
               <span className="flex items-center gap-1.5 text-xs text-warning">
                 <AlertTriangle className="size-3.5" />
-                {duplicateIds.length} possible duplicate
-                {duplicateIds.length === 1 ? "" : "s"}
+                {t.plural(duplicateIds.length, {
+                  one: "{count} possible duplicate",
+                  other: "{count} possible duplicates",
+                })}
               </span>
             ) : null}
           </div>
@@ -716,8 +735,10 @@ export function PaperBuilder({
           ) : null}
           {editable ? (
             <Textarea
-              aria-label="Paper instructions"
-              placeholder="Instructions shown at the top of the paper (optional)"
+              aria-label={t("Paper instructions")}
+              placeholder={t(
+                "Instructions shown at the top of the paper (optional)",
+              )}
               value={instructions}
               maxLength={4000}
               rows={2}
@@ -732,7 +753,7 @@ export function PaperBuilder({
             htmlFor="paper-duration"
             className="text-xs font-medium text-muted-foreground"
           >
-            Duration (minutes)
+            {t("Duration (minutes)")}
           </label>
           <Input
             id="paper-duration"
@@ -752,14 +773,14 @@ export function PaperBuilder({
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">
-              Questions
+              {t("Questions")}
               <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">
                 {items.length}
               </span>
             </h2>
             {editable ? (
               <span className="text-xs text-muted-foreground">
-                Drag to reorder
+                {t("Drag to reorder")}
               </span>
             ) : null}
           </div>
@@ -768,8 +789,9 @@ export function PaperBuilder({
             <div className="flex items-start gap-2 rounded-2xl border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
               <p>
-                Some questions repeat the same content. Check the highlighted
-                rows before finalising.
+                {t(
+                  "Some questions repeat the same content. Check the highlighted rows before finalising.",
+                )}
               </p>
             </div>
           ) : null}
@@ -778,11 +800,13 @@ export function PaperBuilder({
             <Card className="p-2">
               <EmptyState
                 icon={Plus}
-                title="No questions yet"
+                title={t("No questions yet")}
                 description={
                   editable
-                    ? "Search the question library on the right and add questions to start the paper."
-                    : "This paper has no questions."
+                    ? t(
+                        "Search the question library on the right and add questions to start the paper.",
+                      )
+                    : t("This paper has no questions.")
                 }
               />
             </Card>
@@ -803,7 +827,9 @@ export function PaperBuilder({
                       {editable ? (
                         <span
                           draggable
-                          aria-label={`Reorder question ${index + 1}`}
+                          aria-label={t("Reorder question {number}", {
+                            number: index + 1,
+                          })}
                           role="button"
                           tabIndex={-1}
                           onDragStart={(event) => {
@@ -839,7 +865,7 @@ export function PaperBuilder({
                         >
                           <p className="line-clamp-2 text-sm leading-relaxed">
                             {questionExcerpt(item.snapshot.payload.stem, 180) ||
-                              "Untitled question"}
+                              t("Untitled question")}
                           </p>
                         </button>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -848,16 +874,18 @@ export function PaperBuilder({
                             {languageLabel(item.snapshot.language)}
                           </span>
                           {item.snapshot.institutionId === null ? (
-                            <Badge variant="brand">Global</Badge>
+                            <Badge variant="brand">{t("Global")}</Badge>
                           ) : null}
                           {duplicate ? (
-                            <Badge variant="warning">Duplicate</Badge>
+                            <Badge variant="warning">{t("Duplicate")}</Badge>
                           ) : null}
                         </div>
                       </div>
                       <div className="ml-auto flex shrink-0 items-center gap-1">
                         <Input
-                          aria-label={`Marks for question ${index + 1}`}
+                          aria-label={t("Marks for question {number}", {
+                            number: index + 1,
+                          })}
                           type="number"
                           inputMode="decimal"
                           min={0.5}
@@ -878,7 +906,9 @@ export function PaperBuilder({
                             <Button
                               variant="ghost"
                               size="icon-sm"
-                              aria-label={`Move question ${index + 1} up`}
+                              aria-label={t("Move question {number} up", {
+                                number: index + 1,
+                              })}
                               disabled={index === 0}
                               onClick={() => moveQuestion(index, -1)}
                             >
@@ -887,7 +917,9 @@ export function PaperBuilder({
                             <Button
                               variant="ghost"
                               size="icon-sm"
-                              aria-label={`Move question ${index + 1} down`}
+                              aria-label={t("Move question {number} down", {
+                                number: index + 1,
+                              })}
                               disabled={index === items.length - 1}
                               onClick={() => moveQuestion(index, 1)}
                             >
@@ -896,7 +928,9 @@ export function PaperBuilder({
                             <Button
                               variant="ghost"
                               size="icon-sm"
-                              aria-label={`Remove question ${index + 1}`}
+                              aria-label={t("Remove question {number}", {
+                                number: index + 1,
+                              })}
                               onClick={() => removeQuestion(item.questionId)}
                             >
                               <Trash2 />
@@ -1001,14 +1035,14 @@ export function PaperBuilder({
           if (!flushed) {
             return {
               ok: false,
-              error: "Your latest changes could not be saved. Try again.",
+              error: t("Your latest changes could not be saved. Try again."),
             };
           }
           return finalizePaper({ paperId: paper.id, reason });
         }}
         onFinalized={(version) => {
           setStatus("FINALIZED");
-          toast.success(`Paper finalised as version ${version}.`);
+          toast.success(t("Paper finalised as version {version}.", { version }));
           router.refresh();
         }}
       />

@@ -7,6 +7,7 @@ import type {
   QuestionType,
 } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { getT } from "@/i18n/server";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { canAccessExam, resolveExamScope } from "@/lib/exam-access";
@@ -29,12 +30,16 @@ import { curriculumClassIds } from "@/lib/taxonomy-alias";
 import { can, getTenantContext, tenantViewer } from "@/lib/tenant";
 
 async function openLibrary(permission: "questionUpdate" | "questionDelete") {
+  const t = await getT();
   const tenant = await getTenantContext();
   if (!tenant) {
-    return { ok: false as const, error: "Your session expired. Sign in again." };
+    return {
+      ok: false as const,
+      error: t("Your session expired. Sign in again."),
+    };
   }
   const write = await requireWriteAccess(tenant.institution.id);
-  if (!write.ok) return { ok: false as const, error: write.error };
+  if (!write.ok) return { ok: false as const, error: t.text(write.error) };
   const viewer = tenantViewer(tenant);
   const key =
     permission === "questionUpdate"
@@ -48,8 +53,8 @@ async function openLibrary(permission: "questionUpdate" | "questionDelete") {
       ok: false as const,
       error:
         permission === "questionUpdate"
-          ? "You do not have permission to edit questions."
-          : "You do not have permission to delete questions.",
+          ? t("You do not have permission to edit questions.")
+          : t("You do not have permission to delete questions."),
     };
   }
   return { ok: true as const, session: { tenant, viewer }, scope };
@@ -101,6 +106,7 @@ const mediaLinks = {
 export async function saveLibraryQuestion(
   input: LibraryQuestionEditInput,
 ): Promise<LibrarySaveResult> {
+  const t = await getT();
   const opened = await openLibrary("questionUpdate");
   if (!opened.ok) return { ok: false, error: opened.error };
   const { tenant } = opened.session;
@@ -125,7 +131,7 @@ export async function saveLibraryQuestion(
     },
   });
   if (!question) {
-    return { ok: false, error: "That question is no longer available." };
+    return { ok: false, error: t("That question is no longer available.") };
   }
 
   const isGlobal = question.institutionId === null;
@@ -134,7 +140,7 @@ export async function saveLibraryQuestion(
     opened.scope !== "ALL" &&
     question.createdById !== tenant.user.id
   ) {
-    return { ok: false, error: "You can only edit questions you created." };
+    return { ok: false, error: t("You can only edit questions you created.") };
   }
 
   const draft: QuestionDraft = {
@@ -149,7 +155,7 @@ export async function saveLibraryQuestion(
     source: input.source,
   };
   const validation = validateQuestionDraft(draft);
-  if (!validation.ok) return { ok: false, error: validation.error };
+  if (!validation.ok) return { ok: false, error: t.text(validation.error) };
 
   const difficulty = input.difficulty || null;
   const fingerprint = buildFingerprint(question.type, validation.payload);
@@ -195,7 +201,7 @@ export async function saveLibraryQuestion(
   }
 
   if (!can(tenant, PERMISSIONS.questionCreate)) {
-    return { ok: false, error: "You do not have permission to copy questions." };
+    return { ok: false, error: t("You do not have permission to copy questions.") };
   }
 
   const existing = await db.question.findFirst({
@@ -212,7 +218,7 @@ export async function saveLibraryQuestion(
     if (opened.scope !== "ALL" && existing.createdById !== tenant.user.id) {
       return {
         ok: false,
-        error: "Your institution already has a copy of this question.",
+        error: t("Your institution already has a copy of this question."),
       };
     }
     const updated = await db.question.update({
@@ -262,7 +268,10 @@ export async function saveLibraryQuestion(
   if (!capacity.ok) {
     return {
       ok: false,
-      error: `Your plan allows ${capacity.limit} questions and all of them are in use. Free space before saving a copy.`,
+      error: t(
+        "Your plan allows {limit} questions and all of them are in use. Free space before saving a copy.",
+        { limit: capacity.limit ?? 0 },
+      ),
     };
   }
 
@@ -333,6 +342,7 @@ export type LibraryDeleteResult =
 export async function deleteLibraryQuestion(
   questionId: string,
 ): Promise<LibraryDeleteResult> {
+  const t = await getT();
   const opened = await openLibrary("questionDelete");
   if (!opened.ok) return { ok: false, error: opened.error };
   const { tenant } = opened.session;
@@ -349,7 +359,7 @@ export async function deleteLibraryQuestion(
   if (!question) {
     return {
       ok: false,
-      error: "Only your institution's own questions can be removed.",
+      error: t("Only your institution's own questions can be removed."),
     };
   }
 
@@ -373,6 +383,7 @@ export async function deleteLibraryQuestion(
 export async function restoreLibraryQuestion(
   questionId: string,
 ): Promise<LibraryDeleteResult> {
+  const t = await getT();
   const opened = await openLibrary("questionUpdate");
   if (!opened.ok) return { ok: false, error: opened.error };
   const { tenant } = opened.session;
@@ -386,13 +397,16 @@ export async function restoreLibraryQuestion(
     },
     select: { id: true },
   });
-  if (!question) return { ok: false, error: "That question is not in the trash." };
+  if (!question) return { ok: false, error: t("That question is not in the trash.") };
 
   const capacity = await questionCapacity(tenant.institution.id);
   if (!capacity.ok) {
     return {
       ok: false,
-      error: `Your plan allows ${capacity.limit} questions and all of them are in use. Remove another question before restoring this one.`,
+      error: t(
+        "Your plan allows {limit} questions and all of them are in use. Remove another question before restoring this one.",
+        { limit: capacity.limit ?? 0 },
+      ),
     };
   }
 
@@ -444,21 +458,22 @@ export async function loadLibraryPaperTargets(
   questionIds: string[],
   classId?: string,
 ): Promise<LibraryTargetsResult> {
+  const t = await getT();
   const tenant = await getTenantContext();
-  if (!tenant) return { ok: false, error: "Your session expired. Sign in again." };
+  if (!tenant) return { ok: false, error: t("Your session expired. Sign in again.") };
   if (
     !can(tenant, PERMISSIONS.paperView) &&
     !can(tenant, PERMISSIONS.paperCreate) &&
     !can(tenant, PERMISSIONS.libraryView)
   ) {
-    return { ok: false, error: "You do not have permission to add to papers." };
+    return { ok: false, error: t("You do not have permission to add to papers.") };
   }
 
   const ids = Array.from(new Set(questionIds.filter(Boolean))).slice(
     0,
     MAX_PAPER_ITEMS,
   );
-  if (ids.length === 0) return { ok: false, error: "Select at least one question." };
+  if (ids.length === 0) return { ok: false, error: t("Select at least one question.") };
 
   const viewer = tenantViewer(tenant);
   const questionScope = resolveQuestionScope(viewer, tenant.membership?.permissions);
@@ -481,7 +496,7 @@ export async function loadLibraryPaperTargets(
     },
   });
   if (questions.length === 0) {
-    return { ok: false, error: "Those questions are no longer available." };
+    return { ok: false, error: t("Those questions are no longer available.") };
   }
 
   // Questions stored against a curriculum owner belong to every class that
@@ -604,13 +619,17 @@ export type AddToPapersResult =
 export async function addLibraryQuestionsToPapers(
   input: AddToPapersInput,
 ): Promise<AddToPapersResult> {
+  const t = await getT();
   const tenant = await getTenantContext();
-  if (!tenant) return { ok: false, error: "Your session expired. Sign in again." };
+  if (!tenant) return { ok: false, error: t("Your session expired. Sign in again.") };
   if (!can(tenant, PERMISSIONS.paperCreate) && !can(tenant, PERMISSIONS.paperUpdate)) {
-    return { ok: false, error: "You do not have permission to add questions to papers." };
+    return {
+      ok: false,
+      error: t("You do not have permission to add questions to papers."),
+    };
   }
   const write = await requireWriteAccess(tenant.institution.id);
-  if (!write.ok) return { ok: false, error: write.error };
+  if (!write.ok) return { ok: false, error: t.text(write.error) };
 
   const viewer = tenantViewer(tenant);
   const paperUpdateScope = resolvePaperScope(
@@ -624,7 +643,7 @@ export async function addLibraryQuestionsToPapers(
     0,
     MAX_PAPER_ITEMS,
   );
-  if (ids.length === 0) return { ok: false, error: "Select at least one question." };
+  if (ids.length === 0) return { ok: false, error: t("Select at least one question.") };
 
   const questions = await db.question.findMany({
     where: {
@@ -653,7 +672,7 @@ export async function addLibraryQuestionsToPapers(
     },
   });
   if (questions.length !== ids.length) {
-    return { ok: false, error: "Some selected questions are no longer available." };
+    return { ok: false, error: t("Some selected questions are no longer available.") };
   }
 
   const hintClass = input.classId
@@ -697,7 +716,7 @@ export async function addLibraryQuestionsToPapers(
     const groupClassId = group.classId;
     const target = targets.get(key);
     if (!target) {
-      return { ok: false, error: "Choose a paper for every group of questions." };
+      return { ok: false, error: t("Choose a paper for every group of questions.") };
     }
     const first = groupQuestions[0];
     const classLabel =
@@ -730,18 +749,20 @@ export async function addLibraryQuestionsToPapers(
         },
       });
       if (!paper || !canAccessPaper(viewer, paperUpdateScope, paper)) {
-        return { ok: false, error: "One of the selected papers is unavailable." };
+        return { ok: false, error: t("One of the selected papers is unavailable.") };
       }
       if (paper.status === "FINALIZED") {
         return {
           ok: false,
-          error: `"${paper.title}" is finalised. Choose a draft paper instead.`,
+          error: t('"{title}" is finalised. Choose a draft paper instead.', {
+            title: paper.title,
+          }),
         };
       }
       paperTitle = paper.title;
     } else {
       if (!can(tenant, PERMISSIONS.paperCreate)) {
-        return { ok: false, error: "You do not have permission to create papers." };
+        return { ok: false, error: t("You do not have permission to create papers.") };
       }
       const requestedTitle =
         typeof target.createTitle === "string" ? target.createTitle.trim() : "";
@@ -765,7 +786,7 @@ export async function addLibraryQuestionsToPapers(
           },
         });
         if (!exam || !canAccessExam(viewer, examScope, exam)) {
-          return { ok: false, error: "That exam is unavailable." };
+          return { ok: false, error: t("That exam is unavailable.") };
         }
         examId = exam.id;
       }
@@ -793,7 +814,7 @@ export async function addLibraryQuestionsToPapers(
       questions: groupQuestions,
       userId: tenant.user.id,
     });
-    if (!outcome.ok) return { ok: false, error: outcome.error };
+    if (!outcome.ok) return { ok: false, error: t.text(outcome.error) };
 
     results.push({
       paperId,
@@ -845,6 +866,7 @@ async function appendQuestionsToPaper(input: {
   }[];
   userId: string;
 }): Promise<{ ok: true; added: number; skipped: number } | { ok: false; error: string }> {
+  const t = await getT();
   const paper = await db.paper.findFirst({
     where: { id: input.paperId, deletedAt: null },
     select: {
@@ -857,7 +879,7 @@ async function appendQuestionsToPaper(input: {
       },
     },
   });
-  if (!paper) return { ok: false, error: "That paper is unavailable." };
+  if (!paper) return { ok: false, error: t("That paper is unavailable.") };
 
   const existingIds = new Set(paper.items.map((item) => item.questionId));
   const fresh = input.questions.filter((question) => !existingIds.has(question.id));
@@ -867,7 +889,14 @@ async function appendQuestionsToPaper(input: {
   if (fresh.length > room) {
     return {
       ok: false,
-      error: `"${paper.id}" can hold ${MAX_PAPER_ITEMS} questions; only ${Math.max(room, 0)} more will fit.`,
+      error: t(
+        '"{paper}" can hold {max} questions; only {room} more will fit.',
+        {
+          paper: paper.id,
+          max: MAX_PAPER_ITEMS,
+          room: Math.max(room, 0),
+        },
+      ),
     };
   }
   if (fresh.length === 0) return { ok: true, added: 0, skipped };
@@ -880,7 +909,10 @@ async function appendQuestionsToPaper(input: {
   for (const question of fresh) {
     const snapshot = buildQuestionSnapshot(question);
     if (!snapshot) {
-      return { ok: false, error: "One of the selected questions could not be read." };
+      return {
+        ok: false,
+        error: t("One of the selected questions could not be read."),
+      };
     }
     snapshots.push({
       question,

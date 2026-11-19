@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/i18n/client";
 import { QuestionBody } from "@/components/questions/question-body";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
 import {
@@ -77,6 +78,7 @@ export function QuestionModal({
   onPaperEdited: (questionId: string, edit: PaperItemEdit) => void;
   onForked: (sourceId: string, snapshot: PaperQuestionSnapshot) => void;
 }) {
+  const t = useT();
   const router = useRouter();
   const [mode, setMode] = React.useState<"view" | "edit">("view");
   const [showAnswers, setShowAnswers] = React.useState(false);
@@ -118,7 +120,7 @@ export function QuestionModal({
       const validation = validateQuestionDraft(draft);
       setBusy(null);
       if (!validation.ok) {
-        setError(validation.error);
+        setError(t.text(validation.error));
         return;
       }
       onPaperEdited(snapshot.questionId, {
@@ -126,7 +128,7 @@ export function QuestionModal({
         draft,
       });
       setMode("view");
-      toast.success("Question changed in this paper only.");
+      toast.success(t("Question changed in this paper only."));
       return;
     }
     try {
@@ -146,7 +148,7 @@ export function QuestionModal({
         return;
       }
       if (!result.payload) {
-        setError("The saved question could not be read.");
+        setError(t("The saved question could not be read."));
         return;
       }
       onUpdated(snapshot.questionId, {
@@ -157,10 +159,12 @@ export function QuestionModal({
         fingerprint: result.fingerprint,
       });
       setMode("view");
-      toast.success("Question updated. Papers keep their saved copy until edited.");
+      toast.success(
+        t("Question updated. Papers keep their saved copy until edited."),
+      );
       router.refresh();
     } catch {
-      setError("Could not save the question. Try again.");
+      setError(t("Could not save the question. Try again."));
     } finally {
       setBusy(null);
     }
@@ -181,8 +185,8 @@ export function QuestionModal({
         }
         toast.success(
           saved.existed
-            ? "Your library already has this question."
-            : "Saved to your institution's question bank.",
+            ? t("Your library already has this question.")
+            : t("Saved to your institution's question bank."),
         );
         router.refresh();
         return;
@@ -195,12 +199,12 @@ export function QuestionModal({
       onForked(snapshot.questionId, result.snapshot);
       toast.success(
         result.existed
-          ? "Using your institution's existing copy of this question."
-          : "Copied to your institution's question bank.",
+          ? t("Using your institution's existing copy of this question.")
+          : t("Copied to your institution's question bank."),
       );
       router.refresh();
     } catch {
-      setError("Could not copy the question. Try again.");
+      setError(t("Could not copy the question. Try again."));
     } finally {
       setBusy(null);
     }
@@ -216,15 +220,15 @@ export function QuestionModal({
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex flex-wrap items-center gap-2">
-            Question
+            {t("Question")}
             <Badge variant="outline">{snapshot.type}</Badge>
             {snapshot.institutionId === null ? (
-              <Badge variant="brand">Global</Badge>
+              <Badge variant="brand">{t("Global")}</Badge>
             ) : (
-              <Badge variant="muted">Institution</Badge>
+              <Badge variant="muted">{t("Institution")}</Badge>
             )}
             {snapshot.editedInPaper ? (
-              <Badge variant="warning">Edited in paper</Badge>
+              <Badge variant="warning">{t("Edited in paper")}</Badge>
             ) : null}
             <span className="text-xs font-normal text-muted-foreground">
               v{snapshot.version}
@@ -233,9 +237,13 @@ export function QuestionModal({
           <DialogDescription>
             {mode === "edit"
               ? canEditInPaper
-                ? "Changes stay inside this paper. The question library is not updated."
-                : "Editing the bank question updates new papers. This paper keeps its saved copy until you edit it here."
-              : "Preview the full question before adding it."}
+                ? t(
+                    "Changes stay inside this paper. The question library is not updated.",
+                  )
+                : t(
+                    "Editing the bank question updates new papers. This paper keeps its saved copy until you edit it here.",
+                  )
+              : t("Preview the full question before adding it.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -254,7 +262,7 @@ export function QuestionModal({
                   checked={showAnswers}
                   onChange={(event) => setShowAnswers(event.target.checked)}
                 />
-                Show answers
+                {t("Show answers")}
               </label>
               <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                 <span>
@@ -283,7 +291,7 @@ export function QuestionModal({
             {canEditInPaper ? (
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="modal-marks" className="text-xs font-medium">
-                  Marks in this paper
+                  {t("Marks in this paper")}
                 </label>
                 <Input
                   id="modal-marks"
@@ -301,7 +309,7 @@ export function QuestionModal({
             ) : (
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="modal-marks" className="text-xs font-medium">
-                  Marks
+                  {t("Marks")}
                 </label>
                 <Input
                   id="modal-marks"
@@ -322,7 +330,7 @@ export function QuestionModal({
                   htmlFor="modal-language"
                   className="text-xs font-medium"
                 >
-                  Language
+                  {t("Language")}
                 </label>
                 <select
                   id="modal-language"
@@ -339,28 +347,28 @@ export function QuestionModal({
               </div>
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="modal-source" className="text-xs font-medium">
-                  Source
+                  {t("Source")}
                 </label>
                 <Input
                   id="modal-source"
                   name="source"
                   defaultValue={visibleSource}
                   maxLength={200}
-                  placeholder="e.g. Dhaka Board 2025"
+                  placeholder={t("e.g. Dhaka Board 2025")}
                 />
               </div>
             </div>
 
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-medium">
-                {isMcq ? "Question" : "Stem"}
+                {isMcq ? t("Question") : t("Stem")}
               </span>
               <RichTextEditor
                 name="stem"
                 defaultValue={payload.stem}
-                placeholder="Write the question…"
+                placeholder={t("Write the question…")}
                 minHeight={110}
-                ariaLabel="Question text"
+                ariaLabel={t("Question text")}
                 voiceLanguage={snapshot.language}
               />
             </div>
@@ -369,7 +377,7 @@ export function QuestionModal({
               <>
                 <div className="flex flex-col gap-2">
                   <span className="text-xs font-medium">
-                    Options — choose the correct one
+                    {t("Options — choose the correct one")}
                   </span>
                   {(mcq?.options ?? []).map((option, index) => (
                     <div key={index} className="flex items-center gap-2">
@@ -381,7 +389,9 @@ export function QuestionModal({
                           (mcq?.correctIndex ?? 0) === index
                         }
                         className="accent-brand"
-                        aria-label={`Mark option ${MCQ_OPTION_KEYS[index]} correct`}
+                        aria-label={t("Mark option {option} correct", {
+                          option: MCQ_OPTION_KEYS[index],
+                        })}
                       />
                       <span className="w-4 text-xs text-muted-foreground">
                         {MCQ_OPTION_KEYS[index]}
@@ -389,29 +399,35 @@ export function QuestionModal({
                       <RichTextEditor
                         name={`option_${index}`}
                         defaultValue={option}
-                        placeholder={`Option ${MCQ_OPTION_KEYS[index]}`}
+                        placeholder={t("Option {option}", {
+                          option: MCQ_OPTION_KEYS[index],
+                        })}
                         minHeight={52}
-                        ariaLabel={`Option ${MCQ_OPTION_KEYS[index]}`}
+                        ariaLabel={t("Option {option}", {
+                          option: MCQ_OPTION_KEYS[index],
+                        })}
                         voiceLanguage={snapshot.language}
                       />
                     </div>
                   ))}
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-medium">Explanation</span>
+                  <span className="text-xs font-medium">
+                    {t("Explanation")}
+                  </span>
                   <RichTextEditor
                     name="explanation"
                     defaultValue={mcq?.explanation ?? ""}
-                    placeholder="Optional explanation"
+                    placeholder={t("Optional explanation")}
                     minHeight={64}
-                    ariaLabel="Explanation"
+                    ariaLabel={t("Explanation")}
                     voiceLanguage={snapshot.language}
                   />
                 </div>
               </>
             ) : (
               <div className="flex flex-col gap-3">
-                <span className="text-xs font-medium">Parts</span>
+                <span className="text-xs font-medium">{t("Parts")}</span>
                 {(cq?.parts ?? []).map((part) => {
                   const partIsMcq =
                     mcqOverrides[part.key] ??
@@ -432,7 +448,9 @@ export function QuestionModal({
                           step={0.5}
                           defaultValue={part.marks}
                           className="h-8 w-20"
-                          aria-label={`Marks for part ${part.key}`}
+                          aria-label={t("Marks for part {part}", {
+                            part: part.key,
+                          })}
                         />
                         <label className="ml-auto flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
                           <input
@@ -452,9 +470,9 @@ export function QuestionModal({
                       <RichTextEditor
                         name={`part_${part.key}`}
                         defaultValue={part.text}
-                        placeholder={`Part (${part.key})`}
+                        placeholder={t("Part ({part})", { part: part.key })}
                         minHeight={64}
-                        ariaLabel={`Part ${part.key}`}
+                        ariaLabel={t("Part {part}", { part: part.key })}
                         voiceLanguage={snapshot.language}
                       />
                       {partIsMcq ? (
@@ -473,9 +491,17 @@ export function QuestionModal({
                                 <RichTextEditor
                                   name={`part_${part.key}_option_${index}`}
                                   defaultValue={part.options?.[index] ?? ""}
-                                  placeholder={`Option ${romanOptionKey(index)}`}
+                                  placeholder={t("Option {option}", {
+                                    option: romanOptionKey(index),
+                                  })}
                                   minHeight={48}
-                                  ariaLabel={`Option ${romanOptionKey(index)} of part ${part.key}`}
+                                  ariaLabel={t(
+                                    "Option {option} of part {part}",
+                                    {
+                                      option: romanOptionKey(index),
+                                      part: part.key,
+                                    },
+                                  )}
                                   voiceLanguage={snapshot.language}
                                 />
                               </div>
@@ -487,7 +513,13 @@ export function QuestionModal({
                                   (part.correctIndex ?? -1) === index
                                 }
                                 className="accent-brand"
-                                aria-label={`Mark option ${romanOptionKey(index)} of part ${part.key} correct`}
+                                aria-label={t(
+                                  "Mark option {option} of part {part} correct",
+                                  {
+                                    option: romanOptionKey(index),
+                                    part: part.key,
+                                  },
+                                )}
                               />
                             </div>
                           ))}
@@ -496,9 +528,11 @@ export function QuestionModal({
                         <RichTextEditor
                           name={`part_${part.key}_answer`}
                           defaultValue={part.answer ?? ""}
-                          placeholder="Optional answer"
+                          placeholder={t("Optional answer")}
                           minHeight={48}
-                          ariaLabel={`Answer for part ${part.key}`}
+                          ariaLabel={t("Answer for part {part}", {
+                            part: part.key,
+                          })}
                           voiceLanguage={snapshot.language}
                         />
                       )}
@@ -533,7 +567,7 @@ export function QuestionModal({
                 }}
                 disabled={busy !== null}
               >
-                Cancel
+                {t("Cancel")}
               </Button>
               <Button
                 type="submit"
@@ -542,7 +576,7 @@ export function QuestionModal({
                 disabled={busy !== null}
               >
                 {busy === "save" ? <Loader2 className="animate-spin" /> : <Save />}
-                Save changes
+                {t("Save changes")}
               </Button>
             </>
           ) : (
@@ -558,7 +592,7 @@ export function QuestionModal({
                   ) : (
                     <Copy />
                   )}
-                  Save to my library
+                  {t("Save to my library")}
                 </Button>
               ) : null}
               {inPaper &&
@@ -574,7 +608,7 @@ export function QuestionModal({
                   ) : (
                     <Copy />
                   )}
-                  Save to my library
+                  {t("Save to my library")}
                 </Button>
               ) : null}
               {canEditQuestion || canEditInPaper ? (
@@ -586,17 +620,17 @@ export function QuestionModal({
                   }}
                 >
                   <Pencil />
-                  Edit
+                  {t("Edit")}
                 </Button>
               ) : null}
               {inPaper ? (
                 <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                  In this paper
+                  {t("In this paper")}
                 </span>
               ) : onAdd && canAdd ? (
                 <Button variant="brand" onClick={onAdd}>
                   <Plus />
-                  Add to paper
+                  {t("Add to paper")}
                 </Button>
               ) : null}
             </>

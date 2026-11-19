@@ -15,13 +15,14 @@ import { ActionForm } from "@/components/master/action-form";
 import { PageEditor } from "@/components/master/books/page-editor";
 import { PageImportPanel } from "@/components/master/books/page-import-panel";
 import type { ProgressState } from "@/components/master/books/extraction-progress";
-import { Field, FormGrid } from "@/components/master/form-fields";
+import { Field } from "@/components/master/form-fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
+import { getT } from "@/i18n/server";
 import {
   deleteBookPage,
   moveBookPage,
@@ -46,15 +47,17 @@ type Params = {
 const TERMINAL = ["REVIEW", "COMPLETED", "FAILED", "CANCELLED"];
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const t = await getT();
   const { bookChapterId } = await params;
   const chapter = await db.bookChapter.findUnique({
     where: { id: bookChapterId },
     select: { title: true },
   });
-  return { title: chapter ? chapter.title : "Book contents" };
+  return { title: chapter ? chapter.title : t("Book contents") };
 }
 
 export default async function BookChapterPage({ params }: Params) {
+  const t = await getT();
   await requireMasterAccess(PERMISSIONS.bookView);
   const { classId, subjectId, bookId, bookChapterId } = await params;
 
@@ -175,8 +178,8 @@ export default async function BookChapterPage({ params }: Params) {
       {page ? <input type="hidden" name="pageId" value={page.id} /> : null}
       <input type="hidden" name="bookChapterId" value={chapter.id} />
       <Field
-        label="Printed page number"
-        hint="The number printed on the page, if it has one. This is what the reader shows."
+        label={t("Printed page number")}
+        hint={t("The number printed on the page, if it has one. This is what the reader shows.")}
       >
         <Input
           name="pageNumber"
@@ -185,7 +188,7 @@ export default async function BookChapterPage({ params }: Params) {
           defaultValue={page?.pageNumber ?? nextPageNumber ?? ""}
         />
       </Field>
-      <Field label="Page content">
+      <Field label={t("Page content")}>
         <PageEditor
           chapterId={chapter.id}
           defaultValue={page?.html ?? ""}
@@ -213,13 +216,13 @@ export default async function BookChapterPage({ params }: Params) {
               trigger={
                 <Button size="sm">
                   <Plus />
-                  Add page
+                  {t("Add page")}
                 </Button>
               }
-              title={`Add a page to “${chapter.title}”`}
-              description="Write the page by hand. It is added at the end of the chapter."
+              title={t("Add a page to “{title}”", { title: chapter.title })}
+              description={t("Write the page by hand. It is added at the end of the chapter.")}
               action={saveBookPage}
-              submitLabel="Add page"
+              submitLabel={t("Add page")}
               wide
             >
               {editorFields()}
@@ -230,14 +233,21 @@ export default async function BookChapterPage({ params }: Params) {
 
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         <Badge variant={chapter.book.status === "PUBLISHED" ? "success" : "warning"}>
-          {chapter.book.status === "PUBLISHED" ? "Published" : "Draft"}
+          {chapter.book.status === "PUBLISHED" ? t("Published") : t("Draft")}
         </Badge>
         <span>
-          {chapter.pages.length} page{chapter.pages.length === 1 ? "" : "s"}
+          {t.plural(chapter.pages.length, {
+            one: "{count} page",
+            other: "{count} pages",
+          })}
         </span>
         {chapter.pageStart || chapter.pageEnd ? (
           <span>
-            · PDF pages {chapter.pageStart ?? "?"}–{chapter.pageEnd ?? "?"}
+            ·{" "}
+            {t("PDF pages {start}–{end}", {
+              start: chapter.pageStart ?? "?",
+              end: chapter.pageEnd ?? "?",
+            })}
           </span>
         ) : null}
       </div>
@@ -260,15 +270,15 @@ export default async function BookChapterPage({ params }: Params) {
       {chapter.pages.length === 0 ? (
         <EmptyState
           icon={Pencil}
-          title="No pages in this chapter yet"
-          description="Import the chapter’s page images or its PDF above, or write the first page by hand."
+          title={t("No pages in this chapter yet")}
+          description={t("Import the chapter’s page images or its PDF above, or write the first page by hand.")}
         />
       ) : (
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-medium">Pages</h2>
+            <h2 className="text-lg font-medium">{t("Pages")}</h2>
             <p className="text-sm text-muted-foreground">
-              The reader shows these in this order.
+              {t("The reader shows these in this order.")}
             </p>
           </div>
 
@@ -282,19 +292,19 @@ export default async function BookChapterPage({ params }: Params) {
                   className="scroll-mt-24 rounded-3xl border border-border bg-white p-4"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="muted">Page {index + 1}</Badge>
+                    <Badge variant="muted">{t("Page {number}", { number: index + 1 })}</Badge>
                     {page.pageNumber ? (
                       <span className="text-xs text-muted-foreground">
-                        printed page {page.pageNumber}
+                        {t("printed page {number}", { number: page.pageNumber })}
                       </span>
                     ) : null}
                     {page.pdfPage ? (
                       <span className="text-xs text-muted-foreground">
-                        · PDF page {page.pdfPage}
+                        · {t("PDF page {number}", { number: page.pdfPage })}
                       </span>
                     ) : null}
                     {page.source === "MANUAL" ? (
-                      <Badge variant="outline">Written by hand</Badge>
+                      <Badge variant="outline">{t("Written by hand")}</Badge>
                     ) : null}
 
                     <div className="ml-auto flex items-center gap-1">
@@ -305,7 +315,7 @@ export default async function BookChapterPage({ params }: Params) {
                         disabled={index === 0}
                       >
                         <ChevronUp />
-                        <span className="sr-only">Move page up</span>
+                        <span className="sr-only">{t("Move page up")}</span>
                       </ActionForm>
                       <ActionForm
                         action={moveBookPage}
@@ -314,18 +324,18 @@ export default async function BookChapterPage({ params }: Params) {
                         disabled={index === chapter.pages.length - 1}
                       >
                         <ChevronDown />
-                        <span className="sr-only">Move page down</span>
+                        <span className="sr-only">{t("Move page down")}</span>
                       </ActionForm>
                       <ActionDialog
                         trigger={
                           <Button variant="ghost" size="sm">
                             <Pencil />
-                            <span className="sr-only">Edit page</span>
+                            <span className="sr-only">{t("Edit page")}</span>
                           </Button>
                         }
-                        title={`Edit page ${index + 1}`}
+                        title={t("Edit page {number}", { number: index + 1 })}
                         action={saveBookPage}
-                        submitLabel="Save page"
+                        submitLabel={t("Save page")}
                         wide
                       >
                         {editorFields(page)}
@@ -335,17 +345,17 @@ export default async function BookChapterPage({ params }: Params) {
                           trigger={
                             <Button variant="ghost" size="sm">
                               <ArrowRightLeft />
-                              <span className="sr-only">Move to another chapter</span>
+                              <span className="sr-only">{t("Move to another chapter")}</span>
                             </Button>
                           }
-                          title={`Move page ${index + 1} to another chapter`}
+                          title={t("Move page {number} to another chapter", { number: index + 1 })}
                           action={moveBookPageToChapter}
-                          submitLabel="Move page"
+                          submitLabel={t("Move page")}
                         >
                           <input type="hidden" name="pageId" value={page.id} />
                           <Field
-                            label="Chapter"
-                            hint="The page is added at the end of that chapter."
+                            label={t("Chapter")}
+                            hint={t("The page is added at the end of that chapter.")}
                           >
                             <select
                               name="targetChapterId"
@@ -353,7 +363,7 @@ export default async function BookChapterPage({ params }: Params) {
                               className="h-11 rounded-full border border-border bg-surface px-4 text-sm text-foreground"
                             >
                               <option value="" disabled>
-                                Choose a chapter
+                                {t("Choose a chapter")}
                               </option>
                               {targetChapters.map((target) => (
                                 <option key={target.id} value={target.id}>
@@ -367,11 +377,13 @@ export default async function BookChapterPage({ params }: Params) {
                       <ActionForm
                         action={deleteBookPage}
                         values={{ pageId: page.id }}
-                        confirm={`Delete page ${index + 1}? Its pictures are deleted too.`}
+                        confirm={t("Delete page {number}? Its pictures are deleted too.", {
+                          number: index + 1,
+                        })}
                         variant="ghost"
                       >
                         <Trash2 />
-                        <span className="sr-only">Delete page</span>
+                        <span className="sr-only">{t("Delete page")}</span>
                       </ActionForm>
                     </div>
                   </div>
@@ -383,7 +395,7 @@ export default async function BookChapterPage({ params }: Params) {
                     />
                   ) : (
                     <p className="mt-4 text-sm text-muted-foreground">
-                      This page has no text yet. Use Edit to write it.
+                      {t("This page has no text yet. Use Edit to write it.")}
                     </p>
                   )}
                 </li>
@@ -395,7 +407,7 @@ export default async function BookChapterPage({ params }: Params) {
 
       {targetChapters.length === 0 ? (
         <Card className="p-5 text-sm text-muted-foreground">
-          This is the only chapter in the book, so a page cannot be moved elsewhere yet.
+          {t("This is the only chapter in the book, so a page cannot be moved elsewhere yet.")}
         </Card>
       ) : null}
     </div>

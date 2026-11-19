@@ -9,11 +9,13 @@ import { resolveQuestionScope } from "@/lib/paper-access";
 import { PERMISSIONS } from "@/lib/permissions";
 import { can, requireTenant, tenantViewer } from "@/lib/tenant";
 import { db } from "@/lib/db";
+import { getT } from "@/i18n/server";
 import { LibraryWorkspace } from "./library-workspace";
 
-export const metadata: Metadata = {
-  title: "My Library",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("My Library") };
+}
 
 export default async function LibraryPage({
   searchParams,

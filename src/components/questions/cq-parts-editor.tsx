@@ -6,6 +6,7 @@ import { Field } from "@/components/master/form-fields";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/i18n/client";
 import {
   CQ_PART_ALPHABET,
   MCQ_OPTION_KEYS,
@@ -61,6 +62,7 @@ export function CqPartsEditor({
   /** False while the parent form is in MCQ mode, so the hidden part-less marks field is not submitted. */
   active?: boolean;
 }) {
+  const t = useT();
   function addPart() {
     const key = nextCqPartKey(parts);
     if (!key) return;
@@ -96,8 +98,8 @@ export function CqPartsEditor({
                 <RichTextEditor
                   name={`part_${part.key}`}
                   defaultValue={sanitizeRichHtml(partDefaults?.text ?? "")}
-                  placeholder={`Part (${part.key})`}
-                  ariaLabel={`Part ${part.key}`}
+                  placeholder={t("Part ({part})", { part: part.key })}
+                  ariaLabel={t("Part {part}", { part: part.key })}
                   minHeight={90}
                   voiceLanguage={voiceLanguage}
                   voiceFallbackEnabled={voiceFallbackEnabled}
@@ -107,7 +109,7 @@ export function CqPartsEditor({
                 <Input
                   type="number"
                   name={`part_${part.key}_marks`}
-                  aria-label={`Marks for part ${part.key}`}
+                  aria-label={t("Marks for part {part}", { part: part.key })}
                   min={0.5}
                   max={100}
                   step={0.5}
@@ -133,7 +135,7 @@ export function CqPartsEditor({
                   }
                   className="size-4"
                 />
-                This part is an MCQ
+                {t("This part is an MCQ")}
               </label>
               {isMcq ? (
                 <input
@@ -150,7 +152,7 @@ export function CqPartsEditor({
                 onClick={() => removePart(part.key)}
               >
                 <Trash2 />
-                Remove
+                {t("Remove")}
               </Button>
             </div>
 
@@ -172,8 +174,13 @@ export function CqPartsEditor({
                         defaultValue={sanitizeRichHtml(
                           partDefaults?.options[index] ?? "",
                         )}
-                        placeholder={`Option ${romanOptionKey(index)}`}
-                        ariaLabel={`Option ${romanOptionKey(index)} of part ${part.key}`}
+                        placeholder={t("Option {letter}", {
+                          letter: romanOptionKey(index),
+                        })}
+                        ariaLabel={t("Option {letter} of part {part}", {
+                          letter: romanOptionKey(index),
+                          part: part.key,
+                        })}
                         minHeight={52}
                         voiceLanguage={voiceLanguage}
                         voiceFallbackEnabled={voiceFallbackEnabled}
@@ -183,7 +190,7 @@ export function CqPartsEditor({
                 ))}
               </div>
 
-              <Field label="Correct option">
+              <Field label={t("Correct option")}>
                 <select
                   name={`part_${part.key}_correctIndex`}
                   value={part.correctIndex}
@@ -194,10 +201,12 @@ export function CqPartsEditor({
                   }
                   className={SELECT_CLASS}
                 >
-                  <option value={-1}>Choose the correct option</option>
+                  <option value={-1}>{t("Choose the correct option")}</option>
                   {MCQ_OPTION_KEYS.map((label, index) => (
                     <option key={label} value={index}>
-                      Option ({romanOptionKey(index)})
+                      {t("Option ({letter})", {
+                        letter: romanOptionKey(index),
+                      })}
                     </option>
                   ))}
                 </select>
@@ -208,14 +217,16 @@ export function CqPartsEditor({
               className={cn("mt-3 pl-11", isMcq ? "hidden" : "")}
             >
               <summary className="cursor-pointer text-xs font-medium text-brand">
-                Model answer (optional)
+                {t("Model answer (optional)")}
               </summary>
               <div className="mt-2">
                 <RichTextEditor
                   name={`part_${part.key}_answer`}
                   defaultValue={sanitizeRichHtml(partDefaults?.answer ?? "")}
-                  placeholder={`Answer for part (${part.key})`}
-                  ariaLabel={`Answer for part ${part.key}`}
+                  placeholder={t("Answer for part ({part})", {
+                    part: part.key,
+                  })}
+                  ariaLabel={t("Answer for part {part}", { part: part.key })}
                   minHeight={70}
                   voiceLanguage={voiceLanguage}
                   voiceFallbackEnabled={voiceFallbackEnabled}
@@ -228,8 +239,10 @@ export function CqPartsEditor({
 
       {parts.length === 0 && active ? (
         <Field
-          label="Marks"
-          hint="This question has no lettered parts, so it carries its own marks."
+          label={t("Marks")}
+          hint={t(
+            "This question has no lettered parts, so it carries its own marks.",
+          )}
         >
           <Input
             type="number"
@@ -251,7 +264,7 @@ export function CqPartsEditor({
           disabled={parts.length >= CQ_PART_ALPHABET.length}
         >
           <Plus />
-          Add part
+          {t("Add part")}
         </Button>
       </div>
     </div>

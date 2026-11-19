@@ -14,6 +14,7 @@ import {
 } from "@/lib/ai/extract";
 import { MAX_AUDIO_BYTES, transcribeAudio } from "@/lib/ai/voice";
 import { recordAudit } from "@/lib/audit";
+import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import type { ActionState } from "@/lib/form-state";
 import { PERMISSIONS } from "@/lib/permissions";
@@ -53,20 +54,21 @@ export async function createInstitutionQuestion(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const tenant = await requireTenant();
   if (!can(tenant, PERMISSIONS.questionCreate)) {
-    return { error: "You do not have permission to add questions." };
+    return { error: t("You do not have permission to add questions.") };
   }
 
   const taxonomy = await resolveQuestionTaxonomy(formData);
-  if (!taxonomy.ok) return { error: taxonomy.error };
+  if (!taxonomy.ok) return { error: t.text(taxonomy.error) };
 
   const draft = readDraftFromForm(formData);
   const validation = validateQuestionDraft(draft);
-  if (!validation.ok) return { error: validation.error };
+  if (!validation.ok) return { error: t.text(validation.error) };
 
   const capacity = await questionCapacity(tenant.institution.id);
-  if (!capacity.ok) return { error: capacity.error };
+  if (!capacity.ok) return { error: t.text(capacity.error) };
 
   const fingerprint = buildFingerprint(draft.type, validation.payload);
   const duplicate = fingerprint
@@ -83,7 +85,7 @@ export async function createInstitutionQuestion(
     : null;
   if (duplicate) {
     return {
-      error: "This question is already in your library.",
+      error: t("This question is already in your library."),
       duplicateId: duplicate.id,
     };
   }
@@ -124,21 +126,22 @@ export async function createInstitutionQuestion(
 export async function uploadInstitutionMedia(
   formData: FormData,
 ): Promise<MediaUploadResult> {
+  const t = await getT();
   const tenant = await getTenantContext();
-  if (!tenant) return { ok: false, error: "Your session expired. Sign in again." };
+  if (!tenant) return { ok: false, error: t("Your session expired. Sign in again.") };
   if (!can(tenant, PERMISSIONS.questionCreate)) {
-    return { ok: false, error: "You do not have permission to upload media." };
+    return { ok: false, error: t("You do not have permission to upload media.") };
   }
   const write = await requireWriteAccess(tenant.institution.id);
-  if (!write.ok) return { ok: false, error: write.error };
+  if (!write.ok) return { ok: false, error: t.text(write.error) };
 
   const file = formData.get("file");
   if (!(file instanceof File)) {
-    return { ok: false, error: "Choose an image to upload." };
+    return { ok: false, error: t("Choose an image to upload.") };
   }
 
   const stored = await storeUpload(file, "questions");
-  if (!stored.ok) return stored;
+  if (!stored.ok) return { ...stored, error: t.text(stored.error) };
 
   const asset = await db.mediaAsset.create({
     data: {
@@ -161,26 +164,36 @@ export type VoiceActionResult =
   | { ok: false; error: string };
 
 export async function transcribeVoice(formData: FormData): Promise<VoiceActionResult> {
+  const t = await getT();
   const tenant = await getTenantContext();
-  if (!tenant) return { ok: false, error: "Your session expired. Sign in again." };
+  if (!tenant) return { ok: false, error: t("Your session expired. Sign in again.") };
   if (!can(tenant, PERMISSIONS.questionCreate)) {
-    return { ok: false, error: "You do not have permission to use voice input." };
+    return { ok: false, error: t("You do not have permission to use voice input.") };
   }
 
   const file = formData.get("audio");
   if (!(file instanceof File)) {
-    return { ok: false, error: "No recording was received. Hold the microphone and speak." };
+    return {
+      ok: false,
+      error: t("No recording was received. Hold the microphone and speak."),
+    };
   }
   if (file.size === 0) {
-    return { ok: false, error: "That recording was empty. Try again." };
+    return { ok: false, error: t("That recording was empty. Try again.") };
   }
   if (file.size > MAX_AUDIO_BYTES) {
-    return { ok: false, error: "That recording is too long. Keep it under two minutes." };
+    return {
+      ok: false,
+      error: t("That recording is too long. Keep it under two minutes."),
+    };
   }
 
   const mimeType = (file.type || "audio/webm").split(";")[0].trim().toLowerCase();
   if (!AUDIO_TYPES.has(mimeType)) {
-    return { ok: false, error: "That audio format is not supported. Try recording again." };
+    return {
+      ok: false,
+      error: t("That audio format is not supported. Try recording again."),
+    };
   }
 
   const languageRaw = formText(formData, "language").toUpperCase();
@@ -190,7 +203,7 @@ export async function transcribeVoice(formData: FormData): Promise<VoiceActionRe
       : "BN";
 
   const quota = await consumeQuota(tenant.institution.id, QUOTA.voice);
-  if (!quota.ok) return { ok: false, error: quota.error };
+  if (!quota.ok) return { ok: false, error: t.text(quota.error) };
 
   const job = await db.aiJob.create({
     data: {
@@ -228,7 +241,7 @@ export async function transcribeVoice(formData: FormData): Promise<VoiceActionRe
       actorId: tenant.user.id,
       metadata: { language },
     });
-    return { ok: false, error: result.error };
+    return { ok: false, error: t.text(result.error) };
   }
 
   await db.aiJob.update({
@@ -256,26 +269,27 @@ export async function startInstitutionExtraction(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const tenant = await requireTenant();
   if (!can(tenant, PERMISSIONS.questionImport)) {
-    return { error: "You do not have permission to scan question papers." };
+    return { error: t("You do not have permission to scan question papers.") };
   }
   const write = await requireWriteAccess(tenant.institution.id);
-  if (!write.ok) return { error: write.error };
+  if (!write.ok) return { error: t.text(write.error) };
 
   const file = formData.get("file");
   if (!(file instanceof File)) {
-    return { error: "Choose an image or PDF of the question paper." };
+    return { error: t("Choose an image or PDF of the question paper.") };
   }
 
   const ai = await loadAiConfig();
-  if (!ai.ok) return { error: ai.error };
+  if (!ai.ok) return { error: t.text(ai.error) };
 
   const stored = await storeUpload(file, "extractions", { allowPdf: true });
-  if (!stored.ok) return { error: stored.error };
+  if (!stored.ok) return { error: t.text(stored.error) };
 
   const quota = await consumeQuota(tenant.institution.id, QUOTA.extraction);
-  if (!quota.ok) return { error: quota.error };
+  if (!quota.ok) return { error: t.text(quota.error) };
 
   const kind: AiJobKind =
     stored.file.mimeType === "application/pdf" ? "EXTRACT_PDF" : "EXTRACT_IMAGE";
@@ -313,7 +327,7 @@ export async function startInstitutionExtraction(
       },
     });
     revalidatePath("/add");
-    return { error: result.error };
+    return { error: t.text(result.error) };
   }
 
   const questions: ExtractedQuestion[] = result.drafts.map((draft, index) =>
@@ -335,7 +349,7 @@ export async function startInstitutionExtraction(
       },
     });
     revalidatePath("/add");
-    return { error };
+    return { error: t.text(error) };
   }
 
   await db.aiJob.update({
@@ -368,13 +382,14 @@ export async function commitInstitutionExtraction(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const tenant = await requireTenant();
   if (!can(tenant, PERMISSIONS.questionImport)) {
-    return { error: "You do not have permission to add scanned questions." };
+    return { error: t("You do not have permission to add scanned questions.") };
   }
 
   const jobId = formText(formData, "jobId");
-  if (!jobId) return { error: "Extraction is missing." };
+  if (!jobId) return { error: t("Extraction is missing.") };
 
   const job = await db.aiJob.findFirst({
     where: {
@@ -384,14 +399,14 @@ export async function commitInstitutionExtraction(
     },
     select: { id: true, output: true },
   });
-  if (!job) return { error: "That extraction could not be found." };
+  if (!job) return { error: t("That extraction could not be found.") };
 
   const output = (job.output ?? {}) as Partial<ExtractionOutput>;
   if (!Array.isArray(output.questions) || output.questions.length === 0) {
-    return { error: "This extraction has no questions to add." };
+    return { error: t("This extraction has no questions to add.") };
   }
   if (output.committedAt) {
-    return { error: "These questions have already been added to your library." };
+    return { error: t("These questions have already been added to your library.") };
   }
 
   const selected = new Set(
@@ -403,7 +418,7 @@ export async function commitInstitutionExtraction(
     (question) => question.valid && !question.questionId && selected.has(question.id),
   );
   if (chosen.length === 0) {
-    return { error: "Select at least one ready question to add." };
+    return { error: t("Select at least one ready question to add.") };
   }
 
   const classId = formText(formData, "classId");
@@ -412,11 +427,11 @@ export async function commitInstitutionExtraction(
   const lessonId = formText(formData, "lessonId");
 
   if (!classId || !classSubjectId) {
-    return { error: "Choose the class and subject for these questions." };
+    return { error: t("Choose the class and subject for these questions.") };
   }
 
   const resolved = await resolveClassSubjectForWrite(classId, classSubjectId);
-  if (!resolved.ok) return { error: resolved.error };
+  if (!resolved.ok) return { error: t.text(resolved.error) };
   const link = resolved.link;
 
   if (chapterId) {
@@ -424,20 +439,24 @@ export async function commitInstitutionExtraction(
       where: { id: chapterId, classSubjectId },
       select: { id: true },
     });
-    if (!chapter) return { error: "That chapter does not belong to the chosen subject." };
+    if (!chapter) {
+      return { error: t("That chapter does not belong to the chosen subject.") };
+    }
   }
 
   if (lessonId) {
-    if (!chapterId) return { error: "Choose a chapter before the lesson." };
+    if (!chapterId) return { error: t("Choose a chapter before the lesson.") };
     const lesson = await db.lesson.findFirst({
       where: { id: lessonId, chapterId },
       select: { id: true },
     });
-    if (!lesson) return { error: "That lesson does not belong to the chosen chapter." };
+    if (!lesson) {
+      return { error: t("That lesson does not belong to the chosen chapter.") };
+    }
   }
 
   const capacity = await questionCapacity(tenant.institution.id, chosen.length);
-  if (!capacity.ok) return { error: capacity.error };
+  if (!capacity.ok) return { error: t.text(capacity.error) };
 
   const existing = await db.question.findMany({
     where: {
@@ -510,8 +529,8 @@ export async function commitInstitutionExtraction(
     return {
       error:
         skipped > 0
-          ? "Every selected question is already in your library."
-          : "Nothing could be added.",
+          ? t("Every selected question is already in your library.")
+          : t("Nothing could be added."),
     };
   }
 
@@ -557,13 +576,14 @@ export async function setInstitutionExtractionAnswer(
   questionId: string,
   correctIndex: number,
 ): Promise<ActionState> {
+  const t = await getT();
   const tenant = await requireTenant();
   if (!can(tenant, PERMISSIONS.questionImport)) {
-    return { error: "You do not have permission to add scanned questions." };
+    return { error: t("You do not have permission to add scanned questions.") };
   }
 
   if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex > 3) {
-    return { error: "Choose one of the answer options." };
+    return { error: t("Choose one of the answer options.") };
   }
 
   const job = await db.aiJob.findFirst({
@@ -574,24 +594,28 @@ export async function setInstitutionExtractionAnswer(
     },
     select: { id: true, output: true },
   });
-  if (!job) return { error: "That extraction could not be found." };
+  if (!job) return { error: t("That extraction could not be found.") };
 
   const output = (job.output ?? {}) as Partial<ExtractionOutput>;
   if (output.committedAt) {
-    return { error: "These questions have already been added to your library." };
+    return { error: t("These questions have already been added to your library.") };
   }
   if (!Array.isArray(output.questions)) {
-    return { error: "This extraction has no questions." };
+    return { error: t("This extraction has no questions.") };
   }
 
   const target = output.questions.find((question) => question.id === questionId);
-  if (!target) return { error: "That question is no longer in this extraction." };
-  if (target.questionId) return { error: "That question has already been added." };
+  if (!target) return { error: t("That question is no longer in this extraction.") };
+  if (target.questionId) return { error: t("That question has already been added.") };
   if (target.draft.type !== "MCQ") {
-    return { error: "Only multiple-choice questions need a marked answer." };
+    return { error: t("Only multiple-choice questions need a marked answer.") };
   }
   if (!target.draft.options[correctIndex]?.trim()) {
-    return { error: `Option ${"ABCD"[correctIndex]} is empty, so it cannot be the answer.` };
+    return {
+      error: t("Option {letter} is empty, so it cannot be the answer.", {
+        letter: "ABCD"[correctIndex],
+      }),
+    };
   }
 
   const updated = toExtractedQuestion({
@@ -623,9 +647,10 @@ export async function setInstitutionExtractionQuestion(
   questionId: string,
   edit: ExtractionQuestionEdit,
 ): Promise<ActionState> {
+  const t = await getT();
   const tenant = await requireTenant();
   if (!can(tenant, PERMISSIONS.questionImport)) {
-    return { error: "You do not have permission to add scanned questions." };
+    return { error: t("You do not have permission to add scanned questions.") };
   }
 
   const job = await db.aiJob.findFirst({
@@ -636,25 +661,25 @@ export async function setInstitutionExtractionQuestion(
     },
     select: { id: true, output: true },
   });
-  if (!job) return { error: "That extraction could not be found." };
+  if (!job) return { error: t("That extraction could not be found.") };
 
   const output = (job.output ?? {}) as Partial<ExtractionOutput>;
   if (output.committedAt) {
-    return { error: "These questions have already been added to your library." };
+    return { error: t("These questions have already been added to your library.") };
   }
   if (!Array.isArray(output.questions)) {
-    return { error: "This extraction has no questions." };
+    return { error: t("This extraction has no questions.") };
   }
 
   const target = output.questions.find((question) => question.id === questionId);
-  if (!target) return { error: "That question is no longer in this extraction." };
-  if (target.questionId) return { error: "That question has already been added." };
+  if (!target) return { error: t("That question is no longer in this extraction.") };
+  if (target.questionId) return { error: t("That question has already been added.") };
   if (target.draft.type !== "CQ") {
-    return { error: "Only a CQ question can be edited here." };
+    return { error: t("Only a CQ question can be edited here.") };
   }
 
   const normalized = normalizeExtractionEdit(edit);
-  if (!normalized.stem) return { error: "The question text is required." };
+  if (!normalized.stem) return { error: t("The question text is required.") };
 
   const updated = toExtractedQuestion({
     id: target.id,

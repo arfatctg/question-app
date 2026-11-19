@@ -1,20 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { auth } from "@/auth";
+import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { hashOpaqueToken } from "@/lib/tokens";
 import { AcceptInviteForm } from "./accept-invite-form";
 
-export const metadata: Metadata = {
-  title: "Accept invitation",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Accept invitation") };
+}
 
 export default async function AcceptInvitePage({
   searchParams,
 }: {
   searchParams: Promise<{ token?: string }>;
 }) {
-  const { token } = await searchParams;
+  const [{ token }, t] = await Promise.all([searchParams, getT()]);
 
   const invite = token
     ? await db.invitation.findUnique({
@@ -36,17 +38,18 @@ export default async function AcceptInvitePage({
     return (
       <div className="flex flex-col gap-6">
         <h1 className="text-3xl font-semibold tracking-tight">
-          Invitation unavailable
+          {t("Invitation unavailable")}
         </h1>
         <p className="text-sm text-muted-foreground">
-          This invitation link is invalid, already used or has expired. Ask your
-          institution admin to send a new one.
+          {t(
+            "This invitation link is invalid, already used or has expired. Ask your institution admin to send a new one.",
+          )}
         </p>
         <Link
           href="/login"
           className="text-sm font-medium text-foreground underline-offset-4 hover:underline"
         >
-          Go to sign in
+          {t("Go to sign in")}
         </Link>
       </div>
     );
@@ -65,17 +68,16 @@ export default async function AcceptInvitePage({
     <div className="flex flex-col gap-6">
       <div>
         <p className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-          Invitation
+          {t("Invitation")}
         </p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-          Join {invite.institution.name}
+          {t("Join {institution}", { institution: invite.institution.name })}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {invite.role?.name
-            ? `You have been invited as ${invite.role.name}.`
-            : "You have been invited to join this institution."}{" "}
-          The invitation was sent to{" "}
-          <span className="font-medium text-foreground">{invite.email}</span>.
+            ? t("You have been invited as {role}.", { role: invite.role.name })
+            : t("You have been invited to join this institution.")}{" "}
+          {t("The invitation was sent to {email}.", { email: invite.email })}
         </p>
       </div>
 

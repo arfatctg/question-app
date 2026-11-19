@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
+import { getT } from "@/i18n/server";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { PERMISSIONS, type PermissionKey } from "@/lib/permissions";
@@ -61,6 +62,7 @@ export async function createBook(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.bookManage);
   const classSubjectId = text(formData, "classSubjectId");
   const title = text(formData, "title");
@@ -68,16 +70,16 @@ export async function createBook(
   const version = text(formData, "version");
   const language = text(formData, "language") as QuestionLanguage;
 
-  if (!classSubjectId) return { error: "Choose a class and subject first." };
-  if (!title) return { error: "Enter the book title." };
-  if (!version) return { error: "Name the version, such as “Bangla version”." };
-  if (!LANGUAGES.includes(language)) return { error: "Choose a language." };
+  if (!classSubjectId) return { error: t("Choose a class and subject first.") };
+  if (!title) return { error: t("Enter the book title.") };
+  if (!version) return { error: t("Name the version, such as “Bangla version”.") };
+  if (!LANGUAGES.includes(language)) return { error: t("Choose a language.") };
 
   const mapping = await db.classSubject.findUnique({
     where: { id: classSubjectId },
     select: { classId: true, subjectId: true },
   });
-  if (!mapping) return { error: "That class and subject mapping no longer exists." };
+  if (!mapping) return { error: t("That class and subject mapping no longer exists.") };
 
   const last = await db.book.findFirst({
     where: { classSubjectId },
@@ -116,6 +118,7 @@ export async function updateBook(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.bookManage);
   const bookId = text(formData, "bookId");
   const title = text(formData, "title");
@@ -123,9 +126,9 @@ export async function updateBook(
   const version = text(formData, "version");
   const language = text(formData, "language") as QuestionLanguage;
 
-  if (!title) return { error: "Enter the book title." };
-  if (!version) return { error: "Name the version." };
-  if (!LANGUAGES.includes(language)) return { error: "Choose a language." };
+  if (!title) return { error: t("Enter the book title.") };
+  if (!version) return { error: t("Name the version.") };
+  if (!LANGUAGES.includes(language)) return { error: t("Choose a language.") };
 
   const updated = await db.book.update({
     where: { id: bookId },
@@ -142,13 +145,14 @@ export async function updateBook(
   });
 
   refresh();
-  return { success: "Book updated." };
+  return { success: t("Book updated.") };
 }
 
 export async function setBookPublished(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.bookManage);
   const bookId = text(formData, "bookId");
   const publish = text(formData, "publish") === "true";
@@ -157,7 +161,7 @@ export async function setBookPublished(
     where: { id: bookId },
     select: { id: true, title: true, status: true },
   });
-  if (!book) return { error: "Book not found." };
+  if (!book) return { error: t("Book not found.") };
 
   if (publish) {
     const filled = await db.bookChapter.count({
@@ -165,7 +169,7 @@ export async function setBookPublished(
     });
     if (filled === 0) {
       return {
-        error: "Nothing to publish yet. Extract or add content to a chapter first.",
+        error: t("Nothing to publish yet. Extract or add content to a chapter first."),
       };
     }
   }
@@ -186,13 +190,14 @@ export async function setBookPublished(
   });
 
   refresh();
-  return { success: publish ? "Book published." : "Book unpublished." };
+  return { success: publish ? t("Book published.") : t("Book unpublished.") };
 }
 
 export async function deleteBook(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.bookManage);
   const bookId = text(formData, "bookId");
 
@@ -206,9 +211,9 @@ export async function deleteBook(
       classSubject: { select: { classId: true, subjectId: true } },
     },
   });
-  if (!book) return { error: "Book not found." };
+  if (!book) return { error: t("Book not found.") };
   if (book.status === "PUBLISHED") {
-    return { error: "Unpublish this book before deleting it." };
+    return { error: t("Unpublish this book before deleting it.") };
   }
 
   await db.book.delete({ where: { id: bookId } });
@@ -237,6 +242,7 @@ export async function createBookChapter(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.bookManage);
   const bookId = text(formData, "bookId");
   const title = text(formData, "title");
@@ -244,10 +250,10 @@ export async function createBookChapter(
   const pageStart = optionalInt(formData, "pageStart");
   const pageEnd = optionalInt(formData, "pageEnd");
 
-  if (!bookId) return { error: "Choose a book first." };
-  if (!title) return { error: "Enter a chapter title." };
+  if (!bookId) return { error: t("Choose a book first.") };
+  if (!title) return { error: t("Enter a chapter title.") };
   if (pageStart && pageEnd && pageEnd < pageStart) {
-    return { error: "The last page cannot come before the first page." };
+    return { error: t("The last page cannot come before the first page.") };
   }
 
   const last = await db.bookChapter.findFirst({
@@ -277,13 +283,14 @@ export async function createBookChapter(
   });
 
   refresh();
-  return { success: `Chapter “${title}” added.` };
+  return { success: t("Chapter “{title}” added.", { title }) };
 }
 
 export async function updateBookChapter(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.bookManage);
   const bookChapterId = text(formData, "bookChapterId");
   const title = text(formData, "title");
@@ -291,9 +298,9 @@ export async function updateBookChapter(
   const pageStart = optionalInt(formData, "pageStart");
   const pageEnd = optionalInt(formData, "pageEnd");
 
-  if (!title) return { error: "Enter a chapter title." };
+  if (!title) return { error: t("Enter a chapter title.") };
   if (pageStart && pageEnd && pageEnd < pageStart) {
-    return { error: "The last page cannot come before the first page." };
+    return { error: t("The last page cannot come before the first page.") };
   }
 
   await db.bookChapter.update({
@@ -310,13 +317,14 @@ export async function updateBookChapter(
   });
 
   refresh();
-  return { success: "Chapter updated." };
+  return { success: t("Chapter updated.") };
 }
 
 export async function moveBookChapter(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.bookManage);
   const bookChapterId = text(formData, "bookChapterId");
   const direction = text(formData, "direction");
@@ -325,7 +333,7 @@ export async function moveBookChapter(
     where: { id: bookChapterId },
     select: { id: true, bookId: true, order: true },
   });
-  if (!chapter) return { error: "Chapter not found." };
+  if (!chapter) return { error: t("Chapter not found.") };
 
   const siblings = await db.bookChapter.findMany({
     where: { bookId: chapter.bookId },
@@ -334,7 +342,7 @@ export async function moveBookChapter(
   });
   const index = siblings.findIndex((item) => item.id === bookChapterId);
   const neighbour = siblings[direction === "up" ? index - 1 : index + 1];
-  if (!neighbour) return { error: "Already at the edge." };
+  if (!neighbour) return { error: t("Already at the edge.") };
 
   await db.$transaction([
     db.bookChapter.update({ where: { id: bookChapterId }, data: { order: -1 } }),
@@ -357,13 +365,14 @@ export async function moveBookChapter(
   });
 
   refresh();
-  return { success: "Chapter reordered." };
+  return { success: t("Chapter reordered.") };
 }
 
 export async function deleteBookChapter(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.bookManage);
   const bookChapterId = text(formData, "bookChapterId");
 
@@ -371,7 +380,7 @@ export async function deleteBookChapter(
     where: { id: bookChapterId },
     select: { id: true, title: true, _count: { select: { pages: true } } },
   });
-  if (!chapter) return { error: "Chapter not found." };
+  if (!chapter) return { error: t("Chapter not found.") };
 
   await db.bookChapter.delete({ where: { id: bookChapterId } });
 
@@ -384,13 +393,14 @@ export async function deleteBookChapter(
   });
 
   refresh();
-  return { success: `Chapter “${chapter.title}” deleted.` };
+  return { success: t("Chapter “{title}” deleted.", { title: chapter.title }) };
 }
 
 export async function linkBookChapter(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.bookManage);
   const bookChapterId = text(formData, "bookChapterId");
   const chapterId = text(formData, "chapterId") || null;
@@ -403,16 +413,16 @@ export async function linkBookChapter(
       book: { select: { classSubjectId: true } },
     },
   });
-  if (!bookChapter) return { error: "Chapter not found." };
+  if (!bookChapter) return { error: t("Chapter not found.") };
 
   if (chapterId) {
     const chapter = await db.chapter.findUnique({
       where: { id: chapterId },
       select: { classSubjectId: true },
     });
-    if (!chapter) return { error: "That curriculum chapter no longer exists." };
+    if (!chapter) return { error: t("That curriculum chapter no longer exists.") };
     if (chapter.classSubjectId !== bookChapter.book.classSubjectId) {
-      return { error: "Link only chapters from the same class and subject." };
+      return { error: t("Link only chapters from the same class and subject.") };
     }
   }
 
@@ -431,7 +441,9 @@ export async function linkBookChapter(
 
   refresh();
   return {
-    success: chapterId ? "Chapter linked to the curriculum." : "Curriculum link removed.",
+    success: chapterId
+      ? t("Chapter linked to the curriculum.")
+      : t("Curriculum link removed."),
   };
 }
 
@@ -443,6 +455,7 @@ export async function saveBookPage(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.bookManage);
   const pageId = text(formData, "pageId");
   const bookChapterId = text(formData, "bookChapterId");
@@ -450,14 +463,14 @@ export async function saveBookPage(
   const html = sanitizeBookHtml(text(formData, "html"));
   const plainText = plainTextOf(html);
 
-  if (!plainText) return { error: "Enter the page text." };
+  if (!plainText) return { error: t("Enter the page text.") };
 
   if (pageId) {
     const existing = await db.bookPage.findUnique({
       where: { id: pageId },
       select: { id: true, bookChapterId: true },
     });
-    if (!existing) return { error: "That page no longer exists." };
+    if (!existing) return { error: t("That page no longer exists.") };
 
     await db.bookPage.update({
       where: { id: pageId },
@@ -473,10 +486,10 @@ export async function saveBookPage(
     });
 
     refresh();
-    return { success: "Page saved." };
+    return { success: t("Page saved.") };
   }
 
-  if (!bookChapterId) return { error: "Choose a chapter first." };
+  if (!bookChapterId) return { error: t("Choose a chapter first.") };
 
   const last = await db.bookPage.findFirst({
     where: { bookChapterId },
@@ -505,13 +518,14 @@ export async function saveBookPage(
   });
 
   refresh();
-  return { success: "Page added." };
+  return { success: t("Page added.") };
 }
 
 export async function deleteBookPage(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.bookManage);
   const pageId = text(formData, "pageId");
 
@@ -524,7 +538,7 @@ export async function deleteBookPage(
       _count: { select: { reports: true } },
     },
   });
-  if (!page) return { error: "That page no longer exists." };
+  if (!page) return { error: t("That page no longer exists.") };
 
   await db.bookPage.delete({ where: { id: pageId } });
   await deletePageAssets(page.bookChapter.bookId, pageId);
@@ -541,13 +555,14 @@ export async function deleteBookPage(
   });
 
   refresh();
-  return { success: "Page deleted." };
+  return { success: t("Page deleted.") };
 }
 
 export async function moveBookPage(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.bookManage);
   const pageId = text(formData, "pageId");
   const direction = text(formData, "direction");
@@ -556,7 +571,7 @@ export async function moveBookPage(
     where: { id: pageId },
     select: { id: true, bookChapterId: true, order: true },
   });
-  if (!page) return { error: "Page not found." };
+  if (!page) return { error: t("Page not found.") };
 
   const siblings = await db.bookPage.findMany({
     where: { bookChapterId: page.bookChapterId },
@@ -565,7 +580,7 @@ export async function moveBookPage(
   });
   const index = siblings.findIndex((item) => item.id === pageId);
   const neighbour = siblings[direction === "up" ? index - 1 : index + 1];
-  if (!neighbour) return { error: "Already at the edge." };
+  if (!neighbour) return { error: t("Already at the edge.") };
 
   await db.$transaction([
     db.bookPage.update({ where: { id: pageId }, data: { order: -1 } }),
@@ -588,13 +603,14 @@ export async function moveBookPage(
   });
 
   refresh();
-  return { success: "Page reordered." };
+  return { success: t("Page reordered.") };
 }
 
 export async function moveBookPageToChapter(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.bookManage);
   const pageId = text(formData, "pageId");
   const targetChapterId = text(formData, "targetChapterId");
@@ -611,9 +627,9 @@ export async function moveBookPageToChapter(
       },
     },
   });
-  if (!page) return { error: "Page not found." };
+  if (!page) return { error: t("Page not found.") };
   if (page.bookChapterId === targetChapterId) {
-    return { error: "That page is already in this chapter." };
+    return { error: t("That page is already in this chapter.") };
   }
 
   const target = await db.bookChapter.findUnique({
@@ -621,7 +637,7 @@ export async function moveBookPageToChapter(
     select: { id: true, title: true, bookId: true },
   });
   if (!target || target.bookId !== page.bookChapter.bookId) {
-    return { error: "Choose another chapter of the same book." };
+    return { error: t("Choose another chapter of the same book.") };
   }
 
   // A page moving between chapters no longer holds a position in the source PDF.
@@ -652,7 +668,7 @@ export async function moveBookPageToChapter(
   });
 
   refresh();
-  return { success: `Page moved to “${target.title}”.` };
+  return { success: t("Page moved to “{title}”.", { title: target.title }) };
 }
 
 /* ------------------------------------------------------------------ */
@@ -663,13 +679,14 @@ export async function retryBookChunk(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.bookManage);
   const jobId = text(formData, "jobId");
   const index = int(formData, "index", -1);
-  if (index < 0) return { error: "Choose a page range to retry." };
+  if (index < 0) return { error: t("Choose a page range to retry.") };
 
   const result = await retryExtractionChunk(jobId, index);
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return { error: t.text(result.error) };
 
   await recordAudit({
     action: "books.chunk_retried",
@@ -681,7 +698,10 @@ export async function retryBookChunk(
 
   refresh();
   return {
-    success: `Pages ${result.pageStart}–${result.pageEnd} queued again.`,
+    success: t("Pages {start}–{end} queued again.", {
+      start: result.pageStart,
+      end: result.pageEnd,
+    }),
   };
 }
 
@@ -689,11 +709,12 @@ export async function resumeBookJob(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.bookManage);
   const jobId = text(formData, "jobId");
 
   const result = await resumeBookExtraction(jobId);
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return { error: t.text(result.error) };
 
   await recordAudit({
     action: "books.extraction_resumed",
@@ -703,7 +724,7 @@ export async function resumeBookJob(
   });
 
   refresh();
-  return { success: "Extraction resumed." };
+  return { success: t("Extraction resumed.") };
 }
 
 /* ------------------------------------------------------------------ */
@@ -714,19 +735,20 @@ export async function resolveBookReport(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const session = await requireMaster(PERMISSIONS.bookManage);
   const reportId = text(formData, "reportId");
   const status = text(formData, "status");
 
   if (status !== "RESOLVED" && status !== "DISMISSED") {
-    return { error: "Choose how to close the report." };
+    return { error: t("Choose how to close the report.") };
   }
 
   const report = await db.bookPageReport.findUnique({
     where: { id: reportId },
     select: { id: true, status: true },
   });
-  if (!report) return { error: "That report no longer exists." };
+  if (!report) return { error: t("That report no longer exists.") };
 
   await db.bookPageReport.update({
     where: { id: reportId },
@@ -745,5 +767,8 @@ export async function resolveBookReport(
   });
 
   refresh();
-  return { success: status === "RESOLVED" ? "Report resolved." : "Report dismissed." };
+  return {
+    success:
+      status === "RESOLVED" ? t("Report resolved.") : t("Report dismissed."),
+  };
 }

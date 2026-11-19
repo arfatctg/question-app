@@ -22,8 +22,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatDate, formatDateTime } from "@/i18n/format";
+import { getLocale, getT } from "@/i18n/server";
 import { db } from "@/lib/db";
-import { dateFormat, dateTimeFormat, membershipStatus, userStatus } from "@/lib/master-labels";
+import { membershipStatus, userStatus } from "@/lib/master-labels";
 import {
   inviteInstitutionStaff,
   revokeInstitutionInvitation,
@@ -32,6 +34,8 @@ import {
 } from "@/lib/master-actions";
 
 export async function PeopleTab({ institutionId }: { institutionId: string }) {
+  const t = await getT();
+  const locale = await getLocale();
   const [members, invitations, roles] = await Promise.all([
     db.membership.findMany({
       where: { institutionId },
@@ -75,27 +79,26 @@ export async function PeopleTab({ institutionId }: { institutionId: string }) {
       <Card className="gap-3 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-xl font-medium">People</h2>
+            <h2 className="text-xl font-medium">{t("People")}</h2>
             <p className="text-sm text-muted-foreground">
-              School admins manage their own team. You can step in to invite, change a
-              role or suspend access.
+              {t("School admins manage their own team. You can step in to invite, change a role or suspend access.")}
             </p>
           </div>
           <ActionDialog
             trigger={
               <Button>
                 <MailPlus />
-                Invite person
+                {t("Invite person")}
               </Button>
             }
-            title="Invite to the institution"
-            description="The invitation link is valid for 7 days and is shown once, so copy it before closing."
+            title={t("Invite to the institution")}
+            description={t("The invitation link is valid for 7 days and is shown once, so copy it before closing.")}
             action={inviteInstitutionStaff}
-            submitLabel="Create invitation"
+            submitLabel={t("Create invitation")}
             closeOnSuccess={false}
           >
             <input type="hidden" name="institutionId" value={institutionId} />
-            <Field label="Email address" htmlFor="invite-email">
+            <Field label={t("Email address")} htmlFor="invite-email">
               <Input
                 id="invite-email"
                 name="email"
@@ -104,10 +107,10 @@ export async function PeopleTab({ institutionId }: { institutionId: string }) {
                 required
               />
             </Field>
-            <Field label="Role" htmlFor="invite-role">
+            <Field label={t("Role")} htmlFor="invite-role">
               <Select name="roleKey" defaultValue={roles[0]?.key}>
                 <SelectTrigger id="invite-role">
-                  <SelectValue placeholder="Choose a role" />
+                  <SelectValue placeholder={t("Choose a role")} />
                 </SelectTrigger>
                 <SelectContent>
                   {roles.map((role) => (
@@ -124,19 +127,19 @@ export async function PeopleTab({ institutionId }: { institutionId: string }) {
         {members.length === 0 ? (
           <EmptyState
             icon={MailPlus}
-            title="No team members yet"
-            description="Invite the school admin first — they can then add teachers from their dashboard."
+            title={t("No team members yet")}
+            description={t("Invite the school admin first — they can then add teachers from their dashboard.")}
           />
         ) : (
           <div className="overflow-hidden rounded-card bg-surface/60 p-1">
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead>Person</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Last sign-in</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead>{t("Person")}</TableHead>
+                  <TableHead>{t("Role")}</TableHead>
+                  <TableHead>{t("Status")}</TableHead>
+                  <TableHead>{t("Last sign-in")}</TableHead>
+                  <TableHead className="text-right">{t("Actions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -154,33 +157,35 @@ export async function PeopleTab({ institutionId }: { institutionId: string }) {
                       <TableCell>{member.role?.name ?? member.title ?? "—"}</TableCell>
                       <TableCell>
                         <div className="flex flex-wrap items-center gap-1">
-                          <Badge variant={status.variant}>{status.label}</Badge>
+                          <Badge variant={status.variant}>{t(status.label)}</Badge>
                           {member.user.status !== "ACTIVE" ? (
                             <Badge variant={accountStatus.variant}>
-                              Account {accountStatus.label.toLowerCase()}
+                              {t("Account {status}", { status: t(accountStatus.label) })}
                             </Badge>
                           ) : null}
                         </div>
                       </TableCell>
                       <TableCell className="text-xs">
                         {member.user.lastLoginAt
-                          ? dateTimeFormat.format(member.user.lastLoginAt)
-                          : "Never"}
+                          ? formatDateTime(locale, member.user.lastLoginAt)
+                          : t("Never")}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center justify-end gap-1">
                           <ActionDialog
                             trigger={
                               <Button variant="ghost" size="sm">
-                                Change role
+                                {t("Change role")}
                               </Button>
                             }
-                            title={`Role for ${member.user.name ?? member.user.email}`}
+                            title={t("Role for {name}", {
+                              name: member.user.name ?? member.user.email,
+                            })}
                             action={setMembershipRole}
-                            submitLabel="Save role"
+                            submitLabel={t("Save role")}
                           >
                             <input type="hidden" name="membershipId" value={member.id} />
-                            <Field label="Role" htmlFor={`role-${member.id}`}>
+                            <Field label={t("Role")} htmlFor={`role-${member.id}`}>
                               <Select
                                 name="roleKey"
                                 defaultValue={member.role?.key ?? roles[0]?.key}
@@ -203,10 +208,10 @@ export async function PeopleTab({ institutionId }: { institutionId: string }) {
                               action={setMembershipStatus}
                               values={{ membershipId: member.id, status: "SUSPENDED" }}
                               variant="ghost"
-                              confirm={`Suspend ${member.user.email}? They keep their account but lose access to this institution.`}
+                              confirm={t("Suspend {email}? They keep their account but lose access to this institution.", { email: member.user.email })}
                             >
                               <UserX />
-                              Suspend
+                              {t("Suspend")}
                             </ActionForm>
                           ) : (
                             <ActionForm
@@ -215,7 +220,7 @@ export async function PeopleTab({ institutionId }: { institutionId: string }) {
                               variant="ghost"
                             >
                               <UserCheck />
-                              Restore
+                              {t("Restore")}
                             </ActionForm>
                           )}
                         </div>
@@ -230,20 +235,20 @@ export async function PeopleTab({ institutionId }: { institutionId: string }) {
       </Card>
 
       <Card className="gap-3 p-5">
-        <h2 className="text-xl font-medium">Pending invitations</h2>
+        <h2 className="text-xl font-medium">{t("Pending invitations")}</h2>
         {invitations.length === 0 ? (
           <p className="py-4 text-sm text-muted-foreground">
-            No pending invitations. Invited people appear here until they accept.
+            {t("No pending invitations. Invited people appear here until they accept.")}
           </p>
         ) : (
           <div className="overflow-hidden rounded-card bg-surface/60 p-1">
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead>Email</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Expires</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead>{t("Email")}</TableHead>
+                  <TableHead>{t("Role")}</TableHead>
+                  <TableHead>{t("Expires")}</TableHead>
+                  <TableHead className="text-right">{t("Actions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -252,16 +257,16 @@ export async function PeopleTab({ institutionId }: { institutionId: string }) {
                     <TableCell>{invitation.email}</TableCell>
                     <TableCell>{invitation.role?.name ?? "—"}</TableCell>
                     <TableCell className="text-xs">
-                      {dateFormat.format(invitation.expiresAt)}
+                      {formatDate(locale, invitation.expiresAt)}
                     </TableCell>
                     <TableCell className="text-right">
                       <ActionForm
                         action={revokeInstitutionInvitation}
                         values={{ invitationId: invitation.id }}
                         variant="ghost"
-                        confirm={`Revoke the invitation for ${invitation.email}?`}
+                        confirm={t("Revoke the invitation for {email}?", { email: invitation.email })}
                       >
-                        Revoke
+                        {t("Revoke")}
                       </ActionForm>
                     </TableCell>
                   </TableRow>

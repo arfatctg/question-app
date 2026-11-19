@@ -16,12 +16,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatDateTime } from "@/i18n/format";
+import { getLocale, getT } from "@/i18n/server";
 import { db } from "@/lib/db";
-import { dateTimeFormat } from "@/lib/master-labels";
 
-export const metadata: Metadata = {
-  title: "Audit Log",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Audit Log") };
+}
 
 const PAGE_SIZE = 50;
 
@@ -36,6 +38,8 @@ export default async function AuditPage({
 }: {
   searchParams: Promise<{ q?: string; area?: string; page?: string }>;
 }) {
+  const t = await getT();
+  const locale = await getLocale();
   const params = await searchParams;
   const q = params.q?.trim() ?? "";
   const area = params.area?.trim() ?? "";
@@ -97,11 +101,14 @@ export default async function AuditPage({
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Audit log"
-        description="Every sensitive action taken on the platform, newest first."
+        title={t("Audit log")}
+        description={t("Every sensitive action taken on the platform, newest first.")}
         actions={
           <Badge variant="outline">
-            {total.toLocaleString("en-BD")} {total === 1 ? "entry" : "entries"}
+            {t.plural(total, {
+              one: "{count} entry",
+              other: "{count} entries",
+            })}
           </Badge>
         }
       />
@@ -112,25 +119,25 @@ export default async function AuditPage({
         className="flex flex-wrap items-end gap-2"
       >
         <label className="flex min-w-56 flex-1 flex-col gap-1 text-xs text-muted-foreground">
-          Search
+          {t("Search")}
           <div className="relative">
             <Search className="absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               name="q"
               defaultValue={q}
-              placeholder="Action, entity, person or email"
+              placeholder={t("Action, entity, person or email")}
               className="pl-10"
             />
           </div>
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Area
+          {t("Area")}
           <select
             name="area"
             defaultValue={area}
             className="h-11 rounded-full border border-border bg-surface px-4 text-sm text-foreground"
           >
-            <option value="">All areas</option>
+            <option value="">{t("All areas")}</option>
             {areas.map((item) => (
               <option key={item} value={item}>
                 {item}
@@ -139,13 +146,13 @@ export default async function AuditPage({
           </select>
         </label>
         <Button type="submit" variant="outline">
-          Filter
+          {t("Filter")}
         </Button>
         {filtered ? (
           <Button variant="ghost" asChild>
             <Link href="/master/audit">
               <X />
-              Clear
+              {t("Clear")}
             </Link>
           </Button>
         ) : null}
@@ -154,11 +161,11 @@ export default async function AuditPage({
       {entries.length === 0 ? (
         <EmptyState
           icon={ScrollText}
-          title={filtered ? "No matching entries" : "No audit entries yet"}
+          title={filtered ? t("No matching entries") : t("No audit entries yet")}
           description={
             filtered
-              ? "Try a different search term or area."
-              : "Institution changes, role updates and payment approvals will be recorded here."
+              ? t("Try a different search term or area.")
+              : t("Institution changes, role updates and payment approvals will be recorded here.")
           }
         />
       ) : (
@@ -167,11 +174,11 @@ export default async function AuditPage({
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead>When</TableHead>
-                  <TableHead>Action</TableHead>
-                  <TableHead>Entity</TableHead>
-                  <TableHead>Institution</TableHead>
-                  <TableHead>By</TableHead>
+                  <TableHead>{t("When")}</TableHead>
+                  <TableHead>{t("Action")}</TableHead>
+                  <TableHead>{t("Entity")}</TableHead>
+                  <TableHead>{t("Institution")}</TableHead>
+                  <TableHead>{t("By")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -180,7 +187,7 @@ export default async function AuditPage({
                   return (
                     <TableRow key={entry.id}>
                       <TableCell className="text-xs whitespace-nowrap">
-                        {dateTimeFormat.format(entry.createdAt)}
+                        {formatDateTime(locale, entry.createdAt)}
                       </TableCell>
                       <TableCell>
                         <p className="text-sm font-medium capitalize">{verb}</p>
@@ -203,7 +210,7 @@ export default async function AuditPage({
                             {entry.institution.name}
                           </Link>
                         ) : (
-                          <span className="text-muted-foreground">Platform</span>
+                          <span className="text-muted-foreground">{t("Platform")}</span>
                         )}
                       </TableCell>
                       <TableCell className="text-xs">
@@ -215,7 +222,7 @@ export default async function AuditPage({
                             </p>
                           </>
                         ) : (
-                          <span className="text-muted-foreground">System</span>
+                          <span className="text-muted-foreground">{t("System")}</span>
                         )}
                       </TableCell>
                     </TableRow>
@@ -227,32 +234,32 @@ export default async function AuditPage({
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground tabular-nums">
-              Page {page} of {pageCount}
+              {t("Page {page} of {pageCount}", { page, pageCount })}
             </p>
             <div className="flex items-center gap-2">
               {page > 1 ? (
                 <Button variant="outline" size="sm" asChild>
                   <Link href={linkFor(page - 1)}>
                     <ChevronLeft />
-                    Previous
+                    {t("Previous")}
                   </Link>
                 </Button>
               ) : (
                 <Button variant="outline" size="sm" disabled>
                   <ChevronLeft />
-                  Previous
+                  {t("Previous")}
                 </Button>
               )}
               {page < pageCount ? (
                 <Button variant="outline" size="sm" asChild>
                   <Link href={linkFor(page + 1)}>
-                    Next
+                    {t("Next")}
                     <ChevronRight />
                   </Link>
                 </Button>
               ) : (
                 <Button variant="outline" size="sm" disabled>
-                  Next
+                  {t("Next")}
                   <ChevronRight />
                 </Button>
               )}

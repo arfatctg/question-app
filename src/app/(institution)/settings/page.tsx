@@ -5,21 +5,23 @@ import {
   Building2,
   CreditCard,
   DatabaseBackup,
+  Languages,
   Users,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
+import { formatDate } from "@/i18n/format";
+import { LOCALE_NAMES } from "@/i18n/locales";
+import { getLocale, getT } from "@/i18n/server";
 import { PERMISSIONS } from "@/lib/permissions";
 import { loadSubscription } from "@/lib/subscription";
-import {
-  effectiveStatus,
-  formatDate,
-} from "@/lib/subscription-status";
+import { effectiveStatus } from "@/lib/subscription-status";
 import { can, requireTenant } from "@/lib/tenant";
 
-export const metadata: Metadata = {
-  title: "Setting",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Setting") };
+}
 
 function SettingsCard({
   href,
@@ -59,6 +61,7 @@ function SettingsCard({
 
 export default async function SettingsPage() {
   const tenant = await requireTenant();
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   const canManageStaff = can(tenant, PERMISSIONS.staffManage);
   const canManageSettings = can(tenant, PERMISSIONS.settingsManage);
   const canViewInstitution = can(tenant, PERMISSIONS.institutionView);
@@ -70,18 +73,33 @@ export default async function SettingsPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Setting"
-        description={`Theme, staff accounts, subscription and paper defaults for ${tenant.institution.name}.`}
+        title={t("Setting")}
+        description={t(
+          "Theme, staff accounts, subscription and paper defaults for {institution}.",
+          { institution: tenant.institution.name },
+        )}
       />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <SettingsCard
+          href="/settings/language"
+          icon={Languages}
+          title={t("Language")}
+          description={t("Choose the language for menus, buttons and messages.")}
+          action={t("Change language")}
+        >
+          <Badge variant="brand">{LOCALE_NAMES[locale]}</Badge>
+        </SettingsCard>
+
         {canManageStaff ? (
           <SettingsCard
             href="/settings/team"
             icon={Users}
-            title="Team & permissions"
-            description="Invite admins and teachers, review pending invitations and manage who has access."
-            action="Manage team"
+            title={t("Team & permissions")}
+            description={t(
+              "Invite admins and teachers, review pending invitations and manage who has access.",
+            )}
+            action={t("Manage team")}
           />
         ) : null}
 
@@ -89,9 +107,11 @@ export default async function SettingsPage() {
           <SettingsCard
             href="/institute"
             icon={Building2}
-            title="Institute & branding"
-            description="Name, contact details, logo and the brand colour used across your dashboard and papers."
-            action="Edit institute"
+            title={t("Institute & branding")}
+            description={t(
+              "Name, contact details, logo and the brand colour used across your dashboard and papers.",
+            )}
+            action={t("Edit institute")}
           >
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <span
@@ -113,9 +133,11 @@ export default async function SettingsPage() {
           <SettingsCard
             href="/settings/subscription"
             icon={CreditCard}
-            title="Subscription"
-            description="Plan, renewal date, usage limits and what happens when a limit is reached."
-            action="View plan"
+            title={t("Subscription")}
+            description={t(
+              "Plan, renewal date, usage limits and what happens when a limit is reached.",
+            )}
+            action={t("View plan")}
           >
             {summary ? (
               <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
@@ -125,22 +147,25 @@ export default async function SettingsPage() {
                   }
                 >
                   {effectiveStatus(summary) === "ACTIVE"
-                    ? "Active"
+                    ? t("Active")
                     : effectiveStatus(summary) === "TRIAL"
-                      ? "Trial"
-                      : "Needs attention"}
+                      ? t("Trial")
+                      : t("Needs attention")}
                 </Badge>
                 <span>
-                  {summary.planName} · renews{" "}
-                  {formatDate(
-                    summary.status === "TRIAL" && summary.trialEndsAt
-                      ? summary.trialEndsAt
-                      : summary.currentPeriodEnd,
-                  )}
+                  {summary.planName} ·{" "}
+                  {t("renews {date}", {
+                    date: formatDate(
+                      locale,
+                      summary.status === "TRIAL" && summary.trialEndsAt
+                        ? summary.trialEndsAt
+                        : summary.currentPeriodEnd,
+                    ),
+                  })}
                 </span>
               </div>
             ) : (
-              <Badge variant="warning">No active plan</Badge>
+              <Badge variant="warning">{t("No active plan")}</Badge>
             )}
           </SettingsCard>
         ) : null}
@@ -149,12 +174,16 @@ export default async function SettingsPage() {
           <SettingsCard
             href="/settings/backup"
             icon={DatabaseBackup}
-            title="Backup & restore"
-            description="Take a copy of your questions, exams, papers, staff and settings — or bring one back."
-            action="Open backup"
+            title={t("Backup & restore")}
+            description={t(
+              "Take a copy of your questions, exams, papers, staff and settings — or bring one back.",
+            )}
+            action={t("Open backup")}
           >
             <p className="text-sm text-muted-foreground">
-              Restore replaces the categories you choose and never duplicates them.
+              {t(
+                "Restore replaces the categories you choose and never duplicates them.",
+              )}
             </p>
           </SettingsCard>
         ) : null}

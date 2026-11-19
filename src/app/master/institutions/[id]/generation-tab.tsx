@@ -13,8 +13,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { formatDate } from "@/i18n/format";
+import { getLocale, getT } from "@/i18n/server";
 import { db } from "@/lib/db";
-import { dateFormat } from "@/lib/master-labels";
 import {
   revokeGenerationGrant,
   saveGenerationGrant,
@@ -66,6 +67,8 @@ export async function GenerationTab({
   institutionId: string;
   institutionName: string;
 }) {
+  const t = await getT();
+  const locale = await getLocale();
   const [grant, roles, questionsQuota, runsQuota] = await Promise.all([
     db.aiGenerationGrant.findUnique({
       where: { institutionId },
@@ -105,25 +108,25 @@ export async function GenerationTab({
       trigger={
         <Button variant={grant ? "outline" : "default"}>
           {grant ? <SlidersHorizontal /> : <Sparkles />}
-          {grant ? "Edit access" : "Grant access"}
+          {grant ? t("Edit access") : t("Grant access")}
         </Button>
       }
       title={
         grant
-          ? `AI generation for ${institutionName}`
-          : `Grant AI generation to ${institutionName}`
+          ? t("AI generation for {name}", { name: institutionName })
+          : t("Grant AI generation to {name}", { name: institutionName })
       }
-      description="The chosen roles can generate questions from published book chapters. Limits reset on the 1st of every month."
+      description={t("The chosen roles can generate questions from published book chapters. Limits reset on the 1st of every month.")}
       action={saveGenerationGrant}
-      submitLabel={grant ? "Save access" : "Grant access"}
+      submitLabel={grant ? t("Save access") : t("Grant access")}
       wide
     >
       <input type="hidden" name="institutionId" value={institutionId} />
       <FormGrid>
         <Field
-          label="Questions per month"
+          label={t("Questions per month")}
           htmlFor="grant-questions"
-          hint="0 blocks every generation."
+          hint={t("0 blocks every generation.")}
         >
           <Input
             id="grant-questions"
@@ -136,9 +139,9 @@ export async function GenerationTab({
           />
         </Field>
         <Field
-          label="Runs per month"
+          label={t("Runs per month")}
           htmlFor="grant-runs"
-          hint="One run produces up to 30 questions."
+          hint={t("One run produces up to 30 questions.")}
         >
           <Input
             id="grant-runs"
@@ -151,14 +154,14 @@ export async function GenerationTab({
           />
         </Field>
         {grant ? (
-          <Field label="Status" htmlFor="grant-status" className="sm:col-span-2">
+          <Field label={t("Status")} htmlFor="grant-status" className="sm:col-span-2">
             <Select name="enabled" defaultValue={grant.enabled ? "1" : "0"}>
               <SelectTrigger id="grant-status">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="1">Active</SelectItem>
-                <SelectItem value="0">Paused</SelectItem>
+                <SelectItem value="1">{t("Active")}</SelectItem>
+                <SelectItem value="0">{t("Paused")}</SelectItem>
               </SelectContent>
             </Select>
           </Field>
@@ -166,10 +169,10 @@ export async function GenerationTab({
       </FormGrid>
 
       <div className="flex flex-col gap-2">
-        <p className="text-sm font-medium">Who may generate</p>
+        <p className="text-sm font-medium">{t("Who may generate")}</p>
         {roles.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            This institution has no institution-scoped roles yet.
+            {t("This institution has no institution-scoped roles yet.")}
           </p>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
@@ -187,8 +190,10 @@ export async function GenerationTab({
                 <span className="flex flex-col">
                   <span>{role.name}</span>
                   <span className="text-xs text-muted-foreground">
-                    {role.institutionId === null ? "Shared role" : "Custom role"}
-                    {role.key === "school_admin" ? " · includes institution admin" : ""}
+                    {role.institutionId === null ? t("Shared role") : t("Custom role")}
+                    {role.key === "school_admin"
+                      ? t(" · includes institution admin")
+                      : ""}
                   </span>
                 </span>
               </label>
@@ -196,8 +201,7 @@ export async function GenerationTab({
           </div>
         )}
         <p className="text-xs text-muted-foreground">
-          Platform admins can always generate from this institution&apos;s books in
-          support mode. Tick no role to leave generation closed.
+          {t("Platform admins can always generate from this institution's books in support mode. Tick no role to leave generation closed.")}
         </p>
       </div>
     </ActionDialog>
@@ -208,17 +212,17 @@ export async function GenerationTab({
       trigger={
         <Button variant="outline">
           <ShieldOff />
-          Revoke
+          {t("Revoke")}
         </Button>
       }
-      title={`Revoke AI generation for ${institutionName}`}
-      description="The institution loses the generation tab immediately. This month's usage counters stay for the audit trail."
+      title={t("Revoke AI generation for {name}", { name: institutionName })}
+      description={t("The institution loses the generation tab immediately. This month's usage counters stay for the audit trail.")}
       action={revokeGenerationGrant}
-      submitLabel="Revoke access"
+      submitLabel={t("Revoke access")}
     >
       <input type="hidden" name="institutionId" value={institutionId} />
       <p className="text-sm text-muted-foreground">
-        Questions already added to the library are not affected.
+        {t("Questions already added to the library are not affected.")}
       </p>
     </ActionDialog>
   ) : null;
@@ -228,25 +232,27 @@ export async function GenerationTab({
       <Card className="gap-4 p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2">
-            <h2 className="text-xl font-medium">AI question generation</h2>
+            <h2 className="text-xl font-medium">{t("AI question generation")}</h2>
             {grant ? (
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={grant.enabled ? "success" : "muted"}>
-                  {grant.enabled ? "Active" : "Paused"}
+                  {grant.enabled ? t("Active") : t("Paused")}
                 </Badge>
                 <span className="text-sm">
-                  {grant.questionsLimit.toLocaleString("en-BD")} questions and{" "}
-                  {grant.runsLimit.toLocaleString("en-BD")} runs per month
+                  {t("{questions} questions and {runs} runs per month", {
+                    questions: grant.questionsLimit.toLocaleString("en-BD"),
+                    runs: grant.runsLimit.toLocaleString("en-BD"),
+                  })}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  updated {dateFormat.format(grant.updatedAt)}
+                  {t("updated {date}", {
+                    date: formatDate(locale, grant.updatedAt),
+                  })}
                 </span>
               </div>
             ) : (
               <p className="max-w-prose text-sm text-muted-foreground">
-                Not granted. Without a grant, this institution&apos;s staff cannot
-                generate questions from their textbooks — the platform team can
-                still generate for the global bank.
+                {t("Not granted. Without a grant, this institution's staff cannot generate questions from their textbooks — the platform team can still generate for the global bank.")}
               </p>
             )}
           </div>
@@ -260,28 +266,30 @@ export async function GenerationTab({
           <>
             <div className="grid gap-4 sm:grid-cols-2">
               <UsageMeter
-                label="Questions this month"
+                label={t("Questions this month")}
                 used={questionsQuota.used}
                 limit={questionsQuota.limit}
               />
               <UsageMeter
-                label="Runs this month"
+                label={t("Runs this month")}
                 used={runsQuota.used}
                 limit={runsQuota.limit}
               />
             </div>
             <p className="text-sm text-muted-foreground">
-              Resets on {dateFormat.format(questionsQuota.periodEnd)}.{" "}
               {grantedRoleNames.length === 0
-                ? "No role is ticked, so nobody in this institution can generate yet."
-                : `Available to ${grantedRoleNames.join(", ")}.`}
+                ? t("Resets on {date}. No role is ticked, so nobody in this institution can generate yet.", {
+                    date: formatDate(locale, questionsQuota.periodEnd),
+                  })
+                : t("Resets on {date}. Available to {roles}.", {
+                    date: formatDate(locale, questionsQuota.periodEnd),
+                    roles: grantedRoleNames.join(", "),
+                  })}
             </p>
           </>
         ) : (
           <div className="rounded-2xl bg-surface px-4 py-3 text-sm text-muted-foreground">
-            Generation reads the text of published books only. Chapters without text
-            are skipped, and every run is reviewed before questions reach the
-            institution&apos;s library.
+            {t("Generation reads the text of published books only. Chapters without text are skipped, and every run is reviewed before questions reach the institution's library.")}
           </div>
         )}
       </Card>

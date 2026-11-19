@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/i18n/client";
 import { QUESTION_LANGUAGES } from "@/lib/questions";
 import type {
   PaperQuestionSearchItem,
@@ -29,6 +30,7 @@ export function BuilderSearch({
   onAdd: (item: PaperQuestionSearchItem) => void;
   onPreview: (item: PaperQuestionSearchItem) => void;
 }) {
+  const t = useT();
   const [query, setQuery] = React.useState("");
   const [chapterId, setChapterId] = React.useState("");
   const [items, setItems] = React.useState<PaperQuestionSearchItem[]>([]);
@@ -72,7 +74,8 @@ export function BuilderSearch({
       } catch (cause) {
         if (requestRef.current !== requestId) return;
         setError(
-          cause instanceof Error ? cause.message : "Could not load questions.",
+          t.text(cause instanceof Error ? cause.message : null) ||
+            t("Could not load questions."),
         );
         if (!append) setItems([]);
         setNextCursor(null);
@@ -83,7 +86,7 @@ export function BuilderSearch({
         }
       }
     },
-    [chapterId, paperId, query],
+    [chapterId, paperId, query, t],
   );
 
   React.useEffect(() => {
@@ -115,16 +118,16 @@ export function BuilderSearch({
     <Card className="order-first flex flex-col overflow-hidden p-0 lg:order-none lg:sticky lg:top-6">
       <div className="flex flex-col gap-2.5 border-b border-border/60 p-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">Add questions</h2>
+          <h2 className="text-sm font-semibold">{t("Add questions")}</h2>
           <Badge variant="muted">
-            {MAX_PAPER_ITEMS - addedIds.size} left
+            {t("{count} left", { count: MAX_PAPER_ITEMS - addedIds.size })}
           </Badge>
         </div>
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            aria-label="Search questions"
-            placeholder="Search question text…"
+            aria-label={t("Search questions")}
+            placeholder={t("Search question text…")}
             value={query}
             maxLength={120}
             onChange={(event) => setQuery(event.target.value)}
@@ -135,12 +138,12 @@ export function BuilderSearch({
           ) : null}
         </div>
         <select
-          aria-label="Filter by chapter"
+          aria-label={t("Filter by chapter")}
           value={chapterId}
           onChange={(event) => setChapterId(event.target.value)}
           className="w-full rounded-xl border border-border bg-surface px-2.5 py-1.5 text-xs"
         >
-          <option value="">All chapters</option>
+          <option value="">{t("All chapters")}</option>
           {chapters.map((chapter) => (
             <option key={chapter.id} value={chapter.id}>
               {chapter.titleBn || chapter.title}
@@ -152,7 +155,9 @@ export function BuilderSearch({
       <div className="max-h-[min(62vh,640px)] overflow-y-auto">
         {limitReached ? (
           <p className="border-b border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
-            This paper has reached the {MAX_PAPER_ITEMS}-question limit.
+            {t("This paper has reached the {count}-question limit.", {
+              count: MAX_PAPER_ITEMS,
+            })}
           </p>
         ) : null}
 
@@ -174,16 +179,16 @@ export function BuilderSearch({
               size="sm"
               onClick={() => void fetchPage(null, false)}
             >
-              Try again
+              {t("Try again")}
             </Button>
           </div>
         ) : items.length === 0 ? (
           <div className="px-4 py-10 text-center text-sm text-muted-foreground">
             {query.trim()
-              ? "No questions match that search."
+              ? t("No questions match that search.")
               : chapterId
-                ? "No questions in this chapter yet."
-                : "No questions in this class and subject yet."}
+                ? t("No questions in this chapter yet.")
+                : t("No questions in this class and subject yet.")}
           </div>
         ) : (
           <ul className="divide-y divide-border/60">
@@ -198,15 +203,15 @@ export function BuilderSearch({
                       className="min-w-0 flex-1 text-left"
                     >
                       <p className="truncate text-sm leading-relaxed">
-                        {item.excerpt || "Untitled question"}
+                        {item.excerpt || t("Untitled question")}
                       </p>
                     </button>
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      title="Preview question"
-                      aria-label="Preview question"
+                      title={t("Preview question")}
+                      aria-label={t("Preview question")}
                       onClick={() => onPreview(item)}
                     >
                       <Eye />
@@ -216,7 +221,7 @@ export function BuilderSearch({
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                       <Badge variant="outline">{item.type}</Badge>
                       <span className="truncate">
-                        {item.lessonTitle ?? item.chapterTitle ?? "Unassigned"}
+                        {item.lessonTitle ?? item.chapterTitle ?? t("Unassigned")}
                       </span>
                       <span aria-hidden>·</span>
                       <span>
@@ -225,12 +230,12 @@ export function BuilderSearch({
                         )?.label ?? item.language}
                       </span>
                       {item.institutionId === null ? (
-                        <Badge variant="brand">Global</Badge>
+                        <Badge variant="brand">{t("Global")}</Badge>
                       ) : null}
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
                       <span className="text-xs tabular-nums text-muted-foreground">
-                        {item.marks ?? "—"}m
+                        {item.marks ?? "—"} {t("marks")}
                       </span>
                       <Button
                         variant={added ? "ghost" : "brand"}
@@ -240,7 +245,7 @@ export function BuilderSearch({
                         onClick={() => onAdd(item)}
                       >
                         {added ? <Check /> : <Plus />}
-                        {added ? "Added" : "Add"}
+                        {added ? t("Added") : t("Add")}
                       </Button>
                     </div>
                   </div>
@@ -256,11 +261,11 @@ export function BuilderSearch({
               <Loader2 className="size-4 animate-spin text-muted-foreground" />
             ) : nextCursor ? (
               <Button variant="ghost" size="sm" onClick={loadMore}>
-                Load more
+                {t("Load more")}
               </Button>
             ) : (
               <span className="text-xs text-muted-foreground">
-                End of results
+                {t("End of results")}
               </span>
             )}
           </div>

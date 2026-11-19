@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
+import { getT } from "@/i18n/server";
 import type { ActionState } from "@/lib/form-state";
 import { PERMISSIONS } from "@/lib/permissions";
 import { checkRateLimit, RATE_LIMITS, retryAfterSeconds } from "@/lib/rate-limit";
@@ -107,15 +108,18 @@ export async function startBackup(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const target = await targeted(formData);
   const picked = pickedCategories(formData, target.scope);
-  if ("error" in picked) return { error: picked.error };
+  if ("error" in picked) return { error: t.text(picked.error) };
 
   const who = await acting(target);
   const limit = checkRateLimit(`backup:start:${who.actorId}`, RATE_LIMITS.backupStart);
   if (!limit.ok) {
     return {
-      error: `Too many backups started. Try again in ${retryAfterSeconds(limit)} seconds.`,
+      error: t("Too many backups started. Try again in {seconds} seconds.", {
+        seconds: retryAfterSeconds(limit),
+      }),
     };
   }
 
@@ -139,28 +143,33 @@ export async function startRestore(
   _state: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const t = await getT();
   const target = await targeted(formData);
   const jobId = text(formData, "jobId");
-  if (!jobId) return { error: "Choose a backup file to restore." };
+  if (!jobId) return { error: t("Choose a backup file to restore.") };
 
   const job = await db.dataTransferJob.findUnique({ where: { id: jobId } });
   if (!job || job.kind !== "RESTORE") {
-    return { error: "That uploaded backup no longer exists. Choose the file again." };
+    return {
+      error: t("That uploaded backup no longer exists. Choose the file again."),
+    };
   }
   if (job.scope !== target.scope || job.institutionId !== target.institutionId) {
-    return { error: "That uploaded backup does not belong here." };
+    return { error: t("That uploaded backup does not belong here.") };
   }
 
   if (target.institutionId) {
     const write = await requireWriteAccess(target.institutionId);
-    if (!write.ok) return { error: write.error };
+    if (!write.ok) return { error: t.text(write.error) };
   }
 
   const picked = pickedCategories(formData, target.scope);
-  if ("error" in picked) return { error: picked.error };
+  if ("error" in picked) return { error: t.text(picked.error) };
 
   if (text(formData, "acknowledged") !== "yes") {
-    return { error: "Tick the box to confirm this replaces the selected data." };
+    return {
+      error: t("Tick the box to confirm this replaces the selected data."),
+    };
   }
 
   const who = await acting(target);
@@ -170,7 +179,9 @@ export async function startRestore(
   );
   if (!limit.ok) {
     return {
-      error: `Too many restores started. Try again in ${retryAfterSeconds(limit)} seconds.`,
+      error: t("Too many restores started. Try again in {seconds} seconds.", {
+        seconds: retryAfterSeconds(limit),
+      }),
     };
   }
 
@@ -179,7 +190,7 @@ export async function startRestore(
     categories: picked.categories,
     actorId: who.actorId,
   });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return { error: t.text(result.error) };
 
   refresh();
   revalidatePath("/", "layout");

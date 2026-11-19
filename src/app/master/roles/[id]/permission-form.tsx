@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useT } from "@/i18n/client";
 import { emptyActionState } from "@/lib/form-state";
 import { saveRolePermissions } from "@/lib/master-actions";
 
@@ -22,6 +23,7 @@ export function PermissionForm({
   groups: PermissionGroup[];
   saved: Record<string, boolean>;
 }) {
+  const t = useT();
   const [state, formAction, pending] = React.useActionState(
     saveRolePermissions,
     emptyActionState,
@@ -29,9 +31,9 @@ export function PermissionForm({
   const [granted, setGranted] = React.useState<Record<string, boolean>>(saved);
 
   React.useEffect(() => {
-    if (state.error) toast.error(state.error);
-    else if (state.success) toast.success(state.success);
-  }, [state]);
+    if (state.error) toast.error(t.text(state.error));
+    else if (state.success) toast.success(t.text(state.success));
+  }, [state, t]);
 
   const total = groups.reduce((sum, group) => sum + group.permissions.length, 0);
   const count = Object.values(granted).filter(Boolean).length;
@@ -71,7 +73,7 @@ export function PermissionForm({
                   onClick={() => setGroup(group, true)}
                   disabled={groupGranted === group.permissions.length}
                 >
-                  Grant all
+                  {t("Grant all")}
                 </Button>
                 <Button
                   type="button"
@@ -80,7 +82,7 @@ export function PermissionForm({
                   onClick={() => setGroup(group, false)}
                   disabled={groupGranted === 0}
                 >
-                  Clear
+                  {t("Clear")}
                 </Button>
               </div>
             </div>
@@ -109,7 +111,7 @@ export function PermissionForm({
                       <input
                         type="radio"
                         className="sr-only"
-                        aria-label={`Deny ${permission.name}`}
+                        aria-label={t("Deny {name}", { name: permission.name })}
                         name={`perm:${permission.key}`}
                         value=""
                         checked={!on}
@@ -118,7 +120,7 @@ export function PermissionForm({
                       <input
                         type="radio"
                         className="sr-only"
-                        aria-label={`Grant ${permission.name}`}
+                        aria-label={t("Grant {name}", { name: permission.name })}
                         name={`perm:${permission.key}`}
                         value="ALL"
                         checked={on}
@@ -128,7 +130,7 @@ export function PermissionForm({
                         type="button"
                         role="switch"
                         aria-checked={on}
-                        aria-label={`${permission.name} access`}
+                        aria-label={t("{name} access", { name: permission.name })}
                         onClick={() => setPermission(permission.key, !on)}
                         className={
                           "relative h-6 w-11 rounded-full transition " +
@@ -143,7 +145,7 @@ export function PermissionForm({
                         />
                       </button>
                       <span className="w-12 text-xs text-muted-foreground">
-                        {on ? "Granted" : "Off"}
+                        {on ? t("Granted") : t("Off")}
                       </span>
                     </div>
                   </li>
@@ -156,11 +158,11 @@ export function PermissionForm({
 
       <div className="sticky bottom-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-white/90 p-3 shadow-soft backdrop-blur">
         <p className="text-sm text-muted-foreground tabular-nums">
-          {count} of {total} permissions granted
+          {t("{count} of {total} permissions granted", { count, total })}
         </p>
         <Button type="submit" disabled={pending}>
           {pending ? <Loader2 className="animate-spin" /> : null}
-          {pending ? "Saving…" : "Save permissions"}
+          {pending ? t("Saving…") : t("Save permissions")}
         </Button>
       </div>
     </form>

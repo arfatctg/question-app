@@ -12,18 +12,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { QuestionBody } from "@/components/questions/question-body";
+import { useLocale, useT } from "@/i18n/client";
+import { formatDateTime } from "@/i18n/format";
 import { loadPaperVersion } from "@/lib/paper-actions";
 import type {
   PaperVersionMeta,
   PaperVersionSnapshot,
 } from "@/lib/paper-types";
-
-function formatDate(value: string) {
-  return new Date(value).toLocaleString([], {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-}
 
 export function VersionsDialog({
   open,
@@ -34,6 +29,8 @@ export function VersionsDialog({
   onOpenChange: (open: boolean) => void;
   versions: PaperVersionMeta[];
 }) {
+  const t = useT();
+  const locale = useLocale();
   const [selected, setSelected] = React.useState<PaperVersionMeta | null>(null);
   const [snapshot, setSnapshot] = React.useState<PaperVersionSnapshot | null>(
     null,
@@ -61,7 +58,7 @@ export function VersionsDialog({
       if (result.ok) setSnapshot(result.snapshot);
       else setError(result.error);
     } catch {
-      setError("Could not load that version.");
+      setError(t("Could not load that version."));
     } finally {
       setLoading(false);
     }
@@ -81,7 +78,7 @@ export function VersionsDialog({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Back to versions"
+                aria-label={t("Back to versions")}
                 onClick={() => {
                   setSelected(null);
                   setSnapshot(null);
@@ -93,14 +90,16 @@ export function VersionsDialog({
             ) : (
               <History className="size-4 text-muted-foreground" />
             )}
-            {selected ? `Version ${selected.version}` : "Paper versions"}
+            {selected
+              ? t("Version {version}", { version: selected.version })
+              : t("Paper versions")}
           </DialogTitle>
           <DialogDescription>
             {selected
-              ? `${formatDate(selected.createdAt)}${
+              ? `${formatDateTime(locale, selected.createdAt)}${
                   selected.createdByName ? ` · ${selected.createdByName}` : ""
                 }${selected.reason ? ` · ${selected.reason}` : ""}`
-              : "Every finalised copy of this paper, newest first."}
+              : t("Every finalised copy of this paper, newest first.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -117,13 +116,19 @@ export function VersionsDialog({
             <div className="flex flex-col gap-3">
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <Badge variant="outline">{snapshot.paper.paperType}</Badge>
-                <span>{snapshot.items.length} questions</span>
+                <span>
+                  {snapshot.items.length} {t("questions")}
+                </span>
                 <span aria-hidden>·</span>
-                <span>{snapshot.paper.totalMarks} marks</span>
+                <span>
+                  {snapshot.paper.totalMarks} {t("marks")}
+                </span>
                 {snapshot.paper.durationMin ? (
                   <>
                     <span aria-hidden>·</span>
-                    <span>{snapshot.paper.durationMin} minutes</span>
+                    <span>
+                      {snapshot.paper.durationMin} {t("minutes")}
+                    </span>
                   </>
                 ) : null}
                 <label className="ml-auto flex cursor-pointer items-center gap-2">
@@ -133,7 +138,7 @@ export function VersionsDialog({
                     checked={showAnswers}
                     onChange={(event) => setShowAnswers(event.target.checked)}
                   />
-                  Show answers
+                  {t("Show answers")}
                 </label>
               </div>
               {snapshot.paper.instructions ? (
@@ -154,7 +159,8 @@ export function VersionsDialog({
                         language={item.snapshot.language}
                       />
                       <p className="mt-1 text-right text-xs text-muted-foreground tabular-nums">
-                        {item.marks} {item.marks === 1 ? "mark" : "marks"}
+                        {item.marks}{" "}
+                        {t.plural(item.marks, { one: "mark", other: "marks" })}
                       </p>
                     </div>
                   </li>
@@ -165,9 +171,11 @@ export function VersionsDialog({
         ) : versions.length === 0 ? (
           <div className="flex flex-col items-center gap-1 py-10 text-center">
             <History className="size-5 text-muted-foreground" />
-            <p className="text-sm font-medium">No versions yet</p>
+            <p className="text-sm font-medium">{t("No versions yet")}</p>
             <p className="max-w-xs text-xs text-muted-foreground">
-              Finalise the paper to save a version you can always come back to.
+              {t(
+                "Finalise the paper to save a version you can always come back to.",
+              )}
             </p>
           </div>
         ) : (
@@ -181,7 +189,7 @@ export function VersionsDialog({
                 >
                   <div className="flex flex-col gap-0.5">
                     <span className="text-sm font-medium">
-                      Version {version.version}
+                      {t("Version {version}", { version: version.version })}
                       {version.reason ? (
                         <span className="ml-2 font-normal text-muted-foreground">
                           {version.reason}
@@ -189,14 +197,15 @@ export function VersionsDialog({
                       ) : null}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      {formatDate(version.createdAt)}
+                      {formatDateTime(locale, version.createdAt)}
                       {version.createdByName
                         ? ` · ${version.createdByName}`
                         : ""}
                     </span>
                   </div>
                   <span className="text-xs text-muted-foreground tabular-nums">
-                    {version.itemCount} questions · {version.totalMarks} marks
+                    {version.itemCount} {t("questions")} · {version.totalMarks}{" "}
+                    {t("marks")}
                   </span>
                 </button>
               </li>

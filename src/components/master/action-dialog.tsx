@@ -13,6 +13,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { useT } from "@/i18n/client";
 import { emptyActionState, type ActionState } from "@/lib/form-state";
 
 type ActionDialogProps = {
@@ -32,7 +33,7 @@ export function ActionDialog({
   description,
   action,
   children,
-  submitLabel = "Save",
+  submitLabel,
   wide = false,
   closeOnSuccess = true,
 }: ActionDialogProps) {
@@ -80,11 +81,12 @@ function DialogBody({
   children,
 }: {
   action: ActionDialogProps["action"];
-  submitLabel: string;
+  submitLabel: string | undefined;
   closeOnSuccess: boolean;
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  const t = useT();
   const [state, formAction, pending] = React.useActionState(
     action,
     emptyActionState,
@@ -100,10 +102,10 @@ function DialogBody({
     try {
       await navigator.clipboard.writeText(value);
       setCopied(true);
-      toast.success("Copied.");
+      toast.success(t("Copied."));
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast.error("Could not copy. Select the text and copy manually.");
+      toast.error(t("Could not copy. Select the text and copy manually."));
     }
   }
 
@@ -126,10 +128,10 @@ function DialogBody({
             {state.success}
           </p>
           {state.inviteUrl ? (
-            <SecretRow label="Invitation link" value={state.inviteUrl} copied={copied} onCopy={copy} />
+            <SecretRow label={t("Invitation link")} value={state.inviteUrl} copied={copied} onCopy={copy} />
           ) : null}
           {state.tempPassword ? (
-            <SecretRow label="Temporary password" value={state.tempPassword} copied={copied} onCopy={copy} />
+            <SecretRow label={t("Temporary password")} value={state.tempPassword} copied={copied} onCopy={copy} />
           ) : null}
         </div>
       ) : null}
@@ -139,7 +141,7 @@ function DialogBody({
       <DialogFooter>
         <Button type="submit" disabled={pending}>
           {pending ? <Loader2 className="animate-spin" /> : null}
-          {pending ? "Saving…" : submitLabel}
+          {pending ? t("Saving…") : (submitLabel ?? t("Save"))}
         </Button>
       </DialogFooter>
     </form>
@@ -157,6 +159,7 @@ function SecretRow({
   copied: boolean;
   onCopy: (value: string) => void;
 }) {
+  const t = useT();
   return (
     <div className="flex flex-col gap-2">
       <span className="text-xs font-medium tracking-wide uppercase">{label}</span>
@@ -172,7 +175,7 @@ function SecretRow({
           onClick={() => onCopy(value)}
         >
           {copied ? <Check /> : <Copy />}
-          {copied ? "Copied" : "Copy"}
+          {copied ? t("Copied") : t("Copy")}
         </Button>
       </div>
     </div>

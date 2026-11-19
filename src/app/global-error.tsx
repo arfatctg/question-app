@@ -1,11 +1,14 @@
 "use client";
 
+import { useT } from "@/i18n/client";
+
 export default function GlobalError({
   reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const t = useT();
   return (
     <html lang="en">
       <body>
@@ -22,9 +25,11 @@ export default function GlobalError({
             textAlign: "center",
           }}
         >
-          <h1 style={{ fontSize: 28, margin: 0 }}>Something went wrong</h1>
+          <h1 style={{ fontSize: 28, margin: 0 }}>
+            {t("Something went wrong")}
+          </h1>
           <p style={{ margin: 0, color: "#555" }}>
-            The application could not start. Please try again.
+            {t("The application could not start. Please try again.")}
           </p>
           <button
             type="button"
@@ -39,7 +44,7 @@ export default function GlobalError({
               cursor: "pointer",
             }}
           >
-            Try again
+            {t("Try again")}
           </button>
         </div>
       </body>

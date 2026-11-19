@@ -32,6 +32,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { QUESTION_STATUS_META, isCqPayload } from "@/lib/questions";
 import { restoreLibraryQuestion } from "@/lib/library-actions";
+import { useLocale, useT } from "@/i18n/client";
+import { formatDate } from "@/i18n/format";
+import type { MessageKey, Translate } from "@/i18n/translate";
 import type {
   LibraryFilters,
   LibraryOrigin,
@@ -56,17 +59,17 @@ type ChapterNode = {
   lessons: { id: string; title: string }[];
 };
 
-const DIFFICULTIES: { value: QuestionDifficulty; label: string }[] = [
-  { value: "EASY", label: "Easy" },
-  { value: "MEDIUM", label: "Medium" },
-  { value: "HARD", label: "Hard" },
-];
+const DIFFICULTIES = [
+  { value: "EASY", key: "Easy" },
+  { value: "MEDIUM", key: "Medium" },
+  { value: "HARD", key: "Hard" },
+] satisfies { value: QuestionDifficulty; key: MessageKey }[];
 
-const ORIGINS: { value: LibraryOrigin; label: string }[] = [
-  { value: "mine", label: "My questions" },
-  { value: "forked", label: "Custom copies" },
-  { value: "global", label: "Global bank" },
-];
+const ORIGINS = [
+  { value: "mine", key: "My questions" },
+  { value: "forked", key: "Custom copies" },
+  { value: "global", key: "Global bank" },
+] satisfies { value: LibraryOrigin; key: MessageKey }[];
 
 function buildQuery(filters: LibraryFilters) {
   const params = new URLSearchParams();
@@ -83,23 +86,15 @@ function buildQuery(filters: LibraryFilters) {
   return params;
 }
 
-function marksLabel(item: LibraryQuestionItem) {
+function marksLabel(item: LibraryQuestionItem, t: Translate) {
   if (item.marks != null) {
-    return `${item.marks} ${item.marks === 1 ? "mark" : "marks"}`;
+    return `${item.marks} ${t.plural(item.marks, { one: "mark", other: "marks" })}`;
   }
   if (isCqPayload(item.payload)) {
     const sum = item.payload.parts.reduce((acc, part) => acc + part.marks, 0);
-    return `${sum} ${sum === 1 ? "mark" : "marks"}`;
+    return `${sum} ${t.plural(sum, { one: "mark", other: "marks" })}`;
   }
   return null;
-}
-
-function formatDate(value: string) {
-  return new Date(value).toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
 }
 
 export function LibraryWorkspace({
@@ -133,6 +128,9 @@ export function LibraryWorkspace({
   const [addOpen, setAddOpen] = React.useState(false);
   const [chapters, setChapters] = React.useState<ChapterNode[]>([]);
   const [showFilters, setShowFilters] = React.useState(false);
+
+  const t = useT();
+  const locale = useLocale();
 
   const firstRender = React.useRef(true);
   const sentinelRef = React.useRef<HTMLDivElement>(null);
@@ -173,11 +171,11 @@ export function LibraryWorkspace({
       setTotal(page.total);
       setNextCursor(page.nextCursor);
     } catch {
-      toast.error("Could not load your library. Try again.");
+      toast.error(t("Could not load your library. Try again."));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   React.useEffect(() => {
     if (firstRender.current) {
@@ -203,11 +201,11 @@ export function LibraryWorkspace({
       });
       setNextCursor(page.nextCursor);
     } catch {
-      toast.error("Could not load more questions.");
+      toast.error(t("Could not load more questions."));
     } finally {
       setLoadingMore(false);
     }
-  }, [filters, nextCursor, loading, loadingMore]);
+  }, [filters, nextCursor, loading, loadingMore, t]);
 
   React.useEffect(() => {
     const node = sentinelRef.current;
@@ -296,21 +294,21 @@ export function LibraryWorkspace({
     }
     setItems((current) => current.filter((row) => row.id !== item.id));
     setTotal((current) => Math.max(0, current - 1));
-    toast.success("Question restored to My Library.");
+    toast.success(t("Question restored to My Library."));
   }
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="My Library"
-        description="Search, edit and assemble questions into papers."
+        title={t("My Library")}
+        description={t("Search, edit and assemble questions into papers.")}
         actions={
           <Button
             variant={filters.trash ? "brand" : "outline"}
             onClick={() => patch({ trash: !filters.trash })}
           >
             <Trash2 />
-            {filters.trash ? "Exit trash" : "Trash"}
+            {filters.trash ? t("Exit trash") : t("Trash")}
           </Button>
         }
       />
@@ -320,7 +318,7 @@ export function LibraryWorkspace({
           <div className="flex flex-wrap items-center gap-3">
             <div
               role="group"
-              aria-label="Question type"
+              aria-label={t("Question type")}
               className="inline-flex h-11 items-center justify-center rounded-full bg-surface p-1 text-muted-foreground"
             >
               {(["CQ", "MCQ"] as const).map((type) => (
@@ -345,16 +343,16 @@ export function LibraryWorkspace({
               <Input
                 value={filters.q}
                 onChange={(event) => patch({ q: event.target.value })}
-                placeholder="Search question text…"
+                placeholder={t("Search question text…")}
                 className="pl-10"
-                aria-label="Search questions"
+                aria-label={t("Search questions")}
               />
               {filters.q ? (
                 <button
                   type="button"
                   onClick={() => patch({ q: "" })}
                   className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                  aria-label="Clear search"
+                  aria-label={t("Clear search")}
                 >
                   <X className="size-4" />
                 </button>
@@ -366,7 +364,7 @@ export function LibraryWorkspace({
               onClick={() => setShowFilters((value) => !value)}
             >
               <Filter />
-              Filters
+              {t("Filters")}
               {filterCount ? (
                 <Badge variant="brand" className="ml-1">
                   {filterCount}
@@ -379,7 +377,7 @@ export function LibraryWorkspace({
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand/20 bg-brand-50/60 px-4 py-3">
               <span className="flex items-center gap-2 text-sm font-medium">
                 <CheckSquare className="size-4 text-brand" />
-                {selected.size} selected
+                {t("{count} selected", { count: selected.size })}
               </span>
               <div className="flex items-center gap-2">
                 <Button
@@ -387,7 +385,7 @@ export function LibraryWorkspace({
                   size="sm"
                   onClick={() => setSelected(new Set())}
                 >
-                  Clear
+                  {t("Clear")}
                 </Button>
                 <Button
                   variant="brand"
@@ -397,11 +395,11 @@ export function LibraryWorkspace({
                   title={
                     permissions.canAddToPaper
                       ? undefined
-                      : "You do not have permission to add questions to papers."
+                      : t("You do not have permission to add questions to papers.")
                   }
                 >
                   <Plus />
-                  Add to paper
+                  {t("Add to paper")}
                 </Button>
               </div>
             </div>
@@ -409,7 +407,7 @@ export function LibraryWorkspace({
 
           <div className="flex items-center justify-between text-sm text-muted-foreground">
             <span>
-              {filters.trash ? "Deleted questions" : "Questions"} ·{" "}
+              {filters.trash ? t("Deleted questions") : t("Questions")} ·{" "}
               <span className="font-medium text-foreground tabular-nums">
                 {total}
               </span>
@@ -417,7 +415,7 @@ export function LibraryWorkspace({
             {loading ? (
               <span className="flex items-center gap-1.5">
                 <Loader2 className="size-3.5 animate-spin" />
-                Updating
+                {t("Updating")}
               </span>
             ) : null}
           </div>
@@ -431,11 +429,11 @@ export function LibraryWorkspace({
           ) : items.length === 0 ? (
             <EmptyState
               icon={FileText}
-              title={filters.trash ? "Trash is empty" : "No questions found"}
+              title={filters.trash ? t("Trash is empty") : t("No questions found")}
               description={
                 filters.trash
-                  ? "Deleted questions stay here until you restore them."
-                  : "Adjust the filters, or create questions from a paper builder."
+                  ? t("Deleted questions stay here until you restore them.")
+                  : t("Adjust the filters, or create questions from a paper builder.")
               }
             />
           ) : (
@@ -443,6 +441,9 @@ export function LibraryWorkspace({
               {items.map((item) => {
                 const isSelected = selected.has(item.id);
                 const status = QUESTION_STATUS_META[item.status];
+                const difficulty = DIFFICULTIES.find(
+                  (entry) => entry.value === item.difficulty,
+                );
                 return (
                   <li key={item.id}>
                     <Card
@@ -460,7 +461,7 @@ export function LibraryWorkspace({
                           <Checkbox
                             checked={isSelected}
                             onCheckedChange={() => toggleSelected(item.id)}
-                            aria-label="Select question"
+                            aria-label={t("Select question")}
                           />
                         </span>
                       ) : null}
@@ -468,33 +469,31 @@ export function LibraryWorkspace({
                       <div className="flex min-w-0 flex-1 flex-col gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Badge variant="outline">{item.type}</Badge>
-                          <Badge variant={status.variant}>{status.label}</Badge>
-                          {item.difficulty ? (
-                            <Badge variant="muted">
-                              {
-                                DIFFICULTIES.find(
-                                  (entry) => entry.value === item.difficulty,
-                                )?.label
-                              }
-                            </Badge>
+                          <Badge variant={status.variant}>
+                            {t.text(status.label)}
+                          </Badge>
+                          {difficulty ? (
+                            <Badge variant="muted">{t(difficulty.key)}</Badge>
                           ) : null}
                           {item.isGlobal ? (
-                            <Badge variant="brand">Global</Badge>
+                            <Badge variant="brand">{t("Global")}</Badge>
                           ) : item.originQuestionId ? (
-                            <Badge variant="success">Custom copy</Badge>
+                            <Badge variant="success">{t("Custom copy")}</Badge>
                           ) : item.source === "Saved from paper" ? (
-                            <Badge variant="muted">Saved from paper</Badge>
+                            <Badge variant="muted">{t("Saved from paper")}</Badge>
                           ) : null}
                           {item.paperCount > 0 ? (
                             <span className="text-xs text-muted-foreground">
-                              used in {item.paperCount}{" "}
-                              {item.paperCount === 1 ? "paper" : "papers"}
+                              {t.plural(item.paperCount, {
+                                one: "used in {count} paper",
+                                other: "used in {count} papers",
+                              })}
                             </span>
                           ) : null}
                         </div>
 
                         <p className="line-clamp-2 text-sm leading-relaxed text-foreground">
-                          {item.excerpt || "Untitled question"}
+                          {item.excerpt || t("Untitled question")}
                         </p>
 
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -502,14 +501,18 @@ export function LibraryWorkspace({
                             {item.className} · {item.subjectName}
                             {item.lessonTitle ? ` · ${item.lessonTitle}` : ""}
                           </span>
-                          {marksLabel(item) ? (
+                          {marksLabel(item, t) ? (
                             <span className="tabular-nums">
-                              {marksLabel(item)}
+                              {marksLabel(item, t)}
                             </span>
                           ) : null}
-                          <span>Updated {formatDate(item.updatedAt)}</span>
+                          <span>
+                            {t("Updated {date}", {
+                              date: formatDate(locale, item.updatedAt),
+                            })}
+                          </span>
                           {item.createdByName ? (
-                            <span>by {item.createdByName}</span>
+                            <span>{t("by {name}", { name: item.createdByName })}</span>
                           ) : null}
                         </div>
 
@@ -529,7 +532,7 @@ export function LibraryWorkspace({
                                   key={index}
                                   className="flex h-12 items-center rounded-lg border border-border px-2 text-xs text-muted-foreground"
                                 >
-                                  Media
+                                  {t("Media")}
                                 </span>
                               ),
                             )}
@@ -547,7 +550,7 @@ export function LibraryWorkspace({
                           }}
                         >
                           <RotateCcw />
-                          Restore
+                          {t("Restore")}
                         </Button>
                       ) : null}
                     </Card>
@@ -562,18 +565,18 @@ export function LibraryWorkspace({
               <Loader2 className="size-5 animate-spin text-muted-foreground" />
             ) : nextCursor ? (
               <Button variant="ghost" size="sm" onClick={() => void loadMore()}>
-                Load more
+                {t("Load more")}
               </Button>
             ) : items.length > 0 ? (
               <span className="text-xs text-muted-foreground">
-                End of results
+                {t("End of results")}
               </span>
             ) : null}
           </div>
         </div>
 
         <aside
-          aria-label="Library filters"
+          aria-label={t("Library filters")}
           className={cn(
             "flex-col gap-4 lg:flex",
             showFilters ? "flex" : "hidden",
@@ -583,7 +586,7 @@ export function LibraryWorkspace({
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-2 text-sm font-medium">
                 <ArrowDownUp className="size-4 text-brand" />
-                Filters
+                {t("Filters")}
                 {filterCount ? (
                   <Badge variant="brand">{filterCount}</Badge>
                 ) : null}
@@ -594,23 +597,26 @@ export function LibraryWorkspace({
                 onClick={clearFilters}
                 disabled={!filterCount && !filters.q}
               >
-                Reset
+                {t("Reset")}
               </Button>
             </div>
 
             <FilterSelect
-              label="Source"
+              label={t("Source")}
               value={filters.origin}
               onChange={(value) =>
                 patch({ origin: (value || "mine") as LibraryOrigin })
               }
-              options={ORIGINS}
-              placeholder="My questions"
+              options={ORIGINS.map((entry) => ({
+                value: entry.value,
+                label: t(entry.key),
+              }))}
+              placeholder={t("My questions")}
               disabled={filters.trash}
             />
 
             <FilterSelect
-              label="Class"
+              label={t("Class")}
               value={filters.classId}
               onChange={(value) =>
                 patch({ classId: value, subjectId: "", lessonId: "" })
@@ -619,46 +625,49 @@ export function LibraryWorkspace({
                 value: entry.id,
                 label: entry.name,
               }))}
-              placeholder="All classes"
+              placeholder={t("All classes")}
             />
 
             <FilterSelect
-              label="Subject"
+              label={t("Subject")}
               value={filters.subjectId}
               onChange={(value) => patch({ subjectId: value, lessonId: "" })}
               options={subjectOptions}
-              placeholder="All subjects"
+              placeholder={t("All subjects")}
               disabled={subjectOptions.length === 0}
             />
 
             <FilterSelect
-              label="Lesson"
+              label={t("Lesson")}
               value={filters.lessonId}
               onChange={(value) => patch({ lessonId: value })}
               options={lessonOptions}
-              placeholder="All lessons"
+              placeholder={t("All lessons")}
               disabled={!classSubjectId}
             />
 
             <FilterSelect
-              label="Difficulty"
+              label={t("Difficulty")}
               value={filters.difficulty}
               onChange={(value) =>
                 patch({ difficulty: value as QuestionDifficulty | "" })
               }
-              options={DIFFICULTIES}
-              placeholder="Any difficulty"
+              options={DIFFICULTIES.map((entry) => ({
+                value: entry.value,
+                label: t(entry.key),
+              }))}
+              placeholder={t("Any difficulty")}
             />
 
             <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium">Added between</span>
+              <span className="text-xs font-medium">{t("Added between")}</span>
               <div className="flex items-center gap-2">
                 <Input
                   type="date"
                   value={filters.from}
                   max={filters.to || undefined}
                   onChange={(event) => patch({ from: event.target.value })}
-                  aria-label="From date"
+                  aria-label={t("From date")}
                   className="h-10 px-3 text-xs"
                 />
                 <Input
@@ -666,7 +675,7 @@ export function LibraryWorkspace({
                   value={filters.to}
                   min={filters.from || undefined}
                   onChange={(event) => patch({ to: event.target.value })}
-                  aria-label="To date"
+                  aria-label={t("To date")}
                   className="h-10 px-3 text-xs"
                 />
               </div>
@@ -676,10 +685,10 @@ export function LibraryWorkspace({
           {selected.size > 0 && !filters.trash ? (
             <Card className="flex flex-col gap-2 p-4">
               <span className="text-sm font-medium">
-                {selected.size} selected
+                {t("{count} selected", { count: selected.size })}
               </span>
               <p className="text-xs text-muted-foreground">
-                Grouped by class, subject and question type before adding.
+                {t("Grouped by class, subject and question type before adding.")}
               </p>
               <Button
                 variant="brand"
@@ -687,7 +696,7 @@ export function LibraryWorkspace({
                 disabled={!permissions.canAddToPaper}
               >
                 <Plus />
-                Add to paper
+                {t("Add to paper")}
               </Button>
             </Card>
           ) : null}

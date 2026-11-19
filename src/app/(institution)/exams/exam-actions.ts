@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { getT } from "@/i18n/server";
+import type { Translate } from "@/i18n/translate";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import {
@@ -56,8 +58,9 @@ function text(formData: FormData, key: string) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function firstIssue(error: z.ZodError) {
-  return error.issues[0]?.message ?? "Please check the values and try again.";
+function firstIssue(error: z.ZodError, t: Translate) {
+  const message = error.issues[0]?.message;
+  return message ? t.text(message) : t("Please check the values and try again.");
 }
 
 function parseDate(value: string) {
@@ -116,8 +119,9 @@ export async function createExam(
   formData: FormData,
 ): Promise<ActionState> {
   const tenant = await requireTenant();
+  const t = await getT();
   if (!can(tenant, PERMISSIONS.examCreate)) {
-    return { error: "You do not have permission to create exams." };
+    return { error: t("You do not have permission to create exams.") };
   }
   const lapsed = await lapsedPlan(tenant.institution.id);
   if (lapsed) return { error: lapsed };
@@ -134,27 +138,31 @@ export async function createExam(
     paperTypes: formData.getAll("paperTypes").filter((value): value is string => typeof value === "string"),
     cells: text(formData, "cells"),
   });
-  if (!parsed.success) return { error: firstIssue(parsed.error) };
+  if (!parsed.success) return { error: firstIssue(parsed.error, t) };
 
   let cells: z.infer<typeof cellSchema>;
   try {
     cells = cellSchema.parse(JSON.parse(parsed.data.cells));
   } catch {
-    return { error: "Choose at least one class and subject." };
+    return { error: t("Choose at least one class and subject.") };
   }
 
   const startDate = parseDate(parsed.data.startDate ?? "");
   const endDate = parseDate(parsed.data.endDate ?? "");
   if (startDate === undefined || endDate === undefined) {
-    return { error: "Enter valid dates." };
+    return { error: t("Enter valid dates.") };
   }
   if (startDate && endDate && endDate < startDate) {
-    return { error: "The end date must be on or after the start date." };
+    return { error: t("The end date must be on or after the start date.") };
   }
 
   const valid = await validateCells(cells);
   if (!valid) {
-    return { error: "One of the selected class and subject combinations is not offered." };
+    return {
+      error: t(
+        "One of the selected class and subject combinations is not offered.",
+      ),
+    };
   }
 
   const uniqueCells = [
@@ -203,7 +211,7 @@ export async function createExam(
   });
 
   refreshExam(exam.id);
-  return { success: "Exam created." };
+  return { success: t("Exam created.") };
 }
 
 export async function updateExam(
@@ -211,6 +219,7 @@ export async function updateExam(
   formData: FormData,
 ): Promise<ActionState> {
   const tenant = await requireTenant();
+  const t = await getT();
   const lapsed = await lapsedPlan(tenant.institution.id);
   if (lapsed) return { error: lapsed };
   const viewer = viewerOf(tenant);
@@ -233,9 +242,9 @@ export async function updateExam(
         },
       })
     : null;
-  if (!exam) return { error: "Exam not found." };
+  if (!exam) return { error: t("Exam not found.") };
   if (!canAccessExam(viewer, updateScope, exam)) {
-    return { error: "You cannot edit this exam." };
+    return { error: t("You cannot edit this exam.") };
   }
 
   const parsed = examSchema.safeParse({
@@ -250,27 +259,31 @@ export async function updateExam(
     paperTypes: formData.getAll("paperTypes").filter((value): value is string => typeof value === "string"),
     cells: text(formData, "cells"),
   });
-  if (!parsed.success) return { error: firstIssue(parsed.error) };
+  if (!parsed.success) return { error: firstIssue(parsed.error, t) };
 
   let cells: z.infer<typeof cellSchema>;
   try {
     cells = cellSchema.parse(JSON.parse(parsed.data.cells));
   } catch {
-    return { error: "Choose at least one class and subject." };
+    return { error: t("Choose at least one class and subject.") };
   }
 
   const startDate = parseDate(parsed.data.startDate ?? "");
   const endDate = parseDate(parsed.data.endDate ?? "");
   if (startDate === undefined || endDate === undefined) {
-    return { error: "Enter valid dates." };
+    return { error: t("Enter valid dates.") };
   }
   if (startDate && endDate && endDate < startDate) {
-    return { error: "The end date must be on or after the start date." };
+    return { error: t("The end date must be on or after the start date.") };
   }
 
   const valid = await validateCells(cells);
   if (!valid) {
-    return { error: "One of the selected class and subject combinations is not offered." };
+    return {
+      error: t(
+        "One of the selected class and subject combinations is not offered.",
+      ),
+    };
   }
 
   const uniqueCells = [
@@ -312,7 +325,9 @@ export async function updateExam(
   );
   if (removedSlots.some((slot) => slot._count.papers > 0)) {
     return {
-      error: "A paper already exists for a slot you removed. Delete or finish those papers first.",
+      error: t(
+        "A paper already exists for a slot you removed. Delete or finish those papers first.",
+      ),
     };
   }
 
@@ -347,7 +362,7 @@ export async function updateExam(
   });
 
   refreshExam(exam.id);
-  return { success: "Exam updated." };
+  return { success: t("Exam updated.") };
 }
 
 export async function deleteExam(
@@ -355,6 +370,7 @@ export async function deleteExam(
   formData: FormData,
 ): Promise<ActionState> {
   const tenant = await requireTenant();
+  const t = await getT();
   const lapsed = await lapsedPlan(tenant.institution.id);
   if (lapsed) return { error: lapsed };
   const viewer = viewerOf(tenant);
@@ -377,9 +393,9 @@ export async function deleteExam(
         },
       })
     : null;
-  if (!exam) return { error: "Exam not found." };
+  if (!exam) return { error: t("Exam not found.") };
   if (!canAccessExam(viewer, deleteScope, exam)) {
-    return { error: "You cannot delete this exam." };
+    return { error: t("You cannot delete this exam.") };
   }
 
   await db.exam.update({
@@ -397,7 +413,7 @@ export async function deleteExam(
   });
 
   refreshExam(exam.id);
-  return { success: "Exam deleted." };
+  return { success: t("Exam deleted.") };
 }
 
 export async function updateSlotTargets(
@@ -405,6 +421,7 @@ export async function updateSlotTargets(
   formData: FormData,
 ): Promise<ActionState> {
   const tenant = await requireTenant();
+  const t = await getT();
   const lapsed = await lapsedPlan(tenant.institution.id);
   if (lapsed) return { error: lapsed };
   const viewer = viewerOf(tenant);
@@ -431,20 +448,20 @@ export async function updateSlotTargets(
         },
       })
     : null;
-  if (!slot) return { error: "Slot not found." };
+  if (!slot) return { error: t("Slot not found.") };
   const exam = assertTenantOwned(
     { ...slot.exam, id: slot.examId },
     tenant.institution.id,
   );
   if (!canAccessExam(viewer, updateScope, exam)) {
-    return { error: "You cannot change this slot." };
+    return { error: t("You cannot change this slot.") };
   }
 
   const parsed = slotTargetSchema.safeParse({
     targetCount: text(formData, "targetCount"),
     targetMarks: text(formData, "targetMarks"),
   });
-  if (!parsed.success) return { error: firstIssue(parsed.error) };
+  if (!parsed.success) return { error: firstIssue(parsed.error, t) };
 
   await db.examSlot.update({
     where: { id: slot.id },
@@ -464,5 +481,5 @@ export async function updateSlotTargets(
   });
 
   refreshExam(slot.examId);
-  return { success: "Blueprint updated." };
+  return { success: t("Blueprint updated.") };
 }

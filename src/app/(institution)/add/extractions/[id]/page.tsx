@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { ExtractionReviewForm } from "@/components/questions/extraction-review-form";
+import { formatDateTime } from "@/i18n/format";
+import { getLocale, getT } from "@/i18n/server";
 import type { ExtractedQuestion, ExtractionOutput } from "@/lib/ai/extract";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
@@ -18,9 +20,10 @@ import {
   setInstitutionExtractionQuestion,
 } from "@/lib/tenant-question-actions";
 
-export const metadata: Metadata = {
-  title: "Review scanned questions",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Review scanned questions") };
+}
 
 const STATUS_META = {
   QUEUED: { label: "Queued", variant: "muted" },
@@ -41,6 +44,7 @@ export default async function TenantExtractionReviewPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const tenant = await requireTenant();
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   requirePermission(tenant, PERMISSIONS.questionImport);
 
   const { id } = await params;
@@ -74,7 +78,9 @@ export default async function TenantExtractionReviewPage({
     : [];
   const fileName =
     output.fileName ??
-    (job.kind === "EXTRACT_PDF" ? "Scanned paper.pdf" : "Scanned paper");
+    (job.kind === "EXTRACT_PDF"
+      ? t("Scanned paper.pdf")
+      : t("Scanned paper"));
 
   const classes =
     job.status === "SUCCEEDED" && questions.length > 0
@@ -94,35 +100,39 @@ export default async function TenantExtractionReviewPage({
   const needsWork = questions.length - ready - added;
   const justCommitted = first(query.committed);
   const meta = STATUS_META[job.status];
-  const createdAt = new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(job.createdAt);
+  const createdAt = formatDateTime(locale, job.createdAt);
   const isPdf = job.kind === "EXTRACT_PDF";
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
         title={fileName}
-        description={`${
-          isPdf ? "PDF" : "Image"
-        } read · ${questions.length} question${
-          questions.length === 1 ? "" : "s"
-        } · ${createdAt}${job.createdBy?.name ? ` by ${job.createdBy.name}` : ""}${
-          job.model ? ` · ${job.model}` : ""
-        }`}
+        description={[
+          t(isPdf ? "PDF read" : "Image read"),
+          t.plural(questions.length, {
+            one: "{count} question",
+            other: "{count} questions",
+          }),
+          createdAt,
+          job.createdBy?.name
+            ? t("by {name}", { name: job.createdBy.name })
+            : null,
+          job.model ?? null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         actions={
           <>
             <Button asChild variant="outline">
               <Link href="/add">
                 <ArrowLeft />
-                Back to Add
+                {t("Back to Add")}
               </Link>
             </Button>
             <Button asChild variant="outline">
               <Link href="/add">
                 <ScanLine />
-                Scan another
+                {t("Scan another")}
               </Link>
             </Button>
           </>
@@ -132,44 +142,66 @@ export default async function TenantExtractionReviewPage({
       {justCommitted ? (
         <div className="flex items-center gap-2 rounded-2xl bg-[#e8f2e2] px-4 py-3 text-sm text-[#1d4a00]">
           <CheckCircle2 className="size-4 shrink-0" />
-          {`${justCommitted} question${justCommitted === "1" ? "" : "s"} added to your library${
-            output.skipped
-              ? ` · ${output.skipped} skipped as duplicate${output.skipped === 1 ? "" : "s"}`
-              : ""
-          }. They are ready to use in a paper.`}
+          {t(
+            "{count} questions added to your library{skipped}. They are ready to use in a paper.",
+            {
+              count: justCommitted,
+              skipped: output.skipped
+                ? ` · ${
+                    output.skipped === 1
+                      ? t("{count} skipped as duplicate", {
+                          count: output.skipped,
+                        })
+                      : t("{count} skipped as duplicates", {
+                          count: output.skipped,
+                        })
+                  }`
+                : "",
+            },
+          )}
         </div>
       ) : null}
 
       {job.error ? (
         <div className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {job.error}
+          {t.text(job.error)}
         </div>
       ) : null}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Badge variant={meta.variant}>{meta.label}</Badge>
+        <Badge variant={meta.variant}>{t.text(meta.label)}</Badge>
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           {job.provider ? <span>{job.provider}</span> : null}
-          {ready > 0 ? <span>{ready} ready to add</span> : null}
-          {needsWork > 0 ? <span>{needsWork} incomplete</span> : null}
-          {added > 0 ? <span>{added} in your library</span> : null}
-          {job.tokensUsed ? <span>{job.tokensUsed} tokens</span> : null}
+          {ready > 0 ? (
+            <span>{t("{count} ready to add", { count: ready })}</span>
+          ) : null}
+          {needsWork > 0 ? (
+            <span>{t("{count} incomplete", { count: needsWork })}</span>
+          ) : null}
+          {added > 0 ? (
+            <span>{t("{count} in your library", { count: added })}</span>
+          ) : null}
+          {job.tokensUsed ? (
+            <span>{t("{count} tokens", { count: job.tokensUsed })}</span>
+          ) : null}
         </div>
       </div>
 
       {questions.length === 0 ? (
         <EmptyState
           icon={ScanLine}
-          title="Nothing was extracted"
-          description="Try a clearer photo or a text-based PDF, or add the questions by hand in the composer."
+          title={t("Nothing was extracted")}
+          description={t(
+            "Try a clearer photo or a text-based PDF, or add the questions by hand in the composer.",
+          )}
         />
       ) : (
         <div className="flex flex-col gap-5">
           <div className="rounded-3xl border border-border/60 p-4">
-            <p className="mb-3 text-sm font-medium">Original file</p>
+            <p className="mb-3 text-sm font-medium">{t("Original file")}</p>
             {!job.inputUrl ? (
               <p className="text-sm text-muted-foreground">
-                The original file is no longer available.
+                {t("The original file is no longer available.")}
               </p>
             ) : isPdf ? (
               <a
@@ -179,14 +211,14 @@ export default async function TenantExtractionReviewPage({
                 className="flex items-center gap-2 text-sm text-brand underline-offset-4 hover:underline"
               >
                 <FileText className="size-4" />
-                Open the original PDF
+                {t("Open the original PDF")}
               </a>
             ) : (
               <a href={job.inputUrl} target="_blank" rel="noreferrer">
                 <div className="relative aspect-[4/3] w-full max-w-md overflow-hidden rounded-2xl bg-surface">
                   <Image
                     src={job.inputUrl}
-                    alt="Original scanned page"
+                    alt={t("Original scanned page")}
                     fill
                     sizes="(max-width: 768px) 100vw, 420px"
                     className="object-contain"
@@ -195,9 +227,9 @@ export default async function TenantExtractionReviewPage({
               </a>
             )}
             <p className="mt-3 text-xs text-muted-foreground">
-              Compare each extracted question with this file before adding it.
-              Extracted text can be wrong, so check the wording, marks and
-              correct answer. Only ticked questions are saved.
+              {t(
+                "Compare each extracted question with this file before adding it. Extracted text can be wrong, so check the wording, marks and correct answer. Only ticked questions are saved.",
+              )}
             </p>
           </div>
 

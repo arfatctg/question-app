@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FormGrid } from "@/components/master/form-fields";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/i18n/client";
 import { emptyActionState } from "@/lib/form-state";
 import { updateSlotTargets } from "../exam-actions";
 
@@ -33,6 +34,7 @@ export function SlotTargetsDialog({
   targetMarks,
   trigger,
 }: SlotTargetsDialogProps) {
+  const t = useT();
   const [open, setOpen] = React.useState(false);
   const [instance, setInstance] = React.useState(0);
 
@@ -47,9 +49,11 @@ export function SlotTargetsDialog({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Blueprint targets</DialogTitle>
+          <DialogTitle>{t("Blueprint targets")}</DialogTitle>
           <DialogDescription>
-            Set how many questions and marks {label} should contain.
+            {t("Set how many questions and marks {label} should contain.", {
+              label,
+            })}
           </DialogDescription>
         </DialogHeader>
         {open ? (
@@ -77,6 +81,7 @@ function TargetsForm({
   targetMarks: number;
   onClose: () => void;
 }) {
+  const t = useT();
   const [state, formAction, pending] = React.useActionState(
     updateSlotTargets,
     emptyActionState,
@@ -94,7 +99,7 @@ function TargetsForm({
     <form action={formAction} className="flex flex-col gap-4">
       <input type="hidden" name="slotId" value={slotId} />
       <FormGrid>
-        <Field label="Question target" htmlFor="slot-target-count">
+        <Field label={t("Question target")} htmlFor="slot-target-count">
           <Input
             id="slot-target-count"
             name="targetCount"
@@ -105,7 +110,7 @@ function TargetsForm({
             required
           />
         </Field>
-        <Field label="Total marks" htmlFor="slot-target-marks">
+        <Field label={t("Total marks")} htmlFor="slot-target-marks">
           <Input
             id="slot-target-marks"
             name="targetMarks"
@@ -126,7 +131,7 @@ function TargetsForm({
       <DialogFooter>
         <Button type="submit" variant="brand" disabled={pending}>
           {pending ? <Loader2 className="animate-spin" /> : null}
-          {pending ? "Saving…" : "Save targets"}
+          {pending ? t("Saving…") : t("Save targets")}
         </Button>
       </DialogFooter>
     </form>

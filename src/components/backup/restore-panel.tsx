@@ -16,6 +16,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { useLocale, useT } from "@/i18n/client";
+import { formatDateTime } from "@/i18n/format";
+import type { Translate } from "@/i18n/translate";
 import { startRestore } from "@/lib/backup-actions";
 import type { RestoreManifest } from "@/lib/backup/restorer";
 import type { BackupCategoryKey, TransferScope } from "@/lib/backup/types";
@@ -33,7 +36,7 @@ function formatBytes(bytes: number) {
   return `${value < 10 && unit > 0 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
 }
 
-function uploadError(xhr: XMLHttpRequest) {
+function uploadError(t: Translate, xhr: XMLHttpRequest) {
   try {
     const body = JSON.parse(xhr.responseText) as { error?: unknown };
     if (typeof body.error === "string" && body.error) return body.error;
@@ -41,8 +44,8 @@ function uploadError(xhr: XMLHttpRequest) {
     // fall through to the generic message
   }
   return xhr.status === 413
-    ? "That file is too large for the server to accept."
-    : "The file could not be uploaded. Try again.";
+    ? t("That file is too large for the server to accept.")
+    : t("The file could not be uploaded. Try again.");
 }
 
 type RestorePanelProps = {
@@ -51,6 +54,8 @@ type RestorePanelProps = {
 };
 
 export function RestorePanel({ scope, choices }: RestorePanelProps) {
+  const t = useT();
+  const locale = useLocale();
   const [state, formAction, pending] = useActionState(startRestore, emptyActionState);
   const [fileName, setFileName] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -125,18 +130,22 @@ export function RestorePanel({ scope, choices }: RestorePanelProps) {
           setPercent(100);
           return;
         } catch {
-          setError("The server's answer could not be read. Choose the file again.");
+          setError(
+            t("The server's answer could not be read. Choose the file again."),
+          );
           return;
         }
       }
 
-      setError(uploadError(xhr));
+      setError(uploadError(t, xhr));
     };
 
     xhr.onerror = () => {
       if (xhrRef.current !== xhr) return;
       setUploading(false);
-      setError("The upload failed. Check the connection and try again.");
+      setError(
+        t("The upload failed. Check the connection and try again."),
+      );
     };
 
     xhr.onabort = () => {
@@ -161,10 +170,13 @@ export function RestorePanel({ scope, choices }: RestorePanelProps) {
   return (
     <Card className="flex flex-col gap-5 p-5">
       <div>
-        <h2 className="text-lg font-semibold tracking-tight">Restore from a backup</h2>
+        <h2 className="text-lg font-semibold tracking-tight">
+          {t("Restore from a backup")}
+        </h2>
         <p className="text-sm text-muted-foreground">
-          The selected data is replaced with what the file holds. Anything in those
-          categories that the file does not contain is removed.
+          {t(
+            "The selected data is replaced with what the file holds. Anything in those categories that the file does not contain is removed.",
+          )}
         </p>
       </div>
 
@@ -197,13 +209,17 @@ export function RestorePanel({ scope, choices }: RestorePanelProps) {
             </span>
             <span className="text-sm font-medium">
               {uploading
-                ? `Uploading ${fileName ?? "file"}…`
+                ? t("Uploading {file}…", {
+                    file: fileName ?? t("file"),
+                  })
                 : fileName
                   ? fileName
-                  : "Choose a backup file or drop it here"}
+                  : t("Choose a backup file or drop it here")}
             </span>
             <span className="text-xs text-muted-foreground">
-              A <code>.qab.jsonl</code> file made by this app
+              {t("A {extension} file made by this app", {
+                extension: ".qab.jsonl",
+              })}
             </span>
             <input
               id="backup-file"
@@ -227,7 +243,7 @@ export function RestorePanel({ scope, choices }: RestorePanelProps) {
                 />
               </div>
               <span className="text-xs text-muted-foreground">
-                {percent}% uploaded
+                {t("{percent}% uploaded", { percent })}
               </span>
             </div>
           ) : null}
@@ -238,33 +254,45 @@ export function RestorePanel({ scope, choices }: RestorePanelProps) {
         <div className="flex flex-col gap-5">
           <div className="flex flex-col gap-3 rounded-2xl bg-surface p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-medium">{fileName ?? "Backup file"}</p>
+              <p className="text-sm font-medium">
+                {fileName ?? t("Backup file")}
+              </p>
               <span className="text-xs text-muted-foreground">
                 {formatBytes(manifest.sizeBytes)}
               </span>
             </div>
             <dl className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
               <div>
-                <dt className="inline font-medium text-foreground">Taken: </dt>
+                <dt className="inline font-medium text-foreground">
+                  {t("Taken:")}{" "}
+                </dt>
                 <dd className="inline">
-                  {new Date(manifest.createdAt).toLocaleString()}
+                  {formatDateTime(locale, new Date(manifest.createdAt))}
                 </dd>
               </div>
               <div>
-                <dt className="inline font-medium text-foreground">From: </dt>
+                <dt className="inline font-medium text-foreground">
+                  {t("From:")}{" "}
+                </dt>
                 <dd className="inline">
-                  {manifest.institution?.name ?? "Platform"}
+                  {manifest.institution?.name ?? t("Platform")}
                 </dd>
               </div>
               <div>
-                <dt className="inline font-medium text-foreground">Images: </dt>
+                <dt className="inline font-medium text-foreground">
+                  {t("Images:")}{" "}
+                </dt>
                 <dd className="inline">
-                  {manifest.mediaFiles.toLocaleString()} files ·{" "}
-                  {formatBytes(manifest.mediaBytes)}
+                  {t("{count} files · {size}", {
+                    count: manifest.mediaFiles,
+                    size: formatBytes(manifest.mediaBytes),
+                  })}
                 </dd>
               </div>
               <div>
-                <dt className="inline font-medium text-foreground">Rows: </dt>
+                <dt className="inline font-medium text-foreground">
+                  {t("Rows:")}{" "}
+                </dt>
                 <dd className="inline">
                   {Object.values(manifest.counts)
                     .reduce((total, count) => total + count, 0)
@@ -278,7 +306,7 @@ export function RestorePanel({ scope, choices }: RestorePanelProps) {
                   key={category.key}
                   className="rounded-full bg-white px-3 py-1 text-xs text-muted-foreground"
                 >
-                  {category.label}: {category.count.toLocaleString()}
+                  {t.text(category.label)}: {category.count.toLocaleString()}
                 </span>
               ))}
             </div>
@@ -286,7 +314,7 @@ export function RestorePanel({ scope, choices }: RestorePanelProps) {
 
           {manifest.warnings.length > 0 ? (
             <div className="rounded-2xl bg-[#fbf0dc] px-4 py-3 text-sm text-[#7a4a00]">
-              <p className="font-medium">Warnings from the file</p>
+              <p className="font-medium">{t("Warnings from the file")}</p>
               <ul className="mt-1 list-disc space-y-1 pl-5">
                 {manifest.warnings.slice(0, 8).map((warning, index) => (
                   <li key={`${index}-${warning.slice(0, 24)}`}>{warning}</li>
@@ -296,7 +324,7 @@ export function RestorePanel({ scope, choices }: RestorePanelProps) {
           ) : null}
 
           <div className="flex flex-col gap-3">
-            <p className="text-sm font-medium">What to restore</p>
+            <p className="text-sm font-medium">{t("What to restore")}</p>
             <CategoryPicker
               choices={offered}
               value={picked}
@@ -313,15 +341,20 @@ export function RestorePanel({ scope, choices }: RestorePanelProps) {
               onCheckedChange={(next) => setAcknowledged(next === true)}
             />
             <label htmlFor={ackId} className="cursor-pointer text-sm">
-              I understand this replaces the selected data for{" "}
-              {manifest.institution?.name ?? "the platform"} and cannot be undone.
+              {t(
+                "I understand this replaces the selected data for {institution} and cannot be undone.",
+                {
+                  institution:
+                    manifest.institution?.name ?? t("the platform"),
+                },
+              )}
             </label>
           </div>
 
           {state.error ? (
             <p className="flex items-start gap-2 rounded-2xl bg-[#f7e7e7] px-4 py-3 text-sm text-[#650707]">
               <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-              <span>{state.error}</span>
+              <span>{t.text(state.error)}</span>
             </p>
           ) : null}
 
@@ -335,7 +368,7 @@ export function RestorePanel({ scope, choices }: RestorePanelProps) {
                 setOpen(true);
               }}
             >
-              Start restore
+              {t("Start restore")}
             </Button>
             <Button
               type="button"
@@ -343,19 +376,24 @@ export function RestorePanel({ scope, choices }: RestorePanelProps) {
               disabled={pending}
               onClick={reset}
             >
-              Choose another file
+              {t("Choose another file")}
             </Button>
           </div>
 
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Replace data from this file?</DialogTitle>
+                <DialogTitle>{t("Replace data from this file?")}</DialogTitle>
                 <DialogDescription>
-                  {picked.length} of {offered.length} categories will be replaced for{" "}
-                  {manifest.institution?.name ?? "the platform"}. Rows that are not in
-                  the file are deleted. A safety copy is taken first, so you can go back
-                  from History.
+                  {t(
+                    "{picked} of {offered} categories will be replaced for {institution}. Rows that are not in the file are deleted. A safety copy is taken first, so you can go back from History.",
+                    {
+                      picked: picked.length,
+                      offered: offered.length,
+                      institution:
+                        manifest.institution?.name ?? t("the platform"),
+                    },
+                  )}
                 </DialogDescription>
               </DialogHeader>
 
@@ -373,7 +411,7 @@ export function RestorePanel({ scope, choices }: RestorePanelProps) {
 
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor={confirmId} className="text-sm font-medium">
-                    Type RESTORE to confirm
+                    {t("Type RESTORE to confirm")}
                   </label>
                   <Input
                     id={confirmId}
@@ -388,7 +426,7 @@ export function RestorePanel({ scope, choices }: RestorePanelProps) {
                 {state.error ? (
                   <p className="flex items-start gap-2 rounded-2xl bg-[#f7e7e7] px-4 py-3 text-sm text-[#650707]">
                     <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-                    <span>{state.error}</span>
+                    <span>{t.text(state.error)}</span>
                   </p>
                 ) : null}
 
@@ -399,7 +437,7 @@ export function RestorePanel({ scope, choices }: RestorePanelProps) {
                     disabled={pending}
                     onClick={() => setOpen(false)}
                   >
-                    Cancel
+                    {t("Cancel")}
                   </Button>
                   <Button
                     type="submit"
@@ -413,10 +451,10 @@ export function RestorePanel({ scope, choices }: RestorePanelProps) {
                     {pending ? (
                       <>
                         <LoaderCircle className="animate-spin" />
-                        Starting…
+                        {t("Starting…")}
                       </>
                     ) : (
-                      "Restore now"
+                      t("Restore now")
                     )}
                   </Button>
                 </DialogFooter>
@@ -429,7 +467,7 @@ export function RestorePanel({ scope, choices }: RestorePanelProps) {
       {error ? (
         <p className="flex items-start gap-2 rounded-2xl bg-[#f7e7e7] px-4 py-3 text-sm text-[#650707]">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-          <span>{error}</span>
+          <span>{t.text(error)}</span>
         </p>
       ) : null}
     </Card>

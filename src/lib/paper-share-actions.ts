@@ -6,6 +6,7 @@ import { Prisma } from "@prisma/client";
 
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { getT } from "@/i18n/server";
 import { canAccessPaper, resolvePaperScope } from "@/lib/paper-access";
 import {
   normalizePrintOptions,
@@ -28,9 +29,10 @@ function newShareToken() {
 }
 
 async function authorize(paperId: string) {
+  const t = await getT();
   const tenant = await getTenantContext();
   if (!tenant) {
-    return { ok: false as const, error: "Your session expired. Sign in again." };
+    return { ok: false as const, error: t("Your session expired. Sign in again.") };
   }
 
   const viewer = tenantViewer(tenant);
@@ -42,7 +44,7 @@ async function authorize(paperId: string) {
   if (!scope) {
     return {
       ok: false as const,
-      error: "You do not have permission to share papers.",
+      error: t("You do not have permission to share papers."),
     };
   }
 
@@ -62,7 +64,7 @@ async function authorize(paperId: string) {
     },
   });
   if (!paper || !canAccessPaper(viewer, scope, paper)) {
-    return { ok: false as const, error: "This paper is unavailable." };
+    return { ok: false as const, error: t("This paper is unavailable.") };
   }
 
   return { ok: true as const, tenant, paper };
@@ -72,6 +74,7 @@ export async function createPaperShareLink(
   paperId: string,
   options: PaperPrintOptions,
 ): Promise<PaperShareLinkResult> {
+  const t = await getT();
   const auth = await authorize(paperId);
   if (!auth.ok) return { ok: false, error: auth.error };
 
@@ -107,7 +110,7 @@ export async function createPaperShareLink(
     }
 
     if (!token) {
-      return { ok: false, error: "Could not create a link. Try again." };
+      return { ok: false, error: t("Could not create a link. Try again.") };
     }
 
     await recordAudit({

@@ -4,6 +4,8 @@ import { BookOpen } from "lucide-react";
 import { GeneratePanel } from "@/components/generation/generate-panel";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { getLocale, getT } from "@/i18n/server";
+import type { MessageKey } from "@/i18n/translate";
 import { loadAiConfig } from "@/lib/ai/extract";
 import { webCapability } from "@/lib/ai/provider";
 import {
@@ -16,9 +18,10 @@ import { getBooksEnabled } from "@/lib/platform-settings";
 import { requireMasterAccess } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = {
-  title: "Generate questions",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Generate questions") };
+}
 
 const SOURCE_TABS = [
   { key: "curriculum", label: "From curriculum", href: "/master/generate" },
@@ -27,19 +30,24 @@ const SOURCE_TABS = [
     label: "From textbooks",
     href: "/master/generate?source=book",
   },
-] as const;
+] as const satisfies ReadonlyArray<{
+  key: string;
+  label: MessageKey;
+  href: string;
+}>;
 
 export default async function MasterGeneratePage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   await requireMasterAccess(PERMISSIONS.questionGenerate);
 
   const [booksEnabled, query, recent, ai] = await Promise.all([
     getBooksEnabled(),
     searchParams,
-    listRecentGenerations(null),
+    listRecentGenerations(null, locale),
     loadAiConfig(),
   ]);
 
@@ -52,17 +60,17 @@ export default async function MasterGeneratePage({
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Generate questions"
+        title={t("Generate questions")}
         description={
           source === "book"
-            ? "Pick a class, subject and chapters from the published books. The AI writes new questions from that text; you review and edit every one before it enters the global bank."
-            : "Pick a class, subject and chapters from the curriculum. The AI writes new questions from its own knowledge of the syllabus, online when you ask; you review and edit every one before it enters the global bank."
+            ? t("Pick a class, subject and chapters from the published books. The AI writes new questions from that text; you review and edit every one before it enters the global bank.")
+            : t("Pick a class, subject and chapters from the curriculum. The AI writes new questions from its own knowledge of the syllabus, online when you ask; you review and edit every one before it enters the global bank.")
         }
         actions={
           <Button asChild variant="outline">
             <Link href="/master/questions">
               <BookOpen />
-              Question bank
+              {t("Question bank")}
             </Link>
           </Button>
         }
@@ -70,7 +78,7 @@ export default async function MasterGeneratePage({
 
       {booksEnabled ? (
         <nav
-          aria-label="Question source"
+          aria-label={t("Question source")}
           className="flex w-fit flex-wrap gap-1 rounded-full bg-surface p-1"
         >
           {SOURCE_TABS.map((item) => {
@@ -87,7 +95,7 @@ export default async function MasterGeneratePage({
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {item.label}
+                {t(item.label)}
               </Link>
             );
           })}
@@ -112,7 +120,7 @@ export default async function MasterGeneratePage({
           quota={null}
           recent={recent.filter((run) => run.source === "curriculum")}
           webSearchAvailable={web.supported}
-          webSearchReason={web.reason}
+          webSearchReason={web.reason ? t.text(web.reason) : undefined}
         />
       )}
     </div>

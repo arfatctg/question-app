@@ -32,13 +32,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/i18n/client";
+import type { MessageKey } from "@/i18n/translate";
 import {
   endSupportSession,
   signOutAction,
   switchInstitution,
 } from "@/lib/auth-actions";
 import { cn } from "@/lib/utils";
-import type { NavItem } from "./navigation";
+import { LanguageSwitcher } from "./language-switcher";
+import type { ShellNavItem } from "./navigation";
 
 export type ShellUser = {
   name: string;
@@ -63,7 +66,7 @@ export type ShellNotice = {
   title: string;
   detail: string;
   href?: string;
-  cta?: string;
+  cta?: MessageKey;
 };
 
 const NOTICE_TONE: Record<ShellNotice["tone"], string> = {
@@ -74,18 +77,18 @@ const NOTICE_TONE: Record<ShellNotice["tone"], string> = {
 
 type AppShellProps = {
   children: React.ReactNode;
-  nav: NavItem[];
+  nav: ShellNavItem[];
   brandName: string;
   brandLogoUrl?: string;
   badge: string;
-  searchPlaceholder: string;
+  searchPlaceholder: MessageKey;
   variant: "institution" | "master";
   user: ShellUser;
   tenant?: ShellTenant;
   notice?: ShellNotice | null;
 };
 
-function isActive(pathname: string, item: NavItem) {
+function isActive(pathname: string, item: ShellNavItem) {
   if (item.exact) return pathname === item.href;
   return pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
@@ -104,7 +107,7 @@ function NavLinks({
   pathname,
   onNavigate,
 }: {
-  nav: NavItem[];
+  nav: ShellNavItem[];
   pathname: string;
   onNavigate?: () => void;
 }) {
@@ -140,6 +143,7 @@ function NavLinks({
 }
 
 function InstitutionSwitcher({ tenant }: { tenant: ShellTenant }) {
+  const t = useT();
   const activeId = tenant.institution.id;
   const hasChoice = tenant.memberships.length > 1;
 
@@ -173,7 +177,7 @@ function InstitutionSwitcher({ tenant }: { tenant: ShellTenant }) {
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-[280px]">
-        <DropdownMenuLabel>Switch institution</DropdownMenuLabel>
+        <DropdownMenuLabel>{t("Switch institution")}</DropdownMenuLabel>
         {tenant.memberships.map((membership) => (
           <DropdownMenuItem
             key={membership.institutionId}
@@ -195,7 +199,7 @@ function InstitutionSwitcher({ tenant }: { tenant: ShellTenant }) {
                   type="submit"
                   className="w-full cursor-pointer text-left text-destructive"
                 >
-                  End support session
+                  {t("End support session")}
                 </button>
               </DropdownMenuItem>
             </form>
@@ -221,13 +225,14 @@ function UserCard({ user }: { user: ShellUser }) {
 }
 
 function SignOutButton({ className }: { className?: string }) {
+  const t = useT();
   return (
     <form action={signOutAction} className={className}>
       <Button
         type="submit"
         className="h-14 w-full rounded-full bg-ink-soft text-sm font-semibold tracking-wide text-white hover:bg-black"
       >
-        LOG OUT
+        {t("LOG OUT")}
       </Button>
     </form>
   );
@@ -246,6 +251,7 @@ export function AppShell({
   notice,
 }: AppShellProps) {
   const pathname = usePathname();
+  const t = useT();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   // An institution's own logo always outranks the platform wordmark.
   const tenantLogoUrl = tenant?.institution.logoUrl;
@@ -310,7 +316,7 @@ export function AppShell({
       <div className="mx-auto flex w-full max-w-[1680px] gap-4 lg:gap-8 print:block print:max-w-none">
         <div className="sticky top-6 hidden h-[calc(100vh-3rem)] w-[280px] shrink-0 flex-col gap-3 lg:flex xl:w-[320px] print:hidden">
           <aside
-            aria-label="Primary"
+            aria-label={t("Primary")}
             className="flex min-h-0 flex-1 flex-col rounded-panel bg-surface p-3"
           >
             {brandBlock}
@@ -328,11 +334,10 @@ export function AppShell({
               <div className="flex min-w-0 items-center gap-3">
                 <Headset className="size-4 shrink-0" />
                 <p className="min-w-0">
-                  Support mode — viewing{" "}
-                  <span className="font-semibold">
-                    {tenant.institution.name}
-                  </span>{" "}
-                  as {user.email}.
+                  {t("Support mode — viewing {institution} as {email}.", {
+                    institution: tenant.institution.name,
+                    email: user.email,
+                  })}
                 </p>
               </div>
               <form action={endSupportSession} className="sm:ml-auto">
@@ -342,7 +347,7 @@ export function AppShell({
                   size="sm"
                   className="bg-white/15 text-white hover:bg-white/25"
                 >
-                  End session
+                  {t("End session")}
                 </Button>
               </form>
             </div>
@@ -364,7 +369,7 @@ export function AppShell({
                   href={notice.href}
                   className="inline-flex w-fit shrink-0 items-center gap-1 font-semibold underline underline-offset-4 sm:ml-auto"
                 >
-                  {notice.cta ?? "View subscription"}
+                  {t(notice.cta ?? "View subscription")}
                   <ArrowRight className="size-4" />
                 </Link>
               ) : null}
@@ -377,7 +382,7 @@ export function AppShell({
                 <Button
                   variant="secondary"
                   size="icon"
-                  aria-label="Open navigation"
+                  aria-label={t("Open navigation")}
                   className="size-12 shrink-0 lg:hidden"
                 >
                   <Menu className="size-5" />
@@ -387,7 +392,7 @@ export function AppShell({
                 showCloseButton={false}
                 className="top-3 left-3 h-[calc(100dvh-1.5rem)] w-[min(320px,calc(100vw-1.5rem))] max-w-none translate-x-0 translate-y-0 gap-0 rounded-panel border-0 bg-surface p-3"
               >
-                <DialogTitle className="sr-only">Navigation</DialogTitle>
+                <DialogTitle className="sr-only">{t("Navigation")}</DialogTitle>
                 <div className="flex items-center justify-between gap-3 px-3 pt-3 pb-2">
                   <div className="flex min-w-0 items-center gap-2">
                     {tenantLogoUrl ? (
@@ -419,7 +424,7 @@ export function AppShell({
                     <Button
                       variant="ghost"
                       size="icon"
-                      aria-label="Close navigation"
+                      aria-label={t("Close navigation")}
                     >
                       <X className="size-5" />
                     </Button>
@@ -430,6 +435,9 @@ export function AppShell({
                   pathname={pathname}
                   onNavigate={() => setMobileOpen(false)}
                 />
+                <div className="px-2 pb-1">
+                  <LanguageSwitcher className="h-12 w-full bg-white/70" />
+                </div>
                 <div className="px-2">
                   <UserCard user={user} />
                 </div>
@@ -443,33 +451,37 @@ export function AppShell({
               onSubmit={(event) => {
                 event.preventDefault();
                 toast.info(
-                  "Search will be connected to the question database.",
+                  t("Search will be connected to the question database."),
                 );
               }}
               className="flex h-[72px] min-w-0 flex-1 items-center rounded-full bg-surface pr-2 pl-7"
             >
               <Input
-                aria-label="Search"
-                placeholder={searchPlaceholder}
+                aria-label={t("Search")}
+                placeholder={t(searchPlaceholder)}
                 className="h-full flex-1 border-0 bg-transparent px-0 focus-visible:bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0"
               />
               <button
                 type="submit"
-                aria-label="Search"
+                aria-label={t("Search")}
                 className="flex size-[60px] shrink-0 items-center justify-center rounded-full bg-ink-soft text-white transition hover:bg-black focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
               >
                 <Search className="size-5" />
               </button>
             </form>
 
+            <LanguageSwitcher className="hidden md:flex" />
+
             <Button
               type="button"
               onClick={() =>
-                toast.info("The tutorial will be added with the help centre.")
+                toast.info(
+                  t("The tutorial will be added with the help centre."),
+                )
               }
-              className="hidden h-[72px] shrink-0 px-8 text-lg sm:inline-flex"
+              className="hidden h-[72px] shrink-0 px-8 text-lg lg:inline-flex"
             >
-              Tutorial
+              {t("Tutorial")}
               <ArrowUpRight />
             </Button>
           </header>

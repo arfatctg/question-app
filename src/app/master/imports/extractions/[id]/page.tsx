@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { formatDateTime } from "@/i18n/format";
+import { getLocale, getT } from "@/i18n/server";
 import type { ExtractedQuestion, ExtractionOutput } from "@/lib/ai/extract";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
@@ -17,9 +19,10 @@ import {
 import { requireMasterAccess } from "@/lib/session";
 import { ExtractionReviewForm } from "@/components/questions/extraction-review-form";
 
-export const metadata: Metadata = {
-  title: "Extraction review",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Extraction review") };
+}
 
 const STATUS_META = {
   QUEUED: { label: "Queued", variant: "muted" },
@@ -39,6 +42,8 @@ export default async function ExtractionReviewPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const t = await getT();
+  const locale = await getLocale();
   await requireMasterAccess(PERMISSIONS.questionImport);
   const { id } = await params;
   const query = await searchParams;
@@ -68,7 +73,9 @@ export default async function ExtractionReviewPage({
   const questions: ExtractedQuestion[] = Array.isArray(output.questions)
     ? output.questions
     : [];
-  const fileName = output.fileName ?? (job.kind === "EXTRACT_PDF" ? "Scanned paper.pdf" : "Scanned paper");
+  const fileName =
+    output.fileName ??
+    (job.kind === "EXTRACT_PDF" ? t("Scanned paper.pdf") : t("Scanned paper"));
 
   const classes =
     job.status === "SUCCEEDED" && questions.length > 0
@@ -87,32 +94,35 @@ export default async function ExtractionReviewPage({
   const needsWork = questions.length - ready - added;
   const justCommitted = first(query.committed);
   const meta = STATUS_META[job.status];
-  const createdAt = new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(job.createdAt);
+  const createdAt = formatDateTime(locale, job.createdAt);
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
         title={fileName}
-        description={`${job.kind === "EXTRACT_PDF" ? "PDF" : "Image"} extraction · ${questions.length} question${
-          questions.length === 1 ? "" : "s"
-        } read · ${createdAt}${job.createdBy?.name ? ` by ${job.createdBy.name}` : ""}${
-          job.model ? ` · ${job.model}` : ""
-        }`}
+        description={`${t.plural(questions.length, {
+          one: "{kind} extraction · {count} question read · {date}",
+          other: "{kind} extraction · {count} questions read · {date}",
+        }, {
+          kind: job.kind === "EXTRACT_PDF" ? t("PDF") : t("Image"),
+          date: createdAt,
+        })}${
+          job.createdBy?.name
+            ? ` ${t("by {name}", { name: job.createdBy.name })}`
+            : ""
+        }${job.model ? ` · ${job.model}` : ""}`}
         actions={
           <>
             <Button asChild variant="outline">
               <Link href="/master/imports">
                 <ArrowLeft />
-                All imports
+                {t("All imports")}
               </Link>
             </Button>
             <Button asChild>
               <Link href="/master/imports">
                 <ScanLine />
-                Extract another
+                {t("Extract another")}
               </Link>
             </Button>
           </>
@@ -122,9 +132,15 @@ export default async function ExtractionReviewPage({
       {justCommitted ? (
         <div className="flex items-center gap-2 rounded-2xl bg-[#e8f2e2] px-4 py-3 text-sm text-[#1d4a00]">
           <CheckCircle2 className="size-4 shrink-0" />
-          {`${justCommitted} question${justCommitted === "1" ? "" : "s"} added to the global bank as drafts${
+          {`${t.plural(Number(justCommitted), {
+            one: "{count} question added to the global bank as drafts",
+            other: "{count} questions added to the global bank as drafts",
+          })}${
             output.skipped
-              ? ` · ${output.skipped} skipped as duplicate${output.skipped === 1 ? "" : "s"}`
+              ? ` · ${t.plural(output.skipped, {
+                  one: "{count} skipped as duplicate",
+                  other: "{count} skipped as duplicates",
+                })}`
               : ""
           }.`}
         </div>
@@ -132,26 +148,26 @@ export default async function ExtractionReviewPage({
 
       {job.error ? (
         <div className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {job.error}
+          {t.text(job.error)}
         </div>
       ) : null}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Badge variant={meta.variant}>{meta.label}</Badge>
+        <Badge variant={meta.variant}>{t.text(meta.label)}</Badge>
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           {job.provider ? <span>{job.provider}</span> : null}
-          {ready > 0 ? <span>{ready} ready to add</span> : null}
-          {needsWork > 0 ? <span>{needsWork} incomplete</span> : null}
-          {added > 0 ? <span>{added} in the bank</span> : null}
-          {job.tokensUsed ? <span>{job.tokensUsed} tokens</span> : null}
+          {ready > 0 ? <span>{t("{count} ready to add", { count: ready })}</span> : null}
+          {needsWork > 0 ? <span>{t("{count} incomplete", { count: needsWork })}</span> : null}
+          {added > 0 ? <span>{t("{count} in the bank", { count: added })}</span> : null}
+          {job.tokensUsed ? <span>{t("{count} tokens", { count: job.tokensUsed })}</span> : null}
         </div>
       </div>
 
       {questions.length === 0 ? (
         <EmptyState
           icon={ScanLine}
-          title="Nothing was extracted"
-          description="Try a clearer photo or a text-based PDF, or add the questions by hand."
+          title={t("Nothing was extracted")}
+          description={t("Try a clearer photo or a text-based PDF, or add the questions by hand.")}
         />
       ) : (
         <ExtractionReviewForm

@@ -2,6 +2,7 @@
 
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { getT } from "@/i18n/server";
 import { canAccessPaper, resolvePaperScope } from "@/lib/paper-access";
 import { getPaperPrintData } from "@/lib/paper-print";
 import { safeFileName } from "@/lib/pdf/file-name";
@@ -54,9 +55,10 @@ export async function exportPaperPdf(input: {
   paperId: string;
   options?: unknown;
 }): Promise<ExportPaperResult> {
+  const t = await getT();
   const tenant = await getTenantContext();
   if (!tenant) {
-    return { ok: false, error: "Your session expired. Sign in again." };
+    return { ok: false, error: t("Your session expired. Sign in again.") };
   }
 
   const viewer = tenantViewer(tenant);
@@ -66,7 +68,7 @@ export async function exportPaperPdf(input: {
     PERMISSIONS.paperExport,
   );
   if (!exportScope) {
-    return { ok: false, error: "You do not have permission to export papers." };
+    return { ok: false, error: t("You do not have permission to export papers.") };
   }
 
   const paper = await db.paper.findFirst({
@@ -86,7 +88,7 @@ export async function exportPaperPdf(input: {
     },
   });
   if (!paper || !canAccessPaper(viewer, exportScope, paper)) {
-    return { ok: false, error: "This paper is unavailable." };
+    return { ok: false, error: t("This paper is unavailable.") };
   }
 
   const options = normalizePrintOptions(input.options, defaultPrintOptions);
@@ -102,7 +104,7 @@ export async function exportPaperPdf(input: {
   if (pending) {
     return {
       ok: false,
-      error: "A PDF is already being generated. Try again in a moment.",
+      error: t("A PDF is already being generated. Try again in a moment."),
     };
   }
 
@@ -190,8 +192,9 @@ export async function exportPaperPdf(input: {
       .catch(() => undefined);
     return {
       ok: false,
-      error:
+      error: t(
         "The PDF could not be generated. Check the server's browser installation and try again.",
+      ),
     };
   }
 }
@@ -199,9 +202,10 @@ export async function exportPaperPdf(input: {
 export async function listPaperExports(
   paperId: string,
 ): Promise<ListPaperExportsResult> {
+  const t = await getT();
   const tenant = await getTenantContext();
   if (!tenant) {
-    return { ok: false, error: "Your session expired. Sign in again." };
+    return { ok: false, error: t("Your session expired. Sign in again.") };
   }
 
   const viewer = tenantViewer(tenant);
@@ -226,7 +230,7 @@ export async function listPaperExports(
     },
   });
   if (!paper || !canAccessPaper(viewer, viewScope, paper)) {
-    return { ok: false, error: "This paper is unavailable." };
+    return { ok: false, error: t("This paper is unavailable.") };
   }
 
   const records = await db.paperExport.findMany({

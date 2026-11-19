@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Download, Loader2, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/i18n/client";
+import type { Translate } from "@/i18n/translate";
 import type { PaperPrintOptions } from "@/lib/pdf/print-options";
 
 function fileNameFromHeader(header: string | null) {
@@ -19,11 +21,16 @@ function fileNameFromHeader(header: string | null) {
   return plain?.[1] || "question-paper.pdf";
 }
 
-function describe(options: PaperPrintOptions) {
+function describe(t: Translate, options: PaperPrintOptions) {
   const parts = [
-    options.orientation === "landscape" ? "A4 landscape" : "A4",
-    `${options.columns} ${options.columns === 1 ? "column" : "columns"}`,
-    options.answers === "none" ? "answers not included" : "answer key included",
+    options.orientation === "landscape" ? `A4 ${t("landscape")}` : "A4",
+    t.plural(options.columns, {
+      one: "{count} column",
+      other: "{count} columns",
+    }),
+    options.answers === "none"
+      ? t("answers not included")
+      : t("answer key included"),
   ];
   return parts.join(" · ");
 }
@@ -37,6 +44,7 @@ export function SharePrintBar({
   title: string;
   options: PaperPrintOptions;
 }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
 
   async function handleDownload() {
@@ -49,7 +57,7 @@ export function SharePrintBar({
         const body = (await response.json().catch(() => null)) as {
           error?: string;
         } | null;
-        throw new Error(body?.error ?? "The PDF could not be generated.");
+        throw new Error(body?.error ?? "");
       }
 
       const blob = await response.blob();
@@ -63,14 +71,13 @@ export function SharePrintBar({
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      toast.success("PDF downloaded.");
+      toast.success(t("PDF downloaded."));
     } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "The PDF could not be generated.",
-        { description: "You can still use the Print button instead." },
-      );
+      const message =
+        error instanceof Error && error.message ? error.message : null;
+      toast.error(t.text(message) || t("The PDF could not be generated."), {
+        description: t("You can still use the Print button instead."),
+      });
     } finally {
       setBusy(false);
     }
@@ -82,13 +89,13 @@ export function SharePrintBar({
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{title}</p>
           <p className="text-xs text-muted-foreground">
-            Print-ready copy · {describe(options)}
+            {t("Print-ready copy")} · {describe(t, options)}
           </p>
         </div>
 
         <Button variant="outline" size="sm" onClick={() => window.print()}>
           <Printer />
-          Print
+          {t("Print")}
         </Button>
         <Button
           variant="brand"
@@ -97,7 +104,7 @@ export function SharePrintBar({
           disabled={busy}
         >
           {busy ? <Loader2 className="animate-spin" /> : <Download />}
-          {busy ? "Preparing…" : "Download PDF"}
+          {busy ? t("Preparing…") : t("Download PDF")}
         </Button>
       </div>
     </div>

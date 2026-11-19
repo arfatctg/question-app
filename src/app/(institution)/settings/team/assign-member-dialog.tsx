@@ -14,6 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { useT } from "@/i18n/client";
 import { emptyActionState } from "@/lib/form-state";
 import { saveTeachingAssignments } from "@/lib/institution-actions";
 
@@ -36,6 +37,7 @@ export function AssignMemberDialog({
   pairs: { classId: string; subjectId: string }[];
   initial: { classId: string; subjectId: string }[];
 }) {
+  const t = useT();
   const [open, setOpen] = React.useState(false);
   const [instance, setInstance] = React.useState(0);
 
@@ -52,9 +54,9 @@ export function AssignMemberDialog({
         <DialogHeader>
           <DialogTitle>{memberName}</DialogTitle>
           <DialogDescription>
-            Tick the classes and subjects this person teaches. They can then
-            see and build every paper of those subjects in every exam, without
-            changing anything for other teachers.
+            {t(
+              "Tick the classes and subjects this person teaches. They can then see and build every paper of those subjects in every exam, without changing anything for other teachers.",
+            )}
           </DialogDescription>
         </DialogHeader>
         {open ? (
@@ -88,6 +90,7 @@ function AssignForm({
   initial: { classId: string; subjectId: string }[];
   onClose: () => void;
 }) {
+  const t = useT();
   const [state, formAction, pending] = React.useActionState(
     saveTeachingAssignments,
     emptyActionState,
@@ -194,7 +197,7 @@ function AssignForm({
 
       {classes.length === 0 || visibleSubjects.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border px-5 py-10 text-center text-sm text-muted-foreground">
-          No class has subjects mapped yet. Add them under Taxonomy first.
+          {t("No class has subjects mapped yet. Add them under Taxonomy first.")}
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-auto rounded-2xl border border-border">
@@ -202,7 +205,7 @@ function AssignForm({
             <thead className="sticky top-0 z-20 bg-surface">
               <tr>
                 <th className="sticky left-0 z-30 border-r border-border/60 bg-surface px-3 py-2 text-left text-xs font-medium text-muted-foreground">
-                  Class
+                  {t("Class")}
                 </th>
                 {visibleSubjects.map((subject) => (
                   <th key={subject.id} className="px-2 py-2 text-center">
@@ -217,14 +220,16 @@ function AssignForm({
                           columnState(subject.id) === "indeterminate"
                         }
                         onCheckedChange={() => toggleColumn(subject.id)}
-                        aria-label={`Select ${subject.name} for every class`}
+                        aria-label={t("Select {subject} for every class", {
+                          subject: subject.name,
+                        })}
                       />
                       <button
                         type="button"
                         onClick={() => toggleColumn(subject.id)}
                         className="underline-offset-2 hover:underline"
                       >
-                        All
+                        {t("All")}
                       </button>
                     </span>
                   </th>
@@ -239,7 +244,9 @@ function AssignForm({
                       type="button"
                       onClick={() => toggleRow(item.id)}
                       className="font-medium underline-offset-2 hover:underline"
-                      aria-label={`Toggle every subject of ${item.name}`}
+                      aria-label={t("Toggle every subject of {class}", {
+                        class: item.name,
+                      })}
                     >
                       {item.name}
                     </button>
@@ -256,7 +263,10 @@ function AssignForm({
                               onCheckedChange={(checked) =>
                                 toggleCell(item.id, subject.id, checked === true)
                               }
-                              aria-label={`${subject.name} for ${item.name}`}
+                              aria-label={t("{subject} for {class}", {
+                                subject: subject.name,
+                                class: item.name,
+                              })}
                             />
                           </span>
                         ) : (
@@ -274,8 +284,10 @@ function AssignForm({
 
       <DialogFooter className="items-center gap-2 sm:justify-between">
         <p className="text-xs text-muted-foreground tabular-nums">
-          {selected.length} class and subject combination
-          {selected.length === 1 ? "" : "s"} selected
+          {t.plural(selected.length, {
+            one: "{count} class and subject combination selected",
+            other: "{count} class and subject combinations selected",
+          })}
         </p>
         <Button
           type="submit"
@@ -283,7 +295,7 @@ function AssignForm({
           disabled={pending || classes.length === 0}
         >
           {pending ? <Loader2 className="animate-spin" /> : null}
-          {pending ? "Saving…" : "Save assignments"}
+          {pending ? t("Saving…") : t("Save assignments")}
         </Button>
       </DialogFooter>
     </form>

@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { formatDateTime } from "@/i18n/format";
+import { getLocale, getT } from "@/i18n/server";
 import type { ExtractedQuestion, ExtractionOutput } from "@/lib/ai/extract";
 import { generationDenial } from "@/lib/ai/generation-grant";
 import { db } from "@/lib/db";
@@ -18,9 +20,10 @@ import {
 import { PERMISSIONS } from "@/lib/permissions";
 import { requirePermission, requireTenant } from "@/lib/tenant";
 
-export const metadata: Metadata = {
-  title: "Generated questions",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Generated questions") };
+}
 
 const STATUS_META = {
   QUEUED: { label: "Queued", variant: "muted" },
@@ -55,6 +58,7 @@ export default async function TenantGenerationReviewPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const tenant = await requireTenant();
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   requirePermission(tenant, PERMISSIONS.questionCreate);
   const denial = await generationDenial(tenant);
 
@@ -85,7 +89,7 @@ export default async function TenantGenerationReviewPage({
   const questions: ExtractedQuestion[] = Array.isArray(output.questions)
     ? output.questions
     : [];
-  const label = output.label ?? "Questions";
+  const label = output.label ?? t("Questions");
   const committed = Boolean(output.committedAt);
   const ready = committed
     ? 0
@@ -95,10 +99,7 @@ export default async function TenantGenerationReviewPage({
   const needsWork = questions.length - ready - added;
   const justCommitted = first(query.committed);
   const meta = STATUS_META[job.status];
-  const createdAt = new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(job.createdAt);
+  const createdAt = formatDateTime(locale, job.createdAt);
 
   const classes =
     job.status === "SUCCEEDED" && questions.length > 0
@@ -114,13 +115,18 @@ export default async function TenantGenerationReviewPage({
       <PageHeader
         title={label}
         description={[
-          "AI generated",
-          output.source === "curriculum" ? "curriculum" : null,
-          output.webSearchUsed ? "web search" : null,
+          t("AI generated"),
+          output.source === "curriculum" ? t("curriculum") : null,
+          output.webSearchUsed ? t("web search") : null,
           output.type ?? null,
-          `${questions.length} question${questions.length === 1 ? "" : "s"}`,
+          t.plural(questions.length, {
+            one: "{count} question",
+            other: "{count} questions",
+          }),
           createdAt,
-          job.createdBy?.name ? `by ${job.createdBy.name}` : null,
+          job.createdBy?.name
+            ? t("by {name}", { name: job.createdBy.name })
+            : null,
           job.model ?? null,
         ]
           .filter(Boolean)
@@ -130,13 +136,13 @@ export default async function TenantGenerationReviewPage({
             <Button asChild variant="outline">
               <Link href="/add?tab=generate">
                 <ArrowLeft />
-                Back to Add
+                {t("Back to Add")}
               </Link>
             </Button>
             <Button asChild>
               <Link href="/library">
                 <Sparkles />
-                My Library
+                {t("My Library")}
               </Link>
             </Button>
           </>
@@ -146,50 +152,76 @@ export default async function TenantGenerationReviewPage({
       {justCommitted ? (
         <div className="flex items-center gap-2 rounded-2xl bg-[#e8f2e2] px-4 py-3 text-sm text-[#1d4a00]">
           <CheckCircle2 className="size-4 shrink-0" />
-          {`${justCommitted} question${justCommitted === "1" ? "" : "s"} added to your library${
-            output.skipped
-              ? ` · ${output.skipped} skipped as duplicate${output.skipped === 1 ? "" : "s"}`
-              : ""
-          }. They are ready to use in a paper.`}
+          {t(
+            "{count} questions added to your library{skipped}. They are ready to use in a paper.",
+            {
+              count: justCommitted,
+              skipped: output.skipped
+                ? ` · ${
+                    output.skipped === 1
+                      ? t("{count} skipped as duplicate", {
+                          count: output.skipped,
+                        })
+                      : t("{count} skipped as duplicates", {
+                          count: output.skipped,
+                        })
+                  }`
+                : "",
+            },
+          )}
         </div>
       ) : null}
 
       {denial ? (
         <div className="rounded-2xl bg-[#fbe9e9] px-4 py-3 text-sm text-[#8a1f1f]">
-          {denial} You can still read and edit this run, but adding its
-          questions is turned off.
+          {t.text(denial)}{" "}
+          {t(
+            "You can still read and edit this run, but adding its questions is turned off.",
+          )}
         </div>
       ) : null}
 
       {job.error ? (
         <div className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {job.error}
+          {t.text(job.error)}
         </div>
       ) : null}
 
       {output.notice ? (
-        <p className="text-sm text-muted-foreground">{output.notice}</p>
+        <p className="text-sm text-muted-foreground">
+          {t.text(output.notice)}
+        </p>
       ) : null}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Badge variant={meta.variant}>{meta.label}</Badge>
+        <Badge variant={meta.variant}>{t.text(meta.label)}</Badge>
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           {job.provider ? <span>{job.provider}</span> : null}
-          {ready > 0 ? <span>{ready} ready to add</span> : null}
-          {needsWork > 0 ? <span>{needsWork} incomplete</span> : null}
-          {added > 0 ? <span>{added} in your library</span> : null}
-          {job.tokensUsed ? <span>{job.tokensUsed} tokens</span> : null}
+          {ready > 0 ? (
+            <span>{t("{count} ready to add", { count: ready })}</span>
+          ) : null}
+          {needsWork > 0 ? (
+            <span>{t("{count} incomplete", { count: needsWork })}</span>
+          ) : null}
+          {added > 0 ? (
+            <span>{t("{count} in your library", { count: added })}</span>
+          ) : null}
+          {job.tokensUsed ? (
+            <span>{t("{count} tokens", { count: job.tokensUsed })}</span>
+          ) : null}
         </div>
       </div>
 
       {questions.length === 0 ? (
         <EmptyState
           icon={Sparkles}
-          title="No questions were generated"
+          title={t("No questions were generated")}
           description={
             output.source === "curriculum"
-              ? "Try fewer chapters or a lower amount, then run it again."
-              : "Try fewer chapters or a lower amount, or check that the chapters still hold text."
+              ? t("Try fewer chapters or a lower amount, then run it again.")
+              : t(
+                  "Try fewer chapters or a lower amount, or check that the chapters still hold text.",
+                )
           }
         />
       ) : (

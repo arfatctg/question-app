@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useT } from "@/i18n/client";
 import {
   disableTwoFactor,
   startTwoFactorSetup,
@@ -24,6 +25,7 @@ import { emptyActionState } from "@/lib/form-state";
 type SetupData = { secret: string; otpauth: string; qr: string };
 
 export function TwoFactorCard({ enabled }: { enabled: boolean }) {
+  const t = useT();
   const router = useRouter();
   const [setup, setSetup] = React.useState<SetupData | null>(null);
   const [setupError, setSetupError] = React.useState<string | null>(null);
@@ -49,7 +51,7 @@ export function TwoFactorCard({ enabled }: { enabled: boolean }) {
         if ("error" in result) setSetupError(result.error);
         else setSetup(result);
       })
-      .catch(() => setSetupError("Could not start setup. Try again."))
+      .catch(() => setSetupError(t("Could not start setup. Try again.")))
       .finally(() => setStarting(false));
   }
 
@@ -64,13 +66,17 @@ export function TwoFactorCard({ enabled }: { enabled: boolean }) {
           )}
         </span>
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold">Two-factor authentication</h2>
+          <h2 className="text-lg font-semibold">
+            {t("Two-factor authentication")}
+          </h2>
           <p className="text-sm text-muted-foreground">
-            Require a 6-digit code from an authenticator app when signing in.
+            {t(
+              "Require a 6-digit code from an authenticator app when signing in.",
+            )}
           </p>
         </div>
         <Badge variant={enabled ? "success" : "muted"} className="ml-auto">
-          {enabled ? "Enabled" : "Off"}
+          {enabled ? t("Enabled") : t("Off")}
         </Badge>
       </div>
 
@@ -82,17 +88,19 @@ export function TwoFactorCard({ enabled }: { enabled: boolean }) {
               className="flex items-start gap-2 rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
             >
               <AlertCircle className="mt-0.5 size-4 shrink-0" />
-              {disableState.error}
+              {t.text(disableState.error)}
             </p>
           ) : null}
           {disableState.success ? (
             <p className="flex items-center gap-2 rounded-2xl bg-brand-50 px-4 py-3 text-sm text-brand-800">
               <Check className="size-4 shrink-0" />
-              {disableState.success}
+              {t.text(disableState.success)}
             </p>
           ) : null}
           <div className="flex flex-col gap-2 sm:max-w-sm">
-            <Label htmlFor="confirm-password">Confirm your password</Label>
+            <Label htmlFor="confirm-password">
+              {t("Confirm your password")}
+            </Label>
             <Input
               id="confirm-password"
               name="password"
@@ -110,20 +118,22 @@ export function TwoFactorCard({ enabled }: { enabled: boolean }) {
             className="w-fit bg-white"
           >
             {disabling ? <Loader2 className="animate-spin" /> : null}
-            Disable two-factor
+            {t("Disable two-factor")}
           </Button>
         </form>
       ) : setup ? (
         <div className="mt-5 flex flex-col gap-5">
           <div className="rounded-3xl bg-white p-5">
-            <p className="text-sm font-medium">1. Scan this QR code</p>
+            <p className="text-sm font-medium">{t("1. Scan this QR code")}</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Use Google Authenticator, Microsoft Authenticator or any TOTP app.
+              {t(
+                "Use Google Authenticator, Microsoft Authenticator or any TOTP app.",
+              )}
             </p>
             <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center">
               <Image
                 src={setup.qr}
-                alt="Two-factor authentication QR code"
+                alt={t("Two-factor authentication QR code")}
                 width={168}
                 height={168}
                 unoptimized
@@ -131,7 +141,7 @@ export function TwoFactorCard({ enabled }: { enabled: boolean }) {
               />
               <div className="min-w-0 space-y-1">
                 <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                  Or enter this key
+                  {t("Or enter this key")}
                 </p>
                 <code className="block rounded-xl bg-surface px-3 py-2 font-mono text-sm break-all">
                   {setup.secret}
@@ -141,20 +151,22 @@ export function TwoFactorCard({ enabled }: { enabled: boolean }) {
           </div>
 
           <form action={verifyAction} className="flex flex-col gap-3">
-            <p className="text-sm font-medium">2. Enter the 6-digit code</p>
+            <p className="text-sm font-medium">
+              {t("2. Enter the 6-digit code")}
+            </p>
             {verifyState.error ? (
               <p
                 role="alert"
                 className="flex items-start gap-2 rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
               >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
-                {verifyState.error}
+                {t.text(verifyState.error)}
               </p>
             ) : null}
             {verifyState.success ? (
               <p className="flex items-center gap-2 rounded-2xl bg-brand-50 px-4 py-3 text-sm text-brand-800">
                 <Check className="size-4 shrink-0" />
-                {verifyState.success}
+                {t.text(verifyState.success)}
               </p>
             ) : null}
             <Input
@@ -165,20 +177,20 @@ export function TwoFactorCard({ enabled }: { enabled: boolean }) {
               maxLength={7}
               required
               placeholder="000000"
-              aria-label="Six-digit authenticator code"
+              aria-label={t("Six-digit authenticator code")}
               className="w-40 bg-white text-center font-mono text-lg tracking-[0.3em]"
             />
             <div className="flex flex-wrap gap-2">
               <Button type="submit" disabled={verifying}>
                 {verifying ? <Loader2 className="animate-spin" /> : null}
-                Turn on two-factor
+                {t("Turn on two-factor")}
               </Button>
               <Button
                 type="button"
                 variant="ghost"
                 onClick={() => setSetup(null)}
               >
-                Cancel
+                {t("Cancel")}
               </Button>
             </div>
           </form>
@@ -194,8 +206,9 @@ export function TwoFactorCard({ enabled }: { enabled: boolean }) {
             </p>
           ) : null}
           <p className="text-sm text-muted-foreground">
-            You will scan a QR code with your authenticator app, then confirm a
-            code from it.
+            {t(
+              "You will scan a QR code with your authenticator app, then confirm a code from it.",
+            )}
           </p>
           <Button
             type="button"
@@ -204,7 +217,7 @@ export function TwoFactorCard({ enabled }: { enabled: boolean }) {
             className="w-fit"
           >
             {starting ? <Loader2 className="animate-spin" /> : null}
-            {starting ? "Preparing…" : "Set up two-factor"}
+            {starting ? t("Preparing…") : t("Set up two-factor")}
           </Button>
         </div>
       )}

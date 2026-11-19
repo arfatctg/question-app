@@ -6,24 +6,26 @@ import { ArrowLeft } from "lucide-react";
 import { JobProgress } from "@/components/backup/job-progress";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { formatDateTime } from "@/i18n/format";
+import { getLocale, getT } from "@/i18n/server";
 import { jobSnapshot } from "@/lib/backup/exporter";
 import { categoryLabels } from "@/lib/backup/view";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requireMasterAccess } from "@/lib/session";
 
-export const metadata: Metadata = { title: "Platform backup job" };
-
-const STAMP = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Platform backup job") };
+}
 
 export default async function MasterBackupJobPage({
   params,
 }: {
   params: Promise<{ jobId: string }>;
 }) {
+  const t = await getT();
+  const locale = await getLocale();
   await requireMasterAccess(PERMISSIONS.settingsManage);
 
   const { jobId } = await params;
@@ -39,13 +41,15 @@ export default async function MasterBackupJobPage({
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title={job.kind === "BACKUP" ? "Platform backup" : "Platform restore"}
-        description={`Started ${STAMP.format(job.createdAt)} by the platform team. You can leave this page — the job keeps going and is listed under History.`}
+        title={job.kind === "BACKUP" ? t("Platform backup") : t("Platform restore")}
+        description={t("Started {date} by the platform team. You can leave this page — the job keeps going and is listed under History.", {
+          date: formatDateTime(locale, job.createdAt),
+        })}
         actions={
           <Button asChild variant="outline">
             <Link href="/master/backup">
               <ArrowLeft />
-              Back to Backup &amp; restore
+              {t("Back to Backup & restore")}
             </Link>
           </Button>
         }

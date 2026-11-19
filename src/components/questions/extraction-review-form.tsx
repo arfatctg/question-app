@@ -17,6 +17,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/i18n/client";
 import type {
   ExtractedQuestion,
   ExtractionQuestionEdit,
@@ -126,6 +127,7 @@ export function ExtractionReviewForm({
   /** Curriculum runs: each question keeps the chapter it was generated from. */
   perQuestionPlacement?: boolean;
 }) {
+  const t = useT();
   const [state, formAction] = React.useActionState(commit, {
     error: undefined,
     success: undefined,
@@ -329,7 +331,7 @@ export function ExtractionReviewForm({
             role="alert"
             className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
           >
-            {state.error}
+            {t.text(state.error)}
           </p>
         ) : null}
 
@@ -338,7 +340,7 @@ export function ExtractionReviewForm({
             role="alert"
             className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
           >
-            {answerError}
+            {t.text(answerError)}
           </p>
         ) : null}
 
@@ -347,21 +349,29 @@ export function ExtractionReviewForm({
             {awaitingAnswer.length > 0 ? (
               <>
                 <p className="font-medium text-foreground">
-                  {awaitingAnswer.length} question
-                  {awaitingAnswer.length === 1 ? " is" : "s are"} missing the
-                  correct answer.
+                  {awaitingAnswer.length === 1
+                    ? t("{count} question is missing the correct answer.", {
+                        count: awaitingAnswer.length,
+                      })
+                    : t("{count} questions are missing the correct answer.", {
+                        count: awaitingAnswer.length,
+                      })}
                 </p>
                 <p className="text-muted-foreground">
-                  Choose the correct option on{" "}
-                  {awaitingAnswer.length === 1 ? "that card" : "each card"} below
-                  and {awaitingAnswer.length === 1 ? "it" : "they"} can be added.
-                  Nothing else is missing.
+                  {awaitingAnswer.length === 1
+                    ? t(
+                        "Choose the correct option on that card below and it can be added. Nothing else is missing.",
+                      )
+                    : t(
+                        "Choose the correct option on each card below and they can be added. Nothing else is missing.",
+                      )}
                 </p>
               </>
             ) : (
               <p className="text-muted-foreground">
-                None of the extracted questions are complete enough to add. Try a
-                clearer photo or scan, or type the questions in by hand.
+                {t(
+                  "None of the extracted questions are complete enough to add. Try a clearer photo or scan, or type the questions in by hand.",
+                )}
               </p>
             )}
           </div>
@@ -369,18 +379,30 @@ export function ExtractionReviewForm({
 
         {ready.length > 0 && awaitingAnswer.length > 0 && !alreadyCommitted ? (
           <div className="rounded-2xl bg-surface px-4 py-3 text-sm text-muted-foreground">
-            {awaitingAnswer.length} more question
-            {awaitingAnswer.length === 1 ? " still needs" : "s still need"} the
-            correct option marked before{" "}
-            {awaitingAnswer.length === 1 ? "it" : "they"} can be added.
+            {awaitingAnswer.length === 1
+              ? t(
+                  "{count} more question still needs the correct option marked before it can be added.",
+                  { count: awaitingAnswer.length },
+                )
+              : t(
+                  "{count} more questions still need the correct option marked before they can be added.",
+                  { count: awaitingAnswer.length },
+                )}
           </div>
         ) : null}
 
         {ready.length > 0 && !alreadyCommitted ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground">
-              {selected.size} of {ready.length} ready question
-              {ready.length === 1 ? "" : "s"} selected
+              {ready.length === 1
+                ? t("{selected} of {total} ready question selected", {
+                    selected: selected.size,
+                    total: ready.length,
+                  })
+                : t("{selected} of {total} ready questions selected", {
+                    selected: selected.size,
+                    total: ready.length,
+                  })}
             </p>
             <label className="flex items-center gap-2 text-sm">
               <input
@@ -389,7 +411,7 @@ export function ExtractionReviewForm({
                 onChange={toggleAll}
                 className="size-4 accent-[var(--brand)]"
               />
-              Select all ready
+              {t("Select all ready")}
             </label>
           </div>
         ) : null}
@@ -433,17 +455,21 @@ export function ExtractionReviewForm({
         <aside className="flex h-fit flex-col gap-4 xl:sticky xl:top-6">
           <Card>
             <CardHeader>
-              <CardTitle>Placement</CardTitle>
+              <CardTitle>{t("Placement")}</CardTitle>
               <CardDescription>
                 {perQuestionPlacement
-                  ? "Each question keeps the chapter it came from. Pick a class and subject, then change any question's chapter on its card."
-                  : "Every question in this run is added to the same class, subject and chapter bank."}
+                  ? t(
+                      "Each question keeps the chapter it came from. Pick a class and subject, then change any question's chapter on its card.",
+                    )
+                  : t(
+                      "Every question in this run is added to the same class, subject and chapter bank.",
+                    )}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               <input type="hidden" name="jobId" value={jobId} />
 
-              <Field label="Class">
+              <Field label={t("Class")}>
                 <select
                   name="classId"
                   required
@@ -451,7 +477,7 @@ export function ExtractionReviewForm({
                   onChange={(event) => changeClass(event.target.value)}
                   className={SELECT_CLASS}
                 >
-                  <option value="">Select a class</option>
+                  <option value="">{t("Select a class")}</option>
                   {classes.map((item) => (
                     <option key={item.id} value={item.id}>
                       {labelFor(item.name, item.nameBn)}
@@ -460,7 +486,10 @@ export function ExtractionReviewForm({
                 </select>
               </Field>
 
-              <Field label="Subject" hint={classId ? undefined : "Pick a class first."}>
+              <Field
+                label={t("Subject")}
+                hint={classId ? undefined : t("Pick a class first.")}
+              >
                 <select
                   name="classSubjectId"
                   required
@@ -470,7 +499,9 @@ export function ExtractionReviewForm({
                   className={SELECT_CLASS}
                 >
                   <option value="">
-                    {loadingSubjects ? "Loading subjects…" : "Select a subject"}
+                    {loadingSubjects
+                      ? t("Loading subjects…")
+                      : t("Select a subject")}
                   </option>
                   {subjects.map((item) => (
                     <option key={item.classSubjectId} value={item.classSubjectId}>
@@ -482,8 +513,8 @@ export function ExtractionReviewForm({
 
               {perQuestionPlacement ? (
                 <Field
-                  label="Apply a chapter to every question"
-                  hint="Overwrites the chapter on each card."
+                  label={t("Apply a chapter to every question")}
+                  hint={t("Overwrites the chapter on each card.")}
                 >
                   <select
                     value=""
@@ -497,8 +528,8 @@ export function ExtractionReviewForm({
                   >
                     <option value="">
                       {loadingChapters
-                        ? "Loading chapters…"
-                        : "Choose a chapter for all…"}
+                        ? t("Loading chapters…")
+                        : t("Choose a chapter for all…")}
                     </option>
                     {chapters.map((chapter) => (
                       <option key={chapter.id} value={chapter.id}>
@@ -509,7 +540,10 @@ export function ExtractionReviewForm({
                 </Field>
               ) : (
                 <>
-                  <Field label="Chapter" hint="Optional, but recommended.">
+                  <Field
+                    label={t("Chapter")}
+                    hint={t("Optional, but recommended.")}
+                  >
                     <select
                       name="chapterId"
                       value={chapterId}
@@ -518,7 +552,9 @@ export function ExtractionReviewForm({
                       className={SELECT_CLASS}
                     >
                       <option value="">
-                        {loadingChapters ? "Loading chapters…" : "No chapter"}
+                        {loadingChapters
+                          ? t("Loading chapters…")
+                          : t("No chapter")}
                       </option>
                       {chapters.map((chapter) => (
                         <option key={chapter.id} value={chapter.id}>
@@ -528,7 +564,7 @@ export function ExtractionReviewForm({
                     </select>
                   </Field>
 
-                  <Field label="Lesson" hint="Optional.">
+                  <Field label={t("Lesson")} hint={t("Optional.")}>
                     <select
                       name="lessonId"
                       value={lessonId}
@@ -536,7 +572,7 @@ export function ExtractionReviewForm({
                       onChange={(event) => setLessonId(event.target.value)}
                       className={SELECT_CLASS}
                     >
-                      <option value="">No lesson</option>
+                      <option value="">{t("No lesson")}</option>
                       {(activeChapter?.lessons ?? []).map((lesson) => (
                         <option key={lesson.id} value={lesson.id}>
                           {labelFor(lesson.title, lesson.titleBn)}
@@ -558,10 +594,11 @@ export function ExtractionReviewForm({
                     className="mt-0.5 size-4 accent-[var(--brand)]"
                   />
                   <span className="flex flex-col gap-0.5">
-                    <span className="font-medium">Publish now</span>
+                    <span className="font-medium">{t("Publish now")}</span>
                     <span className="text-xs text-muted-foreground">
-                      The questions go straight into the bank as published. Leave
-                      it off to keep them as drafts.
+                      {t(
+                        "The questions go straight into the bank as published. Leave it off to keep them as drafts.",
+                      )}
                     </span>
                   </span>
                 </label>
@@ -669,6 +706,7 @@ function QuestionCard({
   onSaveEdit: (edit: ExtractionQuestionEdit) => Promise<ActionState>;
   onSaved: () => void;
 }) {
+  const t = useT();
   const partsMarks = question.draft.parts.reduce((sum, part) => sum + part.marks, 0);
   const marks = question.draft.marks ?? (partsMarks > 0 ? partsMarks : null);
   const chooses = fixable && !locked;
@@ -737,7 +775,7 @@ function QuestionCard({
       setSavingEdit(false);
 
       if (result.error) {
-        setEditError(result.error);
+        setEditError(t.text(result.error));
         return;
       }
 
@@ -762,7 +800,7 @@ function QuestionCard({
         checked={checked}
         disabled={!ready || locked}
         onChange={onToggle}
-        aria-label="Add this question"
+        aria-label={t("Add this question")}
         className={cn(
           "mt-1 size-4 shrink-0 accent-[var(--brand)]",
           locked && "invisible",
@@ -774,19 +812,21 @@ function QuestionCard({
           <Badge variant={question.draft.type === "MCQ" ? "brand" : "outline"}>
             {question.draft.type}
           </Badge>
-          <span>{LANGUAGE_LABEL[question.draft.language]}</span>
+          <span>{t.text(LANGUAGE_LABEL[question.draft.language])}</span>
           {questionDifficultyLabel(question.draft.difficulty) ? (
-            <span>{questionDifficultyLabel(question.draft.difficulty)}</span>
+            <span>{t.text(questionDifficultyLabel(question.draft.difficulty))}</span>
           ) : null}
-          {marks !== null ? <span>{marks} marks</span> : null}
+          {marks !== null ? (
+            <span>{t.plural(marks, { one: "{count} mark", other: "{count} marks" })}</span>
+          ) : null}
           {question.questionId ? (
-            <Badge variant="success">Added</Badge>
+            <Badge variant="success">{t("Added")}</Badge>
           ) : !ready ? (
-            <Badge variant="danger">Needs fixing</Badge>
+            <Badge variant="danger">{t("Needs fixing")}</Badge>
           ) : locked ? (
-            <Badge variant="muted">Not added</Badge>
+            <Badge variant="muted">{t("Not added")}</Badge>
           ) : fixable || markedByReviewer ? (
-            <Badge variant="success">Answer set</Badge>
+            <Badge variant="success">{t("Answer set")}</Badge>
           ) : null}
         </div>
 
@@ -798,7 +838,7 @@ function QuestionCard({
           <div className="flex flex-wrap items-center gap-2">
             <select
               name={`placement.${question.id}.chapterId`}
-              aria-label="Chapter for this question"
+              aria-label={t("Chapter for this question")}
               value={placement.chapterId}
               onChange={(event) =>
                 onPlacementChange({
@@ -808,7 +848,7 @@ function QuestionCard({
               }
               className={cn(SELECT_CLASS, "h-9 w-auto min-w-40 flex-1 text-xs")}
             >
-              <option value="">No chapter</option>
+              <option value="">{t("No chapter")}</option>
               {(chapterOptions ?? []).map((chapter) => (
                 <option key={chapter.id} value={chapter.id}>
                   {labelFor(chapter.title, chapter.titleBn)}
@@ -817,7 +857,7 @@ function QuestionCard({
             </select>
             <select
               name={`placement.${question.id}.lessonId`}
-              aria-label="Lesson for this question"
+              aria-label={t("Lesson for this question")}
               value={placement.lessonId}
               disabled={
                 !(chapterOptions ?? []).some(
@@ -829,7 +869,7 @@ function QuestionCard({
               }
               className={cn(SELECT_CLASS, "h-9 w-auto min-w-36 flex-1 text-xs")}
             >
-              <option value="">No lesson</option>
+              <option value="">{t("No lesson")}</option>
               {(
                 (chapterOptions ?? []).find(
                   (chapter) => chapter.id === placement.chapterId,
@@ -848,14 +888,14 @@ function QuestionCard({
             <div className="flex flex-col gap-3 rounded-2xl border border-brand/40 bg-brand-50/30 p-3">
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium text-foreground">
-                  Question text
+                  {t("Question text")}
                 </span>
                 <RichTextEditor
                   name={`edit_${question.id}_stem`}
                   defaultValue={stemInitial}
-                  placeholder="Type the question…"
+                  placeholder={t("Type the question…")}
                   minHeight={80}
-                  ariaLabel="Question text"
+                  ariaLabel={t("Question text")}
                   voiceLanguage={question.draft.language}
                   onChange={setStem}
                 />
@@ -869,7 +909,9 @@ function QuestionCard({
                       name={`edit_${question.id}_correct`}
                       checked={correctIndex === index}
                       onChange={() => setCorrectIndex(index)}
-                      aria-label={`Mark option ${"ABCD"[index]} as the answer`}
+                      aria-label={t("Mark option {letter} as the answer", {
+                        letter: "ABCD"[index],
+                      })}
                       className="mt-2.5 size-4 shrink-0 accent-[var(--brand)]"
                     />
                     <span className="mt-2 w-5 shrink-0 text-xs text-muted-foreground">
@@ -879,9 +921,13 @@ function QuestionCard({
                       <RichTextEditor
                         name={`edit_${question.id}_option_${index}`}
                         defaultValue={optionsInitial[index] ?? ""}
-                        placeholder={`Option ${"ABCD"[index]}`}
+                        placeholder={t("Option {letter}", {
+                          letter: "ABCD"[index],
+                        })}
                         minHeight={40}
-                        ariaLabel={`Option ${"ABCD"[index]}`}
+                        ariaLabel={t("Option {letter}", {
+                          letter: "ABCD"[index],
+                        })}
                         voiceLanguage={question.draft.language}
                         onChange={(html) =>
                           setOptions((current) =>
@@ -898,7 +944,7 @@ function QuestionCard({
 
               {editError ? (
                 <p role="alert" className="text-xs text-destructive">
-                  {editError}
+                  {t.text(editError)}
                 </p>
               ) : null}
 
@@ -910,7 +956,7 @@ function QuestionCard({
                   onClick={() => setEditing(false)}
                   disabled={savingEdit}
                 >
-                  Cancel
+                  {t("Cancel")}
                 </Button>
                 <Button
                   type="button"
@@ -920,7 +966,7 @@ function QuestionCard({
                   disabled={savingEdit}
                 >
                   {savingEdit ? <Loader2 className="animate-spin" /> : <Save />}
-                  {savingEdit ? "Saving…" : "Save changes"}
+                  {savingEdit ? t("Saving…") : t("Save changes")}
                 </Button>
               </div>
             </div>
@@ -970,7 +1016,7 @@ function QuestionCard({
                   className="w-fit"
                   onClick={startEdit}
                 >
-                  <Pencil /> Edit question
+                  <Pencil /> {t("Edit question")}
                 </Button>
               ) : null}
             </>
@@ -979,14 +1025,14 @@ function QuestionCard({
           <div className="flex flex-col gap-3 rounded-2xl border border-brand/40 bg-brand-50/30 p-3">
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-medium text-foreground">
-                Question text
+                {t("Question text")}
               </span>
               <RichTextEditor
                 name={`edit_${question.id}_stem`}
                 defaultValue={stemInitial}
-                placeholder="Type the question…"
+                placeholder={t("Type the question…")}
                 minHeight={80}
-                ariaLabel="Question text"
+                ariaLabel={t("Question text")}
                 voiceLanguage={question.draft.language}
                 onChange={setStem}
               />
@@ -1017,11 +1063,11 @@ function QuestionCard({
                 onClick={() => setParts((current) => [...current, blankPart()])}
                 disabled={savingEdit}
               >
-                <Plus /> Add part
+                <Plus /> {t("Add part")}
               </Button>
               {parts.length === 0 ? (
                 <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  Marks
+                  {t("Marks")}
                   <Input
                     type="number"
                     min={0.5}
@@ -1030,23 +1076,24 @@ function QuestionCard({
                     value={wholeMarks}
                     onChange={(event) => setWholeMarks(event.target.value)}
                     className="h-8 w-16"
-                    aria-label="Question marks"
+                    aria-label={t("Question marks")}
                   />
                 </label>
               ) : (
                 <span className="text-xs text-muted-foreground">
-                  {parts.reduce(
-                    (sum, part) => sum + (Number(part.marks) || 0),
-                    0,
-                  )}{" "}
-                  marks in total
+                  {t("{count} marks in total", {
+                    count: parts.reduce(
+                      (sum, part) => sum + (Number(part.marks) || 0),
+                      0,
+                    ),
+                  })}
                 </span>
               )}
             </div>
 
             {editError ? (
               <p role="alert" className="text-xs text-destructive">
-                {editError}
+                {t.text(editError)}
               </p>
             ) : null}
 
@@ -1058,7 +1105,7 @@ function QuestionCard({
                 onClick={() => setEditing(false)}
                 disabled={savingEdit}
               >
-                Cancel
+                {t("Cancel")}
               </Button>
               <Button
                 type="button"
@@ -1068,7 +1115,7 @@ function QuestionCard({
                 disabled={savingEdit}
               >
                 {savingEdit ? <Loader2 className="animate-spin" /> : <Save />}
-                {savingEdit ? "Saving…" : "Save changes"}
+                {savingEdit ? t("Saving…") : t("Save changes")}
               </Button>
             </div>
           </div>
@@ -1107,7 +1154,9 @@ function QuestionCard({
               ))}
               {question.draft.parts.length === 0 ? (
                 <li className="text-xs italic">
-                  No parts — the whole question carries {marks ?? 1} marks.
+                  {t("No parts — the whole question carries {count} marks.", {
+                    count: marks ?? 1,
+                  })}
                 </li>
               ) : null}
             </ul>
@@ -1119,7 +1168,7 @@ function QuestionCard({
                 className="w-fit"
                 onClick={startEdit}
               >
-                <Pencil /> Edit question
+                <Pencil /> {t("Edit question")}
               </Button>
             ) : null}
           </div>
@@ -1134,13 +1183,17 @@ function QuestionCard({
               )}
             >
               {ready
-                ? `Answer set to option ${"ABCD"[answerIndex]}.`
+                ? t("Answer set to option {letter}.", {
+                    letter: "ABCD"[answerIndex],
+                  })
                 : saving
-                  ? "Saving the answer…"
-                  : "The paper did not mark the correct answer. Choose the correct option above."}
+                  ? t("Saving the answer…")
+                  : t(
+                      "The paper did not mark the correct answer. Choose the correct option above.",
+                    )}
             </p>
           ) : (
-            <p className="text-xs text-destructive">{question.error}</p>
+            <p className="text-xs text-destructive">{t.text(question.error)}</p>
           )
         ) : null}
 
@@ -1149,7 +1202,7 @@ function QuestionCard({
             href={`${questionLinkBase}/${question.questionId}`}
             className="text-sm underline-offset-4 hover:underline"
           >
-            Open question
+            {t("Open question")}
           </Link>
         ) : null}
       </div>
@@ -1170,6 +1223,7 @@ function PartEditorRow({
   onChange: (patch: Partial<EditPart>) => void;
   onRemove: () => void;
 }) {
+  const t = useT();
   const key = cqPartKey(index);
   const isMcq = part.kind === "mcq";
 
@@ -1178,7 +1232,7 @@ function PartEditorRow({
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-medium">({key})</span>
         <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          Marks
+          {t("Marks")}
           <Input
             type="number"
             min={0.5}
@@ -1187,7 +1241,7 @@ function PartEditorRow({
             value={part.marks}
             onChange={(event) => onChange({ marks: event.target.value })}
             className="h-8 w-16"
-            aria-label={`Marks for part (${key})`}
+            aria-label={t("Marks for part ({part})", { part: key })}
           />
         </label>
         <label className="ml-auto flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
@@ -1199,14 +1253,14 @@ function PartEditorRow({
             }
             className="size-4 accent-[var(--brand)]"
           />
-          Multiple choice
+          {t("Multiple choice")}
         </label>
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
           onClick={onRemove}
-          aria-label={`Remove part (${key})`}
+          aria-label={t("Remove part ({part})", { part: key })}
         >
           <Trash2 />
         </Button>
@@ -1215,9 +1269,9 @@ function PartEditorRow({
       <RichTextEditor
         name={`edit_${part.id}_text`}
         defaultValue={part.initialText}
-        placeholder={isMcq ? "The sub-question…" : "Type the part…"}
+        placeholder={isMcq ? t("The sub-question…") : t("Type the part…")}
         minHeight={64}
-        ariaLabel={`Part (${key}) text`}
+        ariaLabel={t("Part ({part}) text", { part: key })}
         voiceLanguage={language}
         onChange={(html) => onChange({ text: html })}
       />
@@ -1231,7 +1285,10 @@ function PartEditorRow({
                 name={`edit_${part.id}_correct`}
                 checked={part.correctIndex === position}
                 onChange={() => onChange({ correctIndex: position })}
-                aria-label={`Mark option ${romanOptionKey(position)} as the answer for part (${key})`}
+                aria-label={t("Mark option {letter} as the answer for part ({part})", {
+                  letter: romanOptionKey(position),
+                  part: key,
+                })}
                 className="mt-2.5 size-4 shrink-0 accent-[var(--brand)]"
               />
               <span className="mt-2 w-8 shrink-0 text-xs text-muted-foreground">
@@ -1241,9 +1298,14 @@ function PartEditorRow({
                 <RichTextEditor
                   name={`edit_${part.id}_option_${position}`}
                   defaultValue={part.initialOptions[position]}
-                  placeholder={`Option ${romanOptionKey(position)}`}
+                  placeholder={t("Option {letter}", {
+                    letter: romanOptionKey(position),
+                  })}
                   minHeight={40}
-                  ariaLabel={`Part (${key}) option ${romanOptionKey(position)}`}
+                  ariaLabel={t("Part ({part}) option {letter}", {
+                    part: key,
+                    letter: romanOptionKey(position),
+                  })}
                   voiceLanguage={language}
                   onChange={(html) => {
                     const next = [...part.options];
@@ -1259,9 +1321,9 @@ function PartEditorRow({
         <RichTextEditor
           name={`edit_${part.id}_answer`}
           defaultValue={part.initialAnswer}
-          placeholder="Answer (optional)"
+          placeholder={t("Answer (optional)")}
           minHeight={48}
-          ariaLabel={`Part (${key}) answer`}
+          ariaLabel={t("Part ({part}) answer", { part: key })}
           voiceLanguage={language}
           onChange={(html) => onChange({ answer: html })}
         />
@@ -1279,14 +1341,23 @@ function SubmitButton({
   submitTarget: "bank" | "library";
   publish: boolean;
 }) {
+  const t = useT();
   const { pending } = useFormStatus();
-  const label = `Add ${count} question${count === 1 ? "" : "s"} ${
+  const label =
     submitTarget === "library"
-      ? "to my library"
+      ? t.plural(count, {
+          one: "Add {count} question to my library",
+          other: "Add {count} questions to my library",
+        })
       : publish
-        ? "as published"
-        : "as drafts"
-  }`;
+        ? t.plural(count, {
+            one: "Add {count} question as published",
+            other: "Add {count} questions as published",
+          })
+        : t.plural(count, {
+            one: "Add {count} question as drafts",
+            other: "Add {count} questions as drafts",
+          });
 
   return (
     <Button
@@ -1296,7 +1367,7 @@ function SubmitButton({
       disabled={pending || count === 0}
     >
       {pending ? <Loader2 className="animate-spin" /> : <Plus />}
-      {pending ? "Adding questions…" : label}
+      {pending ? t("Adding questions…") : label}
     </Button>
   );
 }

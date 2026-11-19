@@ -11,6 +11,7 @@ import {
   startInstitutionCurriculumGeneration,
   startInstitutionGeneration,
 } from "@/lib/generation-actions";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 import {
   QuestionComposer,
@@ -57,19 +58,20 @@ export function AddWorkspace({
   webSearchReason?: string;
   initialTab?: Tab;
 }) {
+  const t = useT();
   const [tab, setTab] = React.useState<Tab>(initialTab ?? "write");
   const [source, setSource] = React.useState<Source>("curriculum");
 
   const tabs: { value: Tab; label: string; icon: typeof PenLine }[] = [
-    { value: "write", label: "Write a question", icon: PenLine },
+    { value: "write", label: t("Write a question"), icon: PenLine },
     ...(canScan
-      ? [{ value: "scan" as const, label: "Scan a paper", icon: ScanLine }]
+      ? [{ value: "scan" as const, label: t("Scan a paper"), icon: ScanLine }]
       : []),
     ...(canGenerate
       ? [
           {
             value: "generate" as const,
-            label: "Generate with AI",
+            label: t("Generate with AI"),
             icon: Sparkles,
           },
         ]
@@ -82,7 +84,7 @@ export function AddWorkspace({
         <div
           className="inline-flex w-fit flex-wrap rounded-full bg-surface p-1"
           role="tablist"
-          aria-label="How to add a question"
+          aria-label={t("How to add a question")}
         >
           {tabs.map((item) => (
             <button
@@ -127,8 +129,8 @@ export function AddWorkspace({
                 <div className="inline-flex w-fit rounded-full bg-surface p-1">
                   {(
                     [
-                      { key: "curriculum", label: "From curriculum" },
-                      { key: "book", label: "From textbooks" },
+                      { key: "curriculum", label: t("From curriculum") },
+                      { key: "book", label: t("From textbooks") },
                     ] as const
                   ).map((item) => (
                     <button
@@ -172,8 +174,9 @@ export function AddWorkspace({
             </div>
           ) : (
             <div className="rounded-2xl border border-border/60 bg-surface px-4 py-6 text-sm text-muted-foreground">
-              AI generation is not set up on this platform yet. Ask the platform
-              team to add an AI provider key.
+              {t(
+                "AI generation is not set up on this platform yet. Ask the platform team to add an AI provider key.",
+              )}
             </div>
           )}
         </div>

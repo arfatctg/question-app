@@ -14,10 +14,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { createSubject, toggleSubject, updateSubject } from "@/lib/master-actions";
 
 export async function SubjectsTab() {
+  const t = await getT();
   const subjects = await db.subject.findMany({
     orderBy: { name: "asc" },
     select: {
@@ -34,28 +36,27 @@ export async function SubjectsTab() {
     <Card className="gap-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-medium">Subjects</h2>
+          <h2 className="text-xl font-medium">{t("Subjects")}</h2>
           <p className="text-sm text-muted-foreground">
-            Subjects are shared across classes and mapped to each class in the
-            Curriculum tab.
+            {t("Subjects are shared across classes and mapped to each class in the Curriculum tab.")}
           </p>
         </div>
         <ActionDialog
           trigger={
             <Button>
               <Plus />
-              Add subject
+              {t("Add subject")}
             </Button>
           }
-          title="Add a subject"
+          title={t("Add a subject")}
           action={createSubject}
-          submitLabel="Add subject"
+          submitLabel={t("Add subject")}
         >
           <FormGrid>
-            <Field label="English name" htmlFor="subject-name">
-              <Input id="subject-name" name="name" placeholder="Mathematics" required />
+            <Field label={t("English name")} htmlFor="subject-name">
+              <Input id="subject-name" name="name" placeholder={t("Mathematics")} required />
             </Field>
-            <Field label="Bangla name" htmlFor="subject-name-bn">
+            <Field label={t("Bangla name")} htmlFor="subject-name-bn">
               <Input
                 id="subject-name-bn"
                 name="nameBn"
@@ -65,9 +66,9 @@ export async function SubjectsTab() {
               />
             </Field>
             <Field
-              label="Code"
+              label={t("Code")}
               htmlFor="subject-code"
-              hint="2–12 characters, uppercase. Used in paper codes."
+              hint={t("2–12 characters, uppercase. Used in paper codes.")}
             >
               <Input
                 id="subject-code"
@@ -84,12 +85,12 @@ export async function SubjectsTab() {
       <Table>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
-            <TableHead>Subject</TableHead>
-            <TableHead>Code</TableHead>
-            <TableHead>Classes</TableHead>
-            <TableHead>Questions</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
+            <TableHead>{t("Subject")}</TableHead>
+            <TableHead>{t("Code")}</TableHead>
+            <TableHead>{t("Classes")}</TableHead>
+            <TableHead>{t("Questions")}</TableHead>
+            <TableHead>{t("Status")}</TableHead>
+            <TableHead className="text-right">{t("Actions")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -106,7 +107,7 @@ export async function SubjectsTab() {
               <TableCell className="tabular-nums">{row._count.questions}</TableCell>
               <TableCell>
                 <Badge variant={row.isActive ? "success" : "muted"}>
-                  {row.isActive ? "Active" : "Disabled"}
+                  {row.isActive ? t("Active") : t("Disabled")}
                 </Badge>
               </TableCell>
               <TableCell>
@@ -115,17 +116,17 @@ export async function SubjectsTab() {
                     trigger={
                       <Button variant="ghost" size="sm">
                         <Pencil />
-                        Edit
+                        {t("Edit")}
                       </Button>
                     }
-                    title={`Edit ${row.name}`}
-                    description={`Code ${row.code} is fixed once created.`}
+                    title={t("Edit {name}", { name: row.name })}
+                    description={t("Code {code} is fixed once created.", { code: row.code })}
                     action={updateSubject}
-                    submitLabel="Save subject"
+                    submitLabel={t("Save subject")}
                   >
                     <input type="hidden" name="subjectId" value={row.id} />
                     <FormGrid>
-                      <Field label="English name" htmlFor={`sname-${row.id}`}>
+                      <Field label={t("English name")} htmlFor={`sname-${row.id}`}>
                         <Input
                           id={`sname-${row.id}`}
                           name="name"
@@ -133,7 +134,7 @@ export async function SubjectsTab() {
                           required
                         />
                       </Field>
-                      <Field label="Bangla name" htmlFor={`snameBn-${row.id}`}>
+                      <Field label={t("Bangla name")} htmlFor={`snameBn-${row.id}`}>
                         <Input
                           id={`snameBn-${row.id}`}
                           name="nameBn"
@@ -150,11 +151,11 @@ export async function SubjectsTab() {
                     variant="ghost"
                     confirm={
                       row.isActive
-                        ? `Disable ${row.name}? It disappears from pickers but keeps its questions.`
+                        ? t("Disable {name}? It disappears from pickers but keeps its questions.", { name: row.name })
                         : undefined
                     }
                   >
-                    {row.isActive ? "Disable" : "Enable"}
+                    {row.isActive ? t("Disable") : t("Enable")}
                   </ActionForm>
                 </div>
               </TableCell>

@@ -1,3 +1,4 @@
+import { getT } from "@/i18n/server";
 import { getBranding } from "@/lib/branding";
 import { brandForeground } from "@/lib/color";
 import { PERMISSIONS } from "@/lib/permissions";
@@ -6,7 +7,7 @@ import { loadSubscription } from "@/lib/subscription";
 import { subscriptionNotice } from "@/lib/subscription-status";
 import { can, type TenantContext } from "@/lib/tenant";
 import { AppShell, type ShellNotice } from "./app-shell";
-import { institutionNav } from "./navigation";
+import { institutionNav, type ShellNavItem } from "./navigation";
 
 export async function InstitutionShell({
   tenant,
@@ -15,16 +16,19 @@ export async function InstitutionShell({
   tenant: TenantContext;
   children: React.ReactNode;
 }) {
-  const [branding, booksEnabled, subscription] = await Promise.all([
+  const [branding, booksEnabled, subscription, t] = await Promise.all([
     getBranding(),
     getBooksEnabled(),
     loadSubscription(tenant.institution.id),
+    getT(),
   ]);
-  const nav = institutionNav.filter(
-    (item) =>
-      (!item.permission || can(tenant, item.permission)) &&
-      (booksEnabled || item.href !== "/books"),
-  );
+  const nav: ShellNavItem[] = institutionNav
+    .filter(
+      (item) =>
+        (!item.permission || can(tenant, item.permission)) &&
+        (booksEnabled || item.href !== "/books"),
+    )
+    .map((item) => ({ ...item, label: t(item.label) }));
   const brandColor = tenant.institution.brandColor;
 
   const notice = subscriptionNotice(subscription);
@@ -33,7 +37,7 @@ export async function InstitutionShell({
     ? {
         ...notice,
         ...(canViewSubscription
-          ? { href: "/settings/subscription", cta: "View plan" }
+          ? { href: "/settings/subscription", cta: "View plan" as const }
           : {}),
       }
     : null;
@@ -43,7 +47,7 @@ export async function InstitutionShell({
       nav={nav}
       brandName={branding.name}
       brandLogoUrl={branding.logoUrl}
-      badge="Institution"
+      badge={t("Institution")}
       searchPlaceholder="Search questions, papers…"
       variant="institution"
       notice={shellNotice}

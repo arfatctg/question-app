@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Textarea } from "@/components/ui/textarea";
+import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import {
   createPlatformRole,
@@ -18,11 +19,13 @@ import {
   updatePlatformRole,
 } from "@/lib/master-actions";
 
-export const metadata: Metadata = {
-  title: "Roles",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Roles") };
+}
 
 export default async function RolesPage() {
+  const t = await getT();
   const [roles, permissionCount] = await Promise.all([
     db.role.findMany({
       where: { scope: "PLATFORM" },
@@ -44,24 +47,24 @@ export default async function RolesPage() {
       trigger={
         <Button>
           <Plus />
-          New role
+          {t("New role")}
         </Button>
       }
-      title="Create a platform role"
-      description="Create the role now, then choose its permissions on the role's own screen."
+      title={t("Create a platform role")}
+      description={t("Create the role now, then choose its permissions on the role's own screen.")}
       action={createPlatformRole}
-      submitLabel="Create role"
+      submitLabel={t("Create role")}
     >
       <FormGrid>
-        <Field label="Role name" htmlFor="role-name">
-          <Input id="role-name" name="name" placeholder="Content reviewer" required />
+        <Field label={t("Role name")} htmlFor="role-name">
+          <Input id="role-name" name="name" placeholder={t("Content reviewer")} required />
         </Field>
-        <Field label="Description" htmlFor="role-description" className="sm:col-span-2">
+        <Field label={t("Description")} htmlFor="role-description" className="sm:col-span-2">
           <Textarea
             id="role-description"
             name="description"
             rows={2}
-            placeholder="What this person does on the master dashboard."
+            placeholder={t("What this person does on the master dashboard.")}
           />
         </Field>
       </FormGrid>
@@ -71,16 +74,16 @@ export default async function RolesPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Roles"
-        description="What each platform staff member can see and do on the master dashboard."
+        title={t("Roles")}
+        description={t("What each platform staff member can see and do on the master dashboard.")}
         actions={newRole}
       />
 
       {roles.length === 0 ? (
         <EmptyState
           icon={ShieldCheck}
-          title="No platform roles"
-          description="Create a role, then grant it the areas its staff need."
+          title={t("No platform roles")}
+          description={t("Create a role, then grant it the areas its staff need.")}
           action={newRole}
         />
       ) : (
@@ -94,7 +97,7 @@ export default async function RolesPage() {
                     {role.isSystem ? (
                       <Badge variant="muted">
                         <Lock className="size-3" />
-                        Built-in
+                        {t("Built-in")}
                       </Badge>
                     ) : null}
                   </div>
@@ -102,10 +105,16 @@ export default async function RolesPage() {
                 </div>
                 <div className="shrink-0 text-right text-sm">
                   <p className="tabular-nums">
-                    {role._count.permissions}/{permissionCount} permissions
+                    {t("{granted}/{total} permissions", {
+                      granted: role._count.permissions,
+                      total: permissionCount,
+                    })}
                   </p>
                   <p className="text-xs text-muted-foreground tabular-nums">
-                    {role._count.platformMembers} staff
+                    {t.plural(role._count.platformMembers, {
+                      one: "{count} staff",
+                      other: "{count} staff",
+                    })}
                   </p>
                 </div>
               </div>
@@ -119,23 +128,23 @@ export default async function RolesPage() {
                   <Button variant="outline" size="sm" asChild>
                     <Link href={`/master/roles/${role.id}`}>
                       <SlidersHorizontal />
-                      Permissions
+                      {t("Permissions")}
                     </Link>
                   </Button>
                   <ActionDialog
                     trigger={
                       <Button variant="ghost" size="sm">
                         <Pencil />
-                        Edit
+                        {t("Edit")}
                       </Button>
                     }
-                    title={`Edit ${role.name}`}
+                    title={t("Edit {name}", { name: role.name })}
                     action={updatePlatformRole}
-                    submitLabel="Save role"
+                    submitLabel={t("Save role")}
                   >
                     <input type="hidden" name="roleId" value={role.id} />
                     <FormGrid>
-                      <Field label="Role name" htmlFor={`rname-${role.id}`}>
+                      <Field label={t("Role name")} htmlFor={`rname-${role.id}`}>
                         <Input
                           id={`rname-${role.id}`}
                           name="name"
@@ -144,7 +153,7 @@ export default async function RolesPage() {
                         />
                       </Field>
                       <Field
-                        label="Description"
+                        label={t("Description")}
                         htmlFor={`rdesc-${role.id}`}
                         className="sm:col-span-2"
                       >
@@ -165,10 +174,10 @@ export default async function RolesPage() {
                     values={{ roleId: role.id }}
                     variant="ghost"
                     disabled={role._count.platformMembers > 0}
-                    confirm={`Delete ${role.name}? This removes its permission set.`}
+                    confirm={t("Delete {name}? This removes its permission set.", { name: role.name })}
                   >
                     <Trash2 />
-                    Delete
+                    {t("Delete")}
                   </ActionForm>
                 )}
               </div>
@@ -178,8 +187,7 @@ export default async function RolesPage() {
       )}
 
       <Card className="gap-1 p-4 text-sm text-muted-foreground">
-        Institution roles are created per school from that institution&apos;s People
-        tab. This screen only controls access to the master dashboard.
+        {t("Institution roles are created per school from that institution's People tab. This screen only controls access to the master dashboard.")}
       </Card>
     </div>
   );

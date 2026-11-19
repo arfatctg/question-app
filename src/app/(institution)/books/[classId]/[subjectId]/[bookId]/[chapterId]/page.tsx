@@ -13,6 +13,8 @@ import { sanitizeBookHtml } from "@/lib/books";
 import { createBookReport } from "@/lib/books/report-actions";
 import { publishedBookWhere } from "@/lib/books/visibility";
 import { db } from "@/lib/db";
+import { getT } from "@/i18n/server";
+import type { MessageKey } from "@/i18n/translate";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requirePermission, requireTenant } from "@/lib/tenant";
 
@@ -27,11 +29,11 @@ type Params = {
 };
 
 const REASONS = [
-  { value: "WRONG_CONTENT", label: "The text is wrong" },
-  { value: "MISSPELLING", label: "Misspelling or broken word" },
-  { value: "MISSING_CONTENT", label: "Something is missing" },
-  { value: "OTHER", label: "Something else" },
-] as const;
+  { value: "WRONG_CONTENT", key: "The text is wrong" },
+  { value: "MISSPELLING", key: "Misspelling or broken word" },
+  { value: "MISSING_CONTENT", key: "Something is missing" },
+  { value: "OTHER", key: "Something else" },
+] satisfies { value: string; key: MessageKey }[];
 
 function firstValue(value: string | string[] | undefined) {
   return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
@@ -39,16 +41,18 @@ function firstValue(value: string | string[] | undefined) {
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { chapterId } = await params;
+  const t = await getT();
   const chapter = await db.bookChapter.findUnique({
     where: { id: chapterId },
     select: { title: true },
   });
-  return { title: chapter?.title ?? "Books" };
+  return { title: chapter?.title ?? t("Books") };
 }
 
 export default async function BookChapterReaderPage({ params, searchParams }: Params) {
   const tenant = await requireTenant();
   requirePermission(tenant, PERMISSIONS.bookView);
+  const t = await getT();
 
   const { classId, subjectId, bookId, chapterId } = await params;
   const query = await searchParams;
@@ -109,11 +113,11 @@ export default async function BookChapterReaderPage({ params, searchParams }: Pa
   return (
     <div className="flex flex-col gap-5">
       <nav
-        aria-label="Breadcrumb"
+        aria-label={t("Breadcrumb")}
         className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground"
       >
         <Link href="/books" className="hover:text-foreground">
-          Books
+          {t("Books")}
         </Link>
         <ChevronRight className="size-3.5" />
         <Link href={`/books/${classId}`} className="hover:text-foreground">
@@ -130,11 +134,17 @@ export default async function BookChapterReaderPage({ params, searchParams }: Pa
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="brand">
-            Chapter {index + 1} of {book.chapters.length}
+            {t("Chapter {number} of {total}", {
+              number: index + 1,
+              total: book.chapters.length,
+            })}
           </Badge>
           {pages.length > 0 ? (
             <Badge variant="muted">
-              {pages.length} page{pages.length === 1 ? "" : "s"}
+              {t.plural(pages.length, {
+                one: "{count} page",
+                other: "{count} pages",
+              })}
             </Badge>
           ) : null}
         </div>
@@ -144,14 +154,17 @@ export default async function BookChapterReaderPage({ params, searchParams }: Pa
       {!page ? (
         <EmptyState
           icon={BookOpen}
-          title="This chapter has no pages yet"
-          description="Its text is still being prepared."
+          title={t("This chapter has no pages yet")}
+          description={t("Its text is still being prepared.")}
         />
       ) : (
         <>
           <article
             id={`page-${page.id}`}
-            aria-label={`Page ${position} of ${pages.length}`}
+            aria-label={t("Page {position} of {total}", {
+              position,
+              total: pages.length,
+            })}
             className="mx-auto w-full max-w-3xl scroll-mt-24 rounded-3xl border border-border bg-white px-6 py-10 shadow-soft sm:px-14 sm:py-16"
           >
             <div
@@ -161,14 +174,16 @@ export default async function BookChapterReaderPage({ params, searchParams }: Pa
             <div className="mt-10 flex items-center justify-between gap-3 border-t border-border pt-4">
               <span className="text-xs text-muted-foreground">
                 {page.pageNumber
-                  ? `Printed page ${page.pageNumber}`
-                  : `${chapter.title}`}
+                  ? t("Printed page {number}", { number: page.pageNumber })
+                  : chapter.title}
               </span>
               <ActionDialog
-                title="Report this page"
-                description="The platform team is taken straight to this exact page. Please tell them what is wrong."
+                title={t("Report this page")}
+                description={t(
+                  "The platform team is taken straight to this exact page. Please tell them what is wrong.",
+                )}
                 action={createBookReport}
-                submitLabel="Send report"
+                submitLabel={t("Send report")}
                 trigger={
                   <Button
                     type="button"
@@ -177,12 +192,12 @@ export default async function BookChapterReaderPage({ params, searchParams }: Pa
                     className="text-muted-foreground hover:text-destructive"
                   >
                     <Flag className="size-4" />
-                    Report this page
+                    {t("Report this page")}
                   </Button>
                 }
               >
                 <input type="hidden" name="pageId" value={page.id} />
-                <Field label="What is wrong?" htmlFor="report-reason">
+                <Field label={t("What is wrong?")} htmlFor="report-reason">
                   <select
                     id="report-reason"
                     name="reason"
@@ -191,22 +206,24 @@ export default async function BookChapterReaderPage({ params, searchParams }: Pa
                   >
                     {REASONS.map((reason) => (
                       <option key={reason.value} value={reason.value}>
-                        {reason.label}
+                        {t(reason.key)}
                       </option>
                     ))}
                   </select>
                 </Field>
                 <Field
-                  label="Note (optional)"
+                  label={t("Note (optional)")}
                   htmlFor="report-note"
-                  hint="Up to 1000 characters. The exact wording you expected helps a lot."
+                  hint={t(
+                    "Up to 1000 characters. The exact wording you expected helps a lot.",
+                  )}
                 >
                   <Textarea
                     id="report-note"
                     name="note"
                     rows={3}
                     maxLength={1000}
-                    placeholder="What did you expect to see?"
+                    placeholder={t("What did you expect to see?")}
                   />
                 </Field>
               </ActionDialog>
@@ -226,7 +243,7 @@ export default async function BookChapterReaderPage({ params, searchParams }: Pa
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Button asChild variant="ghost" size="sm">
           <Link href={`/books/${classId}/${subjectId}?book=${book.id}`}>
-            <List /> All chapters
+            <List /> {t("All chapters")}
           </Link>
         </Button>
 

@@ -2,8 +2,10 @@
 
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/i18n/client";
 
 export function PrintInvoiceButton() {
+  const t = useT();
   return (
     <Button
       variant="outline"
@@ -11,7 +13,7 @@ export function PrintInvoiceButton() {
       className="print:hidden"
     >
       <Printer />
-      Print invoice
+      {t("Print invoice")}
     </Button>
   );
 }
