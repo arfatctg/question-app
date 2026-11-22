@@ -32,6 +32,7 @@ import {
   saveInstitutionQuestion,
   savePaperItemToLibrary,
 } from "@/lib/paper-actions";
+import { uploadInstitutionMedia } from "@/lib/tenant-question-actions";
 import { instituteQuestionSource } from "@/lib/question-source";
 import type { PaperItemEdit, PaperQuestionSnapshot } from "@/lib/paper-types";
 
@@ -108,6 +109,14 @@ export function QuestionModal({
   // Institutes never see the "AI generated" marker; the full string is kept
   // when the source field is saved unchanged.
   const visibleSource = instituteQuestionSource(storedSource) ?? "";
+
+  async function uploadInlineImage(file: File) {
+    const data = new FormData();
+    data.append("file", file);
+    const result = await uploadInstitutionMedia(data);
+    if (!result.ok) throw new Error(t.text(result.error));
+    return result.media.url;
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -370,6 +379,7 @@ export function QuestionModal({
                 minHeight={110}
                 ariaLabel={t("Question text")}
                 voiceLanguage={snapshot.language}
+                imageUpload={uploadInlineImage}
               />
             </div>
 
@@ -407,6 +417,7 @@ export function QuestionModal({
                           option: MCQ_OPTION_KEYS[index],
                         })}
                         voiceLanguage={snapshot.language}
+                        imageUpload={uploadInlineImage}
                       />
                     </div>
                   ))}
@@ -422,6 +433,7 @@ export function QuestionModal({
                     minHeight={64}
                     ariaLabel={t("Explanation")}
                     voiceLanguage={snapshot.language}
+                    imageUpload={uploadInlineImage}
                   />
                 </div>
               </>
@@ -474,6 +486,7 @@ export function QuestionModal({
                         minHeight={64}
                         ariaLabel={t("Part {part}", { part: part.key })}
                         voiceLanguage={snapshot.language}
+                        imageUpload={uploadInlineImage}
                       />
                       {partIsMcq ? (
                         <>
@@ -503,6 +516,7 @@ export function QuestionModal({
                                     },
                                   )}
                                   voiceLanguage={snapshot.language}
+                                  imageUpload={uploadInlineImage}
                                 />
                               </div>
                               <input
@@ -534,6 +548,7 @@ export function QuestionModal({
                             part: part.key,
                           })}
                           voiceLanguage={snapshot.language}
+                          imageUpload={uploadInlineImage}
                         />
                       )}
                     </div>

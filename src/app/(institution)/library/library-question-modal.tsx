@@ -31,6 +31,7 @@ import {
   deleteLibraryQuestion,
   saveLibraryQuestion,
 } from "@/lib/library-actions";
+import { uploadInstitutionMedia } from "@/lib/tenant-question-actions";
 import { instituteQuestionSource } from "@/lib/question-source";
 import { useT } from "@/i18n/client";
 import type { MessageKey } from "@/i18n/translate";
@@ -114,6 +115,14 @@ export function LibraryQuestionModal({
   // Institutes never see the "AI generated" marker; the full string is kept
   // when the source field is saved unchanged.
   const visibleSource = instituteQuestionSource(storedSource) ?? "";
+
+  async function uploadInlineImage(file: File) {
+    const data = new FormData();
+    data.append("file", file);
+    const result = await uploadInstitutionMedia(data);
+    if (!result.ok) throw new Error(t.text(result.error));
+    return result.media.url;
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -418,6 +427,7 @@ export function LibraryQuestionModal({
                 minHeight={110}
                 ariaLabel={t("Question text")}
                 voiceLanguage={current.language}
+                imageUpload={uploadInlineImage}
               />
             </div>
 
@@ -453,6 +463,7 @@ export function LibraryQuestionModal({
                           letter: MCQ_OPTION_KEYS[index],
                         })}
                         voiceLanguage={current.language}
+                        imageUpload={uploadInlineImage}
                       />
                     </div>
                   ))}
@@ -468,6 +479,7 @@ export function LibraryQuestionModal({
                     minHeight={64}
                     ariaLabel={t("Explanation")}
                     voiceLanguage={current.language}
+                    imageUpload={uploadInlineImage}
                   />
                 </div>
               </>
@@ -520,6 +532,7 @@ export function LibraryQuestionModal({
                         minHeight={64}
                         ariaLabel={t("Part {part}", { part: part.key })}
                         voiceLanguage={current.language}
+                        imageUpload={uploadInlineImage}
                       />
                       {partIsMcq ? (
                         <>
@@ -549,6 +562,7 @@ export function LibraryQuestionModal({
                                     },
                                   )}
                                   voiceLanguage={current.language}
+                                  imageUpload={uploadInlineImage}
                                 />
                               </div>
                               <input
@@ -580,6 +594,7 @@ export function LibraryQuestionModal({
                             part: part.key,
                           })}
                           voiceLanguage={current.language}
+                          imageUpload={uploadInlineImage}
                         />
                       )}
                     </div>
