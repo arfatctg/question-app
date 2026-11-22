@@ -1,5 +1,5 @@
-// Triggers the nightly subscription job through the cron route so the same
-// auth and code path is exercised locally and in production.
+// Triggers the nightly jobs through the cron routes so the same auth and code
+// path is exercised locally and in production.
 try {
   process.loadEnvFile(".env");
 } catch {
@@ -13,9 +13,20 @@ if (!secret) {
 }
 
 const base = process.env.APP_URL ?? "http://localhost:3000";
-const response = await fetch(new URL("/api/cron/subscriptions", base), {
-  headers: { authorization: `Bearer ${secret}` },
-});
+const endpoints = ["/api/cron/subscriptions", "/api/cron/cleanup"];
 
-console.log(response.status, await response.text());
-process.exitCode = response.ok ? 0 : 1;
+let failed = false;
+for (const path of endpoints) {
+  try {
+    const response = await fetch(new URL(path, base), {
+      headers: { authorization: `Bearer ${secret}` },
+    });
+    console.log(path, response.status, await response.text());
+    if (!response.ok) failed = true;
+  } catch (error) {
+    console.log(path, "request failed", error.message);
+    failed = true;
+  }
+}
+
+process.exitCode = failed ? 1 : 0;
