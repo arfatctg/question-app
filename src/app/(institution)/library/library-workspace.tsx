@@ -262,7 +262,6 @@ export function LibraryWorkspace({
     });
   }
 
-  const selectedItems = items.filter((item) => selected.has(item.id));
   const filterCount = [
     filters.classId,
     filters.subjectId,
@@ -730,7 +729,6 @@ export function LibraryWorkspace({
       <AddToPaperDialog
         open={addOpen}
         questionIds={Array.from(selected)}
-        preview={selectedItems}
         classId={filters.classId || undefined}
         onClose={() => setAddOpen(false)}
         onDone={() => {

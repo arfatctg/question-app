@@ -1,9 +1,16 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FilePlus2, Loader2, Plus } from "lucide-react";
-import { toast } from "sonner";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  FilePlus2,
+  Loader2,
+  Plus,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,44 +33,73 @@ import {
   addLibraryQuestionsToPapers,
   loadLibraryPaperTargets,
   type AddToPapersTarget,
+  type AddedPaper,
+  type LibraryExamTarget,
   type LibraryTargetGroup,
+  type SkippedGroup,
 } from "@/lib/library-actions";
-import { useT } from "@/i18n/client";
+import { useLocale, useT } from "@/i18n/client";
+import { formatDate } from "@/i18n/format";
+import { EXAM_STATUS_LABEL } from "@/lib/exam-status";
+import type { Locale } from "@/i18n/locales";
 import type { MessageKey, Translate } from "@/i18n/translate";
-import type { LibraryQuestionItem } from "@/lib/library-queries";
 
-const CREATE = "__new__";
+const SKIP = "__skip__";
 
-type GroupChoice = {
-  paperId: string | null;
-  createTitle: string;
-  examId: string;
-};
-
-const STATUS_LABEL = {
+const PAPER_STATUS_LABEL = {
   DRAFT: "Draft",
   IN_PROGRESS: "In progress",
   COMPLETE: "Complete",
+  FINALIZED: "Finalised",
 } satisfies Record<string, MessageKey>;
 
+const EXAM_BADGE = {
+  SCHEDULED: "outline",
+  RUNNING: "brand",
+  COMPLETED: "success",
+  ARCHIVED: "muted",
+} as const;
+
+type Choice = {
+  mode: "paper" | "create" | "skip";
+  paperId: string | null;
+  setName: string;
+};
+
+type Step = "exam" | "targets" | "done";
+
+type GroupResult = {
+  added: number;
+  skipped: number;
+  papers: AddedPaper[];
+  skippedGroups: SkippedGroup[];
+};
+
 function statusLabel(t: Translate, status: string) {
-  const key = STATUS_LABEL[status as keyof typeof STATUS_LABEL] as
+  const key = PAPER_STATUS_LABEL[status as keyof typeof PAPER_STATUS_LABEL] as
     | MessageKey
     | undefined;
   return key ? t(key) : status;
 }
 
+function slotForGroup(exam: LibraryExamTarget | undefined, group: LibraryTargetGroup) {
+  return exam?.slots.find(
+    (slot) =>
+      slot.classId === group.classId &&
+      slot.subjectId === group.subjectId &&
+      slot.paperType === group.type,
+  );
+}
+
 export function AddToPaperDialog({
   open,
   questionIds,
-  preview,
   classId,
   onClose,
   onDone,
 }: {
   open: boolean;
   questionIds: string[];
-  preview: LibraryQuestionItem[];
   /** The class being browsed, so shared questions go into its papers. */
   classId?: string;
   onClose: () => void;
@@ -71,11 +107,15 @@ export function AddToPaperDialog({
 }) {
   const router = useRouter();
   const t = useT();
+  const locale = useLocale();
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [groups, setGroups] = React.useState<LibraryTargetGroup[]>([]);
-  const [exams, setExams] = React.useState<{ id: string; name: string }[]>([]);
-  const [choices, setChoices] = React.useState<Record<string, GroupChoice>>({});
+  const [exams, setExams] = React.useState<LibraryExamTarget[]>([]);
+  const [step, setStep] = React.useState<Step>("exam");
+  const [examId, setExamId] = React.useState<string | null>(null);
+  const [choices, setChoices] = React.useState<Record<string, Choice>>({});
+  const [result, setResult] = React.useState<GroupResult | null>(null);
   const [busy, setBusy] = React.useState(false);
 
   const idsKey = questionIds.join(",");
@@ -85,25 +125,21 @@ export function AddToPaperDialog({
     let cancelled = false;
     setLoading(true);
     setError(null);
+    setStep("exam");
+    setExamId(null);
+    setChoices({});
+    setResult(null);
     loadLibraryPaperTargets(idsKey.split(","), classId || undefined)
-      .then((result) => {
+      .then((response) => {
         if (cancelled) return;
-        if (!result.ok) {
-          setError(result.error);
+        if (!response.ok) {
+          setError(response.error);
           setGroups([]);
+          setExams([]);
           return;
         }
-        setGroups(result.groups);
-        setExams(result.exams);
-        const initial: Record<string, GroupChoice> = {};
-        for (const group of result.groups) {
-          initial[group.key] = {
-            paperId: group.papers[0]?.id ?? null,
-            createTitle: `${group.className} ${group.subjectName} — ${group.type}`,
-            examId: "",
-          };
-        }
-        setChoices(initial);
+        setGroups(response.groups);
+        setExams(response.exams);
       })
       .catch(() => setError(t("Could not load papers. Try again.")))
       .finally(() => {
@@ -114,52 +150,91 @@ export function AddToPaperDialog({
     };
   }, [open, idsKey, classId, t]);
 
-  function patchChoice(key: string, update: Partial<GroupChoice>) {
+  const exam = exams.find((row) => row.id === examId);
+
+  function chooseExam(next: LibraryExamTarget) {
+    const initial: Record<string, Choice> = {};
+    for (const group of groups) {
+      const slot = slotForGroup(next, group);
+      if (!slot) {
+        initial[group.key] = { mode: "skip", paperId: null, setName: "" };
+        continue;
+      }
+      const paper = slot.papers[0];
+      initial[group.key] = paper
+        ? { mode: "paper", paperId: paper.id, setName: "" }
+        : { mode: "create", paperId: null, setName: "" };
+    }
+    setChoices(initial);
+    setExamId(next.id);
+    setError(null);
+    setStep("targets");
+  }
+
+  function patchChoice(key: string, update: Partial<Choice>) {
     setChoices((current) => ({
       ...current,
-      [key]: { ...(current[key] ?? { paperId: null, createTitle: "", examId: "" }), ...update },
+      [key]: {
+        ...(current[key] ?? { mode: "skip", paperId: null, setName: "" }),
+        ...update,
+      },
     }));
   }
 
-  async function handleConfirm() {
-    const targets: AddToPapersTarget[] = groups.map((group) => {
+  const questionCount = groups.reduce(
+    (sum, group) =>
+      choices[group.key]?.mode === "skip" || !choices[group.key]
+        ? sum
+        : sum + group.questions.length,
+    0,
+  );
+
+  function buildTargets(): AddToPapersTarget[] {
+    const targets: AddToPapersTarget[] = [];
+    for (const group of groups) {
       const choice = choices[group.key];
-      return choice?.paperId
-        ? { key: group.key, paperId: choice.paperId }
-        : {
-            key: group.key,
-            paperId: null,
-            createTitle: choice?.createTitle ?? "",
-            examId: choice?.examId || null,
-          };
-    });
+      if (!choice || choice.mode === "skip") continue;
+      if (choice.mode === "paper" && choice.paperId) {
+        targets.push({ key: group.key, paperId: choice.paperId });
+        continue;
+      }
+      const slot = slotForGroup(exam, group);
+      if (!slot) continue;
+      targets.push({
+        key: group.key,
+        slotId: slot.id,
+        setName: choice.setName.trim() || null,
+      });
+    }
+    return targets;
+  }
+
+  async function handleConfirm() {
+    const targets = buildTargets();
+    if (targets.length === 0) {
+      setError(t("Choose at least one paper, or close the dialog."));
+      return;
+    }
 
     setBusy(true);
     setError(null);
     try {
-      const result = await addLibraryQuestionsToPapers({
+      const response = await addLibraryQuestionsToPapers({
         questionIds: idsKey.split(","),
         targets,
         classId: classId || null,
       });
-      if (!result.ok) {
-        setError(result.error);
+      if (!response.ok) {
+        setError(response.error);
         return;
       }
-      const parts = result.papers.map((paper) =>
-        paper.skipped
-          ? t("{title}: {added} added, {skipped} already there", {
-              title: paper.title,
-              added: paper.added,
-              skipped: paper.skipped,
-            })
-          : t("{title}: {added} added", {
-              title: paper.title,
-              added: paper.added,
-            }),
-      );
-      toast.success(parts.join(" · "));
-      onDone();
+      setResult({
+        added: response.added,
+        skipped: response.skipped,
+        papers: response.papers,
+        skippedGroups: response.skippedGroups,
+      });
+      setStep("done");
       router.refresh();
     } catch {
       setError(t("Could not add the questions. Try again."));
@@ -174,9 +249,15 @@ export function AddToPaperDialog({
         <DialogHeader>
           <DialogTitle>{t("Add to paper")}</DialogTitle>
           <DialogDescription>
-            {t(
-              "Questions are grouped by class, subject and type. Choose where each group goes.",
-            )}
+            {step === "exam"
+              ? t(
+                  "Choose the exam these questions belong to. Only open exams with a slot for these subjects are listed.",
+                )
+              : step === "targets"
+                ? t(
+                    "Pick the paper, or the set, each subject's questions go into.",
+                  )
+                : t("Your questions are in the papers below.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -189,36 +270,59 @@ export function AddToPaperDialog({
           <p className="py-6 text-sm text-muted-foreground">
             {error ?? t("No questions selected.")}
           </p>
-        ) : (
+        ) : step === "exam" ? (
+          <ExamPicker
+            exams={exams}
+            onPick={chooseExam}
+            t={t}
+            locale={locale}
+          />
+        ) : step === "targets" && exam ? (
           <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface/70 px-3 py-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-medium">{exam.name}</span>
+                <Badge variant={EXAM_BADGE[exam.status]}>
+                  {t.text(EXAM_STATUS_LABEL[exam.status])}
+                </Badge>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setStep("exam");
+                  setExamId(null);
+                  setError(null);
+                }}
+                disabled={busy}
+              >
+                <ArrowLeft />
+                {t("Change exam")}
+              </Button>
+            </div>
+
             {groups.map((group) => {
-              const choice = choices[group.key] ?? {
-                paperId: null,
-                createTitle: "",
-                examId: "",
-              };
-              const creating = !choice.paperId;
-              const selectedPaper = group.papers.find(
-                (paper) => paper.id === choice.paperId,
+              const slot = slotForGroup(exam, group);
+              const choice = choices[group.key];
+              const selectedPaper = slot?.papers.find(
+                (paper) => paper.id === choice?.paperId,
               );
               return (
                 <div
                   key={group.key}
                   className="flex flex-col gap-3 rounded-2xl border border-border/70 p-4"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-medium">
-                        {group.className} · {group.subjectName}
-                      </span>
-                      <Badge variant="outline">{group.type}</Badge>
-                      <span className="text-xs text-muted-foreground">
-                        {t.plural(group.questions.length, {
-                          one: "{count} question",
-                          other: "{count} questions",
-                        })}
-                      </span>
-                    </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium">
+                      {group.className} · {group.subjectName}
+                    </span>
+                    <Badge variant="outline">{group.type}</Badge>
+                    <span className="text-xs text-muted-foreground">
+                      {t.plural(group.questions.length, {
+                        one: "{count} question",
+                        other: "{count} questions",
+                      })}
+                    </span>
                   </div>
 
                   <ul className="flex flex-col gap-1">
@@ -239,103 +343,122 @@ export function AddToPaperDialog({
                     ) : null}
                   </ul>
 
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-xs font-medium">{t("Destination")}</span>
-                    <Select
-                      value={choice.paperId ?? CREATE}
-                      onValueChange={(value) => {
-                        if (value === CREATE) {
-                          patchChoice(group.key, { paperId: null });
-                        } else {
-                          patchChoice(group.key, { paperId: value });
+                  {!slot ? (
+                    <div className="rounded-xl bg-[#fbf0dc] px-3 py-2 text-xs text-[#7a4a00]">
+                      {t(
+                        "This exam has no {type} slot for {subject} — these questions will be skipped.",
+                        {
+                          type: group.type,
+                          subject: group.subjectName,
+                        },
+                      )}
+                    </div>
+                  ) : slot.papers.length > 0 ? (
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-xs font-medium">
+                        {t("Destination")}
+                      </span>
+                      <Select
+                        value={
+                          choice?.mode === "skip" ? SKIP : (choice?.paperId ?? SKIP)
                         }
-                      }}
-                    >
-                      <SelectTrigger className="h-10 rounded-xl px-3 text-sm">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {group.papers.map((paper) => (
-                          <SelectItem key={paper.id} value={paper.id}>
-                            {paper.title} · {statusLabel(t, paper.status)} (
-                            {paper.itemCount})
+                        onValueChange={(value) =>
+                          value === SKIP
+                            ? patchChoice(group.key, {
+                                mode: "skip",
+                                paperId: null,
+                              })
+                            : patchChoice(group.key, {
+                                mode: "paper",
+                                paperId: value,
+                              })
+                        }
+                      >
+                        <SelectTrigger className="h-10 rounded-xl px-3 text-sm">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {slot.papers.map((paper) => (
+                            <SelectItem key={paper.id} value={paper.id}>
+                              {paper.title} · {statusLabel(t, paper.status)} (
+                              {paper.itemCount})
+                            </SelectItem>
+                          ))}
+                          <SelectItem value={SKIP}>
+                            {t("Skip this group")}
                           </SelectItem>
-                        ))}
-                        <SelectItem value={CREATE}>
-                          {t("Create a new paper for this group")}
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {selectedPaper ? (
-                    <p className="text-xs text-muted-foreground">
-                      {selectedPaper.alreadyInPaper > 0
-                        ? t(
-                            "{count} of these will be skipped — already in the paper.",
-                            { count: selectedPaper.alreadyInPaper },
-                          )
-                        : t.plural(
-                            selectedPaper.itemCount,
-                            {
-                              one: "Adds to {title}, which has {count} item.",
-                              other: "Adds to {title}, which has {count} items.",
-                            },
-                            { title: selectedPaper.title },
-                          )}
-                    </p>
-                  ) : null}
-
-                  {creating ? (
+                        </SelectContent>
+                      </Select>
+                      {selectedPaper ? (
+                        <p className="text-xs text-muted-foreground">
+                          {selectedPaper.alreadyInPaper > 0
+                            ? t(
+                                "{count} of these will be skipped — already in the paper.",
+                                { count: selectedPaper.alreadyInPaper },
+                              )
+                            : t.plural(
+                                selectedPaper.itemCount,
+                                {
+                                  one: "Adds to {title}, which has {count} item.",
+                                  other: "Adds to {title}, which has {count} items.",
+                                },
+                                { title: selectedPaper.title },
+                              )}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : (
                     <div className="flex flex-col gap-2 rounded-xl bg-surface/70 p-3">
-                      <div className="flex flex-col gap-1.5">
-                        <span className="text-xs font-medium">
-                          {t("Paper title")}
-                        </span>
-                        <Input
-                          value={choice.createTitle}
-                          maxLength={160}
-                          onChange={(event) =>
-                            patchChoice(group.key, {
-                              createTitle: event.target.value,
-                            })
+                      <p className="text-xs text-muted-foreground">
+                        {t(
+                          "No paper has been created for this slot yet. Create one now, or skip these questions.",
+                        )}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant={
+                            choice?.mode === "create" ? "brand" : "outline"
                           }
-                          placeholder={t("e.g. Class 8 Science — Half yearly")}
-                        />
-                      </div>
-                      <div className="flex flex-col gap-1.5">
-                        <span className="text-xs font-medium">
-                          {t("Exam (optional)")}
-                        </span>
-                        <Select
-                          value={choice.examId || "none"}
-                          onValueChange={(value) =>
+                          onClick={() =>
+                            patchChoice(group.key, { mode: "create" })
+                          }
+                        >
+                          <FilePlus2 />
+                          {t("Create paper")}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant={choice?.mode === "skip" ? "brand" : "outline"}
+                          onClick={() =>
                             patchChoice(group.key, {
-                              examId: value === "none" ? "" : value,
+                              mode: "skip",
+                              paperId: null,
                             })
                           }
                         >
-                          <SelectTrigger className="h-10 rounded-xl px-3 text-sm">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="none">{t("No exam")}</SelectItem>
-                            {exams.map((exam) => (
-                              <SelectItem key={exam.id} value={exam.id}>
-                                {exam.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                          {t("Skip this group")}
+                        </Button>
                       </div>
-                      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <FilePlus2 className="size-3.5" />
-                        {t(
-                          "A draft paper will be created and these questions added.",
-                        )}
-                      </p>
+                      {choice?.mode === "create" ? (
+                        <div className="flex flex-col gap-1.5">
+                          <span className="text-xs font-medium">
+                            {t("Set name (optional)")}
+                          </span>
+                          <Input
+                            value={choice.setName}
+                            maxLength={40}
+                            onChange={(event) =>
+                              patchChoice(group.key, {
+                                setName: event.target.value,
+                              })
+                            }
+                            placeholder={t("Set A")}
+                          />
+                        </div>
+                      ) : null}
                     </div>
-                  ) : null}
+                  )}
                 </div>
               );
             })}
@@ -346,25 +469,148 @@ export function AddToPaperDialog({
               </p>
             ) : null}
           </div>
-        )}
+        ) : step === "done" && result ? (
+          <div className="flex flex-col gap-3">
+            {result.papers.length > 0 ? (
+              result.papers.map((paper) => (
+                <div
+                  key={paper.paperId}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 p-4"
+                >
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <span className="flex items-center gap-2 text-sm font-medium">
+                      <CheckCircle2 className="size-4 text-brand-700" />
+                      {paper.className} · {paper.subjectName}
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {paper.title} ·{" "}
+                      {t("{added} added", { added: paper.added })}
+                      {paper.skipped > 0
+                        ? ` · ${t("{count} already there", {
+                            count: paper.skipped,
+                          })}`
+                        : ""}
+                    </span>
+                  </div>
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={`/papers/${paper.paperId}/edit`}>
+                      {t("Open paper")}
+                      <ArrowRight />
+                    </Link>
+                  </Button>
+                </div>
+              ))
+            ) : (
+              <p className="py-2 text-sm text-muted-foreground">
+                {t("No questions were added.")}
+              </p>
+            )}
+            {result.skippedGroups.length > 0 ? (
+              <div className="rounded-xl bg-[#fbf0dc] px-3 py-2 text-xs text-[#7a4a00]">
+                <p className="font-medium">{t("Skipped — not in the exam")}</p>
+                <ul className="mt-1 flex flex-col gap-0.5">
+                  {result.skippedGroups.map((group) => (
+                    <li key={`${group.className}:${group.subjectName}:${group.type}`}>
+                      {group.className} · {group.subjectName} {group.type} —{" "}
+                      {t.plural(group.count, {
+                        one: "{count} question",
+                        other: "{count} questions",
+                      })}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
 
         <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={onClose} disabled={busy}>
-            {t("Cancel")}
-          </Button>
-          <Button
-            variant="brand"
-            onClick={() => void handleConfirm()}
-            disabled={busy || loading || groups.length === 0}
-          >
-            {busy ? <Loader2 className="animate-spin" /> : <Plus />}
-            {t.plural(preview.length, {
-              one: "Add {count} question",
-              other: "Add {count} questions",
-            })}
-          </Button>
+          {step === "done" ? (
+            <Button variant="brand" onClick={onDone}>
+              {t("Done")}
+            </Button>
+          ) : (
+            <>
+              <Button variant="outline" onClick={onClose} disabled={busy}>
+                {t("Cancel")}
+              </Button>
+              {step === "targets" ? (
+                <Button
+                  variant="brand"
+                  onClick={() => void handleConfirm()}
+                  disabled={busy || questionCount === 0}
+                >
+                  {busy ? <Loader2 className="animate-spin" /> : <Plus />}
+                  {t.plural(questionCount, {
+                    one: "Add {count} question",
+                    other: "Add {count} questions",
+                  })}
+                </Button>
+              ) : null}
+            </>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ExamPicker({
+  exams,
+  onPick,
+  t,
+  locale,
+}: {
+  exams: LibraryExamTarget[];
+  onPick: (exam: LibraryExamTarget) => void;
+  t: Translate;
+  locale: Locale;
+}) {
+  if (exams.length === 0) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-8 text-center">
+        <p className="text-sm text-muted-foreground">
+          {t("No open exam includes these subjects.")}
+        </p>
+        <Button asChild variant="outline" size="sm">
+          <Link href="/exams">{t("Go to exams")}</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      {exams.map((exam) => {
+        const dates =
+          exam.startDate || exam.endDate
+            ? [
+                exam.startDate ? formatDate(locale, exam.startDate) : null,
+                exam.endDate ? formatDate(locale, exam.endDate) : null,
+              ]
+                .filter(Boolean)
+                .join(" – ")
+            : t("No dates");
+        return (
+          <button
+            key={exam.id}
+            type="button"
+            onClick={() => onPick(exam)}
+            className="flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/70 px-4 py-3 text-left transition-colors hover:border-brand-300 hover:bg-surface/70"
+          >
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="truncate text-sm font-medium">{exam.name}</span>
+              <span className="text-xs text-muted-foreground">{dates}</span>
+            </span>
+            <span className="flex items-center gap-2">
+              <Badge variant={EXAM_BADGE[exam.status]}>
+                {t.text(EXAM_STATUS_LABEL[exam.status])}
+              </Badge>
+              <ArrowRight className="size-4 text-muted-foreground" />
+            </span>
+          </button>
+        );
+      })}
+    </div>
   );
 }

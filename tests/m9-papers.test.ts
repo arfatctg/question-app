@@ -78,6 +78,14 @@ describe("paper list filters", () => {
     expect(paperListWhere("inst-1", emptyPaperListFilters)).toEqual({
       institutionId: "inst-1",
       deletedAt: null,
+      AND: [{ OR: [{ examId: null }, { exam: { deletedAt: null } }] }],
+    });
+  });
+
+  it("hides papers whose exam was deleted", () => {
+    const where = paperListWhere("inst-1", emptyPaperListFilters);
+    expect(where.AND).toContainEqual({
+      OR: [{ examId: null }, { exam: { deletedAt: null } }],
     });
   });
 
@@ -93,19 +101,24 @@ describe("paper list filters", () => {
     expect(where).toMatchObject({
       institutionId: "inst-1",
       deletedAt: null,
-      status: "COMPLETE",
-      classId: "class-1",
-      examId: "exam-1",
-      title: { contains: "physics", mode: "insensitive" },
     });
-    expect(where.OR).toEqual([
-      { exam: { academicYear: "2025" } },
+    expect(where.AND).toEqual([
+      { OR: [{ examId: null }, { exam: { deletedAt: null } }] },
+      { status: "COMPLETE" },
+      { classId: "class-1" },
+      { examId: "exam-1" },
+      { title: { contains: "physics", mode: "insensitive" } },
       {
-        examId: null,
-        createdAt: {
-          gte: new Date(Date.UTC(2025, 0, 1)),
-          lt: new Date(Date.UTC(2026, 0, 1)),
-        },
+        OR: [
+          { exam: { academicYear: "2025" } },
+          {
+            examId: null,
+            createdAt: {
+              gte: new Date(Date.UTC(2025, 0, 1)),
+              lt: new Date(Date.UTC(2026, 0, 1)),
+            },
+          },
+        ],
       },
     ]);
   });

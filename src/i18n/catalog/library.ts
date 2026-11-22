@@ -137,15 +137,31 @@ export const library = {
     "প্রশ্নপত্র লোড করা যায়নি। আবার চেষ্টা করুন।",
   "Could not add the questions. Try again.":
     "প্রশ্নগুলো যোগ করা যায়নি। আবার চেষ্টা করুন।",
-  "Questions are grouped by class, subject and type. Choose where each group goes.":
-    "প্রশ্নগুলো শ্রেণি, বিষয় ও ধরন অনুযায়ী দলবদ্ধ। প্রতিটি দল কোথায় যাবে তা বেছে নিন।",
+  "Choose the exam these questions belong to. Only open exams with a slot for these subjects are listed.":
+    "এই প্রশ্নগুলো কোন পরীক্ষার তা বেছে নিন। শুধু যেসব খোলা পরীক্ষায় এই বিষয়গুলোর স্লট আছে সেগুলোই দেখানো হচ্ছে।",
+  "Pick the paper, or the set, each subject's questions go into.":
+    "প্রতিটি বিষয়ের প্রশ্ন কোন প্রশ্নপত্রে বা সেটে যাবে তা বেছে নিন।",
+  "Your questions are in the papers below.":
+    "আপনার প্রশ্নগুলো নিচের প্রশ্নপত্রগুলোতে যোগ হয়েছে।",
+  "Change exam": "পরীক্ষা পরিবর্তন করুন",
+  "No open exam includes these subjects.":
+    "এই বিষয়গুলো আছে এমন কোনো খোলা পরীক্ষা নেই।",
+  "This exam has no {type} slot for {subject} — these questions will be skipped.":
+    "এই পরীক্ষায় {subject}-এর {type} স্লট নেই — এই প্রশ্নগুলো বাদ যাবে।",
+  "Skip this group": "এই দলটি বাদ দিন",
+  "No paper has been created for this slot yet. Create one now, or skip these questions.":
+    "এই স্লটের জন্য এখনো কোনো প্রশ্নপত্র তৈরি হয়নি। এখনই একটি তৈরি করুন, অথবা এই প্রশ্নগুলো বাদ দিন।",
+  "Create paper": "প্রশ্নপত্র তৈরি করুন",
+  "Set name (optional)": "সেটের নাম (ঐচ্ছিক)",
+  "Set A": "সেট এ",
+  "Choose at least one paper, or close the dialog.":
+    "অন্তত একটি প্রশ্নপত্র বেছে নিন, অথবা ডায়ালগটি বন্ধ করুন।",
   "Finding matching papers…": "মিলে যাওয়া প্রশ্নপত্র খোঁজা হচ্ছে…",
   "No questions selected.": "কোনো প্রশ্ন নির্বাচন করা হয়নি।",
   "{count} question": "{count}টি প্রশ্ন",
   "{count} questions": "{count}টি প্রশ্ন",
   "and {count} more": "আরও {count}টি",
   "Destination": "গন্তব্য",
-  "Create a new paper for this group": "এই দলের জন্য নতুন প্রশ্নপত্র তৈরি করুন",
   "{count} of these will be skipped — already in the paper.":
     "এর মধ্যে {count}টি বাদ যাবে — ইতিমধ্যে প্রশ্নপত্রে রয়েছে।",
   "Adds to {title}, which has {count} item.":
@@ -153,16 +169,14 @@ export const library = {
   "Adds to {title}, which has {count} items.":
     "{title}-এ যোগ হবে, যেখানে {count}টি আইটেম আছে।",
   "Paper title": "প্রশ্নপত্রের শিরোনাম",
-  "e.g. Class 8 Science — Half yearly": "যেমন: অষ্টম শ্রেণি বিজ্ঞান — অর্ধবার্ষিক",
-  "Exam (optional)": "পরীক্ষা (ঐচ্ছিক)",
-  "No exam": "কোনো পরীক্ষা নেই",
-  "A draft paper will be created and these questions added.":
-    "একটি খসড়া প্রশ্নপত্র তৈরি হবে এবং এই প্রশ্নগুলো যোগ হবে।",
   "Add {count} question": "{count}টি প্রশ্ন যোগ করুন",
   "Add {count} questions": "{count}টি প্রশ্ন যোগ করুন",
-  "{title}: {added} added": "{title}: {added}টি যোগ হয়েছে",
-  "{title}: {added} added, {skipped} already there":
-    "{title}: {added}টি যোগ হয়েছে, {skipped}টি আগেই ছিল",
+  "Open paper": "প্রশ্নপত্র খুলুন",
+  "Done": "সম্পন্ন",
+  "{added} added": "{added}টি যোগ হয়েছে",
+  "{count} already there": "{count}টি আগেই ছিল",
+  "No questions were added.": "কোনো প্রশ্ন যোগ হয়নি।",
+  "Skipped — not in the exam": "বাদ পড়েছে — পরীক্ষায় নেই",
 
   // Textbooks
   "Read the published textbook for your class and subject. Every text is searchable, and you can flag anything that looks wrong.":

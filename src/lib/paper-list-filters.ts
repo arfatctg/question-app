@@ -64,24 +64,35 @@ export function paperListWhere(
     deletedAt: null,
   };
 
-  if (filters.status !== "all") where.status = filters.status;
-  if (filters.classId) where.classId = filters.classId;
-  if (filters.examId) where.examId = filters.examId;
-  if (filters.q) where.title = { contains: filters.q, mode: "insensitive" };
+  // Deleting an exam is a soft delete that leaves its papers in place, so hide
+  // papers whose exam is gone while keeping papers that never had one.
+  const conditions: Prisma.PaperWhereInput[] = [
+    { OR: [{ examId: null }, { exam: { deletedAt: null } }] },
+  ];
+
+  if (filters.status !== "all") conditions.push({ status: filters.status });
+  if (filters.classId) conditions.push({ classId: filters.classId });
+  if (filters.examId) conditions.push({ examId: filters.examId });
+  if (filters.q) {
+    conditions.push({ title: { contains: filters.q, mode: "insensitive" } });
+  }
 
   if (filters.year) {
     const year = Number(filters.year);
-    where.OR = [
-      { exam: { academicYear: filters.year } },
-      {
-        examId: null,
-        createdAt: {
-          gte: new Date(Date.UTC(year, 0, 1)),
-          lt: new Date(Date.UTC(year + 1, 0, 1)),
+    conditions.push({
+      OR: [
+        { exam: { academicYear: filters.year } },
+        {
+          examId: null,
+          createdAt: {
+            gte: new Date(Date.UTC(year, 0, 1)),
+            lt: new Date(Date.UTC(year + 1, 0, 1)),
+          },
         },
-      },
-    ];
+      ],
+    });
   }
 
+  where.AND = conditions;
   return where;
 }
