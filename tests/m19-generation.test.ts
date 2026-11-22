@@ -31,6 +31,7 @@ const state: {
   adminMembershipId: string;
   teacherRoleId: string;
   schoolAdminRoleId: string;
+  adminAMembershipId: string;
 } = {} as never;
 
 function tenantFor(
@@ -188,7 +189,7 @@ beforeAll(async () => {
   state.teacherUserId = teacher.id;
   state.adminUserId = admin.id;
 
-  const [teacherMembership, adminMembership] = await Promise.all([
+  const [teacherMembership, adminMembership, adminAMembership] = await Promise.all([
     db.membership.create({
       data: {
         userId: teacher.id,
@@ -205,14 +206,24 @@ beforeAll(async () => {
       },
       select: { id: true },
     }),
+    db.membership.create({
+      data: {
+        userId: admin.id,
+        institutionId: institutionA.id,
+        roleId: schoolAdminRole.id,
+      },
+      select: { id: true },
+    }),
   ]);
   state.teacherMembershipId = teacherMembership.id;
   state.adminMembershipId = adminMembership.id;
+  state.adminAMembershipId = adminAMembership.id;
 
   await db.aiGenerationGrant.create({
     data: {
       institutionId: institutionA.id,
-      questionsLimit: 300,
+      curriculumQuestionsLimit: 300,
+      booksQuestionsLimit: 300,
       runsLimit: 20,
       roles: { create: [{ roleId: schoolAdminRole.id }] },
     },
@@ -400,7 +411,7 @@ describe("parseGenerationRequest", () => {
 describe("generation quota", () => {
   it("leaves an institution without a grant uncapped", async () => {
     expect(
-      await quotaLimit(state.institutionBId, QUOTA.generation),
+      await quotaLimit(state.institutionBId, QUOTA.generationCurriculum),
     ).toBeNull();
     expect(
       await quotaLimit(state.institutionBId, QUOTA.generationRun),
@@ -408,7 +419,9 @@ describe("generation quota", () => {
   });
 
   it("uses the grant's limits without a subscription", async () => {
-    expect(await quotaLimit(state.institutionAId, QUOTA.generation)).toBe(300);
+    expect(
+      await quotaLimit(state.institutionAId, QUOTA.generationCurriculum),
+    ).toBe(300);
     expect(await quotaLimit(state.institutionAId, QUOTA.generationRun)).toBe(20);
   });
 
@@ -416,16 +429,45 @@ describe("generation quota", () => {
     const run = await consumeQuota(state.institutionAId, QUOTA.generationRun);
     expect(run).toMatchObject({ ok: true, used: 1, limit: 20 });
 
-    const questions = await consumeQuota(state.institutionAId, QUOTA.generation, 31);
+    const questions = await consumeQuota(
+      state.institutionAId,
+      QUOTA.generationCurriculum,
+      31,
+    );
     expect(questions).toMatchObject({ ok: true, used: 31, limit: 300 });
 
     const tooMany = await consumeQuota(
       state.institutionAId,
-      QUOTA.generation,
+      QUOTA.generationCurriculum,
       270,
     );
     expect(tooMany.ok).toBe(false);
     if (!tooMany.ok) expect(tooMany.error).toMatch(/limit reached/);
+  });
+
+  it("closes one source without pausing the grant", async () => {
+    await db.aiGenerationGrant.update({
+      where: { institutionId: state.institutionAId },
+      data: { curriculumEnabled: false },
+    });
+
+    expect(
+      await quotaLimit(state.institutionAId, QUOTA.generationCurriculum),
+    ).toBe(0);
+    expect(await quotaLimit(state.institutionAId, QUOTA.generationRun)).toBe(20);
+    expect(
+      await generationDenial(
+        tenantFor(state.adminAMembershipId, {
+          institutionId: state.institutionAId,
+        }),
+        "curriculum",
+      ),
+    ).toMatch(/Curriculum generation is turned off/);
+
+    await db.aiGenerationGrant.update({
+      where: { institutionId: state.institutionAId },
+      data: { curriculumEnabled: true },
+    });
   });
 
   it("still meters plan keys against the subscription", async () => {
@@ -438,7 +480,9 @@ describe("generation quota", () => {
       data: { enabled: false },
     });
 
-    expect(await quotaLimit(state.institutionAId, QUOTA.generation)).toBe(0);
+    expect(
+      await quotaLimit(state.institutionAId, QUOTA.generationCurriculum),
+    ).toBe(0);
     const result = await consumeQuota(
       state.institutionAId,
       QUOTA.generationRun,
@@ -466,7 +510,8 @@ describe("generationDenial", () => {
     await db.aiGenerationGrant.create({
       data: {
         institutionId: state.institutionBId,
-        questionsLimit: 50,
+        curriculumQuestionsLimit: 50,
+        booksQuestionsLimit: 50,
         runsLimit: 5,
         roles: { create: [{ roleId: state.schoolAdminRoleId }] },
       },

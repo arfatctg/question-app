@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Textbooks are turned off." }, { status: 404 });
   }
 
-  const denial = await generationDenial(tenant);
+  const denial = await generationDenial(tenant, "books");
   if (denial) {
     return NextResponse.json({ error: denial }, { status: 403 });
   }

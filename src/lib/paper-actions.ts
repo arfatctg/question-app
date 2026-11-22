@@ -1054,6 +1054,7 @@ export async function savePaperItemToLibrary(input: {
     lessonId: true,
     institutionId: true,
     createdById: true,
+    unlisted: true,
   } as const;
 
   const existing = await db.question.findFirst({
@@ -1065,6 +1066,13 @@ export async function savePaperItemToLibrary(input: {
     select: questionFields,
   });
   if (existing) {
+    // A question scanned straight into a paper joins the library on request.
+    if (existing.unlisted) {
+      await db.question.update({
+        where: { id: existing.id },
+        data: { unlisted: false },
+      });
+    }
     const saved = buildQuestionSnapshot(existing);
     if (saved) {
       return {

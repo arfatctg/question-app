@@ -1,24 +1,15 @@
 "use server";
 
-import type {
-  ExamStatus,
-  PaperStatus,
-  Prisma,
-  QuestionDifficulty,
-  QuestionType,
-} from "@prisma/client";
+import type { Prisma, QuestionDifficulty } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { getT } from "@/i18n/server";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
-import { examScopeWhere, resolveExamScope } from "@/lib/exam-access";
-import { deriveExamStatus } from "@/lib/exam-status";
-import { canAccessPaper, resolvePaperScope, resolveQuestionScope } from "@/lib/paper-access";
-import { buildQuestionSnapshot, questionVisibilityWhere } from "@/lib/paper-queries";
-import type { PaperQuestionSnapshot } from "@/lib/paper-types";
+import { resolveQuestionScope } from "@/lib/paper-access";
+import { questionVisibilityWhere } from "@/lib/paper-queries";
 import { MAX_PAPER_ITEMS } from "@/lib/paper-utils";
 import { PERMISSIONS, permissionScope } from "@/lib/permissions";
-import { paperCapacity, questionCapacity } from "@/lib/quota";
+import { questionCapacity } from "@/lib/quota";
 import {
   parseQuestionPayload,
   questionExcerpt,
@@ -30,6 +21,19 @@ import { buildFingerprint } from "@/lib/question-fingerprint";
 import { requireWriteAccess } from "@/lib/subscription-access";
 import { curriculumClassIds } from "@/lib/taxonomy-alias";
 import { can, getTenantContext, tenantViewer } from "@/lib/tenant";
+import {
+  loadExamPaperTargets,
+  placeQuestionsInPapers,
+  type AddedPaper,
+  type AddToPapersResult,
+  type AddToPapersTarget,
+  type ExamSlotTarget,
+  type ExamTarget,
+  type PaperTarget,
+  type PaperTargetsResult,
+  type SkippedGroup,
+  type TargetGroup,
+} from "@/lib/paper-targets";
 
 async function openLibrary(permission: "questionUpdate" | "questionDelete") {
   const t = await getT();
@@ -429,49 +433,17 @@ export async function restoreLibraryQuestion(
   return { ok: true };
 }
 
-export type LibraryPaperTarget = {
-  id: string;
-  title: string;
-  setName: string | null;
-  status: PaperStatus;
-  itemCount: number;
-  alreadyInPaper: number;
+export type LibraryPaperTarget = PaperTarget;
+export type LibraryExamSlotTarget = ExamSlotTarget;
+export type LibraryExamTarget = ExamTarget;
+export type LibraryTargetGroup = TargetGroup;
+export type LibraryTargetsResult = PaperTargetsResult;
+export type {
+  AddToPapersTarget,
+  AddedPaper,
+  SkippedGroup,
+  AddToPapersResult,
 };
-
-export type LibraryExamSlotTarget = {
-  id: string;
-  classId: string;
-  subjectId: string;
-  paperType: QuestionType;
-  papers: LibraryPaperTarget[];
-};
-
-export type LibraryExamTarget = {
-  id: string;
-  name: string;
-  status: ExamStatus;
-  startDate: string | null;
-  endDate: string | null;
-  slots: LibraryExamSlotTarget[];
-};
-
-export type LibraryTargetGroup = {
-  key: string;
-  classId: string;
-  className: string;
-  subjectId: string;
-  subjectName: string;
-  type: QuestionType;
-  questions: { id: string; excerpt: string; marks: number }[];
-};
-
-export type LibraryTargetsResult =
-  | {
-      ok: true;
-      groups: LibraryTargetGroup[];
-      exams: LibraryExamTarget[];
-    }
-  | { ok: false; error: string };
 
 export async function loadLibraryPaperTargets(
   questionIds: string[],
@@ -535,81 +507,12 @@ export async function loadLibraryPaperTargets(
   );
   const subjectIds = Array.from(new Set(questions.map((row) => row.subjectId)));
 
-  const examScope = resolveExamScope(
-    viewer,
-    tenant.membership?.permissions,
-    PERMISSIONS.examView,
-  );
-
-  // Only open exams that actually have a slot for one of these subjects: a
-  // paper can only be filed against an exam's own slot.
-  const examRows = await db.exam.findMany({
-    where: {
-      institutionId: tenant.institution.id,
-      deletedAt: null,
-      status: { not: "ARCHIVED" },
-      slots: { some: { classId: { in: classIds }, subjectId: { in: subjectIds } } },
-      ...examScopeWhere(viewer, examScope),
-    },
-    orderBy: [{ startDate: "desc" }, { createdAt: "desc" }],
-    select: {
-      id: true,
-      name: true,
-      status: true,
-      statusOverride: true,
-      startDate: true,
-      endDate: true,
-      slots: {
-        where: { classId: { in: classIds }, subjectId: { in: subjectIds } },
-        orderBy: [{ classId: "asc" }, { subjectId: "asc" }, { paperType: "asc" }],
-        select: {
-          id: true,
-          classId: true,
-          subjectId: true,
-          paperType: true,
-          papers: {
-            where: { deletedAt: null, status: { not: "FINALIZED" } },
-            orderBy: [{ setName: "asc" }, { createdAt: "asc" }],
-            select: {
-              id: true,
-              title: true,
-              setName: true,
-              paperType: true,
-              status: true,
-              _count: { select: { items: true } },
-              items: { where: { questionId: { in: ids } }, select: { questionId: true } },
-            },
-          },
-        },
-      },
-    },
+  const exams = await loadExamPaperTargets({
+    tenant,
+    classIds,
+    subjectIds,
+    questionIds: ids,
   });
-
-  const exams: LibraryExamTarget[] = examRows
-    .map((exam) => ({
-      id: exam.id,
-      name: exam.name,
-      status: deriveExamStatus(exam),
-      startDate: exam.startDate?.toISOString() ?? null,
-      endDate: exam.endDate?.toISOString() ?? null,
-      slots: exam.slots.map((slot) => ({
-        id: slot.id,
-        classId: slot.classId,
-        subjectId: slot.subjectId,
-        paperType: slot.paperType,
-        papers: slot.papers
-          .filter((paper) => paper.paperType === slot.paperType)
-          .map((paper) => ({
-            id: paper.id,
-            title: paper.title,
-            setName: paper.setName,
-            status: paper.status,
-            itemCount: paper._count.items,
-            alreadyInPaper: paper.items.length,
-          })),
-      })),
-    }))
-    .filter((exam) => exam.status !== "COMPLETED" && exam.status !== "ARCHIVED");
 
   const groups = new Map<string, LibraryTargetGroup>();
   for (const row of questions) {
@@ -642,50 +545,12 @@ export async function loadLibraryPaperTargets(
   return { ok: true, groups: Array.from(groups.values()), exams };
 }
 
-export type AddToPapersTarget = {
-  key: string;
-  /** An existing paper to append to. */
-  paperId?: string | null;
-  /** An exam slot whose paper should be created first. */
-  slotId?: string | null;
-  /** Printed set name for the paper created from the slot. */
-  setName?: string | null;
-};
-
 export type AddToPapersInput = {
   questionIds: string[];
   targets: AddToPapersTarget[];
   /** The class being browsed; shared questions are filed under it. */
   classId?: string | null;
 };
-
-export type AddedPaper = {
-  paperId: string;
-  title: string;
-  className: string;
-  subjectName: string;
-  setName: string | null;
-  added: number;
-  skipped: number;
-};
-
-export type SkippedGroup = {
-  className: string;
-  subjectName: string;
-  type: QuestionType;
-  count: number;
-};
-
-export type AddToPapersResult =
-  | {
-      ok: true;
-      added: number;
-      skipped: number;
-      papers: AddedPaper[];
-      /** Groups left out because the exam has no slot for them. */
-      skippedGroups: SkippedGroup[];
-    }
-  | { ok: false; error: string };
 
 export async function addLibraryQuestionsToPapers(
   input: AddToPapersInput,
@@ -703,11 +568,6 @@ export async function addLibraryQuestionsToPapers(
   if (!write.ok) return { ok: false, error: t.text(write.error) };
 
   const viewer = tenantViewer(tenant);
-  const paperUpdateScope = resolvePaperScope(
-    viewer,
-    tenant.membership?.permissions,
-    PERMISSIONS.paperUpdate,
-  );
   const questionScope = resolveQuestionScope(viewer, tenant.membership?.permissions);
 
   const ids = Array.from(new Set((input.questionIds ?? []).filter(Boolean))).slice(
@@ -754,315 +614,24 @@ export async function addLibraryQuestionsToPapers(
     : null;
   const hintGroup = hintClass ? await curriculumClassIds(hintClass.id) : [];
 
-  const targets = new Map<string, AddToPapersTarget>();
-  for (const target of input.targets ?? []) {
-    if (target && typeof target.key === "string") targets.set(target.key, target);
-  }
-
-  const grouped = new Map<
-    string,
-    { classId: string; questions: typeof questions }
-  >();
-  for (const question of questions) {
-    const groupClassId =
-      hintClass && hintGroup.includes(question.classId)
-        ? hintClass.id
-        : question.classId;
-    const key = `${groupClassId}:${question.subjectId}:${question.type}`;
-    const group = grouped.get(key) ?? { classId: groupClassId, questions: [] };
-    group.questions.push(question);
-    grouped.set(key, group);
-  }
-
-  const examScope = resolveExamScope(
-    viewer,
-    tenant.membership?.permissions,
-    PERMISSIONS.examView,
-  );
-
-  const results: AddedPaper[] = [];
-  const skippedGroups: SkippedGroup[] = [];
-
-  for (const [key, group] of grouped) {
-    const groupQuestions = group.questions;
-    const groupClassId = group.classId;
-    const first = groupQuestions[0];
-    const classLabel =
-      hintClass && groupClassId === hintClass.id
-        ? hintClass.name
-        : first.class.name;
-    const target = targets.get(key);
-
-    // A group with no target is outside the chosen exam: leave it out and say
-    // so, rather than failing the whole selection.
-    if (!target || (!target.paperId && !target.slotId)) {
-      skippedGroups.push({
-        className: classLabel,
-        subjectName: first.subject.name,
-        type: first.type,
-        count: groupQuestions.length,
-      });
-      continue;
-    }
-
-    let paperId = target.paperId ?? null;
-    let createdPaperId: string | null = null;
-    let paperTitle = "";
-    let paperSetName: string | null = null;
-
-    if (paperId) {
-      const paper = await db.paper.findFirst({
-        where: {
-          id: paperId,
-          institutionId: tenant.institution.id,
-          deletedAt: null,
-          classId: groupClassId,
-          subjectId: first.subjectId,
-          paperType: first.type,
-          OR: [{ examId: null }, { exam: { deletedAt: null } }],
-        },
-        select: {
-          id: true,
-          title: true,
-          setName: true,
-          status: true,
-          totalMarks: true,
-          institutionId: true,
-          createdById: true,
-          classId: true,
-          subjectId: true,
-        },
-      });
-      if (!paper || !canAccessPaper(viewer, paperUpdateScope, paper)) {
-        return { ok: false, error: t("One of the selected papers is unavailable.") };
-      }
-      if (paper.status === "FINALIZED") {
-        return {
-          ok: false,
-          error: t('"{title}" is finalised. Choose a draft paper instead.', {
-            title: paper.title,
-          }),
-        };
-      }
-      paperTitle = paper.title;
-      paperSetName = paper.setName;
-    } else {
-      if (!can(tenant, PERMISSIONS.paperCreate)) {
-        return { ok: false, error: t("You do not have permission to create papers.") };
-      }
-      const slot = await db.examSlot.findFirst({
-        where: {
-          id: target.slotId as string,
-          classId: groupClassId,
-          subjectId: first.subjectId,
-          paperType: first.type,
-          exam: {
-            institutionId: tenant.institution.id,
-            deletedAt: null,
-            ...examScopeWhere(viewer, examScope),
-          },
-        },
-        select: {
-          id: true,
-          classId: true,
-          subjectId: true,
-          paperType: true,
-          class: { select: { name: true } },
-          subject: { select: { name: true } },
-          exam: { select: { id: true } },
-        },
-      });
-      if (!slot) {
-        return { ok: false, error: t("That paper slot is unavailable.") };
-      }
-
-      const capacity = await paperCapacity(tenant.institution.id);
-      if (!capacity.ok) return { ok: false, error: t.text(capacity.error) };
-
-      const setName = (target.setName ?? "").trim().slice(0, 40);
-      const base = `${slot.class.name} ${slot.subject.name} — ${slot.paperType}`;
-      const created = await db.paper.create({
-        data: {
-          institutionId: tenant.institution.id,
-          examId: slot.exam.id,
-          slotId: slot.id,
-          classId: slot.classId,
-          subjectId: slot.subjectId,
-          paperType: slot.paperType,
-          setName: setName || null,
-          title: setName ? `${base} · ${setName}` : base,
-          status: "DRAFT",
-          totalMarks: 0,
-          createdById: tenant.user.id,
-        },
-        select: { id: true, title: true, setName: true },
-      });
-      paperId = created.id;
-      createdPaperId = created.id;
-      paperTitle = created.title;
-      paperSetName = created.setName;
-    }
-
-    let outcome: Awaited<ReturnType<typeof appendQuestionsToPaper>> | null = null;
-    try {
-      outcome = await appendQuestionsToPaper({
-        paperId,
-        questions: groupQuestions,
-        userId: tenant.user.id,
-      });
-    } catch {
-      outcome = null;
-    }
-    if (!outcome || !outcome.ok) {
-      // Do not leave an empty paper behind when its first append fails.
-      if (createdPaperId) {
-        await db.paper
-          .deleteMany({ where: { id: createdPaperId, items: { none: {} } } })
-          .catch(() => undefined);
-      }
-      return {
-        ok: false,
-        error: outcome
-          ? t.text(outcome.error)
-          : t("Could not add the questions. Try again."),
-      };
-    }
-
-    results.push({
-      paperId,
-      title: paperTitle,
-      className: classLabel,
-      subjectName: first.subject.name,
-      setName: paperSetName,
-      added: outcome.added,
-      skipped: outcome.skipped,
-    });
-
-    await recordAudit({
-      action: "paper.questions.added",
-      entityType: "Paper",
-      entityId: paperId,
-      institutionId: tenant.institution.id,
-      actorId: tenant.user.id,
-      metadata: { added: outcome.added, skipped: outcome.skipped, surface: "library" },
-    });
-  }
+  const result = await placeQuestionsInPapers({
+    tenant,
+    questions: questions.map((question) => ({
+      ...question,
+      className: question.class.name,
+      subjectName: question.subject.name,
+    })),
+    targets: input.targets ?? [],
+    hintClass,
+    hintGroup,
+    surface: "library",
+  });
+  if (!result.ok) return result;
 
   revalidatePath("/library");
   revalidatePath("/papers");
   revalidatePath("/exams");
 
-  return {
-    ok: true,
-    added: results.reduce((sum, row) => sum + row.added, 0),
-    skipped: results.reduce((sum, row) => sum + row.skipped, 0),
-    papers: results,
-    skippedGroups,
-  };
+  return result;
 }
 
-async function appendQuestionsToPaper(input: {
-  paperId: string;
-  questions: {
-    id: string;
-    type: QuestionType;
-    language: "BN" | "EN" | "MIXED";
-    marks: number | null;
-    payload: Prisma.JsonValue;
-    fingerprint: string | null;
-    source: string | null;
-    version: number;
-    classId: string;
-    subjectId: string;
-    classSubjectId: string;
-    chapterId: string | null;
-    lessonId: string | null;
-    institutionId: string | null;
-    createdById: string | null;
-  }[];
-  userId: string;
-}): Promise<{ ok: true; added: number; skipped: number } | { ok: false; error: string }> {
-  const t = await getT();
-  const paper = await db.paper.findFirst({
-    where: { id: input.paperId, deletedAt: null },
-    select: {
-      id: true,
-      status: true,
-      totalMarks: true,
-      items: {
-        orderBy: { position: "desc" },
-        select: { questionId: true, marks: true, position: true },
-      },
-    },
-  });
-  if (!paper) return { ok: false, error: t("That paper is unavailable.") };
-
-  const existingIds = new Set(paper.items.map((item) => item.questionId));
-  const fresh = input.questions.filter((question) => !existingIds.has(question.id));
-  const skipped = input.questions.length - fresh.length;
-
-  const room = MAX_PAPER_ITEMS - paper.items.length;
-  if (fresh.length > room) {
-    return {
-      ok: false,
-      error: t(
-        '"{paper}" can hold {max} questions; only {room} more will fit.',
-        {
-          paper: paper.id,
-          max: MAX_PAPER_ITEMS,
-          room: Math.max(room, 0),
-        },
-      ),
-    };
-  }
-  if (fresh.length === 0) return { ok: true, added: 0, skipped };
-
-  const lastPosition = paper.items.length
-    ? Math.max(...paper.items.map((item) => item.position))
-    : -1;
-
-  const snapshots: { question: (typeof fresh)[number]; snapshot: PaperQuestionSnapshot; marks: number }[] = [];
-  for (const question of fresh) {
-    const snapshot = buildQuestionSnapshot(question);
-    if (!snapshot) {
-      return {
-        ok: false,
-        error: t("One of the selected questions could not be read."),
-      };
-    }
-    snapshots.push({
-      question,
-      snapshot,
-      marks: question.marks && question.marks > 0 ? question.marks : 1,
-    });
-  }
-
-  const totalMarks =
-    paper.items.reduce((sum, item) => sum + (item.marks ?? 0), 0) +
-    snapshots.reduce((sum, item) => sum + item.marks, 0);
-
-  const nextStatus: PaperStatus =
-    paper.status === "COMPLETE" ? "COMPLETE" : "IN_PROGRESS";
-
-  await db.$transaction(
-    async (tx) => {
-      await tx.paperItem.createMany({
-        data: snapshots.map((item, index) => ({
-          paperId: input.paperId,
-          questionId: item.question.id,
-          position: lastPosition + 1 + index,
-          marks: item.marks,
-          snapshot: item.snapshot as unknown as Prisma.InputJsonValue,
-        })),
-      });
-      await tx.paper.update({
-        where: { id: input.paperId },
-        data: { totalMarks, status: nextStatus },
-      });
-    },
-    // Large batches on a busy database can outlast Prisma's 5-second default.
-    { timeout: 20_000 },
-  );
-
-  return { ok: true, added: snapshots.length, skipped };
-}

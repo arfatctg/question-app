@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { loadGenerationGrant } from "@/lib/ai/generation-grant";
+import { getBooksEnabled } from "@/lib/platform-settings";
 import {
   getSubscriptionAccess,
   readOnlyMessage,
@@ -8,7 +9,8 @@ import {
 export const QUOTA = {
   extraction: "ai.extraction",
   voice: "ai.voice",
-  generation: "ai.generation",
+  generationCurriculum: "ai.generation.curriculum",
+  generationBooks: "ai.generation.books",
   generationRun: "ai.generation.run",
 } as const;
 
@@ -17,18 +19,24 @@ export type QuotaKey = (typeof QUOTA)[keyof typeof QUOTA];
 const QUOTA_FEATURE: Record<QuotaKey, string> = {
   [QUOTA.extraction]: "aiScansPerMonth",
   [QUOTA.voice]: "aiVoicePerMonth",
-  [QUOTA.generation]: "aiGenerationPerMonth",
+  [QUOTA.generationCurriculum]: "aiGenerationPerMonth",
+  [QUOTA.generationBooks]: "aiGenerationPerMonth",
   [QUOTA.generationRun]: "aiGenerationRunsPerMonth",
 };
 
 const QUOTA_LABEL: Record<QuotaKey, string> = {
   [QUOTA.extraction]: "AI scan",
   [QUOTA.voice]: "Voice transcription",
-  [QUOTA.generation]: "AI generated question",
+  [QUOTA.generationCurriculum]: "AI curriculum question",
+  [QUOTA.generationBooks]: "AI textbook question",
   [QUOTA.generationRun]: "AI generation run",
 };
 
-const GENERATION_KEYS: QuotaKey[] = [QUOTA.generation, QUOTA.generationRun];
+const GENERATION_KEYS: QuotaKey[] = [
+  QUOTA.generationCurriculum,
+  QUOTA.generationBooks,
+  QUOTA.generationRun,
+];
 
 export type QuotaWindow = { periodStart: Date; periodEnd: Date };
 
@@ -106,7 +114,12 @@ export async function quotaLimit(
     const grant = await loadGenerationGrant(institutionId);
     if (!grant) return null;
     if (!grant.enabled) return 0;
-    return key === QUOTA.generation ? grant.questionsLimit : grant.runsLimit;
+    if (key === QUOTA.generationRun) return grant.runsLimit;
+    if (key === QUOTA.generationCurriculum) {
+      return grant.curriculumEnabled ? grant.curriculumQuestionsLimit : 0;
+    }
+    if (!grant.booksEnabled || !(await getBooksEnabled())) return 0;
+    return grant.booksQuestionsLimit;
   }
 
   const plan = await loadPlanLimits(institutionId);

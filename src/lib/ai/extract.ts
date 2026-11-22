@@ -23,9 +23,25 @@ export { loadAiConfig };
 export type ExtractionOutput = {
     fileName: string;
     questions: ExtractedQuestion[];
+    /** Batch scans keep one entry per uploaded page; legacy jobs have none. */
+    pages?: ExtractionPage[];
     committedAt?: string;
     imported?: number;
     skipped?: number;
+};
+
+export type ExtractionPage = {
+    index: number;
+    fileName: string;
+    mimeType: string;
+    key?: string;
+    url?: string;
+    status: "queued" | "reading" | "done" | "failed";
+    questions?: ExtractedQuestion[];
+    error?: string;
+    provider?: string;
+    model?: string;
+    tokensUsed?: number | null;
 };
 
 export type ExtractedQuestion = {
@@ -36,10 +52,99 @@ export type ExtractedQuestion = {
     error: string | null;
     fingerprint: string | null;
     questionId: string | null;
+    /** True when the question went into a paper without joining the library. */
+    savedToPaper?: boolean;
+    unlisted?: boolean;
     /** The chapter the reviewer should file the question under, once known. */
     chapterId?: string | null;
     lessonId?: string | null;
 };
+
+/** Every question in an extraction, whether it uses pages or the legacy array. */
+export function extractionQuestions(
+    output: Partial<ExtractionOutput> | null | undefined,
+): ExtractedQuestion[] {
+    if (!output) return [];
+    if (Array.isArray(output.pages)) {
+        return output.pages.flatMap((page) =>
+            Array.isArray(page.questions) ? page.questions : [],
+        );
+    }
+    return Array.isArray(output.questions) ? output.questions : [];
+}
+
+/** Finds a question and the page that owns it (null for legacy extractions). */
+export function findExtractionQuestion(
+    output: Partial<ExtractionOutput>,
+    questionId: string,
+): { question: ExtractedQuestion; page: ExtractionPage | null } | null {
+    if (Array.isArray(output.pages)) {
+        for (const page of output.pages) {
+            const question = (page.questions ?? []).find(
+                (row) => row.id === questionId,
+            );
+            if (question) return { question, page };
+        }
+        return null;
+    }
+    const question = (output.questions ?? []).find(
+        (row) => row.id === questionId,
+    );
+    return question ? { question, page: null } : null;
+}
+
+/** Writes one updated question back into its page (or the legacy array). */
+export function replaceExtractionQuestion(
+    output: Partial<ExtractionOutput>,
+    question: ExtractedQuestion,
+): ExtractionOutput {
+    if (Array.isArray(output.pages)) {
+        return {
+            ...output,
+            fileName: output.fileName ?? "Scanned paper",
+            questions: output.pages.flatMap((page) =>
+                (page.questions ?? []).map((row) =>
+                    row.id === question.id ? question : row,
+                ),
+            ),
+            pages: output.pages.map((page) => ({
+                ...page,
+                questions: (page.questions ?? []).map((row) =>
+                    row.id === question.id ? question : row,
+                ),
+            })),
+        };
+    }
+    return {
+        ...output,
+        fileName: output.fileName ?? "Scanned paper",
+        questions: (output.questions ?? []).map((row) =>
+            row.id === question.id ? question : row,
+        ),
+    };
+}
+
+/**
+ * A batch is still reading while any page is unfinished, succeeds as soon as one
+ * page produced questions, and fails only when every finished page came back empty
+ * or broken.
+ */
+export function deriveExtractionJobStatus(
+    pages: ExtractionPage[],
+): "PROCESSING" | "SUCCEEDED" | "FAILED" {
+    if (pages.length === 0) return "PROCESSING";
+    if (
+        pages.some(
+            (page) => page.status === "reading" || page.status === "queued",
+        )
+    ) {
+        return "PROCESSING";
+    }
+    if (pages.some((page) => (page.questions?.length ?? 0) > 0)) {
+        return "SUCCEEDED";
+    }
+    return "FAILED";
+}
 
 /** A parsed draft that still remembers which chapter the model claimed. */
 export type RawDraft = QuestionDraft & { chapterRef?: string | null };

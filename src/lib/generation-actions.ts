@@ -181,7 +181,7 @@ async function runGeneration(
 
     const questions = await consumeQuota(
       context.institutionId,
-      QUOTA.generation,
+      QUOTA.generationBooks,
       request.amount,
     );
     if (!questions.ok) {
@@ -230,7 +230,11 @@ async function runGeneration(
   if (!result.ok) {
     if (context.institutionId) {
       await releaseQuota(context.institutionId, QUOTA.generationRun, 1);
-      await releaseQuota(context.institutionId, QUOTA.generation, request.amount);
+      await releaseQuota(
+        context.institutionId,
+        QUOTA.generationBooks,
+        request.amount,
+      );
     }
     await db.aiJob.update({
       where: { id: job.id },
@@ -257,7 +261,7 @@ async function runGeneration(
   if (context.institutionId && questions.length < request.amount) {
     await releaseQuota(
       context.institutionId,
-      QUOTA.generation,
+      QUOTA.generationBooks,
       request.amount - questions.length,
     );
   }
@@ -387,7 +391,7 @@ async function runCurriculumGeneration(
 
     const questions = await consumeQuota(
       context.institutionId,
-      QUOTA.generation,
+      QUOTA.generationCurriculum,
       effective,
     );
     if (!questions.ok) {
@@ -451,7 +455,11 @@ async function runCurriculumGeneration(
   if (!result.ok) {
     if (context.institutionId) {
       await releaseQuota(context.institutionId, QUOTA.generationRun, 1);
-      await releaseQuota(context.institutionId, QUOTA.generation, effective);
+      await releaseQuota(
+        context.institutionId,
+        QUOTA.generationCurriculum,
+        effective,
+      );
     }
     await db.aiJob.update({
       where: { id: job.id },
@@ -485,7 +493,7 @@ async function runCurriculumGeneration(
   if (context.institutionId && questions.length < effective) {
     await releaseQuota(
       context.institutionId,
-      QUOTA.generation,
+      QUOTA.generationCurriculum,
       effective - questions.length,
     );
   }
@@ -560,7 +568,7 @@ export async function startInstitutionCurriculumGeneration(
   const t = await getT();
   const tenant = await requireTenant();
 
-  const denial = await generationDenial(tenant);
+  const denial = await generationDenial(tenant, "curriculum");
   if (denial) return { error: t.text(denial) };
 
   const write = await requireWriteAccess(tenant.institution.id);
@@ -600,7 +608,7 @@ export async function startInstitutionGeneration(
   const t = await getT();
   const tenant = await requireTenant();
 
-  const denial = await generationDenial(tenant);
+  const denial = await generationDenial(tenant, "books");
   if (denial) return { error: t.text(denial) };
 
   const write = await requireWriteAccess(tenant.institution.id);

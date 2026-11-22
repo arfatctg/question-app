@@ -12,7 +12,6 @@ import { loadVoiceConfig } from "@/lib/ai/voice";
 import { db } from "@/lib/db";
 import { listRecentGenerations } from "@/lib/generation-history";
 import { PERMISSIONS } from "@/lib/permissions";
-import { getBooksEnabled } from "@/lib/platform-settings";
 import { questionCapacity, QUOTA, readQuota } from "@/lib/quota";
 import { can, requirePermission, requireTenant } from "@/lib/tenant";
 import { AddWorkspace } from "./add-workspace";
@@ -41,13 +40,14 @@ export default async function AddQuestionPage({
     capacity,
     voiceQuota,
     scanQuota,
-    generationQuota,
+    curriculumQuota,
+    booksQuota,
     generationRunQuota,
-    generationIssue,
+    curriculumIssue,
+    booksIssue,
     generationRecent,
     ai,
     voice,
-    booksEnabled,
   ] = await Promise.all([
     db.class.findMany({
       where: { isActive: true },
@@ -57,20 +57,41 @@ export default async function AddQuestionPage({
     questionCapacity(tenant.institution.id, 0),
     readQuota(tenant.institution.id, QUOTA.voice),
     readQuota(tenant.institution.id, QUOTA.extraction),
-    readQuota(tenant.institution.id, QUOTA.generation),
+    readQuota(tenant.institution.id, QUOTA.generationCurriculum),
+    readQuota(tenant.institution.id, QUOTA.generationBooks),
     readQuota(tenant.institution.id, QUOTA.generationRun),
-    generationDenial(tenant),
+    generationDenial(tenant, "curriculum"),
+    generationDenial(tenant, "books"),
     listRecentGenerations(tenant.institution.id, locale),
     loadAiConfig(),
     loadVoiceConfig(),
-    getBooksEnabled(),
   ]);
 
   const voiceAvailable =
     voice.ok && (voiceQuota.remaining === null || voiceQuota.remaining > 0);
   const resetsOn = formatDate(locale, scanQuota.periodEnd);
   const generationResetsOn = formatDate(locale, generationRunQuota.periodEnd);
-  const canGenerate = generationIssue === null;
+  const generationSources = {
+    curriculum: curriculumIssue === null,
+    books: booksIssue === null,
+  };
+  const canGenerate = generationSources.curriculum || generationSources.books;
+  const runsQuota = {
+    used: generationRunQuota.used,
+    limit: generationRunQuota.limit,
+  };
+  const generationQuota = {
+    curriculum: {
+      questions: { used: curriculumQuota.used, limit: curriculumQuota.limit },
+      runs: runsQuota,
+      resetsOn: generationResetsOn,
+    },
+    books: {
+      questions: { used: booksQuota.used, limit: booksQuota.limit },
+      runs: runsQuota,
+      resetsOn: generationResetsOn,
+    },
+  };
   const justSaved = first(query.saved) === "1";
   const web = ai.ok
     ? webCapability(ai.config)
@@ -117,19 +138,9 @@ export default async function AddQuestionPage({
         }}
         canGenerate={canGenerate}
         generateConfigured={ai.ok}
-        generationQuota={{
-          questions: {
-            used: generationQuota.used,
-            limit: generationQuota.limit,
-          },
-          runs: {
-            used: generationRunQuota.used,
-            limit: generationRunQuota.limit,
-          },
-          resetsOn: generationResetsOn,
-        }}
+        generationQuota={generationQuota}
+        generationSources={generationSources}
         generationRecent={generationRecent}
-        booksEnabled={booksEnabled}
         webSearchAvailable={web.supported}
         webSearchReason={web.reason ? t.text(web.reason) : undefined}
         initialTab={first(query.tab) === "generate" ? "generate" : undefined}

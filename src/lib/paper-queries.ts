@@ -181,6 +181,7 @@ export async function searchPaperQuestions(input: {
   const rows = await db.question.findMany({
     where: {
       deletedAt: null,
+      unlisted: false,
       type: input.paperType,
       classId: { in: classIds },
       subjectId: input.paperSubjectId,

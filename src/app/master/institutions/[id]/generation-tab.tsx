@@ -20,6 +20,7 @@ import {
   revokeGenerationGrant,
   saveGenerationGrant,
 } from "@/lib/master/generation-grant-actions";
+import { getBooksEnabled } from "@/lib/platform-settings";
 import { QUOTA, readQuota } from "@/lib/quota";
 
 const DEFAULT_QUESTIONS = 300;
@@ -69,12 +70,22 @@ export async function GenerationTab({
 }) {
   const t = await getT();
   const locale = await getLocale();
-  const [grant, roles, questionsQuota, runsQuota] = await Promise.all([
+  const [
+    grant,
+    roles,
+    curriculumQuota,
+    booksQuota,
+    runsQuota,
+    platformBooks,
+  ] = await Promise.all([
     db.aiGenerationGrant.findUnique({
       where: { institutionId },
       select: {
         enabled: true,
-        questionsLimit: true,
+        curriculumEnabled: true,
+        curriculumQuestionsLimit: true,
+        booksEnabled: true,
+        booksQuestionsLimit: true,
         runsLimit: true,
         updatedAt: true,
         roles: { select: { role: { select: { id: true, name: true } } } },
@@ -87,8 +98,10 @@ export async function GenerationTab({
       },
       select: { id: true, key: true, name: true, institutionId: true },
     }),
-    readQuota(institutionId, QUOTA.generation),
+    readQuota(institutionId, QUOTA.generationCurriculum),
+    readQuota(institutionId, QUOTA.generationBooks),
     readQuota(institutionId, QUOTA.generationRun),
+    getBooksEnabled(),
   ]);
 
   roles.sort((a, b) => {
@@ -116,32 +129,77 @@ export async function GenerationTab({
           ? t("AI generation for {name}", { name: institutionName })
           : t("Grant AI generation to {name}", { name: institutionName })
       }
-      description={t("The chosen roles can generate questions from published book chapters. Limits reset on the 1st of every month.")}
+      description={t("The chosen roles can generate questions from the curriculum or from published book chapters, each with its own monthly limit. Limits reset on the 1st of every month.")}
       action={saveGenerationGrant}
       submitLabel={grant ? t("Save access") : t("Grant access")}
       wide
     >
       <input type="hidden" name="institutionId" value={institutionId} />
       <FormGrid>
-        <Field
-          label={t("Questions per month")}
-          htmlFor="grant-questions"
-          hint={t("0 blocks every generation.")}
-        >
-          <Input
-            id="grant-questions"
-            name="questionsLimit"
-            type="number"
-            min={0}
-            max={100000}
-            defaultValue={grant?.questionsLimit ?? DEFAULT_QUESTIONS}
-            required
-          />
-        </Field>
+        <div className="flex flex-col gap-3 rounded-2xl border border-border/60 p-3">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <Checkbox
+              name="curriculumEnabled"
+              value="1"
+              defaultChecked={grant?.curriculumEnabled ?? true}
+            />
+            {t("Curriculum")}
+          </label>
+          <Field
+            label={t("Questions per month")}
+            htmlFor="grant-curriculum-questions"
+            hint={t("0 blocks curriculum generation.")}
+          >
+            <Input
+              id="grant-curriculum-questions"
+              name="curriculumQuestionsLimit"
+              type="number"
+              min={0}
+              max={100000}
+              defaultValue={
+                grant?.curriculumQuestionsLimit ?? DEFAULT_QUESTIONS
+              }
+              required
+            />
+          </Field>
+        </div>
+        <div className="flex flex-col gap-3 rounded-2xl border border-border/60 p-3">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <Checkbox
+              name="booksEnabled"
+              value="1"
+              defaultChecked={grant?.booksEnabled ?? true}
+            />
+            {t("Textbooks")}
+          </label>
+          <Field
+            label={t("Questions per month")}
+            htmlFor="grant-books-questions"
+            hint={t("0 blocks textbook generation.")}
+          >
+            <Input
+              id="grant-books-questions"
+              name="booksQuestionsLimit"
+              type="number"
+              min={0}
+              max={100000}
+              defaultValue={grant?.booksQuestionsLimit ?? DEFAULT_QUESTIONS}
+              required
+            />
+          </Field>
+          {platformBooks ? null : (
+            <p className="text-xs text-muted-foreground">
+              {t(
+                "Textbooks are turned off on this platform, so this source stays hidden even when ticked.",
+              )}
+            </p>
+          )}
+        </div>
         <Field
           label={t("Runs per month")}
           htmlFor="grant-runs"
           hint={t("One run produces up to 30 questions.")}
+          className="sm:col-span-2"
         >
           <Input
             id="grant-runs"
@@ -201,7 +259,7 @@ export async function GenerationTab({
           </div>
         )}
         <p className="text-xs text-muted-foreground">
-          {t("Platform admins can always generate from this institution's books in support mode. Tick no role to leave generation closed.")}
+          {t("Platform admins can always generate from this institution's curriculum and books in support mode. Tick no role to leave generation closed.")}
         </p>
       </div>
     </ActionDialog>
@@ -239,10 +297,15 @@ export async function GenerationTab({
                   {grant.enabled ? t("Active") : t("Paused")}
                 </Badge>
                 <span className="text-sm">
-                  {t("{questions} questions and {runs} runs per month", {
-                    questions: grant.questionsLimit.toLocaleString("en-BD"),
-                    runs: grant.runsLimit.toLocaleString("en-BD"),
-                  })}
+                  {t(
+                    "{curriculum} curriculum questions, {books} textbook questions and {runs} runs per month",
+                    {
+                      curriculum:
+                        grant.curriculumQuestionsLimit.toLocaleString("en-BD"),
+                      books: grant.booksQuestionsLimit.toLocaleString("en-BD"),
+                      runs: grant.runsLimit.toLocaleString("en-BD"),
+                    },
+                  )}
                 </span>
                 <span className="text-xs text-muted-foreground">
                   {t("updated {date}", {
@@ -252,7 +315,7 @@ export async function GenerationTab({
               </div>
             ) : (
               <p className="max-w-prose text-sm text-muted-foreground">
-                {t("Not granted. Without a grant, this institution's staff cannot generate questions from their textbooks — the platform team can still generate for the global bank.")}
+                {t("Not granted. Without a grant, this institution's staff cannot generate questions from the curriculum or their textbooks — the platform team can still generate for the global bank.")}
               </p>
             )}
           </div>
@@ -264,11 +327,16 @@ export async function GenerationTab({
 
         {grant ? (
           <>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-3">
               <UsageMeter
-                label={t("Questions this month")}
-                used={questionsQuota.used}
-                limit={questionsQuota.limit}
+                label={t("Curriculum questions this month")}
+                used={curriculumQuota.used}
+                limit={curriculumQuota.limit}
+              />
+              <UsageMeter
+                label={t("Textbook questions this month")}
+                used={booksQuota.used}
+                limit={booksQuota.limit}
               />
               <UsageMeter
                 label={t("Runs this month")}
@@ -279,17 +347,17 @@ export async function GenerationTab({
             <p className="text-sm text-muted-foreground">
               {grantedRoleNames.length === 0
                 ? t("Resets on {date}. No role is ticked, so nobody in this institution can generate yet.", {
-                    date: formatDate(locale, questionsQuota.periodEnd),
+                    date: formatDate(locale, curriculumQuota.periodEnd),
                   })
                 : t("Resets on {date}. Available to {roles}.", {
-                    date: formatDate(locale, questionsQuota.periodEnd),
+                    date: formatDate(locale, curriculumQuota.periodEnd),
                     roles: grantedRoleNames.join(", "),
                   })}
             </p>
           </>
         ) : (
           <div className="rounded-2xl bg-surface px-4 py-3 text-sm text-muted-foreground">
-            {t("Generation reads the text of published books only. Chapters without text are skipped, and every run is reviewed before questions reach the institution's library.")}
+            {t("Curriculum generation uses the NCTB syllabus. Textbook generation reads the text of published books only, and chapters without text are skipped. Every run is reviewed before questions reach the institution's library.")}
           </div>
         )}
       </Card>

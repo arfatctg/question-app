@@ -539,6 +539,8 @@ model Question {
   originQuestionId String?
   createdById      String?
   version          Int                 @default(1)
+  /** Hidden from the library and pickers: exists only for the papers it was scanned into. */
+  unlisted         Boolean             @default(false)
   createdAt        DateTime            @default(now())
   updatedAt        DateTime            @updatedAt
   deletedAt        DateTime?
@@ -556,6 +558,7 @@ model Question {
   paperItems       PaperItem[]
 
   @@index([institutionId, status, type])
+  @@index([institutionId, unlisted])
   @@index([classSubjectId, type, status])
   @@index([classSubjectId, type, fingerprint])
   @@index([lessonId])
@@ -663,9 +666,12 @@ model AiJob {
 model AiGenerationGrant {
   id             String   @id @default(cuid())
   institutionId  String   @unique
-  enabled        Boolean  @default(true)
-  questionsLimit Int
-  runsLimit      Int
+  enabled                 Boolean @default(true)
+  curriculumEnabled       Boolean @default(true)
+  curriculumQuestionsLimit Int    @default(100)
+  booksEnabled            Boolean @default(true)
+  booksQuestionsLimit     Int     @default(100)
+  runsLimit               Int
   createdById    String?
   updatedById    String?
   createdAt      DateTime @default(now())

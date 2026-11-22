@@ -1,15 +1,22 @@
 "use server";
 
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { AiJobKind, Prisma } from "@prisma/client";
 import {
+  deriveExtractionJobStatus,
   extractQuestions,
+  extractionQuestions,
+  findExtractionQuestion,
   loadAiConfig,
   normalizeExtractionEdit,
+  replaceExtractionQuestion,
   toExtractedQuestion,
   type ExtractedQuestion,
   type ExtractionOutput,
+  type ExtractionPage,
   type ExtractionQuestionEdit,
 } from "@/lib/ai/extract";
 import { MAX_AUDIO_BYTES, transcribeAudio } from "@/lib/ai/voice";
@@ -35,9 +42,17 @@ import {
   QUOTA,
   releaseQuota,
 } from "@/lib/quota";
+import {
+  loadExamPaperTargets,
+  placeQuestionsInPapers,
+  type AddToPapersTarget,
+  type PaperTargetsResult,
+  type PlaceableQuestion,
+  type TargetGroup,
+} from "@/lib/paper-targets";
 import { storeUpload } from "@/lib/storage";
 import { requireWriteAccess } from "@/lib/subscription-access";
-import { resolveClassSubjectForWrite } from "@/lib/taxonomy-alias";
+import { curriculumClassIds, resolveClassSubjectForWrite } from "@/lib/taxonomy-alias";
 import { can, getTenantContext, requireTenant } from "@/lib/tenant";
 
 const AUDIO_TYPES = new Set([
@@ -378,6 +393,309 @@ export async function startInstitutionExtraction(
   redirect(`/add/extractions/${job.id}`);
 }
 
+/* ------------------------------------------------------------------ */
+/* Multi-page scans                                                    */
+/* ------------------------------------------------------------------ */
+
+const MAX_SCAN_PAGES = 20;
+const SCAN_MIME_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+  "application/pdf",
+]);
+
+export type ScanBatchResult =
+  | { ok: true; jobId: string }
+  | { ok: false; error: string };
+
+export type ScanPageResult =
+  | { ok: true; questions: number }
+  | { ok: false; error: string };
+
+async function loadScanJob(institutionId: string, jobId: string) {
+  return db.aiJob.findFirst({
+    where: {
+      id: jobId,
+      institutionId,
+      kind: { in: ["EXTRACT_IMAGE", "EXTRACT_PDF"] },
+    },
+    select: {
+      id: true,
+      output: true,
+      provider: true,
+      model: true,
+      tokensUsed: true,
+    },
+  });
+}
+
+function scanPageOutput(
+  output: Partial<ExtractionOutput>,
+  pages: ExtractionPage[],
+): ExtractionOutput {
+  return {
+    ...output,
+    fileName: output.fileName ?? "Scanned paper",
+    questions: pages.flatMap((page) => page.questions ?? []),
+    pages,
+  };
+}
+
+/**
+ * Starts a batch before anything is uploaded, so one AiJob tracks the whole
+ * paper and each page can be read (and resumed) on its own.
+ */
+export async function createInstitutionScanBatch(input: {
+  files: { name: string; mimeType: string }[];
+}): Promise<ScanBatchResult> {
+  const t = await getT();
+  const tenant = await requireTenant();
+  if (!can(tenant, PERMISSIONS.questionImport)) {
+    return { ok: false, error: t("You do not have permission to scan question papers.") };
+  }
+  const write = await requireWriteAccess(tenant.institution.id);
+  if (!write.ok) return { ok: false, error: t.text(write.error) };
+
+  const files = Array.isArray(input?.files) ? input.files : [];
+  if (files.length === 0) {
+    return { ok: false, error: t("Choose an image or PDF of the question paper.") };
+  }
+  if (files.length > MAX_SCAN_PAGES) {
+    return {
+      ok: false,
+      error: t("A scan can hold up to {count} pages.", { count: MAX_SCAN_PAGES }),
+    };
+  }
+  for (const file of files) {
+    if (!file || typeof file.name !== "string" || !SCAN_MIME_TYPES.has(file.mimeType)) {
+      return {
+        ok: false,
+        error: t("Upload a PNG, JPEG, WebP, GIF or PDF file."),
+      };
+    }
+  }
+
+  const pages: ExtractionPage[] = files.map((file, index) => ({
+    index,
+    fileName: (file.name.trim() || `Page ${index + 1}`).slice(0, 200),
+    mimeType: file.mimeType,
+    status: "queued",
+  }));
+  const kind: AiJobKind =
+    pages.length === 1 && pages[0].mimeType === "application/pdf"
+      ? "EXTRACT_PDF"
+      : "EXTRACT_IMAGE";
+
+  const job = await db.aiJob.create({
+    data: {
+      institutionId: tenant.institution.id,
+      kind,
+      status: "PROCESSING",
+      createdById: tenant.user.id,
+      output: {
+        fileName:
+          pages.length === 1
+            ? pages[0].fileName
+            : `${pages.length} scanned pages`,
+        questions: [],
+        pages,
+      } as unknown as Prisma.InputJsonValue,
+    },
+    select: { id: true },
+  });
+
+  revalidatePath("/add");
+  return { ok: true, jobId: job.id };
+}
+
+/** Stores one page of a batch; uploads stay separate so pages never share a request limit. */
+export async function uploadInstitutionScanPage(
+  jobId: string,
+  index: number,
+  formData: FormData,
+): Promise<ScanPageResult> {
+  const t = await getT();
+  const tenant = await requireTenant();
+  if (!can(tenant, PERMISSIONS.questionImport)) {
+    return { ok: false, error: t("You do not have permission to scan question papers.") };
+  }
+  const write = await requireWriteAccess(tenant.institution.id);
+  if (!write.ok) return { ok: false, error: t.text(write.error) };
+
+  const job = await loadScanJob(tenant.institution.id, jobId);
+  if (!job) return { ok: false, error: t("That scan could not be found.") };
+
+  const output = (job.output ?? {}) as Partial<ExtractionOutput>;
+  const pages = Array.isArray(output.pages) ? [...output.pages] : [];
+  const page = Number.isInteger(index) ? pages[index] : undefined;
+  if (!page) return { ok: false, error: t("That page is not part of this scan.") };
+  if (page.questions && page.questions.length > 0) {
+    return { ok: true, questions: page.questions.length };
+  }
+
+  const file = formData.get("file");
+  if (!(file instanceof File)) {
+    return { ok: false, error: t("Choose an image or PDF of the question paper.") };
+  }
+
+  const stored = await storeUpload(file, "extractions", { allowPdf: true });
+  if (!stored.ok) return { ok: false, error: t.text(stored.error) };
+
+  pages[index] = {
+    ...page,
+    fileName: (file.name.trim() || page.fileName).slice(0, 200),
+    mimeType: stored.file.mimeType,
+    key: stored.file.key,
+    url: stored.file.url,
+    status: "reading",
+    error: undefined,
+  };
+
+  await db.aiJob.update({
+    where: { id: job.id },
+    data: {
+      output: scanPageOutput(output, pages) as unknown as Prisma.InputJsonValue,
+    },
+  });
+
+  revalidatePath(`/add/extractions/${job.id}`);
+  return { ok: true, questions: 0 };
+}
+
+/**
+ * Reads one uploaded page and charges one scan. A provider error or an empty
+ * page refunds that scan and can be retried without touching the other pages.
+ */
+export async function readInstitutionScanPage(
+  jobId: string,
+  index: number,
+): Promise<ScanPageResult> {
+  const t = await getT();
+  const tenant = await requireTenant();
+  if (!can(tenant, PERMISSIONS.questionImport)) {
+    return { ok: false, error: t("You do not have permission to scan question papers.") };
+  }
+  const write = await requireWriteAccess(tenant.institution.id);
+  if (!write.ok) return { ok: false, error: t.text(write.error) };
+
+  const job = await loadScanJob(tenant.institution.id, jobId);
+  if (!job) return { ok: false, error: t("That scan could not be found.") };
+
+  const output = (job.output ?? {}) as Partial<ExtractionOutput>;
+  const pages = Array.isArray(output.pages) ? [...output.pages] : [];
+  const page = Number.isInteger(index) ? pages[index] : undefined;
+  if (!page) return { ok: false, error: t("That page is not part of this scan.") };
+  if (page.status === "done") {
+    return { ok: true, questions: page.questions?.length ?? 0 };
+  }
+  if (!page.key) {
+    return { ok: false, error: t("Upload this page before reading it.") };
+  }
+  if (!page.key.startsWith("uploads/extractions/") || page.key.includes("..")) {
+    return { ok: false, error: t("That page could not be read.") };
+  }
+
+  const quota = await consumeQuota(tenant.institution.id, QUOTA.extraction);
+  if (!quota.ok) return { ok: false, error: t.text(quota.error) };
+
+  async function fail(error: string, release: boolean): Promise<ScanPageResult> {
+    if (release) await releaseQuota(tenant.institution.id, QUOTA.extraction);
+    const failedPages = pages.map((row, rowIndex) =>
+      rowIndex === index
+        ? {
+            ...row,
+            status: "failed" as const,
+            error: error.slice(0, 500),
+            questions: [],
+          }
+        : row,
+    );
+    await db.aiJob.update({
+      where: { id: job!.id },
+      data: {
+        status: deriveExtractionJobStatus(failedPages),
+        output: scanPageOutput(output, failedPages) as unknown as Prisma.InputJsonValue,
+      },
+    });
+    revalidatePath(`/add/extractions/${job!.id}`);
+    revalidatePath("/add");
+    return { ok: false, error: t.text(error) };
+  }
+
+  let bytes: Buffer;
+  try {
+    bytes = await readFile(
+      path.join(process.cwd(), "public", ...page.key.split("/")),
+    );
+  } catch {
+    return fail("That page's file is no longer available. Upload it again.", true);
+  }
+
+  const result = await extractQuestions({
+    bytes,
+    mimeType: page.mimeType,
+    fileName: page.fileName,
+  });
+  if (!result.ok) return fail(result.error, true);
+  if (result.drafts.length === 0) {
+    return fail("No questions were found on that page.", true);
+  }
+
+  const questions: ExtractedQuestion[] = result.drafts.map((draft, draftIndex) =>
+    toExtractedQuestion({
+      id: `p${index + 1}q${draftIndex + 1}`,
+      draft,
+    }),
+  );
+
+  const donePages: ExtractionPage[] = pages.map((row, rowIndex) => {
+    if (rowIndex !== index) return row;
+    const next: ExtractionPage = {
+      ...row,
+      status: "done",
+      questions,
+      provider: result.provider,
+      model: result.model,
+      tokensUsed: result.tokensUsed,
+    };
+    // A page that failed once and was read again is no longer failed.
+    delete next.error;
+    return next;
+  });
+
+  await db.aiJob.update({
+    where: { id: job.id },
+    data: {
+      status: deriveExtractionJobStatus(donePages),
+      provider: job.provider ?? result.provider,
+      model: job.model ?? result.model,
+      tokensUsed: (job.tokensUsed ?? 0) + (result.tokensUsed ?? 0),
+      output: scanPageOutput(output, donePages) as unknown as Prisma.InputJsonValue,
+    },
+  });
+
+  await recordAudit({
+    action: "question.extracted",
+    entityType: "AiJob",
+    entityId: job.id,
+    institutionId: tenant.institution.id,
+    actorId: tenant.user.id,
+    metadata: {
+      fileName: page.fileName,
+      page: index + 1,
+      questions: questions.length,
+      valid: questions.filter((question) => question.valid).length,
+      model: result.model,
+    },
+  });
+
+  revalidatePath(`/add/extractions/${job.id}`);
+  revalidatePath("/add");
+  return { ok: true, questions: questions.length };
+}
+
 export async function commitInstitutionExtraction(
   _state: ActionState,
   formData: FormData,
@@ -402,7 +720,8 @@ export async function commitInstitutionExtraction(
   if (!job) return { error: t("That extraction could not be found.") };
 
   const output = (job.output ?? {}) as Partial<ExtractionOutput>;
-  if (!Array.isArray(output.questions) || output.questions.length === 0) {
+  const allQuestions = extractionQuestions(output);
+  if (allQuestions.length === 0) {
     return { error: t("This extraction has no questions to add.") };
   }
   if (output.committedAt) {
@@ -414,7 +733,7 @@ export async function commitInstitutionExtraction(
       .getAll("selected")
       .filter((value): value is string => typeof value === "string"),
   );
-  const chosen = output.questions.filter(
+  const chosen = allQuestions.filter(
     (question) => question.valid && !question.questionId && selected.has(question.id),
   );
   if (chosen.length === 0) {
@@ -534,12 +853,22 @@ export async function commitInstitutionExtraction(
     };
   }
 
+  const withId = (question: ExtractedQuestion): ExtractedQuestion => {
+    const questionId = created.get(question.id);
+    return questionId ? { ...question, questionId, unlisted: false } : question;
+  };
   const nextOutput: ExtractionOutput = {
+    ...output,
     fileName: output.fileName ?? "Scanned paper",
-    questions: output.questions.map((question) => {
-      const questionId = created.get(question.id);
-      return questionId ? { ...question, questionId } : question;
-    }),
+    questions: allQuestions.map(withId),
+    ...(Array.isArray(output.pages)
+      ? {
+          pages: output.pages.map((page) => ({
+            ...page,
+            questions: (page.questions ?? []).map(withId),
+          })),
+        }
+      : {}),
     committedAt: new Date().toISOString(),
     imported: created.size,
     skipped,
@@ -600,12 +929,10 @@ export async function setInstitutionExtractionAnswer(
   if (output.committedAt) {
     return { error: t("These questions have already been added to your library.") };
   }
-  if (!Array.isArray(output.questions)) {
-    return { error: t("This extraction has no questions.") };
-  }
 
-  const target = output.questions.find((question) => question.id === questionId);
-  if (!target) return { error: t("That question is no longer in this extraction.") };
+  const found = findExtractionQuestion(output, questionId);
+  if (!found) return { error: t("That question is no longer in this extraction.") };
+  const target = found.question;
   if (target.questionId) return { error: t("That question has already been added.") };
   if (target.draft.type !== "MCQ") {
     return { error: t("Only multiple-choice questions need a marked answer.") };
@@ -624,13 +951,7 @@ export async function setInstitutionExtractionAnswer(
     questionId: target.questionId,
   });
 
-  const nextOutput: ExtractionOutput = {
-    ...output,
-    fileName: output.fileName ?? "Scanned paper",
-    questions: output.questions.map((question) =>
-      question.id === questionId ? updated : question,
-    ),
-  };
+  const nextOutput = replaceExtractionQuestion(output, updated);
 
   await db.aiJob.update({
     where: { id: job.id },
@@ -667,33 +988,35 @@ export async function setInstitutionExtractionQuestion(
   if (output.committedAt) {
     return { error: t("These questions have already been added to your library.") };
   }
-  if (!Array.isArray(output.questions)) {
-    return { error: t("This extraction has no questions.") };
-  }
 
-  const target = output.questions.find((question) => question.id === questionId);
-  if (!target) return { error: t("That question is no longer in this extraction.") };
+  const found = findExtractionQuestion(output, questionId);
+  if (!found) return { error: t("That question is no longer in this extraction.") };
+  const target = found.question;
   if (target.questionId) return { error: t("That question has already been added.") };
-  if (target.draft.type !== "CQ") {
-    return { error: t("Only a CQ question can be edited here.") };
-  }
 
   const normalized = normalizeExtractionEdit(edit);
   if (!normalized.stem) return { error: t("The question text is required.") };
+  if (target.draft.type === "MCQ" && !Array.isArray(edit.options)) {
+    return { error: t("Only multiple-choice options can be edited here.") };
+  }
+
+  const draft =
+    target.draft.type === "MCQ"
+      ? {
+          ...target.draft,
+          stem: normalized.stem,
+          options: normalized.options ?? target.draft.options,
+          correctIndex: normalized.correctIndex ?? target.draft.correctIndex,
+        }
+      : { ...target.draft, ...normalized };
 
   const updated = toExtractedQuestion({
     id: target.id,
-    draft: { ...target.draft, ...normalized },
+    draft,
     questionId: target.questionId,
   });
 
-  const nextOutput: ExtractionOutput = {
-    ...output,
-    fileName: output.fileName ?? "Scanned paper",
-    questions: output.questions.map((question) =>
-      question.id === questionId ? updated : question,
-    ),
-  };
+  const nextOutput = replaceExtractionQuestion(output, updated);
 
   await db.aiJob.update({
     where: { id: job.id },
@@ -702,4 +1025,343 @@ export async function setInstitutionExtractionQuestion(
 
   revalidatePath(`/add/extractions/${job.id}`);
   return {};
+}
+
+/* ------------------------------------------------------------------ */
+/* Scanned questions straight into papers                              */
+/* ------------------------------------------------------------------ */
+
+export type ExtractionPapersInput = {
+  jobId: string;
+  questionIds: string[];
+  classId: string;
+  classSubjectId: string;
+  targets: AddToPapersTarget[];
+  /** False keeps the new questions out of My Library. */
+  addToLibrary: boolean;
+};
+
+export type ExtractionPapersSuccess = {
+  ok: true;
+  added: number;
+  skipped: number;
+  papers: import("@/lib/paper-targets").AddedPaper[];
+  skippedGroups: import("@/lib/paper-targets").SkippedGroup[];
+  savedToLibrary: boolean;
+  imported: number;
+};
+
+export type ExtractionPapersResult =
+  | ExtractionPapersSuccess
+  | { ok: false; error: string };
+
+/** Loads the exam → group targets for the picked questions of a scan. */
+export async function loadExtractionPaperTargets(input: {
+  jobId: string;
+  questionIds: string[];
+  classId: string;
+  classSubjectId: string;
+}): Promise<PaperTargetsResult> {
+  const t = await getT();
+  const tenant = await requireTenant();
+  if (!can(tenant, PERMISSIONS.questionImport)) {
+    return { ok: false, error: t("You do not have permission to add scanned questions.") };
+  }
+
+  const job = await loadScanJob(tenant.institution.id, input.jobId);
+  if (!job) return { ok: false, error: t("That scan could not be found.") };
+
+  const output = (job.output ?? {}) as Partial<ExtractionOutput>;
+  const wanted = new Set(input.questionIds ?? []);
+  const chosen = extractionQuestions(output).filter(
+    (question) => question.valid && wanted.has(question.id),
+  );
+  if (chosen.length === 0) {
+    return { ok: false, error: t("Select at least one ready question to add.") };
+  }
+
+  const resolved = await resolveClassSubjectForWrite(
+    input.classId,
+    input.classSubjectId,
+  );
+  if (!resolved.ok) return { ok: false, error: t.text(resolved.error) };
+  const link = resolved.link;
+
+  const klass = await db.class.findUnique({
+    where: { id: link.classId },
+    select: { id: true, name: true },
+  });
+  const subject = await db.subject.findUnique({
+    where: { id: link.subjectId },
+    select: { id: true, name: true },
+  });
+  if (!klass || !subject) {
+    return { ok: false, error: t("That class or subject is unavailable.") };
+  }
+
+  const groups = new Map<string, TargetGroup>();
+  for (const question of chosen) {
+    const key = `${klass.id}:${subject.id}:${question.draft.type}`;
+    const entry = {
+      id: question.id,
+      excerpt: question.preview.slice(0, 120),
+      marks: question.draft.marks ?? 1,
+    };
+    const group = groups.get(key);
+    if (group) {
+      group.questions.push(entry);
+    } else {
+      groups.set(key, {
+        key,
+        classId: klass.id,
+        className: klass.name,
+        subjectId: subject.id,
+        subjectName: subject.name,
+        type: question.draft.type,
+        questions: [entry],
+      });
+    }
+  }
+
+  const exams = await loadExamPaperTargets({
+    tenant,
+    classIds: [klass.id],
+    subjectIds: [subject.id],
+    questionIds: [],
+  });
+
+  return { ok: true, groups: Array.from(groups.values()), exams };
+}
+
+/** Saves the picked drafts as questions and appends them to the chosen papers. */
+export async function addExtractionQuestionsToPapers(
+  input: ExtractionPapersInput,
+): Promise<ExtractionPapersResult> {
+  const t = await getT();
+  const tenant = await requireTenant();
+  if (!can(tenant, PERMISSIONS.questionImport)) {
+    return { ok: false, error: t("You do not have permission to add scanned questions.") };
+  }
+  if (!can(tenant, PERMISSIONS.paperCreate) && !can(tenant, PERMISSIONS.paperUpdate)) {
+    return { ok: false, error: t("You do not have permission to add questions to papers.") };
+  }
+  const write = await requireWriteAccess(tenant.institution.id);
+  if (!write.ok) return { ok: false, error: t.text(write.error) };
+
+  const job = await loadScanJob(tenant.institution.id, input.jobId);
+  if (!job) return { ok: false, error: t("That scan could not be found.") };
+
+  const output = (job.output ?? {}) as Partial<ExtractionOutput>;
+  const wanted = new Set(input.questionIds ?? []);
+  const chosen = extractionQuestions(output).filter(
+    (question) => question.valid && !question.questionId && wanted.has(question.id),
+  );
+  if (chosen.length === 0) {
+    return { ok: false, error: t("Select at least one ready question to add.") };
+  }
+
+  const resolved = await resolveClassSubjectForWrite(
+    input.classId,
+    input.classSubjectId,
+  );
+  if (!resolved.ok) return { ok: false, error: t.text(resolved.error) };
+  const link = resolved.link;
+
+  const klass = await db.class.findUnique({
+    where: { id: link.classId },
+    select: { id: true, name: true },
+  });
+  const subject = await db.subject.findUnique({
+    where: { id: link.subjectId },
+    select: { id: true, name: true },
+  });
+  if (!klass || !subject) {
+    return { ok: false, error: t("That class or subject is unavailable.") };
+  }
+
+  const capacity = await questionCapacity(tenant.institution.id, chosen.length);
+  if (!capacity.ok) return { ok: false, error: t.text(capacity.error) };
+
+  const existing = await db.question.findMany({
+    where: {
+      institutionId: tenant.institution.id,
+      classSubjectId: input.classSubjectId,
+      deletedAt: null,
+    },
+    select: {
+      id: true,
+      type: true,
+      fingerprint: true,
+      unlisted: true,
+      classId: true,
+      subjectId: true,
+      classSubjectId: true,
+      chapterId: true,
+      lessonId: true,
+      language: true,
+      marks: true,
+      payload: true,
+      source: true,
+      version: true,
+      institutionId: true,
+      createdById: true,
+    },
+  });
+  const byFingerprint = new Map<string, (typeof existing)[number]>();
+  for (const row of existing) {
+    if (row.fingerprint) byFingerprint.set(`${row.type}:${row.fingerprint}`, row);
+  }
+
+  const placed: PlaceableQuestion[] = [];
+  const resolvedIds = new Map<string, string>();
+  let imported = 0;
+  let skipped = 0;
+
+  for (let index = 0; index < chosen.length; index += 25) {
+    const chunk = chosen.slice(index, index + 25);
+
+    await db.$transaction(
+      async (tx) => {
+        for (const item of chunk) {
+          const validation = validateQuestionDraft(item.draft);
+          if (!validation.ok) {
+            skipped += 1;
+            continue;
+          }
+
+          const fingerprint = buildFingerprint(item.draft.type, validation.payload);
+          const key = `${item.draft.type}:${fingerprint}`;
+          const duplicate = fingerprint ? byFingerprint.get(key) : undefined;
+          if (duplicate) {
+            // Scanning the same paper twice: reuse the stored row, and reveal
+            // it when this time it is meant for the library.
+            if (input.addToLibrary && duplicate.unlisted) {
+              await tx.question.update({
+                where: { id: duplicate.id },
+                data: { unlisted: false },
+              });
+              duplicate.unlisted = false;
+            }
+            resolvedIds.set(item.id, duplicate.id);
+            placed.push({
+              ...duplicate,
+              className: klass.name,
+              subjectName: subject.name,
+            });
+            skipped += 1;
+            continue;
+          }
+
+          const question = await tx.question.create({
+            data: {
+              institutionId: tenant.institution.id,
+              classId: link.classId,
+              classSubjectId: input.classSubjectId,
+              subjectId: link.subjectId,
+              chapterId: null,
+              lessonId: null,
+              type: item.draft.type,
+              language: item.draft.language,
+              status: "PUBLISHED",
+              marks: validation.marks,
+              payload: validation.payload,
+              searchText: validation.searchText,
+              fingerprint,
+              source: (
+                item.draft.source || `Scanned from ${output.fileName ?? "a photo"}`
+              ).slice(0, 200),
+              unlisted: !input.addToLibrary,
+              createdById: tenant.user.id,
+            },
+            select: {
+              id: true,
+              type: true,
+              fingerprint: true,
+              unlisted: true,
+              classId: true,
+              subjectId: true,
+              classSubjectId: true,
+              chapterId: true,
+              lessonId: true,
+              language: true,
+              marks: true,
+              payload: true,
+              source: true,
+              version: true,
+              institutionId: true,
+              createdById: true,
+            },
+          });
+          if (fingerprint) byFingerprint.set(key, question);
+          resolvedIds.set(item.id, question.id);
+          placed.push({
+            ...question,
+            className: klass.name,
+            subjectName: subject.name,
+          });
+          imported += 1;
+        }
+      },
+      { timeout: 30_000 },
+    );
+  }
+
+  if (placed.length === 0) {
+    return {
+      ok: false,
+      error:
+        skipped > 0
+          ? t("These questions are already in your library.")
+          : t("Nothing could be added."),
+    };
+  }
+
+  const outcome = await placeQuestionsInPapers({
+    tenant,
+    questions: placed,
+    targets: input.targets ?? [],
+    hintClass: { id: klass.id, name: klass.name },
+    hintGroup: await curriculumClassIds(klass.id),
+    surface: "scan",
+  });
+  if (!outcome.ok) return outcome;
+
+  // Stamp the question ids (and visibility) back so the review stops offering them.
+  const allQuestions = extractionQuestions(output);
+  const withId = (question: ExtractedQuestion): ExtractedQuestion => {
+    const questionId = resolvedIds.get(question.id);
+    return questionId
+      ? {
+          ...question,
+          questionId,
+          savedToPaper: true,
+          unlisted: !input.addToLibrary,
+        }
+      : question;
+  };
+  const nextOutput: ExtractionOutput = {
+    ...output,
+    fileName: output.fileName ?? "Scanned paper",
+    questions: allQuestions.map(withId),
+    ...(Array.isArray(output.pages)
+      ? {
+          pages: output.pages.map((page) => ({
+            ...page,
+            questions: (page.questions ?? []).map(withId),
+          })),
+        }
+      : {}),
+  };
+
+  await db.aiJob.update({
+    where: { id: job.id },
+    data: { output: nextOutput as unknown as Prisma.InputJsonValue },
+  });
+
+  revalidatePath("/library");
+  revalidatePath("/papers");
+  revalidatePath("/exams");
+  revalidatePath(`/add/extractions/${job.id}`);
+
+  return { ...outcome, savedToLibrary: input.addToLibrary, imported };
 }

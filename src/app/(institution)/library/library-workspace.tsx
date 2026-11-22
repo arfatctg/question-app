@@ -42,7 +42,7 @@ import type {
   LibraryQuestionItem,
 } from "@/lib/library-queries";
 import type { QuestionDifficulty, QuestionType } from "@prisma/client";
-import { AddToPaperDialog } from "./add-to-paper-dialog";
+import { AddToPaperDialog } from "@/components/papers/add-to-paper-dialog";
 import { LibraryQuestionModal } from "./library-question-modal";
 
 type ClassOption = { id: string; name: string };

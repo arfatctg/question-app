@@ -19,6 +19,10 @@ function wholeNumber(formData: FormData, key: string) {
   return Number.isFinite(value) ? value : null;
 }
 
+function checked(formData: FormData, key: string) {
+  return formData.get(key) === "1";
+}
+
 async function loadInstitution(institutionId: string) {
   if (!institutionId) return null;
   return db.institution.findUnique({
@@ -41,10 +45,25 @@ export async function saveGenerationGrant(
   const institution = await loadInstitution(institutionId);
   if (!institution) return { error: "Institution not found." };
 
-  const questionsLimit = wholeNumber(formData, "questionsLimit");
-  if (questionsLimit === null || questionsLimit > 100_000) {
-    return { error: "Questions per month must be a whole number from 0 to 100000." };
+  const curriculumQuestionsLimit = wholeNumber(
+    formData,
+    "curriculumQuestionsLimit",
+  );
+  if (curriculumQuestionsLimit === null || curriculumQuestionsLimit > 100_000) {
+    return {
+      error:
+        "Curriculum questions per month must be a whole number from 0 to 100000.",
+    };
   }
+  const booksQuestionsLimit = wholeNumber(formData, "booksQuestionsLimit");
+  if (booksQuestionsLimit === null || booksQuestionsLimit > 100_000) {
+    return {
+      error:
+        "Textbook questions per month must be a whole number from 0 to 100000.",
+    };
+  }
+  const curriculumEnabled = checked(formData, "curriculumEnabled");
+  const booksEnabled = checked(formData, "booksEnabled");
   const runsLimit = wholeNumber(formData, "runsLimit");
   if (runsLimit === null || runsLimit > 10_000) {
     return { error: "Generation runs per month must be a whole number from 0 to 10000." };
@@ -85,13 +104,19 @@ export async function saveGenerationGrant(
       create: {
         institutionId,
         enabled: true,
-        questionsLimit,
+        curriculumEnabled,
+        curriculumQuestionsLimit,
+        booksEnabled,
+        booksQuestionsLimit,
         runsLimit,
         createdById: session.user.id,
         updatedById: session.user.id,
       },
       update: {
-        questionsLimit,
+        curriculumEnabled,
+        curriculumQuestionsLimit,
+        booksEnabled,
+        booksQuestionsLimit,
         runsLimit,
         ...(requestedEnabled === "1" || requestedEnabled === "0"
           ? { enabled: requestedEnabled === "1" }
@@ -118,7 +143,10 @@ export async function saveGenerationGrant(
     actorId: session.user.id,
     metadata: {
       enabled: grant.enabled,
-      questionsLimit,
+      curriculumEnabled,
+      curriculumQuestionsLimit,
+      booksEnabled,
+      booksQuestionsLimit,
       runsLimit,
       roleIds,
     },

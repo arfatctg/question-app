@@ -933,4 +933,74 @@ export const institution = {
   "Subscript": "সাবস্ক্রিপ্ট",
   "Bulleted list": "বুলেট তালিকা",
   "Numbered list": "সংখ্যাযুক্ত তালিকা",
+
+  // Multi-page scanning
+  "Add every page of the paper, put them in order, and the AI reads each page in turn. Nothing is saved until you check each question and submit it yourself.":
+    "প্রশ্নপত্রের প্রতিটি পৃষ্ঠা যোগ করুন, ক্রমে সাজান, আর AI একে একে প্রতিটি পৃষ্ঠা পড়বে। প্রতিটি প্রশ্ন যাচাই করে নিজে জমা না দেওয়া পর্যন্ত কিছুই সংরক্ষিত হয় না।",
+  "Drop pages here, or choose files": "এখানে পৃষ্ঠা ফেলুন, বা ফাইল বেছে নিন",
+  "PNG, JPEG, WebP or PDF · up to 10 MB each.":
+    "PNG, JPEG, WebP বা PDF · প্রতিটি সর্বোচ্চ ১০ MB।",
+  "Add pages": "পৃষ্ঠা যোগ করুন",
+  "A scan can hold up to {count} pages.":
+    "একটি স্ক্যানে সর্বোচ্চ {count}টি পৃষ্ঠা রাখা যায়।",
+  "Upload a PNG, JPEG, WebP, GIF or PDF file.":
+    "PNG, JPEG, WebP, GIF বা PDF ফাইল আপলোড করুন।",
+  "{name} is larger than 10 MB.": "{name} ১০ MB-এর চেয়ে বড়।",
+  "Each page counts as one scan. A page that fails to read is refunded.":
+    "প্রতিটি পৃষ্ঠা একটি স্ক্যান হিসেবে গণ্য হয়। যে পৃষ্ঠা পড়া যায়নি তার স্ক্যান ফেরত দেওয়া হয়।",
+  "Uploading page {current} of {total}…":
+    "{total}টির মধ্যে {current} নম্বর পৃষ্ঠা আপলোড হচ্ছে…",
+  "Reading page {current} of {total}…":
+    "{total}টির মধ্যে {current} নম্বর পৃষ্ঠা পড়া হচ্ছে…",
+  "Reading pages…": "পৃষ্ঠাগুলো পড়া হচ্ছে…",
+  "Read {count} page": "{count}টি পৃষ্ঠা পড়ুন",
+  "Read {count} pages": "{count}টি পৃষ্ঠা পড়ুন",
+  "Read {count} remaining page": "বাকি {count}টি পৃষ্ঠা পড়ুন",
+  "Read {count} remaining pages": "বাকি {count}টি পৃষ্ঠা পড়ুন",
+  "No page could be read. Check the images and try again — failed pages are not charged.":
+    "কোনো পৃষ্ঠাই পড়া যায়নি। ছবিগুলো দেখে আবার চেষ্টা করুন — ব্যর্থ পৃষ্ঠার স্ক্যান কাটা হয় না।",
+  "{count} page could not be read. You can review the rest now and scan it again.":
+    "{count}টি পৃষ্ঠা পড়া যায়নি। এখন বাকিগুলো রিভিউ করে এটি আবার স্ক্যান করতে পারেন।",
+  "{count} pages could not be read. You can review the rest now and scan them again.":
+    "{count}টি পৃষ্ঠা পড়া যায়নি। এখন বাকিগুলো রিভিউ করে সেগুলো আবার স্ক্যান করতে পারেন।",
+  "Ready": "প্রস্তুত",
+  "Waiting": "অপেক্ষমাণ",
+  "Scans are counted per page and reset every month.":
+    "স্ক্যান প্রতিটি পৃষ্ঠা হিসেবে গণনা হয় এবং প্রতি মাসে রিসেট হয়।",
+  "1. Add every page and drag them into reading order.":
+    "১. প্রতিটি পৃষ্ঠা যোগ করুন এবং টেনে পড়ার ক্রমে সাজান।",
+  "2. Read the pages — each one is checked against its image.":
+    "২. পৃষ্ঠাগুলো পড়ুন — প্রতিটি পৃষ্ঠা তার ছবির সঙ্গে মিলিয়ে দেখা হয়।",
+  "3. Tick the questions that are correct and place them.":
+    "৩. সঠিক প্রশ্নগুলো টিক দিন এবং কোথায় যাবে ঠিক করুন।",
+  "4. Submit — you can send questions to a paper, keep them in your library, or both.":
+    "৪. জমা দিন — প্রশ্নগুলো প্রশ্নপত্রে পাঠাতে পারেন, লাইব্রেরিতে রাখতে পারেন, বা দুটোই।",
+  "Scanned pages": "স্ক্যান করা পৃষ্ঠা",
+  "Page {number} — {name}": "পৃষ্ঠা {number} — {name}",
+  "{count} page is uploaded but not read yet.":
+    "{count}টি পৃষ্ঠা আপলোড হয়েছে কিন্তু এখনো পড়া হয়নি।",
+  "{count} pages are uploaded but not read yet.":
+    "{count}টি পৃষ্ঠা আপলোড হয়েছে কিন্তু এখনো পড়া হয়নি।",
+  "Compare each extracted question with its page before adding it. Extracted text can be wrong, so check the wording, marks and correct answer. Only ticked questions are saved.":
+    "যোগ করার আগে প্রতিটি প্রশ্ন তার পৃষ্ঠার সঙ্গে মিলিয়ে দেখুন। বের করা লেখা ভুল হতে পারে, তাই শব্দ, নম্বর ও সঠিক উত্তর যাচাই করুন। শুধু টিক দেওয়া প্রশ্ন সংরক্ষিত হয়।",
+  "{count} in a paper": "প্রশ্নপত্রে {count}টি",
+  "Or send them straight to a paper": "অথবা সরাসরি একটি প্রশ্নপত্রে পাঠান",
+  "Pick an open exam and choose one of its papers, or create a new one. You can also keep these questions out of My Library.":
+    "একটি চলমান পরীক্ষা বেছে নিয়ে তার একটি প্রশ্নপত্র নির্বাচন করুন, বা নতুন একটি তৈরি করুন। চাইলে এই প্রশ্নগুলো আমার লাইব্রেরির বাইরেও রাখতে পারেন।",
+  "Add {count} to a paper": "{count}টি প্রশ্নপত্রে যোগ করুন",
+  "Also save to My Library": "আমার লাইব্রেরিতেও সংরক্ষণ করুন",
+  "Untick to keep these questions only in the papers. Questions no paper uses are removed after 30 days.":
+    "টিক তুলে দিলে এই প্রশ্নগুলো শুধু প্রশ্নপত্রেই থাকবে। কোনো প্রশ্নপত্র ব্যবহার না করলে ৩০ দিন পরে প্রশ্নগুলো মুছে যাবে।",
+  "These questions stay out of My Library. Questions no paper uses are removed after 30 days.":
+    "এই প্রশ্নগুলো আমার লাইব্রেরির বাইরে থাকবে। কোনো প্রশ্নপত্র ব্যবহার না করলে ৩০ দিন পরে প্রশ্নগুলো মুছে যাবে।",
+  "That scan could not be found.": "ওই স্ক্যানটি পাওয়া যায়নি।",
+  "That page is not part of this scan.": "ওই পৃষ্ঠাটি এই স্ক্যানের অংশ নয়।",
+  "Upload this page before reading it.":
+    "পড়ার আগে এই পৃষ্ঠাটি আপলোড করুন।",
+  "That page could not be read.": "ওই পৃষ্ঠাটি পড়া যায়নি।",
+  "Only multiple-choice options can be edited here.":
+    "এখানে শুধু বহুনির্বাচনী অপশন সম্পাদনা করা যায়।",
+  "That class or subject is unavailable.": "ওই শ্রেণি বা বিষয়টি পাওয়া যাচ্ছে না।",
+  "These questions are already in your library.":
+    "এই প্রশ্নগুলো ইতিমধ্যে আপনার লাইব্রেরিতে আছে।",
 };

@@ -1384,4 +1384,22 @@ export const master = {
   "Amount (BDT)": "পরিমাণ (BDT)",
   "Extend by days": "দিন যোগ করে বাড়ান",
   "Plan limits": "প্ল্যানের সীমা",
+
+  // Per-source generation grants
+  "0 blocks curriculum generation.": "০ দিলে কারিকুলাম জেনারেশন বন্ধ থাকবে।",
+  "0 blocks textbook generation.": "০ দিলে পাঠ্যবই জেনারেশন বন্ধ থাকবে।",
+  "The chosen roles can generate questions from the curriculum or from published book chapters, each with its own monthly limit. Limits reset on the 1st of every month.":
+    "নির্বাচিত রোলগুলো কারিকুলাম বা প্রকাশিত বইয়ের অধ্যায় থেকে প্রশ্ন তৈরি করতে পারবে, প্রতিটির জন্য আলাদা মাসিক সীমা থাকবে। প্রতি মাসের ১ তারিখে সীমা রিসেট হয়।",
+  "Textbooks are turned off on this platform, so this source stays hidden even when ticked.":
+    "এই প্ল্যাটফর্মে পাঠ্যবই বন্ধ আছে, তাই টিক দেওয়া থাকলেও এই সোর্স দেখানো হবে না।",
+  "Platform admins can always generate from this institution's curriculum and books in support mode. Tick no role to leave generation closed.":
+    "প্ল্যাটফর্ম অ্যাডমিনরা সহায়তা মোডে সর্বদা এই প্রতিষ্ঠানের কারিকুলাম ও বই থেকে প্রশ্ন তৈরি করতে পারেন। কোনো রোল টিক না দিলে জেনারেশন বন্ধ থাকবে।",
+  "{curriculum} curriculum questions, {books} textbook questions and {runs} runs per month":
+    "মাসে {curriculum}টি কারিকুলাম প্রশ্ন, {books}টি পাঠ্যবই প্রশ্ন এবং {runs}টি রান",
+  "Not granted. Without a grant, this institution's staff cannot generate questions from the curriculum or their textbooks — the platform team can still generate for the global bank.":
+    "অনুমতি দেওয়া হয়নি। অনুমতি ছাড়া এই প্রতিষ্ঠানের কর্মীরা কারিকুলাম বা পাঠ্যবই থেকে প্রশ্ন তৈরি করতে পারবেন না — প্ল্যাটফর্ম দল এখনো গ্লোবাল ব্যাংকের জন্য তৈরি করতে পারে।",
+  "Curriculum questions this month": "এই মাসের কারিকুলাম প্রশ্ন",
+  "Textbook questions this month": "এই মাসের পাঠ্যবই প্রশ্ন",
+  "Curriculum generation uses the NCTB syllabus. Textbook generation reads the text of published books only, and chapters without text are skipped. Every run is reviewed before questions reach the institution's library.":
+    "কারিকুলাম জেনারেশন NCTB সিলেবাস ব্যবহার করে। পাঠ্যবই জেনারেশন শুধু প্রকাশিত বইয়ের লেখা পড়ে, আর লেখা নেই এমন অধ্যায় বাদ পড়ে। প্রশ্ন প্রতিষ্ঠানের লাইব্রেরিতে যাওয়ার আগে প্রতিটি রান রিভিউ করা হয়।",
 };

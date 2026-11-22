@@ -38,6 +38,10 @@ import {
   type LibraryTargetGroup,
   type SkippedGroup,
 } from "@/lib/library-actions";
+import {
+  addExtractionQuestionsToPapers,
+  loadExtractionPaperTargets,
+} from "@/lib/tenant-question-actions";
 import { useLocale, useT } from "@/i18n/client";
 import { formatDate } from "@/i18n/format";
 import { EXAM_STATUS_LABEL } from "@/lib/exam-status";
@@ -73,6 +77,14 @@ type GroupResult = {
   skipped: number;
   papers: AddedPaper[];
   skippedGroups: SkippedGroup[];
+  savedToLibrary: boolean;
+};
+
+/** A scanned paper's questions, saved as they are placed in the paper. */
+export type ScanPlacement = {
+  jobId: string;
+  classId: string;
+  classSubjectId: string;
 };
 
 function statusLabel(t: Translate, status: string) {
@@ -95,6 +107,7 @@ export function AddToPaperDialog({
   open,
   questionIds,
   classId,
+  scan,
   onClose,
   onDone,
 }: {
@@ -102,6 +115,8 @@ export function AddToPaperDialog({
   questionIds: string[];
   /** The class being browsed, so shared questions go into its papers. */
   classId?: string;
+  /** Set when the questions are extracted drafts of a scan, not stored rows. */
+  scan?: ScanPlacement;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -117,8 +132,15 @@ export function AddToPaperDialog({
   const [choices, setChoices] = React.useState<Record<string, Choice>>({});
   const [result, setResult] = React.useState<GroupResult | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const [addToLibrary, setAddToLibrary] = React.useState(true);
 
   const idsKey = questionIds.join(",");
+  // The progress of this dialog must survive the parent's re-render after
+  // router.refresh(), so depend on the scan's fields, never its object identity.
+  const isScan = Boolean(scan);
+  const scanJobId = scan?.jobId ?? "";
+  const scanClassId = scan?.classId ?? "";
+  const scanClassSubjectId = scan?.classSubjectId ?? "";
 
   React.useEffect(() => {
     if (!open || !idsKey) return;
@@ -129,7 +151,18 @@ export function AddToPaperDialog({
     setExamId(null);
     setChoices({});
     setResult(null);
-    loadLibraryPaperTargets(idsKey.split(","), classId || undefined)
+    setAddToLibrary(true);
+
+    const request = isScan
+      ? loadExtractionPaperTargets({
+          jobId: scanJobId,
+          questionIds: idsKey.split(","),
+          classId: scanClassId,
+          classSubjectId: scanClassSubjectId,
+        })
+      : loadLibraryPaperTargets(idsKey.split(","), classId || undefined);
+
+    request
       .then((response) => {
         if (cancelled) return;
         if (!response.ok) {
@@ -148,7 +181,16 @@ export function AddToPaperDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, idsKey, classId, t]);
+  }, [
+    open,
+    idsKey,
+    classId,
+    isScan,
+    scanJobId,
+    scanClassId,
+    scanClassSubjectId,
+    t,
+  ]);
 
   const exam = exams.find((row) => row.id === examId);
 
@@ -219,21 +261,44 @@ export function AddToPaperDialog({
     setBusy(true);
     setError(null);
     try {
-      const response = await addLibraryQuestionsToPapers({
-        questionIds: idsKey.split(","),
-        targets,
-        classId: classId || null,
-      });
-      if (!response.ok) {
-        setError(response.error);
-        return;
+      if (scan) {
+        const response = await addExtractionQuestionsToPapers({
+          jobId: scanJobId,
+          questionIds: idsKey.split(","),
+          classId: scanClassId,
+          classSubjectId: scanClassSubjectId,
+          targets,
+          addToLibrary,
+        });
+        if (!response.ok) {
+          setError(response.error);
+          return;
+        }
+        setResult({
+          added: response.added,
+          skipped: response.skipped,
+          papers: response.papers,
+          skippedGroups: response.skippedGroups,
+          savedToLibrary: response.savedToLibrary,
+        });
+      } else {
+        const response = await addLibraryQuestionsToPapers({
+          questionIds: idsKey.split(","),
+          targets,
+          classId: classId || null,
+        });
+        if (!response.ok) {
+          setError(response.error);
+          return;
+        }
+        setResult({
+          added: response.added,
+          skipped: response.skipped,
+          papers: response.papers,
+          skippedGroups: response.skippedGroups,
+          savedToLibrary: true,
+        });
       }
-      setResult({
-        added: response.added,
-        skipped: response.skipped,
-        papers: response.papers,
-        skippedGroups: response.skippedGroups,
-      });
       setStep("done");
       router.refresh();
     } catch {
@@ -300,6 +365,28 @@ export function AddToPaperDialog({
                 {t("Change exam")}
               </Button>
             </div>
+
+            {scan ? (
+              <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border/70 p-4">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4 accent-brand-700"
+                  checked={addToLibrary}
+                  onChange={(event) => setAddToLibrary(event.target.checked)}
+                  disabled={busy}
+                />
+                <span className="flex flex-col gap-0.5">
+                  <span className="text-sm font-medium">
+                    {t("Also save to My Library")}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {t(
+                      "Untick to keep these questions only in the papers. Questions no paper uses are removed after 30 days.",
+                    )}
+                  </span>
+                </span>
+              </label>
+            ) : null}
 
             {groups.map((group) => {
               const slot = slotForGroup(exam, group);
@@ -505,6 +592,13 @@ export function AddToPaperDialog({
                 {t("No questions were added.")}
               </p>
             )}
+            {result.savedToLibrary === false && result.added > 0 ? (
+              <div className="rounded-xl bg-surface/70 px-3 py-2 text-xs text-muted-foreground">
+                {t(
+                  "These questions stay out of My Library. Questions no paper uses are removed after 30 days.",
+                )}
+              </div>
+            ) : null}
             {result.skippedGroups.length > 0 ? (
               <div className="rounded-xl bg-[#fbf0dc] px-3 py-2 text-xs text-[#7a4a00]">
                 <p className="font-medium">{t("Skipped — not in the exam")}</p>

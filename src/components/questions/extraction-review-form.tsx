@@ -4,8 +4,16 @@ import * as React from "react";
 import { useFormStatus } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, Pencil, Plus, Save, Trash2 } from "lucide-react";
+import {
+  FilePlus2,
+  Loader2,
+  Pencil,
+  Plus,
+  Save,
+  Trash2,
+} from "lucide-react";
 import { Field } from "@/components/master/form-fields";
+import { AddToPaperDialog } from "@/components/papers/add-to-paper-dialog";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -103,6 +111,7 @@ export function ExtractionReviewForm({
   editableTypes = ["CQ"],
   canPublish = false,
   perQuestionPlacement = false,
+  paperPlacement = false,
 }: {
   jobId: string;
   questions: ExtractedQuestion[];
@@ -126,6 +135,8 @@ export function ExtractionReviewForm({
   canPublish?: boolean;
   /** Curriculum runs: each question keeps the chapter it was generated from. */
   perQuestionPlacement?: boolean;
+  /** Tenant scans: the ticked questions can be sent straight into a paper. */
+  paperPlacement?: boolean;
 }) {
   const t = useT();
   const [state, formAction] = React.useActionState(commit, {
@@ -169,6 +180,7 @@ export function ExtractionReviewForm({
   const [answers, setAnswers] = React.useState<Record<string, number>>({});
   const [savingId, setSavingId] = React.useState<string | null>(null);
   const [answerError, setAnswerError] = React.useState<string | null>(null);
+  const [paperOpen, setPaperOpen] = React.useState(false);
 
   const answerFor = (question: ExtractedQuestion) =>
     answers[question.id] ?? question.draft.correctIndex;
@@ -318,6 +330,7 @@ export function ExtractionReviewForm({
   }
 
   return (
+    <>
     <form
       action={formAction}
       className={cn(
@@ -609,11 +622,52 @@ export function ExtractionReviewForm({
                 submitTarget={submitTarget}
                 publish={publish}
               />
+
+              {paperPlacement ? (
+                <div className="flex flex-col gap-2 border-t border-border/70 pt-4">
+                  <p className="text-sm font-medium">
+                    {t("Or send them straight to a paper")}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {t(
+                      "Pick an open exam and choose one of its papers, or create a new one. You can also keep these questions out of My Library.",
+                    )}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    disabled={!classId || !classSubjectId || selected.size === 0}
+                    onClick={() => setPaperOpen(true)}
+                  >
+                    <FilePlus2 />
+                    {t.plural(selected.size, {
+                      one: "Add {count} to a paper",
+                      other: "Add {count} to a paper",
+                    })}
+                  </Button>
+                </div>
+              ) : null}
             </CardContent>
           </Card>
         </aside>
       )}
     </form>
+
+    {paperPlacement ? (
+      <AddToPaperDialog
+        open={paperOpen}
+        questionIds={[...selected]}
+        classId={classId || undefined}
+        scan={{ jobId, classId, classSubjectId }}
+        onClose={() => setPaperOpen(false)}
+        onDone={() => {
+          setPaperOpen(false);
+          router.refresh();
+        }}
+      />
+    ) : null}
+    </>
   );
 }
 

@@ -171,6 +171,8 @@ export function libraryWhere(
   const where: Prisma.QuestionWhereInput = {
     ...origin,
     type: filters.type,
+    // Scanned paper-only questions stay out of the library until revealed.
+    unlisted: false,
     deletedAt: filters.trash ? { not: null } : null,
   };
 

@@ -32,8 +32,8 @@ export function AddWorkspace({
   canGenerate,
   generateConfigured,
   generationQuota,
+  generationSources,
   generationRecent,
-  booksEnabled,
   webSearchAvailable,
   webSearchReason,
   initialTab,
@@ -51,16 +51,21 @@ export function AddWorkspace({
   };
   canGenerate: boolean;
   generateConfigured: boolean;
-  generationQuota: GenerationQuotaSummary;
+  generationQuota: {
+    curriculum: GenerationQuotaSummary;
+    books: GenerationQuotaSummary;
+  };
+  generationSources: { curriculum: boolean; books: boolean };
   generationRecent: GenerationRunSummary[];
-  booksEnabled: boolean;
   webSearchAvailable: boolean;
   webSearchReason?: string;
   initialTab?: Tab;
 }) {
   const t = useT();
   const [tab, setTab] = React.useState<Tab>(initialTab ?? "write");
-  const [source, setSource] = React.useState<Source>("curriculum");
+  const [source, setSource] = React.useState<Source>(
+    generationSources.curriculum ? "curriculum" : "book",
+  );
 
   const tabs: { value: Tab; label: string; icon: typeof PenLine }[] = [
     { value: "write", label: t("Write a question"), icon: PenLine },
@@ -125,7 +130,7 @@ export function AddWorkspace({
         <div role="tabpanel" hidden={tab !== "generate"}>
           {generateConfigured ? (
             <div className="flex flex-col gap-4">
-              {booksEnabled ? (
+              {generationSources.curriculum && generationSources.books ? (
                 <div className="inline-flex w-fit rounded-full bg-surface p-1">
                   {(
                     [
@@ -164,7 +169,11 @@ export function AddWorkspace({
                     : startInstitutionCurriculumGeneration
                 }
                 reviewBase="/add/generate"
-                quota={generationQuota}
+                quota={
+                  source === "book"
+                    ? generationQuota.books
+                    : generationQuota.curriculum
+                }
                 recent={generationRecent.filter(
                   (run) => run.source === source,
                 )}
