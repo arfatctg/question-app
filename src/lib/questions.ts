@@ -315,6 +315,8 @@ export function payloadExcerpt(payload: QuestionPayload, length = 120) {
 }
 
 export const MAX_GROUP_ITEMS = 100;
+/** A bank section may span several 100-item rows; the dialog edits them merged. */
+export const MAX_SECTION_ITEMS = 500;
 
 function parseGroupItems(value: unknown): GroupItem[] | null {
   if (!Array.isArray(value)) return null;

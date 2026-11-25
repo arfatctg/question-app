@@ -46,6 +46,7 @@ type DialogState = {
   type: SectionTypeOption;
   editing: PrimarySectionRow | null;
   readOnly: boolean;
+  append: boolean;
 };
 
 export function PrimarySectionWorkspace({
@@ -68,6 +69,7 @@ export function PrimarySectionWorkspace({
   const [loadingSubjects, setLoadingSubjects] = React.useState(false);
   const [sections, setSections] = React.useState<PrimarySectionRow[]>([]);
   const [loadingSections, setLoadingSections] = React.useState(false);
+  const [reloadKey, setReloadKey] = React.useState(0);
   const [dialog, setDialog] = React.useState<DialogState | null>(null);
   const [pendingInitial, setPendingInitial] = React.useState<LinkedSection | null>(
     null,
@@ -149,7 +151,7 @@ export function PrimarySectionWorkspace({
     const type = sectionTypes.find(
       (entry) => entry.key === pendingInitial.payload.groupKind,
     );
-    if (type) setDialog({ type, editing: pendingInitial, readOnly: false });
+    if (type) setDialog({ type, editing: pendingInitial, readOnly: false, append: false });
     setPendingInitial(null);
   }, [pendingInitial, subjects, sectionTypes]);
 
@@ -179,7 +181,7 @@ export function PrimarySectionWorkspace({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scope, classId, subjectId]);
+  }, [scope, classId, subjectId, reloadKey]);
 
   function typeFor(section: PrimarySectionRow) {
     return sectionTypes.find((entry) => entry.key === section.payload.groupKind) ?? null;
@@ -197,8 +199,9 @@ export function PrimarySectionWorkspace({
     type: SectionTypeOption,
     section: PrimarySectionRow | null,
     readOnly = false,
+    append = false,
   ) {
-    setDialog({ type, editing: section, readOnly });
+    setDialog({ type, editing: section, readOnly, append });
   }
 
   function handleSaved(saved: PrimarySectionRow) {
@@ -208,6 +211,8 @@ export function PrimarySectionWorkspace({
         ? prev.map((entry) => (entry.id === saved.id ? saved : entry))
         : [saved, ...prev];
     });
+    // Re-read the merged section: a long save is stored as several rows.
+    setReloadKey((value) => value + 1);
   }
 
   async function removeSection(section: PrimarySectionRow) {
@@ -315,7 +320,7 @@ export function PrimarySectionWorkspace({
             <div>
               <h3 className="font-medium">{t("Section types")}</h3>
               <p className="text-xs text-muted-foreground">
-                {t("Pick a type to add a section with items and answers.")}
+                {t("Pick a type to add new items to its section.")}
               </p>
             </div>
             {offeredTypes.length === 0 ? (
@@ -333,7 +338,7 @@ export function PrimarySectionWorkspace({
                     <button
                       key={type.id}
                       type="button"
-                      onClick={() => openSection(type, existing)}
+                      onClick={() => openSection(type, null, false, true)}
                       className="flex flex-col items-start gap-0.5 rounded-2xl border border-border/60 p-3 text-left transition hover:border-primary/50 hover:bg-surface/60"
                     >
                       <span className="font-bengali font-medium">{type.labelBn}</span>
@@ -449,7 +454,7 @@ export function PrimarySectionWorkspace({
 
       {dialog && selectedSubject ? (
         <PrimarySectionDialog
-          key={`${dialog.type.id}-${dialog.editing?.id ?? "new"}-${dialog.readOnly ? "view" : "edit"}`}
+          key={`${dialog.type.id}-${dialog.editing?.id ?? "new"}-${dialog.readOnly ? "view" : "edit"}-${dialog.append ? "append" : "full"}`}
           open
           onOpenChange={(open) => {
             if (!open) setDialog(null);
@@ -460,6 +465,7 @@ export function PrimarySectionWorkspace({
           classSubjectId={selectedSubject.classSubjectId}
           editing={dialog.editing}
           readOnly={dialog.readOnly}
+          append={dialog.append}
           onSaved={handleSaved}
         />
       ) : null}

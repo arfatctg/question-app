@@ -81,8 +81,8 @@ export const primary = {
   "Choose a class and a subject to see its primary sections.":
     "প্রাথমিক অংশ দেখতে একটি শ্রেণি ও বিষয় বেছে নিন।",
   "Section types": "অংশের ধরন",
-  "Pick a type to add a section with items and answers.":
-    "আইটেম ও উত্তরসহ একটি অংশ যোগ করতে একটি ধরন বেছে নিন।",
+  "Pick a type to add new items to its section.":
+    "কোনো ধরনের অংশে নতুন আইটেম যোগ করতে সেই ধরনটি বেছে নিন।",
   "No section types are set up for this class yet.":
     "এই শ্রেণির জন্য এখনো কোনো অংশের ধরন তৈরি হয়নি।",
   "No section types are set up for this class and subject yet.":
@@ -113,6 +113,11 @@ export const primary = {
   "When saved": "সংরক্ষণের সময়",
   "Section saved.": "অংশ সংরক্ষিত হয়েছে।",
   "Section added to the primary bank.": "অংশটি প্রাথমিক ব্যাংকে যোগ হয়েছে।",
+  "New items are added to the saved section. Edit the full list from Saved sections.":
+    "নতুন আইটেমগুলো সংরক্ষিত অংশে যোগ হবে। পুরো তালিকা সম্পাদনা করতে সংরক্ষিত অংশ ব্যবহার করুন।",
+  "Items added to the section.": "আইটেমগুলো অংশে যোগ হয়েছে।",
+  "Those items are already in this section.":
+    "ওই আইটেমগুলো ইতিমধ্যে এই অংশে আছে।",
   "{count} items": "{count}টি আইটেম",
   "{count} answers × {marks} each = {total} marks":
     "{count}টি উত্তর × প্রতি {marks} = মোট {total} নম্বর",
@@ -120,6 +125,12 @@ export const primary = {
     "এই অংশে সর্বোচ্চ সংখ্যক আইটেম আগেই আছে।",
   "Add at least one item before saving.":
     "সংরক্ষণের আগে অন্তত একটি আইটেম যোগ করুন।",
+  "Add option": "অপশন যোগ করুন",
+  "Remove option": "অপশন সরান",
+  "Each multiple-choice item needs at least two options.":
+    "প্রতিটি বহুনির্বাচনি আইটেমে অন্তত দুটি অপশন থাকতে হবে।",
+  "A section can hold at most {limit} items.":
+    "একটি অংশে সর্বোচ্চ {limit}টি আইটেম রাখা যায়।",
 
   // Paper builder: section grid and picker
   "This section is already in the paper.":

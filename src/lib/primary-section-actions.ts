@@ -16,6 +16,8 @@ import { clampItemMarks } from "@/lib/paper-utils";
 import { questionCapacity } from "@/lib/quota";
 import {
   buildSearchText,
+  MAX_GROUP_ITEMS,
+  MAX_SECTION_ITEMS,
   normalizeForCompare,
   parseQuestionPayload,
 } from "@/lib/questions";
@@ -54,6 +56,8 @@ export type SavePrimarySectionInput = {
   classSubjectId: string;
   sectionTypeId: string;
   items: GroupItem[];
+  /** Adds these items to the section that already exists for this type. */
+  append?: boolean;
   /** Master only: goes live immediately when Published. */
   status?: "DRAFT" | "PUBLISHED" | null;
 };
@@ -219,26 +223,6 @@ export async function savePrimarySection(
     };
   }
 
-  const payload = parseQuestionPayload({
-    groupKind: sectionType.key,
-    items: input.items,
-    perItemMarks: sectionType.perItemMarks,
-    choose: null,
-    shape: sectionType.shape,
-    label: sectionType.label,
-    labelBn: sectionType.labelBn,
-    defaultInstruction: sectionType.instruction,
-    defaultInstructionBn: sectionType.instructionBn,
-  });
-  if (!payload || !("groupKind" in payload)) {
-    return { ok: false, error: t("Add at least one item before saving.") };
-  }
-
-  const marks = clampItemMarks(sectionMarks(payload));
-  const fingerprint = buildFingerprint("GROUP", payload);
-  const searchText = buildSearchText("GROUP", payload);
-  const serialized = payload as unknown as Prisma.InputJsonValue;
-
   // One section per type: savings fold into the existing copy of that type.
   const classIds = await curriculumClassIds(link.link.classId);
   const siblings = await db.question.findMany({
@@ -256,11 +240,89 @@ export async function savePrimarySection(
     select: {
       id: true,
       status: true,
+      marks: true,
       createdById: true,
       updatedAt: true,
       groupKind: true,
+      payload: true,
     },
   });
+
+  // Adding from a section-type card starts with an empty list, so the items the
+  // bank already holds are read back and the new rows are appended to them.
+  const items = input.append
+    ? mergedItems(
+        siblings.flatMap((row) => {
+          const section = toRow(row);
+          return section
+            ? [{ updatedAt: row.updatedAt, payload: section.payload }]
+            : [];
+        }),
+      )
+    : [];
+  if (input.append) {
+    const existing = items.length;
+    const seen = new Set(items.map(itemKey));
+    for (const item of input.items) {
+      const key = itemKey(item);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      items.push(item);
+    }
+    if (existing > 0 && items.length === existing) {
+      return { ok: false, error: t("Those items are already in this section.") };
+    }
+  } else {
+    items.push(...input.items);
+  }
+
+  if (items.length > MAX_SECTION_ITEMS) {
+    return {
+      ok: false,
+      error: t("A section can hold at most {limit} items.", {
+        limit: MAX_SECTION_ITEMS,
+      }),
+    };
+  }
+
+  // Long sections are stored as several rows of at most 100 items each.
+  const chunks: {
+    payload: GroupPayload;
+    marks: number;
+    fingerprint: string;
+    searchText: string;
+    serialized: Prisma.InputJsonValue;
+  }[] = [];
+  for (let index = 0; index < items.length; index += MAX_GROUP_ITEMS) {
+    const payload = parseQuestionPayload({
+      groupKind: sectionType.key,
+      items: items.slice(index, index + MAX_GROUP_ITEMS),
+      perItemMarks: sectionType.perItemMarks,
+      choose: null,
+      shape: sectionType.shape,
+      label: sectionType.label,
+      labelBn: sectionType.labelBn,
+      defaultInstruction: sectionType.instruction,
+      defaultInstructionBn: sectionType.instructionBn,
+    });
+    if (!payload || !("groupKind" in payload)) {
+      return { ok: false, error: t("Add at least one item before saving.") };
+    }
+    const fingerprint = buildFingerprint("GROUP", payload);
+    if (!fingerprint) {
+      return { ok: false, error: t("Add at least one item before saving.") };
+    }
+    chunks.push({
+      payload,
+      marks: clampItemMarks(sectionMarks(payload)),
+      fingerprint,
+      searchText: buildSearchText("GROUP", payload),
+      serialized: payload as unknown as Prisma.InputJsonValue,
+    });
+  }
+  if (chunks.length === 0) {
+    return { ok: false, error: t("Add at least one item before saving.") };
+  }
 
   const current = input.sectionId
     ? await db.question.findFirst({
@@ -298,15 +360,31 @@ export async function savePrimarySection(
     return { ok: false, error: t("You can only edit sections you created.") };
   }
 
+  const ownOnly =
+    input.scope === "institution" &&
+    writer.tenant &&
+    permissionScope(
+      writer.tenant.membership?.permissions,
+      PERMISSIONS.questionUpdate,
+    ) !== "ALL";
+  const staleIds = current
+    ? siblings
+        .filter((row) => row.id !== current.id)
+        .filter((row) => !ownOnly || row.createdById === writer.userId)
+        .map((row) => row.id)
+    : [];
+  // The rows this save replaces do not count as duplicates of it.
+  const replacedIds = current ? [current.id, ...staleIds] : [];
+
   const duplicate = await db.question.findFirst({
     where: {
       type: "GROUP",
-      groupKind: payload.groupKind,
+      groupKind: sectionType.key,
       classSubjectId: link.link.id,
       institutionId: writer.institutionId,
-      fingerprint,
+      fingerprint: { in: chunks.map((chunk) => chunk.fingerprint) },
       deletedAt: null,
-      ...(current ? { id: { not: current.id } } : {}),
+      ...(replacedIds.length > 0 ? { id: { notIn: replacedIds } } : {}),
     },
     select: { id: true },
   });
@@ -317,33 +395,24 @@ export async function savePrimarySection(
     };
   }
 
+  const [first, ...rest] = chunks;
+
   if (current) {
     const nextStatus =
       input.scope === "master" && input.status ? input.status : current.status;
-    const ownOnly =
-      input.scope === "institution" &&
-      writer.tenant &&
-      permissionScope(
-        writer.tenant.membership?.permissions,
-        PERMISSIONS.questionUpdate,
-      ) !== "ALL";
-    const staleIds = siblings
-      .filter((row) => row.id !== current!.id)
-      .filter((row) => !ownOnly || row.createdById === writer.userId)
-      .map((row) => row.id);
 
     const updated = await db.$transaction(async (tx) => {
       const saved = await tx.question.update({
-        where: { id: current!.id },
+        where: { id: current.id },
         data: {
           classId: link.link.classId,
           subjectId: link.link.subjectId,
           classSubjectId: link.link.id,
-          marks,
-          payload: serialized,
-          groupKind: payload.groupKind,
-          searchText,
-          fingerprint,
+          marks: first.marks,
+          payload: first.serialized,
+          groupKind: sectionType.key,
+          searchText: first.searchText,
+          fingerprint: first.fingerprint,
           status: nextStatus,
         },
         select: {
@@ -354,6 +423,27 @@ export async function savePrimarySection(
           payload: true,
         },
       });
+      for (const chunk of rest) {
+        await tx.question.create({
+          data: {
+            institutionId: writer.institutionId,
+            classId: link.link.classId,
+            subjectId: link.link.subjectId,
+            classSubjectId: link.link.id,
+            type: "GROUP",
+            status: nextStatus,
+            language: "BN",
+            marks: chunk.marks,
+            payload: chunk.serialized,
+            groupKind: sectionType.key,
+            searchText: chunk.searchText,
+            fingerprint: chunk.fingerprint,
+            source: "Primary bank",
+            createdById: current.createdById ?? writer.userId,
+            unlisted: false,
+          },
+        });
+      }
       if (staleIds.length > 0) {
         await tx.question.updateMany({
           where: { id: { in: staleIds } },
@@ -371,8 +461,9 @@ export async function savePrimarySection(
       actorId: writer.userId,
       metadata: {
         surface: "primary-bank",
-        groupKind: payload.groupKind,
+        groupKind: sectionType.key,
         merged: staleIds.length,
+        rows: chunks.length,
       },
     });
     refresh();
@@ -382,7 +473,7 @@ export async function savePrimarySection(
   }
 
   if (input.scope === "institution" && writer.institutionId) {
-    const capacity = await questionCapacity(writer.institutionId);
+    const capacity = await questionCapacity(writer.institutionId, chunks.length);
     if (!capacity.ok) {
       return {
         ok: false,
@@ -401,25 +492,49 @@ export async function savePrimarySection(
         : "DRAFT"
       : "PUBLISHED";
 
-  const created = await db.question.create({
-    data: {
-      institutionId: writer.institutionId,
-      classId: link.link.classId,
-      subjectId: link.link.subjectId,
-      classSubjectId: link.link.id,
-      type: "GROUP",
-      status,
-      language: "BN",
-      marks,
-      payload: serialized,
-      groupKind: payload.groupKind,
-      searchText,
-      fingerprint,
-      source: "Primary bank",
-      createdById: writer.userId,
-      unlisted: false,
-    },
-    select: { id: true, status: true, marks: true, updatedAt: true, payload: true },
+  const created = await db.$transaction(async (tx) => {
+    const saved = await tx.question.create({
+      data: {
+        institutionId: writer.institutionId,
+        classId: link.link.classId,
+        subjectId: link.link.subjectId,
+        classSubjectId: link.link.id,
+        type: "GROUP",
+        status,
+        language: "BN",
+        marks: first.marks,
+        payload: first.serialized,
+        groupKind: sectionType.key,
+        searchText: first.searchText,
+        fingerprint: first.fingerprint,
+        source: "Primary bank",
+        createdById: writer.userId,
+        unlisted: false,
+      },
+      select: { id: true, status: true, marks: true, updatedAt: true, payload: true },
+    });
+    for (const chunk of rest) {
+      await tx.question.create({
+        data: {
+          institutionId: writer.institutionId,
+          classId: link.link.classId,
+          subjectId: link.link.subjectId,
+          classSubjectId: link.link.id,
+          type: "GROUP",
+          status,
+          language: "BN",
+          marks: chunk.marks,
+          payload: chunk.serialized,
+          groupKind: sectionType.key,
+          searchText: chunk.searchText,
+          fingerprint: chunk.fingerprint,
+          source: "Primary bank",
+          createdById: writer.userId,
+          unlisted: false,
+        },
+      });
+    }
+    return saved;
   });
 
   await recordAudit({
@@ -428,7 +543,12 @@ export async function savePrimarySection(
     entityId: created.id,
     institutionId: writer.institutionId ?? undefined,
     actorId: writer.userId,
-    metadata: { surface: "primary-bank", groupKind: payload.groupKind, status },
+    metadata: {
+      surface: "primary-bank",
+      groupKind: sectionType.key,
+      status,
+      rows: chunks.length,
+    },
   });
   refresh();
   const row = toRow(created);
