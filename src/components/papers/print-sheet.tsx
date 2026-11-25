@@ -1,7 +1,18 @@
-import type { CSSProperties } from "react";
+import { Fragment, type CSSProperties } from "react";
+import {
+  groupItemLabel,
+  groupKindDef,
+  matchingRightLabel,
+  sectionAnswerCount,
+  sectionInstruction,
+  sectionMarks,
+  stableShuffle,
+  type GroupPayload,
+} from "@/lib/group-kinds";
 import {
   cqPartLabel,
   isCqPayload,
+  isGroupPayload,
   isMcqPayload,
   romanOptionKey,
   sanitizeRichHtml,
@@ -22,13 +33,12 @@ import styles from "./print-sheet.module.css";
 
 type PrintLabels = (typeof PRINT_LABELS)[keyof typeof PRINT_LABELS];
 
-function Rich({ html }: { html: string }) {
-  return (
-    <div
-      className={styles.rich}
-      dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(html) }}
-    />
-  );
+function Rich({ html, inline = false }: { html: string; inline?: boolean }) {
+  const content = { __html: sanitizeRichHtml(html) };
+  if (inline) {
+    return <span className={styles.richInline} dangerouslySetInnerHTML={content} />;
+  }
+  return <div className={styles.rich} dangerouslySetInnerHTML={content} />;
 }
 
 function partAnswer(part: CqPart, bengali: boolean) {
@@ -49,6 +59,123 @@ function cqAnswers(payload: QuestionPayload, bengali: boolean) {
     const answer = partAnswer(part, bengali);
     return answer ? [{ key: part.key, ...answer }] : [];
   });
+}
+
+function groupAnswers(payload: GroupPayload, bengali: boolean) {
+  const shape = payload.shape ?? groupKindDef(payload.groupKind)?.shape ?? "pair";
+  return payload.items.flatMap((item, index) => {
+    const answer = item.answer;
+    if (!answer) return [];
+    return [
+      {
+        key: String(index),
+        label: `(${groupItemLabel(index, bengali)})`,
+        html: shape === "matching" ? `${item.prompt} — ${answer}` : answer,
+      },
+    ];
+  });
+}
+
+function GroupPrint({
+  payload,
+  bengali,
+  format,
+}: {
+  payload: GroupPayload;
+  bengali: boolean;
+  format: (value: string | number) => string;
+}) {
+  const shape = payload.shape ?? groupKindDef(payload.groupKind)?.shape ?? "pair";
+  const count = sectionAnswerCount(payload);
+  const rightColumn = stableShuffle(payload.items, payload.groupKind);
+
+  return (
+    <div className={styles.group}>
+      <div className={styles.groupInstruction}>
+        <span>{sectionInstruction(payload, bengali)}</span>
+        <span className={styles.groupFormula}>
+          {format(payload.perItemMarks)}×{format(count)}={format(sectionMarks(payload))}
+        </span>
+      </div>
+
+      {payload.layout === "inline" && shape !== "matching" ? (
+        <div className={styles.groupInline}>
+          {payload.items.map((item, index) => (
+            <Fragment key={index}>
+              {index > 0 ? <span className={styles.groupInlineSep}>,</span> : null}{" "}
+              <Rich html={item.prompt} inline />
+              {shape === "mcq" && item.options?.length ? (
+                <span className={styles.groupInlineChoices}>
+                  {item.options.map((option, optionIndex) => (
+                    <span key={optionIndex} className={styles.groupInlineChoice}>
+                      <span>({romanOptionKey(optionIndex)})</span>
+                      <Rich html={option} inline />
+                    </span>
+                  ))}
+                </span>
+              ) : null}
+              {shape === "table" ? (
+                <span className={styles.groupBlank} aria-hidden />
+              ) : null}
+            </Fragment>
+          ))}
+        </div>
+      ) : shape === "matching" ? (
+        <div className={styles.groupMatch}>
+          <ol className={styles.groupItems}>
+            {payload.items.map((item, index) => (
+              <li key={index} className={styles.groupItem}>
+                <span className={styles.groupKey}>
+                  ({groupItemLabel(index, bengali)})
+                </span>
+                <Rich html={item.prompt} />
+              </li>
+            ))}
+          </ol>
+          <ol className={styles.groupItems}>
+            {rightColumn.map((item, index) => (
+              <li key={index} className={styles.groupItem}>
+                <span className={styles.groupKey}>
+                  ({matchingRightLabel(index, bengali)})
+                </span>
+                <Rich html={item.answer || item.prompt} />
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : (
+        <ol
+          className={
+            shape === "pair" ? `${styles.groupItems} ${styles.groupPairs}` : styles.groupItems
+          }
+        >
+          {payload.items.map((item, index) => (
+            <li key={index} className={styles.groupItem}>
+              <span className={styles.groupKey}>
+                ({groupItemLabel(index, bengali)})
+              </span>
+              <div className={styles.groupItemBody}>
+                <Rich html={item.prompt} />
+                {shape === "mcq" && item.options?.length ? (
+                  <div className={styles.groupChoices}>
+                    {item.options.map((option, optionIndex) => (
+                      <span key={optionIndex} className={styles.groupChoice}>
+                        <span>({romanOptionKey(optionIndex)})</span>
+                        <Rich html={option} />
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+                {shape === "table" ? (
+                  <span className={styles.groupBlank} aria-hidden />
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
 }
 
 function InlineAnswer({
@@ -82,7 +209,9 @@ function InlineAnswer({
     );
   }
 
-  const answered = cqAnswers(payload, bengali);
+  const answered = isGroupPayload(payload)
+    ? groupAnswers(payload, bengali)
+    : cqAnswers(payload, bengali);
   if (answered.length === 0) return null;
 
   return (
@@ -132,7 +261,9 @@ function AnswerEntry({
     );
   }
 
-  const answered = cqAnswers(payload, bengali);
+  const answered = isGroupPayload(payload)
+    ? groupAnswers(payload, bengali)
+    : cqAnswers(payload, bengali);
   if (answered.length === 0) return null;
 
   return (
@@ -175,7 +306,11 @@ export function PrintSheet({
     ? paper.subjectNameBn || paper.subjectName
     : paper.subjectName;
   const title =
-    paper.paperType === "MCQ" ? labels.mcqTitle : labels.cqTitle;
+    paper.paperType === "MCQ"
+      ? labels.mcqTitle
+      : paper.paperType === "MIXED"
+        ? labels.mixedTitle
+        : labels.cqTitle;
   const setLabel = bengali
     ? paper.setNameBn || paper.setName
     : paper.setName || paper.setNameBn;
@@ -189,6 +324,9 @@ export function PrintSheet({
           .filter(({ item }) => {
             const payload = item.snapshot.payload;
             if (isMcqPayload(payload)) return true;
+            if (isGroupPayload(payload)) {
+              return groupAnswers(payload, bengali).length > 0;
+            }
             return cqAnswers(payload, bengali).length > 0;
           })
       : [];
@@ -296,7 +434,15 @@ export function PrintSheet({
                     <div className={styles.questionHead}>
                       <span className={styles.number}>{format(index + 1)}.</span>
                       <div className={styles.questionBody}>
-                        <Rich html={payload.stem} />
+                        {isGroupPayload(payload) ? (
+                          <GroupPrint
+                            payload={payload}
+                            bengali={bengali}
+                            format={format}
+                          />
+                        ) : (
+                          <Rich html={payload.stem} />
+                        )}
 
                         {isMcqPayload(payload) ? (
                           <ol className={styles.options}>
@@ -357,7 +503,9 @@ export function PrintSheet({
                           />
                         ) : null}
                       </div>
-                      <span className={styles.marks}>{format(item.marks)}</span>
+                      {isGroupPayload(item.snapshot.payload) ? null : (
+                        <span className={styles.marks}>{format(item.marks)}</span>
+                      )}
                     </div>
                   </li>
                 );

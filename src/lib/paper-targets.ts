@@ -1,6 +1,7 @@
 import type {
   ExamStatus,
   PaperStatus,
+  PaperType,
   Prisma,
   QuestionType,
 } from "@prisma/client";
@@ -30,7 +31,7 @@ export type ExamSlotTarget = {
   id: string;
   classId: string;
   subjectId: string;
-  paperType: QuestionType;
+  paperType: PaperType;
   papers: PaperTarget[];
 };
 
@@ -80,7 +81,7 @@ export type AddedPaper = {
 export type SkippedGroup = {
   className: string;
   subjectName: string;
-  type: QuestionType;
+  type: "MCQ" | "CQ";
   count: number;
 };
 
@@ -248,11 +249,20 @@ export async function placeQuestionsInPapers(input: {
     if (target && typeof target.key === "string") targets.set(target.key, target);
   }
 
-  const grouped = new Map<string, PlaceableQuestion[]>();
+  // Section papers are placed only from inside their own builder.
+  type PlaceablePaperQuestion = Omit<PlaceableQuestion, "type"> & {
+    type: "MCQ" | "CQ";
+  };
+  const grouped = new Map<string, PlaceablePaperQuestion[]>();
   for (const question of input.questions) {
-    const key = `${classOf(question.classId)}:${question.subjectId}:${question.type}`;
+    if (question.type !== "MCQ" && question.type !== "CQ") continue;
+    const placeable: PlaceablePaperQuestion = {
+      ...question,
+      type: question.type,
+    };
+    const key = `${classOf(placeable.classId)}:${placeable.subjectId}:${placeable.type}`;
     const group = grouped.get(key) ?? [];
-    group.push(question);
+    group.push(placeable);
     grouped.set(key, group);
   }
 

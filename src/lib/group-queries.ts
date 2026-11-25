@@ -1,0 +1,80 @@
+import { db } from "@/lib/db";
+import {
+  isGroupPayload,
+  normalizeForCompare,
+  parseQuestionPayload,
+} from "@/lib/questions";
+import { curriculumClassIds } from "@/lib/taxonomy-alias";
+
+/** One pickable item: an item already saved in one of the school's sections. */
+export type GroupPoolItem = {
+  /** Stable key for React and selection state. */
+  key: string;
+  questionId: string;
+  prompt: string;
+  answer: string;
+  options?: string[];
+  correctIndex?: number;
+};
+
+/** Items of one section kind, de-duplicated across every saved section. */
+export type GroupPool = Record<string, GroupPoolItem[]>;
+
+export const EMPTY_GROUP_POOL: GroupPool = {};
+
+/**
+ * Every item available to the builder for this class·subject, grouped by
+ * section kind: the school's own saved sections plus the platform's published
+ * primary sections. Builder sections are stored as unlisted GROUP questions,
+ * so this is what the picker lists without a separate item bank.
+ */
+export async function loadGroupPool(input: {
+  institutionId: string;
+  classId: string;
+  subjectId: string;
+}): Promise<GroupPool> {
+  const classIds = await curriculumClassIds(input.classId);
+  const rows = await db.question.findMany({
+    where: {
+      deletedAt: null,
+      type: "GROUP",
+      classId: { in: classIds },
+      subjectId: input.subjectId,
+      groupKind: { not: null },
+      OR: [
+        { institutionId: null, status: "PUBLISHED" },
+        { institutionId: input.institutionId },
+      ],
+    },
+    orderBy: { updatedAt: "desc" },
+    select: { id: true, groupKind: true, payload: true },
+  });
+
+  const pool: GroupPool = {};
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (!row.groupKind) continue;
+    const payload = parseQuestionPayload(row.payload);
+    if (!payload || !isGroupPayload(payload)) continue;
+
+    const items = (pool[row.groupKind] ??= []);
+    payload.items.forEach((item, index) => {
+      const normalized = normalizeForCompare(item.prompt);
+      const key = `${row.groupKind}:${normalized}`;
+      if (!normalized || seen.has(key)) return;
+      seen.add(key);
+      items.push({
+        key: `${row.id}:${index}`,
+        questionId: row.id,
+        prompt: item.prompt,
+        answer: item.answer ?? "",
+        ...(item.options ? { options: item.options } : {}),
+        ...(typeof item.correctIndex === "number"
+          ? { correctIndex: item.correctIndex }
+          : {}),
+      });
+    });
+  }
+
+  return pool;
+}

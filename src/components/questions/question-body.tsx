@@ -3,8 +3,20 @@
 import { Badge } from "@/components/ui/badge";
 import { useT } from "@/i18n/client";
 import {
+  groupItemLabel,
+  groupKindDef,
+  matchingRightLabel,
+  sectionAnswerCount,
+  sectionInstruction,
+  sectionMarks,
+  stableShuffle,
+  type GroupPayload,
+} from "@/lib/group-kinds";
+import { toBengaliDigits } from "@/lib/pdf/print-options";
+import {
   cqPartLabel,
   isCqPayload,
+  isGroupPayload,
   isMcqPayload,
   MCQ_OPTION_KEYS,
   romanOptionKey,
@@ -14,12 +26,188 @@ import {
 } from "@/lib/questions";
 import { cn } from "@/lib/utils";
 
-function Rich({ html, className }: { html: string; className?: string }) {
+function Rich({
+  html,
+  className,
+  inline = false,
+}: {
+  html: string;
+  className?: string;
+  inline?: boolean;
+}) {
+  const content = { __html: sanitizeRichHtml(html) };
+  if (inline) {
+    return (
+      <span
+        className={cn("rich-text [&_p]:inline [&_p]:m-0", className)}
+        dangerouslySetInnerHTML={content}
+      />
+    );
+  }
+  return <div className={cn("rich-text", className)} dangerouslySetInnerHTML={content} />;
+}
+
+/** One section of a primary paper: instruction, item list and its marks formula. */
+export function GroupBlock({
+  payload,
+  showAnswers = false,
+  bengali = true,
+  className,
+}: {
+  payload: GroupPayload;
+  showAnswers?: boolean;
+  bengali?: boolean;
+  className?: string;
+}) {
+  const t = useT();
+  const count = sectionAnswerCount(payload);
+  const marks = sectionMarks(payload);
+  const shape = payload.shape ?? groupKindDef(payload.groupKind)?.shape ?? "pair";
+  const number = (value: number) =>
+    bengali ? toBengaliDigits(String(value)) : String(value);
+  const rightColumn = stableShuffle(payload.items, payload.groupKind);
+
   return (
-    <div
-      className={cn("rich-text", className)}
-      dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(html) }}
-    />
+    <div className={cn("flex flex-col gap-3", className)}>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+        <p className="min-w-0 flex-1 text-sm font-medium">
+          {sectionInstruction(payload, bengali)}
+        </p>
+        <span className="shrink-0 rounded-full bg-surface px-2.5 py-0.5 text-xs tabular-nums text-muted-foreground">
+          {number(payload.perItemMarks)}×{number(count)}={number(marks)}
+        </span>
+      </div>
+
+      {payload.layout === "inline" && shape !== "matching" ? (
+        <p className="text-sm leading-relaxed">
+          {payload.items.map((item, index) => (
+            <span key={index}>
+              {index > 0 ? ", " : null}
+              <Rich
+                inline
+                html={`${item.prompt}${item.meta ? ` — ${item.meta}` : ""}`}
+              />
+              {shape === "mcq" && item.options?.length ? (
+                <span className="ml-1 inline-flex flex-wrap gap-x-3">
+                  {item.options.map((option, optionIndex) => (
+                    <span
+                      key={optionIndex}
+                      className={cn(
+                        "inline-flex items-baseline gap-1",
+                        showAnswers &&
+                          optionIndex === (item.correctIndex ?? -1) &&
+                          "font-medium text-brand-800",
+                      )}
+                    >
+                      <span className="text-xs text-muted-foreground">
+                        ({romanOptionKey(optionIndex)})
+                      </span>
+                      <Rich inline html={option} />
+                    </span>
+                  ))}
+                </span>
+              ) : null}
+              {showAnswers && item.answer ? (
+                <span className="ml-1 text-xs font-medium text-brand">
+                  <Rich inline html={item.answer} />
+                </span>
+              ) : null}
+            </span>
+          ))}
+        </p>
+      ) : shape === "matching" ? (
+        <>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-sm">
+            <ol className="flex flex-col gap-1.5">
+              {payload.items.map((item, index) => (
+                <li key={index} className="flex items-start gap-2">
+                  <span className="shrink-0 font-medium text-muted-foreground">
+                    ({groupItemLabel(index, bengali)})
+                  </span>
+                  <Rich html={item.prompt} className="min-w-0 flex-1" />
+                </li>
+              ))}
+            </ol>
+            <ol className="flex flex-col gap-1.5">
+              {rightColumn.map((item, index) => (
+                <li key={index} className="flex items-start gap-2">
+                  <span className="shrink-0 font-medium text-muted-foreground">
+                    ({matchingRightLabel(index, bengali)})
+                  </span>
+                  <Rich
+                    html={item.answer || item.prompt}
+                    className="min-w-0 flex-1"
+                  />
+                </li>
+              ))}
+            </ol>
+          </div>
+          {showAnswers ? (
+            <div className="flex flex-col gap-1 text-sm">
+              <span className="text-xs font-medium tracking-wide text-brand uppercase">
+                {t("Answer")}:
+              </span>
+              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                {payload.items.map((item, index) => (
+                  <div key={index} className="flex items-baseline gap-1">
+                    <span className="shrink-0 text-muted-foreground">
+                      ({groupItemLabel(index, bengali)})
+                    </span>
+                    <Rich html={item.prompt} />
+                    <span className="text-muted-foreground">—</span>
+                    {item.answer ? <Rich html={item.answer} /> : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </>
+      ) : (
+        <ol className="flex flex-col gap-2">
+          {payload.items.map((item, index) => (
+            <li key={index} className="flex flex-col gap-1.5 text-sm">
+              <div className="flex items-start gap-2">
+                <span className="shrink-0 font-medium text-muted-foreground">
+                  ({groupItemLabel(index, bengali)})
+                </span>
+                <Rich
+                  html={`${item.prompt}${item.meta ? ` — ${item.meta}` : ""}`}
+                  className="min-w-0 flex-1"
+                />
+              </div>
+              {shape === "mcq" && item.options?.length ? (
+                <div className="flex flex-wrap gap-x-5 gap-y-1 pl-6">
+                  {item.options.map((option, optionIndex) => (
+                    <span
+                      key={optionIndex}
+                      className={cn(
+                        "flex items-start gap-1.5",
+                        showAnswers &&
+                          optionIndex === (item.correctIndex ?? -1) &&
+                          "font-medium text-brand-800",
+                      )}
+                    >
+                      <span className="text-xs text-muted-foreground">
+                        ({romanOptionKey(optionIndex)})
+                      </span>
+                      <Rich html={option} className="min-w-0" />
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+              {showAnswers && item.answer ? (
+                <div className="flex items-start gap-1.5 pl-6">
+                  <span className="shrink-0 text-xs font-medium tracking-wide text-brand uppercase">
+                    {t("Answer")}:
+                  </span>
+                  <Rich html={item.answer} className="min-w-0 flex-1" />
+                </div>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
   );
 }
 
@@ -37,6 +225,18 @@ export function QuestionBody({
 }) {
   const t = useT();
   const bengali = language !== "EN";
+
+  if (isGroupPayload(payload)) {
+    return (
+      <div className={cn("flex flex-col gap-4", className)}>
+        <GroupBlock
+          payload={payload}
+          showAnswers={showAnswers}
+          bengali={bengali}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className={cn("flex flex-col gap-4", className)}>

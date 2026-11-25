@@ -139,7 +139,10 @@ export function parsePaperSnapshot(value: unknown): PaperQuestionSnapshot | null
   const record = asRecord(value);
   if (!record) return null;
   const questionId = asString(record.questionId);
-  const type = record.type === "MCQ" || record.type === "CQ" ? record.type : null;
+  const type =
+    record.type === "MCQ" || record.type === "CQ" || record.type === "GROUP"
+      ? record.type
+      : null;
   const payload = parseQuestionPayload(record.payload);
   const classId = asString(record.classId);
   const subjectId = asString(record.subjectId);

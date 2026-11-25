@@ -1,0 +1,325 @@
+/**
+ * Primary (class 1–5) papers are built from named sections. Each section is one
+ * GROUP question: a list of small uniform items, a per-item mark and an
+ * optional "answer any N of them" rule.
+ */
+
+import { toBengaliDigits } from "@/lib/pdf/print-options";
+
+export type GroupShape = "pair" | "topic" | "mcq" | "matching" | "table";
+
+export type GroupLayout = "block" | "inline";
+
+const GROUP_LAYOUTS: GroupLayout[] = ["block", "inline"];
+
+export function isGroupLayout(value: unknown): value is GroupLayout {
+  return typeof value === "string" && GROUP_LAYOUTS.includes(value as GroupLayout);
+}
+
+const GROUP_SHAPES: GroupShape[] = [
+  "pair",
+  "topic",
+  "mcq",
+  "matching",
+  "table",
+];
+
+export function isGroupShape(value: unknown): value is GroupShape {
+  return typeof value === "string" && GROUP_SHAPES.includes(value as GroupShape);
+}
+
+export const PRIMARY_SECTION_SHAPES: { value: GroupShape; label: string }[] = [
+  { value: "pair", label: "Item and answer" },
+  { value: "topic", label: "Written answer" },
+  { value: "mcq", label: "Tick the correct answer" },
+  { value: "matching", label: "Matching columns" },
+  { value: "table", label: "Form rows" },
+];
+
+export type GroupItem = {
+  prompt: string;
+  answer?: string;
+  meta?: string;
+  options?: string[];
+  correctIndex?: number;
+};
+
+export type GroupPayload = {
+  groupKind: string;
+  items: GroupItem[];
+  perItemMarks: number;
+  /** Print every item but ask for only N answers. null = answer every item. */
+  choose: number | null;
+  /** A custom instruction chosen by the author; it replaces the section default. */
+  instruction?: string;
+  /**
+   * Display metadata copied from the section type when the section is saved, so
+   * old papers keep printing the same way even if the type is later edited.
+   */
+  shape?: GroupShape;
+  label?: string;
+  labelBn?: string;
+  defaultInstruction?: string;
+  defaultInstructionBn?: string;
+  /** How the items print: a column/grid of items or one flowing comma line. */
+  layout?: GroupLayout;
+};
+
+export type GroupKindDef = {
+  key: string;
+  label: string;
+  labelBn: string;
+  instruction: string;
+  instructionBn: string;
+  shape: GroupShape;
+  perItemMarks: number;
+  defaultChoose: number;
+};
+
+/** One class+subject pair a section type is offered for. */
+export type SectionTypeTarget = {
+  classId: string;
+  subjectId: string;
+  level: number;
+};
+
+/** A section type as the UI needs it (built-in defs and DB rows share this shape). */
+export type SectionTypeOption = GroupKindDef & {
+  id: string;
+  targets: SectionTypeTarget[];
+  classLevels: number[];
+  order: number;
+  isActive: boolean;
+};
+
+export const PRIMARY_MAX_LEVEL = 5;
+
+export function isPrimaryLevel(
+  level: number | null | undefined,
+): level is number {
+  return typeof level === "number" && Number.isInteger(level)
+    ? level >= 1 && level <= PRIMARY_MAX_LEVEL
+    : false;
+}
+
+export const GROUP_KINDS: Record<string, GroupKindDef> = {
+  word_meaning: {
+    key: "word_meaning",
+    label: "Word meaning",
+    labelBn: "শব্দার্থ",
+    instruction: "Write the meaning of the following words:",
+    instructionBn: "নিচের শব্দগুলোর অর্থ লিখ:",
+    shape: "pair",
+    perItemMarks: 1,
+    defaultChoose: 10,
+  },
+  sentence_making: {
+    key: "sentence_making",
+    label: "Make sentences",
+    labelBn: "বাক্য গঠন",
+    instruction: "Make sentences with the following words:",
+    instructionBn: "নিচের শব্দগুলো দিয়ে বাক্য গঠন কর:",
+    shape: "pair",
+    perItemMarks: 1,
+    defaultChoose: 5,
+  },
+  conjunct: {
+    key: "conjunct",
+    label: "Conjunct letters",
+    labelBn: "যুক্তবর্ণ",
+    instruction: "Join the letters and write the words:",
+    instructionBn: "বর্ণগুলো যুক্ত করে শব্দ গঠন কর:",
+    shape: "pair",
+    perItemMarks: 1,
+    defaultChoose: 5,
+  },
+  fill_blank: {
+    key: "fill_blank",
+    label: "Fill in the blanks",
+    labelBn: "শূন্যস্থান পূরণ",
+    instruction: "Fill in the blanks:",
+    instructionBn: "শূন্যস্থান পূরণ কর:",
+    shape: "pair",
+    perItemMarks: 1,
+    defaultChoose: 10,
+  },
+  matching: {
+    key: "matching",
+    label: "Matching",
+    labelBn: "মিলকরণ",
+    instruction: "Match the left column with the right column:",
+    instructionBn: "বাম দিকের সাথে ডান দিকের শব্দ মিলাও:",
+    shape: "matching",
+    perItemMarks: 1,
+    defaultChoose: 5,
+  },
+  punctuation: {
+    key: "punctuation",
+    label: "Punctuation",
+    labelBn: "বিরাম চিহ্ন",
+    instruction: "Use the correct punctuation marks:",
+    instructionBn: "সঠিক বিরাম চিহ্ন বসাও:",
+    shape: "pair",
+    perItemMarks: 1,
+    defaultChoose: 5,
+  },
+  rearrange: {
+    key: "rearrange",
+    label: "Rearrange",
+    labelBn: "সাজানো",
+    instruction: "Rearrange the words to make sentences:",
+    instructionBn: "শব্দগুলো সাজিয়ে বাক্য তৈরি কর:",
+    shape: "pair",
+    perItemMarks: 1,
+    defaultChoose: 5,
+  },
+  short_answer: {
+    key: "short_answer",
+    label: "Short questions",
+    labelBn: "সংক্ষিপ্ত প্রশ্ন",
+    instruction: "Answer the following questions:",
+    instructionBn: "নিচের প্রশ্নগুলোর উত্তর দাও:",
+    shape: "pair",
+    perItemMarks: 2,
+    defaultChoose: 5,
+  },
+  letter: {
+    key: "letter",
+    label: "Letter",
+    labelBn: "পত্র/চিঠি",
+    instruction: "Write a letter:",
+    instructionBn: "পত্র লিখ:",
+    shape: "topic",
+    perItemMarks: 10,
+    defaultChoose: 1,
+  },
+  essay: {
+    key: "essay",
+    label: "Essay",
+    labelBn: "রচনা",
+    instruction: "Write an essay:",
+    instructionBn: "রচনা লিখ:",
+    shape: "topic",
+    perItemMarks: 10,
+    defaultChoose: 1,
+  },
+  poem: {
+    key: "poem",
+    label: "Poem",
+    labelBn: "কবিতা",
+    instruction: "Recite the poem:",
+    instructionBn: "কবিতা আবৃত্তি কর:",
+    shape: "topic",
+    perItemMarks: 10,
+    defaultChoose: 1,
+  },
+  form_fill: {
+    key: "form_fill",
+    label: "Fill in a form",
+    labelBn: "ফরম পূরণ",
+    instruction: "Fill in the form:",
+    instructionBn: "ফরম পূরণ কর:",
+    shape: "table",
+    perItemMarks: 2,
+    defaultChoose: 5,
+  },
+  oral: {
+    key: "oral",
+    label: "Oral",
+    labelBn: "মৌখিক",
+    instruction: "Answer orally:",
+    instructionBn: "মৌখিকভাবে উত্তর দাও:",
+    shape: "topic",
+    perItemMarks: 5,
+    defaultChoose: 1,
+  },
+  mcq: {
+    key: "mcq",
+    label: "Tick the correct answer",
+    labelBn: "সঠিক উত্তরে টিক",
+    instruction: "Tick the correct answer:",
+    instructionBn: "সঠিক উত্তরে টিক দাও:",
+    shape: "mcq",
+    perItemMarks: 1,
+    defaultChoose: 10,
+  },
+};
+
+export const GROUP_KIND_LIST = Object.values(GROUP_KINDS);
+
+export function groupKindDef(key: string | null | undefined) {
+  return key ? GROUP_KINDS[key] ?? null : null;
+}
+
+export function isGroupKind(key: string | null | undefined): key is string {
+  return Boolean(key && GROUP_KINDS[key]);
+}
+
+/** Marks this section prints: per-item marks × how many answers are required. */
+export function sectionMarks(payload: GroupPayload) {
+  const count = payload.choose ?? payload.items.length;
+  return Math.round(payload.perItemMarks * Math.max(0, count) * 2) / 2;
+}
+
+export function sectionAnswerCount(payload: GroupPayload) {
+  return payload.choose ?? payload.items.length;
+}
+
+export function sectionInstruction(payload: GroupPayload, bengali: boolean) {
+  if (payload.instruction?.trim()) return payload.instruction.trim();
+  const def = groupKindDef(payload.groupKind);
+  const base = bengali
+    ? payload.defaultInstructionBn?.trim() ||
+      def?.instructionBn ||
+      "নিচের অংশটি সমাধান কর:"
+    : payload.defaultInstruction?.trim() ||
+      def?.instruction ||
+      "Answer the following:";
+  const count = payload.choose ?? payload.items.length;
+  if (count < payload.items.length) {
+    return `${base} (${bengali ? `যে কোনো ${toBengaliDigits(count)}টি` : `answer any ${count}`})`;
+  }
+  return base;
+}
+
+/** Bengali letters used for section items: (ক), (খ), (গ) … (ঠ), (ড) … */
+export const GROUP_ITEM_LABELS_BN = [
+  "ক", "খ", "গ", "ঘ", "ঙ", "চ", "ছ", "জ", "ঝ", "ঞ",
+  "ট", "ঠ", "ড", "ঢ", "ণ", "ত", "থ", "দ", "ধ", "ন",
+  "প", "ফ", "ব", "ভ", "ম", "য", "র", "ল", "শ", "ষ",
+] as const;
+
+export function groupItemLabel(index: number, bengali: boolean) {
+  if (bengali) {
+    return GROUP_ITEM_LABELS_BN[index] ?? String(index + 1);
+  }
+  return String(index + 1);
+}
+
+/** Matching prints the right column keyed (১)(২)… in Bengali and (A)(B)… in English. */
+export function matchingRightLabel(index: number, bengali: boolean) {
+  if (bengali) return toBengaliDigits(index + 1);
+  return index < 26 ? String.fromCharCode(65 + index) : String(index + 1);
+}
+
+/** Matching sections print the right column shuffled; the seed keeps print and PDF identical. */
+export function stableShuffle<T>(items: T[], seed: string): T[] {
+  let state = 2166136261;
+  for (let index = 0; index < seed.length; index += 1) {
+    state ^= seed.charCodeAt(index);
+    state = Math.imul(state, 16777619);
+  }
+  const random = () => {
+    state += 0x6d2b79f5;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+  const next = [...items];
+  for (let index = next.length - 1; index > 0; index -= 1) {
+    const swap = Math.floor(random() * (index + 1));
+    [next[index], next[swap]] = [next[swap], next[index]];
+  }
+  return next;
+}

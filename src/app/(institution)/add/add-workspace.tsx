@@ -1,16 +1,18 @@
 "use client";
 
 import * as React from "react";
-import { PenLine, ScanLine, Sparkles } from "lucide-react";
+import { ClipboardList, PenLine, ScanLine, Sparkles } from "lucide-react";
 import {
   GeneratePanel,
   type GenerationQuotaSummary,
   type GenerationRunSummary,
 } from "@/components/generation/generate-panel";
+import { PrimarySectionWorkspace } from "@/components/primary/primary-section-workspace";
 import {
   startInstitutionCurriculumGeneration,
   startInstitutionGeneration,
 } from "@/lib/generation-actions";
+import { isPrimaryLevel, type SectionTypeOption } from "@/lib/group-kinds";
 import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 import {
@@ -19,11 +21,12 @@ import {
 } from "./question-composer";
 import { ScanPanel } from "./scan-panel";
 
-type Tab = "write" | "scan" | "generate";
+type Tab = "write" | "primary" | "scan" | "generate";
 type Source = "curriculum" | "book";
 
 export function AddWorkspace({
   classes,
+  sectionTypes,
   voiceEnabled,
   questionUsage,
   canScan,
@@ -39,6 +42,7 @@ export function AddWorkspace({
   initialTab,
 }: {
   classes: ComposerClass[];
+  sectionTypes: SectionTypeOption[];
   voiceEnabled: boolean;
   questionUsage: { used: number; limit: number | null };
   canScan: boolean;
@@ -66,9 +70,11 @@ export function AddWorkspace({
   const [source, setSource] = React.useState<Source>(
     generationSources.curriculum ? "curriculum" : "book",
   );
+  const primaryClasses = classes.filter((item) => isPrimaryLevel(item.level));
 
   const tabs: { value: Tab; label: string; icon: typeof PenLine }[] = [
     { value: "write", label: t("Write a question"), icon: PenLine },
+    { value: "primary", label: t("Primary"), icon: ClipboardList },
     ...(canScan
       ? [{ value: "scan" as const, label: t("Scan a paper"), icon: ScanLine }]
       : []),
@@ -119,6 +125,17 @@ export function AddWorkspace({
           questionUsage={questionUsage}
         />
       </div>
+
+      {tab === "primary" ? (
+        <div role="tabpanel">
+          <PrimarySectionWorkspace
+            scope="institution"
+            classes={primaryClasses}
+            sectionTypes={sectionTypes}
+            taxonomyApi="/api/taxonomy"
+          />
+        </div>
+      ) : null}
 
       {canScan ? (
         <div role="tabpanel" hidden={tab !== "scan"}>

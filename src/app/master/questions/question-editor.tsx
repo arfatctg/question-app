@@ -30,10 +30,15 @@ import {
   type CqPartDefaults,
   type CqPartRow,
 } from "@/components/questions/cq-parts-editor";
+import { PrimarySectionWorkspace } from "@/components/primary/primary-section-workspace";
 import { QuestionBody } from "@/components/questions/question-body";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
 import { useT } from "@/i18n/client";
 import { emptyActionState } from "@/lib/form-state";
+import {
+  isPrimaryLevel,
+  type SectionTypeOption,
+} from "@/lib/group-kinds";
 import {
   uploadQuestionMedia,
   saveGlobalQuestion,
@@ -43,8 +48,8 @@ import {
   MCQ_OPTION_KEYS,
   QUESTION_LANGUAGES,
   QUESTION_STATUS_META,
-  QUESTION_TYPES,
   isCqPayload,
+  isGroupPayload,
   isMcqPayload,
   readDraftFromForm,
   sanitizeRichHtml,
@@ -60,6 +65,7 @@ export type EditorClass = {
   id: string;
   name: string;
   nameBn: string | null;
+  level: number;
 };
 
 export type EditorQuestion = {
@@ -101,16 +107,27 @@ function labelFor(title: string, titleBn: string | null) {
   return titleBn && titleBn !== title ? `${titleBn} · ${title}` : title;
 }
 
+type EditorTab = QuestionTypeValue | "primary";
+
 export function QuestionEditor({
   mode,
   question,
   classes,
+  sectionTypes,
+  initialTab,
+  initialSectionId,
 }: {
   mode: "create" | "edit";
   question?: EditorQuestion;
   classes: EditorClass[];
+  sectionTypes: SectionTypeOption[];
+  initialTab?: EditorTab;
+  initialSectionId?: string | null;
 }) {
   const t = useT();
+  const [tab, setTab] = React.useState<EditorTab>(
+    initialTab ?? question?.type ?? "MCQ",
+  );
   const [type, setType] = React.useState<QuestionTypeValue>(
     question?.type ?? "MCQ",
   );
@@ -241,7 +258,8 @@ export function QuestionEditor({
       : "";
   const optionDefaults =
     question && isMcqPayload(question.payload) ? question.payload.options : [];
-  const stemDefault = question ? question.payload.stem : "";
+  const stemDefault =
+    question && !isGroupPayload(question.payload) ? question.payload.stem : "";
 
   function changeClass(next: string) {
     setClassId(next);
@@ -304,7 +322,54 @@ export function QuestionEditor({
 
   const meta = question ? QUESTION_STATUS_META[question.status] : null;
 
+  const primaryClasses = classes.filter((item) => isPrimaryLevel(item.level));
+  const placeableClasses = classes.filter(
+    (item) => !isPrimaryLevel(item.level) || item.id === question?.classId,
+  );
+
   return (
+    <div className="flex flex-col gap-4">
+      <div
+        className="inline-flex w-fit rounded-full bg-surface p-1"
+        role="group"
+        aria-label={t("Question type")}
+      >
+        {(
+          [
+            { value: "MCQ" as const, label: "MCQ" },
+            { value: "CQ" as const, label: "CQ" },
+            { value: "primary" as const, label: t("Primary") },
+          ] satisfies { value: EditorTab; label: string }[]
+        ).map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={tab === option.value}
+            onClick={() => {
+              setTab(option.value);
+              if (option.value !== "primary") setType(option.value);
+            }}
+            className={cn(
+              "rounded-full px-4 py-2 text-sm transition",
+              tab === option.value
+                ? "bg-white font-medium text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "primary" ? (
+        <PrimarySectionWorkspace
+          scope="master"
+          classes={primaryClasses}
+          sectionTypes={sectionTypes}
+          taxonomyApi="/api/master/taxonomy"
+          initialSectionId={initialSectionId}
+        />
+      ) : (
     <form
       ref={formRef}
       action={formAction}
@@ -316,35 +381,11 @@ export function QuestionEditor({
       <div className="flex flex-col gap-4">
         <Card>
           <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <CardTitle>{t("Question")}</CardTitle>
-                <CardDescription>
-                  {t("Write the prompt students will see. Use the toolbar for formatting, superscripts and lists.")}
-                </CardDescription>
-              </div>
-              <div
-                className="inline-flex rounded-full bg-surface p-1"
-                role="group"
-                aria-label={t("Question type")}
-              >
-                {QUESTION_TYPES.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    aria-pressed={type === option.value}
-                    onClick={() => setType(option.value)}
-                    className={cn(
-                      "rounded-full px-4 py-2 text-sm transition",
-                      type === option.value
-                        ? "bg-white font-medium text-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {option.value === "MCQ" ? "MCQ" : "CQ"}
-                  </button>
-                ))}
-              </div>
+            <div>
+              <CardTitle>{t("Question")}</CardTitle>
+              <CardDescription>
+                {t("Write the prompt students will see. Use the toolbar for formatting, superscripts and lists.")}
+              </CardDescription>
             </div>
           </CardHeader>
           <CardContent>
@@ -476,7 +517,7 @@ export function QuestionEditor({
                 className={SELECT_CLASS}
               >
                 <option value="">{t("Select a class")}</option>
-                {classes.map((item) => (
+                {placeableClasses.map((item) => (
                   <option key={item.id} value={item.id}>
                     {labelFor(item.name, item.nameBn)}
                   </option>
@@ -729,5 +770,7 @@ export function QuestionEditor({
         </DialogContent>
       </Dialog>
     </form>
+      )}
+    </div>
   );
 }

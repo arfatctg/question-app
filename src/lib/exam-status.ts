@@ -51,6 +51,13 @@ export type SlotBlueprint = Record<
 export const SLOT_DEFAULTS: SlotBlueprint = {
   MCQ: { targetCount: 25, targetMarks: 25 },
   CQ: { targetCount: 5, targetMarks: 50 },
+  MIXED: { targetCount: 14, targetMarks: 100 },
+};
+
+export const PAPER_TYPE_LABEL: Record<PaperType, string> = {
+  MCQ: "MCQ",
+  CQ: "CQ",
+  MIXED: "Primary (class 1–5)",
 };
 
 export function slotTargets(slot: {

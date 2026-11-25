@@ -759,6 +759,12 @@ export async function saveInstitutionQuestion(
   if (!question) {
     return { ok: false, error: t("Only your institution's own questions can be edited.") };
   }
+  if (question.type === "GROUP") {
+    return {
+      ok: false,
+      error: t("That question can only be edited inside its paper."),
+    };
+  }
 
   const draft: QuestionDraft = {
     type: question.type,

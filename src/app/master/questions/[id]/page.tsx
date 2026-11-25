@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
 import { parseQuestionPayload } from "@/lib/questions";
+import { loadSectionTypes } from "@/lib/section-types";
 import { requireMasterAccess } from "@/lib/session";
 import { QuestionEditor } from "../question-editor";
 
@@ -51,15 +52,21 @@ export default async function EditGlobalQuestionPage({
   });
 
   if (!question) notFound();
+  if (question.type === "GROUP") {
+    redirect(`/master/questions/new?tab=primary&sectionId=${question.id}`);
+  }
 
   const payload = parseQuestionPayload(question.payload);
   if (!payload) notFound();
 
-  const classes = await db.class.findMany({
-    where: { isActive: true },
-    orderBy: { level: "asc" },
-    select: { id: true, name: true, nameBn: true },
-  });
+  const [classes, sectionTypes] = await Promise.all([
+    db.class.findMany({
+      where: { isActive: true },
+      orderBy: { level: "asc" },
+      select: { id: true, name: true, nameBn: true, level: true },
+    }),
+    loadSectionTypes(),
+  ]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -77,6 +84,7 @@ export default async function EditGlobalQuestionPage({
       <QuestionEditor
         mode="edit"
         classes={classes}
+        sectionTypes={sectionTypes}
         question={{
           id: question.id,
           type: question.type,

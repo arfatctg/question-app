@@ -23,7 +23,7 @@ export const shell = {
   "Settings": "সেটিংস",
 
   // Header and chrome
-  "Primary": "প্রধান",
+  "Primary": "প্রাথমিক",
   "Open navigation": "নেভিগেশন খুলুন",
   "Close navigation": "নেভিগেশন বন্ধ করুন",
   "Navigation": "নেভিগেশন",

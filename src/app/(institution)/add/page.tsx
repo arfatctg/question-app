@@ -13,6 +13,7 @@ import { db } from "@/lib/db";
 import { listRecentGenerations } from "@/lib/generation-history";
 import { PERMISSIONS } from "@/lib/permissions";
 import { questionCapacity, QUOTA, readQuota } from "@/lib/quota";
+import { loadSectionTypes } from "@/lib/section-types";
 import { can, requirePermission, requireTenant } from "@/lib/tenant";
 import { AddWorkspace } from "./add-workspace";
 
@@ -48,11 +49,12 @@ export default async function AddQuestionPage({
     generationRecent,
     ai,
     voice,
+    sectionTypes,
   ] = await Promise.all([
     db.class.findMany({
       where: { isActive: true },
       orderBy: { level: "asc" },
-      select: { id: true, name: true, nameBn: true },
+      select: { id: true, name: true, nameBn: true, level: true },
     }),
     questionCapacity(tenant.institution.id, 0),
     readQuota(tenant.institution.id, QUOTA.voice),
@@ -65,6 +67,7 @@ export default async function AddQuestionPage({
     listRecentGenerations(tenant.institution.id, locale),
     loadAiConfig(),
     loadVoiceConfig(),
+    loadSectionTypes(),
   ]);
 
   const voiceAvailable =
@@ -126,6 +129,7 @@ export default async function AddQuestionPage({
 
       <AddWorkspace
         classes={classes}
+        sectionTypes={sectionTypes}
         voiceEnabled={voiceAvailable}
         questionUsage={{ used: capacity.used, limit: capacity.limit }}
         canScan={can(tenant, PERMISSIONS.questionImport)}
@@ -143,7 +147,13 @@ export default async function AddQuestionPage({
         generationRecent={generationRecent}
         webSearchAvailable={web.supported}
         webSearchReason={web.reason ? t.text(web.reason) : undefined}
-        initialTab={first(query.tab) === "generate" ? "generate" : undefined}
+        initialTab={
+          first(query.tab) === "generate"
+            ? "generate"
+            : first(query.tab) === "primary"
+              ? "primary"
+              : undefined
+        }
       />
     </div>
   );

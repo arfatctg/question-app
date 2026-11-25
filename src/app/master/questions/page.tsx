@@ -13,7 +13,7 @@ import {
   buildGlobalQuestionWhere,
   readGlobalQuestionFilters,
 } from "@/lib/question-bank-query";
-import { parseQuestionPayload, questionExcerpt } from "@/lib/questions";
+import { parseQuestionPayload, payloadExcerpt } from "@/lib/questions";
 import { canMaster, requireMasterAccess } from "@/lib/session";
 import { resolveClassSubject } from "@/lib/taxonomy-alias";
 import { QuestionTable, type QuestionTableRow } from "./question-table";
@@ -67,7 +67,12 @@ export default async function GlobalQuestionsPage({
         select: { id: true, name: true, nameBn: true },
       }),
       db.question.count({
-        where: { institutionId: null, deletedAt: null, status: "DRAFT" },
+        where: {
+          institutionId: null,
+          deletedAt: null,
+          status: "DRAFT",
+          type: { in: ["MCQ", "CQ"] },
+        },
       }),
       db.question.count({ where: { ...where, status: "DRAFT" } }),
     ]);
@@ -124,7 +129,7 @@ export default async function GlobalQuestionsPage({
       type: item.type,
       status: item.status,
       excerpt: payload
-        ? questionExcerpt(payload.stem, 140)
+        ? payloadExcerpt(payload, 140)
         : t("(unreadable question)"),
       classLabel: labelFor(item.class.name, item.class.nameBn),
       subjectLabel: labelFor(item.subject.name, item.subject.nameBn),

@@ -1,9 +1,14 @@
-import type { PermissionScope, Prisma, QuestionType } from "@prisma/client";
+import type {
+  PaperType,
+  PermissionScope,
+  Prisma,
+  QuestionType,
+} from "@prisma/client";
 import { db } from "@/lib/db";
 import type { ExamViewer } from "@/lib/exam-access";
 import {
   parseQuestionPayload,
-  questionExcerpt,
+  payloadExcerpt,
   type QuestionPayload,
 } from "@/lib/questions";
 import { clampItemMarks } from "@/lib/paper-utils";
@@ -131,7 +136,7 @@ function toSearchItem(row: SearchRow): PaperQuestionSearchItem | null {
     lessonTitle: row.lesson?.title ?? null,
     chapterTitle: row.chapter?.title ?? null,
     updatedAt: row.updatedAt.toISOString(),
-    excerpt: questionExcerpt(payload.stem ?? "", 140),
+    excerpt: payloadExcerpt(payload, 140),
     hasMedia: row._count.media > 0,
   };
 }
@@ -155,7 +160,7 @@ export async function searchPaperQuestions(input: {
   institutionId: string;
   paperClassId: string;
   paperSubjectId: string;
-  paperType: QuestionType;
+  paperType: PaperType;
   q?: string;
   chapterId?: string | null;
   cursor?: string | null;
@@ -178,11 +183,15 @@ export async function searchPaperQuestions(input: {
     });
   }
 
+  // Primary papers are MIXED, but ordinary MCQ/CQ questions may still be added.
+  const typeFilter: Prisma.EnumQuestionTypeFilter<"Question"> | QuestionType =
+    input.paperType === "MIXED" ? { in: ["MCQ", "CQ"] } : input.paperType;
+
   const rows = await db.question.findMany({
     where: {
       deletedAt: null,
       unlisted: false,
-      type: input.paperType,
+      type: typeFilter,
       classId: { in: classIds },
       subjectId: input.paperSubjectId,
       ...(input.chapterId ? { chapterId: input.chapterId } : {}),

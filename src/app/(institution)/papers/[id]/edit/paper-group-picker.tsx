@@ -1,0 +1,667 @@
+"use client";
+
+import * as React from "react";
+import {
+  AlertTriangle,
+  Loader2,
+  Plus,
+  Search,
+  Sparkles,
+  Wand2,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { useT } from "@/i18n/client";
+import type { GroupPoolItem } from "@/lib/group-queries";
+import {
+  groupItemLabel,
+  type GroupItem,
+  type GroupLayout,
+  type SectionTypeOption,
+} from "@/lib/group-kinds";
+import { generateGroupItems, saveGroupSection } from "@/lib/group-actions";
+import type { PaperQuestionSnapshot } from "@/lib/paper-types";
+import { toBengaliDigits } from "@/lib/pdf/print-options";
+import {
+  MAX_GROUP_ITEMS,
+  normalizeForCompare,
+  stripHtml,
+} from "@/lib/questions";
+import { MAX_PAPER_ITEMS } from "@/lib/paper-utils";
+import { cn } from "@/lib/utils";
+
+export type GroupCandidate = {
+  key: string;
+  prompt: string;
+  answer: string;
+  meta?: string;
+  options?: string[];
+  correctIndex?: number;
+  source: "saved" | "own" | "ai";
+};
+
+export type GroupPickerSaved = {
+  questionId: string;
+  snapshot: PaperQuestionSnapshot;
+  marks: number;
+};
+
+/** Builds the picker list from the edited section first, then the saved pool. */
+export function seedGroupPicker(
+  pool: GroupPoolItem[],
+  initialItems: GroupItem[],
+): { candidates: GroupCandidate[]; selected: string[] } {
+  const candidates: GroupCandidate[] = [];
+  const seen = new Set<string>();
+  let seq = 0;
+
+  const push = (entry: Omit<GroupCandidate, "key">) => {
+    const normalized = normalizeForCompare(entry.prompt);
+    if (!normalized || seen.has(normalized)) return;
+    seen.add(normalized);
+    candidates.push({ ...entry, key: `c${seq++}` });
+  };
+
+  for (const item of initialItems) {
+    push({
+      prompt: item.prompt,
+      answer: item.answer ?? "",
+      ...(item.meta ? { meta: item.meta } : {}),
+      ...(item.options ? { options: item.options } : {}),
+      ...(typeof item.correctIndex === "number"
+        ? { correctIndex: item.correctIndex }
+        : {}),
+      source: "saved",
+    });
+  }
+
+  const selected = candidates.map((entry) => entry.key);
+
+  for (const item of pool) {
+    push({
+      prompt: item.prompt,
+      answer: item.answer,
+      ...(item.options ? { options: item.options } : {}),
+      ...(typeof item.correctIndex === "number"
+        ? { correctIndex: item.correctIndex }
+        : {}),
+      source: "saved",
+    });
+  }
+
+  return { candidates, selected };
+}
+
+function candidateToItem(entry: GroupCandidate): GroupItem {
+  return {
+    prompt: entry.prompt,
+    ...(entry.answer ? { answer: entry.answer } : {}),
+    ...(entry.meta ? { meta: entry.meta } : {}),
+    ...(entry.options ? { options: entry.options } : {}),
+    ...(typeof entry.correctIndex === "number"
+      ? { correctIndex: entry.correctIndex }
+      : {}),
+  };
+}
+
+export function PaperGroupPicker({
+  open,
+  onOpenChange,
+  paperId,
+  kind,
+  bengali,
+  pool,
+  initialItems,
+  initialPerItemMarks,
+  initialChoose,
+  initialInstruction,
+  initialLayout,
+  replaceQuestionId,
+  usedPrompts,
+  canGenerate,
+  blocked,
+  onSaved,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  paperId: string;
+  kind: SectionTypeOption;
+  bengali: boolean;
+  pool: GroupPoolItem[];
+  initialItems: GroupItem[];
+  initialPerItemMarks: number;
+  initialChoose: number | null;
+  initialInstruction: string;
+  initialLayout: GroupLayout;
+  replaceQuestionId: string | null;
+  /** Normalised prompts already used by the other sections of this paper. */
+  usedPrompts: Set<string>;
+  canGenerate: boolean;
+  blocked: boolean;
+  onSaved: (saved: GroupPickerSaved) => void;
+}) {
+  const t = useT();
+  const [seed] = React.useState(() => seedGroupPicker(pool, initialItems));
+  const [candidates, setCandidates] = React.useState(seed.candidates);
+  const [selected, setSelected] = React.useState(() => new Set(seed.selected));
+  const [query, setQuery] = React.useState("");
+  const [perItemMarks, setPerItemMarks] = React.useState(
+    String(initialPerItemMarks),
+  );
+  const [choose, setChoose] = React.useState(
+    initialChoose != null ? String(initialChoose) : "",
+  );
+  const [instruction, setInstruction] = React.useState(initialInstruction);
+  const [layout, setLayout] = React.useState<GroupLayout>(initialLayout);
+  const [manualPrompt, setManualPrompt] = React.useState("");
+  const [manualAnswer, setManualAnswer] = React.useState("");
+  const [aiCount, setAiCount] = React.useState(
+    String(Math.min(30, Math.max(kind.defaultChoose, 10))),
+  );
+  const [generating, setGenerating] = React.useState(false);
+  const [applying, setApplying] = React.useState(false);
+  const seqRef = React.useRef(candidates.length);
+
+  const selectedCandidates = React.useMemo(
+    () => candidates.filter((entry) => selected.has(entry.key)),
+    [candidates, selected],
+  );
+
+  const parsedMarks = Number.parseFloat(perItemMarks);
+  const marksPerItem =
+    Number.isFinite(parsedMarks) && parsedMarks > 0
+      ? Math.min(parsedMarks, 100)
+      : kind.perItemMarks;
+
+  const parsedChoose = Number.parseInt(choose, 10);
+  const requested =
+    Number.isFinite(parsedChoose) && parsedChoose >= 1
+      ? parsedChoose
+      : selectedCandidates.length;
+  const needed = Math.max(
+    0,
+    Math.min(requested, selectedCandidates.length),
+  );
+  const totalMarks = Math.round(marksPerItem * needed * 2) / 2;
+  const number = (value: number | string) =>
+    bengali ? toBengaliDigits(value) : String(value);
+  const formula = `${number(marksPerItem)}×${number(needed)}=${number(totalMarks)}`;
+
+  const visible = React.useMemo(() => {
+    const needle = normalizeForCompare(query);
+    if (!needle) return candidates;
+    return candidates.filter((entry) =>
+      normalizeForCompare(`${entry.prompt} ${entry.answer}`).includes(needle),
+    );
+  }, [candidates, query]);
+
+  function toggle(key: string, on: boolean) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }
+
+  function autoSelect() {
+    const target = Math.min(kind.defaultChoose, MAX_GROUP_ITEMS);
+    const next = new Set<string>();
+    for (const entry of candidates) {
+      if (next.size >= target) break;
+      if (usedPrompts.has(normalizeForCompare(entry.prompt))) continue;
+      next.add(entry.key);
+    }
+    setSelected(next);
+  }
+
+  function addManual() {
+    const prompt = manualPrompt.trim();
+    if (!prompt) return;
+    const normalized = normalizeForCompare(prompt);
+    if (usedPrompts.has(normalized)) {
+      toast.error(t("This item is already used in another section."));
+      return;
+    }
+    const existing = candidates.find(
+      (entry) => normalizeForCompare(entry.prompt) === normalized,
+    );
+    if (existing) {
+      setSelected((prev) => new Set(prev).add(existing.key));
+    } else if (candidates.length < MAX_GROUP_ITEMS) {
+      const key = `m${seqRef.current++}`;
+      setCandidates((prev) => [
+        ...prev,
+        {
+          key,
+          prompt,
+          answer: manualAnswer.trim(),
+          source: "own",
+        },
+      ]);
+      setSelected((prev) => new Set(prev).add(key));
+    }
+    setManualPrompt("");
+    setManualAnswer("");
+  }
+
+  async function generateMore() {
+    const count = Math.min(
+      30,
+      Math.max(1, Math.round(Number.parseInt(aiCount, 10)) || 1),
+    );
+    setGenerating(true);
+    try {
+      const result = await generateGroupItems({
+        paperId,
+        groupKind: kind.key,
+        count,
+        avoid: candidates
+          .map((entry) => stripHtml(entry.prompt))
+          .filter(Boolean)
+          .slice(0, 120),
+      });
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      const known = new Set(
+        candidates.map((entry) => normalizeForCompare(entry.prompt)),
+      );
+      const added: GroupCandidate[] = [];
+      for (const item of result.items) {
+        const normalized = normalizeForCompare(item.prompt);
+        if (!normalized || known.has(normalized)) continue;
+        known.add(normalized);
+        added.push({
+          key: `m${seqRef.current++}`,
+          prompt: item.prompt,
+          answer: item.answer ?? "",
+          ...(item.meta ? { meta: item.meta } : {}),
+          ...(item.options ? { options: item.options } : {}),
+          ...(typeof item.correctIndex === "number"
+            ? { correctIndex: item.correctIndex }
+            : {}),
+          source: "ai",
+        });
+      }
+      if (added.length === 0) {
+        toast.info(t("No new items came back. Try again."));
+        return;
+      }
+      setCandidates((prev) => [...prev, ...added]);
+      toast.success(t("{count} items added.", { count: added.length }));
+    } catch {
+      toast.error(t("The AI could not be reached. Try again."));
+    } finally {
+      setGenerating(false);
+    }
+  }
+
+  async function apply() {
+    if (selectedCandidates.length === 0) {
+      toast.error(t("Pick at least one item."));
+      return;
+    }
+    if (blocked) {
+      toast.error(
+        t("This paper has reached the {count}-question limit.", {
+          count: MAX_PAPER_ITEMS,
+        }),
+      );
+      return;
+    }
+    setApplying(true);
+    try {
+      const parsed = Number.parseInt(choose, 10);
+      const chooseValue =
+        choose.trim() && Number.isFinite(parsed) && parsed >= 1
+          ? Math.min(parsed, selectedCandidates.length)
+          : null;
+      const result = await saveGroupSection({
+        paperId,
+        replaceQuestionId,
+        groupKind: kind.key,
+        items: selectedCandidates.map(candidateToItem),
+        perItemMarks: marksPerItem,
+        choose: chooseValue,
+        instruction: instruction.trim() ? instruction.trim() : null,
+        layout,
+      });
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      onSaved({
+        questionId: result.questionId,
+        snapshot: result.snapshot,
+        marks: result.marks,
+      });
+      onOpenChange(false);
+    } catch {
+      toast.error(t("Could not reach the server. Your changes are still here."));
+    } finally {
+      setApplying(false);
+    }
+  }
+
+  const savedCount = candidates.filter(
+    (entry) => entry.source === "saved",
+  ).length;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>
+            {t("Choose questions")} — {bengali ? kind.labelBn : kind.label}
+          </DialogTitle>
+          <DialogDescription>
+            {bengali ? kind.instructionBn : kind.instruction}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[12rem] flex-1">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              aria-label={t("Search items…")}
+              placeholder={t("Search items…")}
+              value={query}
+              maxLength={120}
+              onChange={(event) => setQuery(event.target.value)}
+              className="pl-8"
+            />
+          </div>
+          <Badge variant="muted">
+            {t("Selected")} {number(selectedCandidates.length)}
+          </Badge>
+          <Badge variant="outline">
+            {t("Needed")} {number(needed)}
+          </Badge>
+          <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs tabular-nums text-muted-foreground">
+            {formula}
+          </span>
+        </div>
+
+        <div className="max-h-[42vh] overflow-y-auto rounded-2xl border border-border/60">
+          {candidates.length === 0 ? (
+            <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+              {t(
+                "No items yet. Add your own below or generate with AI.",
+              )}
+            </p>
+          ) : visible.length === 0 ? (
+            <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+              {t("No questions match that search.")}
+            </p>
+          ) : (
+            <ul className="divide-y divide-border/50">
+              {visible.map((entry) => {
+                const position = candidates.indexOf(entry);
+                const normalized = normalizeForCompare(entry.prompt);
+                const usedElsewhere = usedPrompts.has(normalized);
+                const isSelected = selected.has(entry.key);
+                const full = selected.size >= MAX_GROUP_ITEMS;
+                const disabled = usedElsewhere || (!isSelected && full);
+                return (
+                  <li key={entry.key}>
+                    <label
+                      className={cn(
+                        "flex cursor-pointer items-start gap-2.5 px-3 py-2 transition hover:bg-surface/70",
+                        disabled && "cursor-not-allowed opacity-60",
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        className="mt-1 size-4 accent-brand"
+                        checked={isSelected}
+                        disabled={disabled}
+                        onChange={(event) =>
+                          toggle(entry.key, event.target.checked)
+                        }
+                      />
+                      <span className="mt-0.5 w-6 shrink-0 text-xs text-muted-foreground">
+                        ({groupItemLabel(position, bengali)})
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm leading-relaxed">
+                          {stripHtml(entry.prompt)}
+                        </span>
+                        {entry.answer ? (
+                          <span className="block text-xs text-muted-foreground">
+                            {stripHtml(entry.answer)}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="flex shrink-0 flex-wrap items-center gap-1">
+                        {usedElsewhere ? (
+                          <Badge variant="warning">{t("Already used")}</Badge>
+                        ) : null}
+                        {entry.source === "ai" ? (
+                          <Badge variant="brand">{t("AI")}</Badge>
+                        ) : entry.source === "own" ? (
+                          <Badge variant="outline">{t("Yours")}</Badge>
+                        ) : (
+                          <Badge variant="muted">{t("Saved")}</Badge>
+                        )}
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={autoSelect}
+            disabled={candidates.length === 0}
+          >
+            <Wand2 />
+            {t("Auto-select")}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setSelected(new Set())}
+            disabled={selected.size === 0}
+          >
+            {t("Clear")}
+          </Button>
+          <span className="text-xs text-muted-foreground">
+            {savedCount > 0
+              ? t("{count} saved items in this list.", { count: savedCount })
+              : null}
+          </span>
+          {canGenerate ? (
+            <div className="ml-auto flex items-center gap-1.5">
+              <Input
+                aria-label={t("How many to generate")}
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={30}
+                value={aiCount}
+                onChange={(event) => setAiCount(event.target.value)}
+                className="h-8 w-16 px-2 text-center tabular-nums"
+              />
+              <Button
+                type="button"
+                variant="brand"
+                size="sm"
+                onClick={() => void generateMore()}
+                disabled={generating}
+              >
+                {generating ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <Sparkles />
+                )}
+                {t("Generate more with AI")}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="flex flex-col gap-2.5 rounded-2xl bg-surface/60 p-3">
+          <span className="text-xs font-medium text-muted-foreground">
+            {t("Add your own item")}
+          </span>
+          <form
+            className="flex flex-col gap-2 sm:flex-row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              addManual();
+            }}
+          >
+            <Input
+              aria-label={t("Item")}
+              placeholder={t("Item")}
+              value={manualPrompt}
+              maxLength={300}
+              onChange={(event) => setManualPrompt(event.target.value)}
+              className="flex-1"
+            />
+            <Input
+              aria-label={t("Answer (optional)")}
+              placeholder={t("Answer (optional)")}
+              value={manualAnswer}
+              maxLength={300}
+              onChange={(event) => setManualAnswer(event.target.value)}
+              className="flex-1"
+            />
+            <Button
+              type="submit"
+              variant="outline"
+              size="sm"
+              disabled={!manualPrompt.trim() || candidates.length >= MAX_GROUP_ITEMS}
+            >
+              <Plus />
+              {t("Add")}
+            </Button>
+          </form>
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-3">
+          <label className="flex flex-col gap-1 text-xs">
+            <span className="font-medium text-muted-foreground">
+              {t("Marks per item")}
+            </span>
+            <Input
+              type="number"
+              inputMode="decimal"
+              min={0.5}
+              max={100}
+              step={0.5}
+              value={perItemMarks}
+              onChange={(event) => setPerItemMarks(event.target.value)}
+              className="h-9 tabular-nums"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs">
+            <span className="font-medium text-muted-foreground">
+              {t("Answer any")}
+            </span>
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={Math.max(1, selectedCandidates.length)}
+              placeholder={String(selectedCandidates.length)}
+              value={choose}
+              onChange={(event) => setChoose(event.target.value)}
+              className="h-9 tabular-nums"
+            />
+          </label>
+          <div className="flex flex-col gap-1 text-xs">
+            <span className="font-medium text-muted-foreground">
+              {t("Marks")}
+            </span>
+            <span className="flex h-9 items-center rounded-full bg-surface px-3 font-medium tabular-nums">
+              {formula}
+            </span>
+          </div>
+        </div>
+
+        <label className="flex flex-col gap-1 text-xs">
+          <span className="font-medium text-muted-foreground">
+            {t("Instruction")}
+          </span>
+          <Input
+            value={instruction}
+            maxLength={400}
+            placeholder={bengali ? kind.instructionBn : kind.instruction}
+            onChange={(event) => setInstruction(event.target.value)}
+          />
+        </label>
+
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs font-medium text-muted-foreground">
+            {t("Layout")}
+          </span>
+          <div className="flex gap-1.5">
+            {(["block", "inline"] as const).map((value) => (
+              <Button
+                key={value}
+                type="button"
+                size="sm"
+                variant={layout === value ? "default" : "outline"}
+                onClick={() => setLayout(value)}
+              >
+                {value === "block" ? t("Block / Flex") : t("Inline")}
+              </Button>
+            ))}
+          </div>
+          <span className="text-[11px] text-muted-foreground">
+            {t("Inline prints the items as one comma-separated line.")}
+          </span>
+        </div>
+
+        {blocked ? (
+          <p className="flex items-center gap-1.5 text-xs text-warning">
+            <AlertTriangle className="size-3.5 shrink-0" />
+            {t("This paper has reached the {count}-question limit.", {
+              count: MAX_PAPER_ITEMS,
+            })}
+          </p>
+        ) : null}
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => onOpenChange(false)}
+            disabled={applying}
+          >
+            {t("Cancel")}
+          </Button>
+          <Button
+            type="button"
+            variant="brand"
+            onClick={() => void apply()}
+            disabled={applying || selectedCandidates.length === 0}
+          >
+            {applying ? <Loader2 className="animate-spin" /> : null}
+            {applying ? t("Saving…") : t("Save section")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

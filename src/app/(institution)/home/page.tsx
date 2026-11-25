@@ -10,7 +10,7 @@ import {
   hasPermission,
   permissionScope,
 } from "@/lib/permissions";
-import { questionExcerpt, type QuestionPayload } from "@/lib/questions";
+import { payloadExcerpt, type QuestionPayload } from "@/lib/questions";
 import { requireTenant } from "@/lib/tenant";
 import {
   OnboardingChecklist,
@@ -194,8 +194,8 @@ export default async function HomePage({
           title={t("Recent Questions")}
           href="/library"
           items={recentQuestions.map((question) => ({
-            label: questionExcerpt(
-              (question.payload as QuestionPayload).stem ?? "",
+            label: payloadExcerpt(
+              (question.payload as QuestionPayload),
               30,
             ),
             value: `${question.class.name} · ${question.type}`,

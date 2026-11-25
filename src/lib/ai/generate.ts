@@ -2,8 +2,10 @@ import {
     callProvider,
     describeTransportError,
     loadAiConfig,
+    readJson,
 } from "@/lib/ai/provider";
-import { readDrafts, type RawDraft } from "@/lib/ai/extract";
+import { readDrafts, readGroupItems, type RawDraft } from "@/lib/ai/extract";
+import { groupKindDef, type GroupItem, type GroupKindDef } from "@/lib/group-kinds";
 import { spreadCorrectOptions } from "@/lib/ai/answer-position";
 import { resolveChapterRef } from "@/lib/generation-placement";
 import {
@@ -477,6 +479,157 @@ export async function generateQuestions(
     return {
         ok: true,
         drafts,
+        provider: config.provider,
+        model: config.model,
+        tokensUsed,
+    };
+}
+
+/* ------------------------------------------------------------------ */
+/* Primary (class 1–5) section items                                   */
+/* ------------------------------------------------------------------ */
+
+export type GroupGenerationInput = {
+    groupKind: string;
+    className: string;
+    classNameBn?: string | null;
+    subjectName: string;
+    subjectNameBn?: string | null;
+    count: number;
+    language: QuestionLanguageValue;
+    /** Prompts the paper already uses; the model must not repeat them. */
+    avoid?: string[];
+};
+
+export type GroupGenerateResult =
+    | {
+          ok: true;
+          items: GroupItem[];
+          provider: string;
+          model: string;
+          tokensUsed: number | null;
+      }
+    | { ok: false; error: string; provider?: string; model?: string };
+
+function groupSample(def: GroupKindDef) {
+    switch (def.shape) {
+        case "mcq":
+            return '[{"prompt":"the question","options":["first option","second option","third option","fourth option"],"correctIndex":1}]';
+        case "matching":
+            return '[{"prompt":"left-column word","answer":"the word from the right column that matches it"}]';
+        case "table":
+            return '[{"prompt":"the field printed on the form","answer":"what the pupil should write there"}]';
+        case "topic":
+            return '[{"prompt":"the title or topic to write about","answer":""}]';
+        default:
+            return '[{"prompt":"the word, letter group or sentence exactly as it should print","answer":"the expected answer"}]';
+    }
+}
+
+function groupShapeRules(def: GroupKindDef) {
+    switch (def.shape) {
+        case "mcq":
+            return `- Each item has exactly four options, all four filled in, and exactly one correct answer. Set "correctIndex" to 0, 1, 2 or 3.
+- Spread the correct answers over the four positions; do not always put the answer first.
+- Never use "all of the above", "none of the above" or an option that refers to the others.`;
+        case "matching":
+            return `- Each item's "prompt" is a word or phrase for the left column and "answer" is its match for the right column.
+- No two answers may be the same.
+- Keep both columns short, as they print on a primary paper.`;
+        case "table":
+            return `- Each item's "prompt" is one field or heading of the form and "answer" is what the pupil writes there.
+- Keep every answer to a few words.`;
+        case "topic":
+            return `- Each item's "prompt" is the title or topic the pupil writes about.
+- Leave "answer" empty: the teacher marks a written piece, so there is no single correct answer.
+- Give ${def.key === "poem" ? "poem titles that suit the class" : "topics that suit the class and the subject"}.`;
+        default:
+            return `- Each item's "prompt" is the short piece the pupil answers and "answer" is the expected answer.
+- Keep both the prompt and the answer short, as they print on a primary paper.
+- Never add numbering, lettering or bullet marks to the prompt; the paper adds those.`;
+    }
+}
+
+export function buildGroupPrompt(input: GroupGenerationInput) {
+    const def = groupKindDef(input.groupKind);
+    if (!def) return "";
+    const amount = clampGenerationAmount(input.count);
+    const avoid = (input.avoid ?? [])
+        .map((prompt) => prompt.replace(/\s+/g, " ").trim().slice(0, 160))
+        .filter(Boolean)
+        .slice(0, 120);
+
+    return `You write the items of one section of a Bangladeshi primary school exam paper, for ${bothNames(
+        `Class ${input.className}`,
+        input.classNameBn && `Class ${input.classNameBn}`,
+    )}, subject ${bothNames(input.subjectName, input.subjectNameBn)}.
+
+The section is "${def.labelBn}" (${def.label}): ${def.instructionBn}
+
+Return one JSON object and nothing else:
+{"items":${groupSample(def)}}
+
+Write exactly ${amount} item${amount === 1 ? "" : "s"} that fit a class ${input.className} pupil following the NCTB primary syllabus, and nothing else.
+${avoid.length > 0 ? `\nThe section already holds these items — write ${amount} new ones and repeat none of them:\n${avoid.map((prompt, index) => `${index + 1}. ${prompt}`).join("\n")}\n` : ""}
+Rules:
+- The "items" array must hold exactly ${amount} item object${amount === 1 ? "" : "s"}. Count them before you reply and do not stop early.
+- No two items may ask the same thing.
+- ${CURRICULUM_LANGUAGE_RULE[input.language]}
+- Match the class: use words and concepts a class ${input.className} pupil knows from the textbook.
+- Use plain text, no HTML except <sub>...</sub> and <sup>...</sup>.
+${groupShapeRules(def)}`;
+}
+
+export async function generateGroupItems(
+    input: GroupGenerationInput,
+): Promise<GroupGenerateResult> {
+    const def = groupKindDef(input.groupKind);
+    if (!def) return { ok: false, error: "That section type is not available." };
+
+    const loaded = await loadAiConfig();
+    if (!loaded.ok) return { ok: false, error: loaded.error };
+
+    const { config } = loaded;
+    const amount = clampGenerationAmount(input.count);
+
+    let text: string;
+    let tokensUsed: number | null;
+    try {
+        const call = await callProvider(config, {
+            prompt: buildGroupPrompt({ ...input, count: amount }),
+        });
+        if (!call.ok) {
+            return {
+                ok: false,
+                error: call.error,
+                provider: config.provider,
+                model: config.model,
+            };
+        }
+        text = call.text;
+        tokensUsed = call.tokensUsed;
+    } catch (error) {
+        return {
+            ok: false,
+            error: describeTransportError(error),
+            provider: config.provider,
+            model: config.model,
+        };
+    }
+
+    const items = readGroupItems(readJson(text), def, amount);
+    if (items.length === 0) {
+        return {
+            ok: false,
+            error: `The AI did not return any ${def.label} items. Try again.`,
+            provider: config.provider,
+            model: config.model,
+        };
+    }
+
+    return {
+        ok: true,
+        items,
         provider: config.provider,
         model: config.model,
         tokensUsed,

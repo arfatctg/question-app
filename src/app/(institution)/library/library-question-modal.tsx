@@ -22,8 +22,9 @@ import {
   QUESTION_LANGUAGES,
   QUESTION_STATUS_META,
   isCqPayload,
+  isGroupPayload,
   isMcqPayload,
-  questionExcerpt,
+  payloadExcerpt,
   readDraftFromForm,
   romanOptionKey,
 } from "@/lib/questions";
@@ -173,7 +174,7 @@ export function LibraryQuestionModal({
           ? current.id
           : current.originQuestionId,
         payload: result.payload,
-        excerpt: questionExcerpt(result.payload.stem ?? "", 220),
+        excerpt: payloadExcerpt(result.payload, 220),
         language: result.language,
         marks: result.marks,
         difficulty: result.difficulty,
@@ -422,7 +423,7 @@ export function LibraryQuestionModal({
               </span>
               <RichTextEditor
                 name="stem"
-                defaultValue={payload.stem}
+                defaultValue={isGroupPayload(payload) ? "" : payload.stem}
                 placeholder={t("Write the question…")}
                 minHeight={110}
                 ariaLabel={t("Question text")}

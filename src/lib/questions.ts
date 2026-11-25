@@ -1,3 +1,13 @@
+import {
+  GROUP_KINDS,
+  groupKindDef,
+  isGroupLayout,
+  isGroupShape,
+  sectionInstruction,
+  type GroupItem,
+  type GroupPayload,
+} from "@/lib/group-kinds";
+
 export type QuestionTypeValue = "MCQ" | "CQ";
 export type QuestionLanguageValue = "BN" | "EN" | "MIXED";
 export type QuestionDifficultyValue = "EASY" | "MEDIUM" | "HARD";
@@ -105,7 +115,7 @@ export type CqPayload = {
   parts: CqPart[];
 };
 
-export type QuestionPayload = McqPayload | CqPayload;
+export type QuestionPayload = McqPayload | CqPayload | GroupPayload;
 
 export type QuestionDraft = {
   type: QuestionTypeValue;
@@ -279,10 +289,130 @@ export function isCqPayload(payload: QuestionPayload): payload is CqPayload {
   return Array.isArray((payload as CqPayload).parts);
 }
 
+export function isGroupPayload(
+  payload: QuestionPayload,
+): payload is GroupPayload {
+  const candidate = payload as GroupPayload;
+  return (
+    typeof candidate.groupKind === "string" && Array.isArray(candidate.items)
+  );
+}
+
+/** One-line summary for lists, where a GROUP question has no stem of its own. */
+export function payloadExcerpt(payload: QuestionPayload, length = 120) {
+  if (isGroupPayload(payload)) {
+    const label =
+      payload.labelBn?.trim() ||
+      payload.label?.trim() ||
+      groupKindDef(payload.groupKind)?.labelBn ||
+      payload.groupKind;
+    return questionExcerpt(
+      `${label} — ${sectionInstruction(payload, true)}`,
+      length,
+    );
+  }
+  return questionExcerpt(payload.stem, length);
+}
+
+export const MAX_GROUP_ITEMS = 100;
+
+function parseGroupItems(value: unknown): GroupItem[] | null {
+  if (!Array.isArray(value)) return null;
+  const items: GroupItem[] = [];
+  for (const raw of value.slice(0, MAX_GROUP_ITEMS)) {
+    if (!raw || typeof raw !== "object") continue;
+    const record = raw as Record<string, unknown>;
+    const prompt =
+      typeof record.prompt === "string" ? sanitizeRichHtml(record.prompt) : "";
+    if (!stripHtml(prompt)) continue;
+    const item: GroupItem = { prompt };
+    if (typeof record.answer === "string" && record.answer.trim()) {
+      item.answer = sanitizeRichHtml(record.answer);
+    }
+    if (typeof record.meta === "string" && record.meta.trim()) {
+      item.meta = sanitizeRichHtml(record.meta);
+    }
+    const options = Array.isArray(record.options)
+      ? record.options
+          .filter((option): option is string => typeof option === "string")
+          .map((option) => sanitizeRichHtml(option))
+      : [];
+    if (options.length >= 2) {
+      item.options = options;
+      item.correctIndex =
+        typeof record.correctIndex === "number" &&
+        Number.isInteger(record.correctIndex) &&
+        record.correctIndex >= 0 &&
+        record.correctIndex < options.length
+          ? record.correctIndex
+          : 0;
+    }
+    items.push(item);
+  }
+  return items.length ? items : null;
+}
+
+const GROUP_KIND_KEY = /^[a-z][a-z0-9_]{0,63}$/;
+
+function optionalHtml(record: Record<string, unknown>, key: string) {
+  const value = record[key];
+  return typeof value === "string" && value.trim()
+    ? sanitizeRichHtml(value)
+    : undefined;
+}
+
+function parseGroupPayload(record: Record<string, unknown>): GroupPayload | null {
+  const groupKind = typeof record.groupKind === "string" ? record.groupKind : "";
+  if (!GROUP_KIND_KEY.test(groupKind)) return null;
+  const items = parseGroupItems(record.items);
+  if (!items) return null;
+
+  const builtin = GROUP_KINDS[groupKind];
+  const perItemMarks =
+    typeof record.perItemMarks === "number" &&
+    Number.isFinite(record.perItemMarks) &&
+    record.perItemMarks > 0
+      ? Math.min(record.perItemMarks, 100)
+      : (builtin?.perItemMarks ?? 1);
+
+  const choose =
+    typeof record.choose === "number" &&
+    Number.isInteger(record.choose) &&
+    record.choose >= 1
+      ? Math.min(record.choose, items.length)
+      : null;
+
+  const instruction = optionalHtml(record, "instruction");
+  const label = optionalHtml(record, "label");
+  const labelBn = optionalHtml(record, "labelBn");
+  const defaultInstruction = optionalHtml(record, "defaultInstruction");
+  const defaultInstructionBn = optionalHtml(record, "defaultInstructionBn");
+  const shape = isGroupShape(record.shape) ? record.shape : builtin?.shape;
+  const layout = isGroupLayout(record.layout) ? record.layout : undefined;
+
+  return {
+    groupKind,
+    items,
+    perItemMarks,
+    choose,
+    ...(instruction ? { instruction } : {}),
+    ...(shape ? { shape } : {}),
+    ...(layout ? { layout } : {}),
+    ...(label ? { label } : {}),
+    ...(labelBn ? { labelBn } : {}),
+    ...(defaultInstruction ? { defaultInstruction } : {}),
+    ...(defaultInstructionBn ? { defaultInstructionBn } : {}),
+  };
+}
+
 export function parseQuestionPayload(value: unknown): QuestionPayload | null {
   if (!value || typeof value !== "object") return null;
   const record = value as Record<string, unknown>;
   const stem = typeof record.stem === "string" ? record.stem : "";
+
+  if (typeof record.groupKind === "string" && Array.isArray(record.items)) {
+    return parseGroupPayload(record);
+  }
 
   if (Array.isArray(record.options)) {
     const options = record.options.filter(
@@ -339,7 +469,28 @@ export function parseQuestionPayload(value: unknown): QuestionPayload | null {
   return null;
 }
 
-export function buildSearchText(type: QuestionTypeValue, payload: QuestionPayload) {
+export function buildGroupSearchText(payload: GroupPayload) {
+  const def = GROUP_KINDS[payload.groupKind];
+  return [
+    payload.label?.trim() || def?.label,
+    payload.labelBn?.trim() || def?.labelBn,
+    ...payload.items.flatMap((item) => [
+      stripHtml(item.prompt),
+      item.answer ? stripHtml(item.answer) : "",
+    ]),
+  ]
+    .filter(Boolean)
+    .join(" | ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 4000);
+}
+
+export function buildSearchText(
+  type: QuestionTypeValue | "GROUP",
+  payload: QuestionPayload,
+) {
+  if (isGroupPayload(payload)) return buildGroupSearchText(payload);
   const pieces: string[] = [stripHtml(payload.stem)];
 
   if (type === "MCQ" && isMcqPayload(payload)) {

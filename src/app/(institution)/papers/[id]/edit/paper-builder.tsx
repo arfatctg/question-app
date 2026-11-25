@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { PaperType } from "@prisma/client";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -14,6 +15,7 @@ import {
   GripVertical,
   History,
   Loader2,
+  Pencil,
   Plus,
   Printer,
   Save,
@@ -28,11 +30,24 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale, useT } from "@/i18n/client";
+import { PAPER_TYPE_LABEL } from "@/lib/exam-status";
 import {
+  groupKindDef,
+  isPrimaryLevel,
+  sectionInstruction,
+  sectionMarks,
+  type GroupKindDef,
+  type GroupPayload,
+  type SectionTypeOption,
+} from "@/lib/group-kinds";
+import { toBengaliDigits } from "@/lib/pdf/print-options";
+import {
+  isGroupPayload,
+  normalizeForCompare,
   QUESTION_LANGUAGES,
-  questionExcerpt,
+  payloadExcerpt,
+  stripHtml,
   validateQuestionDraft,
-  type QuestionTypeValue,
 } from "@/lib/questions";
 import { autosavePaper, finalizePaper } from "@/lib/paper-actions";
 import { DeletePaperDialog } from "../../delete-paper-dialog";
@@ -49,9 +64,11 @@ import {
   MAX_PAPER_ITEMS,
 } from "@/lib/paper-utils";
 import { cn } from "@/lib/utils";
+import type { GroupPool } from "@/lib/group-queries";
 import { BuilderSearch } from "./builder-search";
 import { CopyFromSetDialog, type CopySource } from "./copy-from-set-dialog";
 import { FinalizeDialog } from "./finalize-dialog";
+import { PaperGroupPicker, type GroupPickerSaved } from "./paper-group-picker";
 import { PreviewDialog } from "./preview-dialog";
 import { QuestionModal } from "./question-modal";
 import { VersionsDialog } from "./versions-dialog";
@@ -59,7 +76,7 @@ import { VersionsDialog } from "./versions-dialog";
 export type BuilderPaper = {
   id: string;
   title: string;
-  paperType: QuestionTypeValue;
+  paperType: PaperType;
   status: "DRAFT" | "IN_PROGRESS" | "COMPLETE" | "FINALIZED";
   statusLabel: string;
   className: string;
@@ -105,10 +122,75 @@ function languageLabel(value: PaperQuestionSnapshot["language"]) {
   return QUESTION_LANGUAGES.find((entry) => entry.value === value)?.label ?? value;
 }
 
+/** The right-hand formula a section prints, e.g. ১×১০=১০. */
+function sectionFormula(payload: GroupPayload, bengali: boolean) {
+  const count = payload.choose ?? payload.items.length;
+  const number = (value: number) =>
+    bengali ? toBengaliDigits(value) : String(value);
+  return `${number(payload.perItemMarks)}×${number(count)}=${number(sectionMarks(payload))}`;
+}
+
+function defaultSectionMarks(perItemMarks: number, choose: number, bengali: boolean) {
+  const number = (value: number) =>
+    bengali ? toBengaliDigits(value) : String(value);
+  const total = Math.round(perItemMarks * choose * 2) / 2;
+  return `${number(perItemMarks)}×${number(choose)}=${number(total)}`;
+}
+
+/** A saved section prints with the labels it was saved with, not today's type row. */
+function payloadLabel(
+  payload: GroupPayload,
+  type: GroupKindDef | null | undefined,
+) {
+  const def = type ?? groupKindDef(payload.groupKind);
+  const label = payload.label?.trim() || def?.label || payload.groupKind;
+  return {
+    label,
+    labelBn:
+      payload.labelBn?.trim() || def?.labelBn || label,
+  };
+}
+
+/**
+ * A section type as the picker needs it. Saved sections keep working after
+ * their type is disabled or remapped, because the payload carries the metadata.
+ */
+function sectionOptionFor(
+  payload: GroupPayload,
+  sectionTypes: SectionTypeOption[],
+): SectionTypeOption | null {
+  const known = sectionTypes.find((entry) => entry.key === payload.groupKind);
+  if (known) return known;
+  const def = groupKindDef(payload.groupKind);
+  const shape = payload.shape ?? def?.shape;
+  if (!shape) return null;
+  const labels = payloadLabel(payload, def);
+  return {
+    id: payload.groupKind,
+    key: payload.groupKind,
+    label: labels.label,
+    labelBn: labels.labelBn,
+    instruction: payload.defaultInstruction?.trim() || def?.instruction || "",
+    instructionBn:
+      payload.defaultInstructionBn?.trim() || def?.instructionBn || "",
+    shape,
+    perItemMarks: payload.perItemMarks || def?.perItemMarks || 1,
+    defaultChoose: payload.choose ?? def?.defaultChoose ?? 1,
+    targets: [],
+    classLevels: [],
+    order: 0,
+    isActive: true,
+  };
+}
+
 export function PaperBuilder({
   paper,
   initialItems,
   liveQuestionIds,
+  classLevel,
+  sectionTypes,
+  groupPool,
+  canGenerate,
   versions,
   chapters,
   finalizedSets,
@@ -124,6 +206,10 @@ export function PaperBuilder({
   paper: BuilderPaper;
   initialItems: PaperBuilderItem[];
   liveQuestionIds: string[];
+  classLevel: number | null;
+  sectionTypes: SectionTypeOption[];
+  groupPool: GroupPool;
+  canGenerate: boolean;
   versions: PaperVersionMeta[];
   chapters: { id: string; title: string; titleBn: string | null }[];
   finalizedSets: CopySource[];
@@ -292,6 +378,63 @@ export function PaperBuilder({
     [items],
   );
   const limitReached = items.length >= MAX_PAPER_ITEMS;
+
+  const bengali = locale === "bn";
+  const isPrimaryPaper =
+    paper.paperType === "MIXED" && isPrimaryLevel(classLevel);
+  const [picker, setPicker] = React.useState<{
+    kind: SectionTypeOption;
+    replaceQuestionId: string | null;
+  } | null>(null);
+  const pickerKind = picker?.kind ?? null;
+  const replaceId = picker?.replaceQuestionId ?? null;
+  const editingItem = replaceId
+    ? items.find((item) => item.questionId === replaceId) ?? null
+    : null;
+  const editingPayload =
+    editingItem && isGroupPayload(editingItem.snapshot.payload)
+      ? editingItem.snapshot.payload
+      : null;
+  const usedGroupPrompts = React.useMemo(() => {
+    const used = new Set<string>();
+    for (const item of items) {
+      if (item.questionId === replaceId) continue;
+      if (!isGroupPayload(item.snapshot.payload)) continue;
+      for (const entry of item.snapshot.payload.items) {
+        const normalized = normalizeForCompare(entry.prompt);
+        if (normalized) used.add(normalized);
+      }
+    }
+    return used;
+  }, [items, replaceId]);
+  const usedKinds = React.useMemo(() => {
+    const used = new Set<string>();
+    for (const item of items) {
+      if (isGroupPayload(item.snapshot.payload)) {
+        used.add(item.snapshot.payload.groupKind);
+      }
+    }
+    return used;
+  }, [items]);
+
+  function applyGroupSection(saved: GroupPickerSaved) {
+    setItems((prev) => {
+      const row: PaperBuilderItem = {
+        questionId: saved.questionId,
+        marks: clampItemMarks(saved.marks),
+        snapshot: saved.snapshot,
+      };
+      const base = prev.filter(
+        (item) => item.questionId !== saved.questionId || item.questionId === replaceId,
+      );
+      if (!replaceId) return [...base, row];
+      return base.map((item) =>
+        item.questionId === replaceId ? row : item,
+      );
+    });
+    setLiveIds((prev) => new Set(prev).add(saved.questionId));
+    setPicker(null);
+  }
 
   function addQuestion(
     snapshot: PaperQuestionSnapshot,
@@ -602,7 +745,7 @@ export function PaperBuilder({
 
       <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline">{paper.paperType}</Badge>
+          <Badge variant="outline">{t.text(PAPER_TYPE_LABEL[paper.paperType])}</Badge>
           <Badge
             variant={readOnly ? "success" : status === "DRAFT" ? "muted" : "brand"}
           >
@@ -814,6 +957,17 @@ export function PaperBuilder({
             <ol className="flex flex-col gap-2">
               {items.map((item, index) => {
                 const duplicate = duplicateIds.includes(item.questionId);
+                const groupPayload = isGroupPayload(item.snapshot.payload)
+                  ? item.snapshot.payload
+                  : null;
+                const groupLabel = groupPayload
+                  ? payloadLabel(
+                      groupPayload,
+                      sectionTypes.find(
+                        (entry) => entry.key === groupPayload.groupKind,
+                      ),
+                    )
+                  : null;
                 return (
                   <li
                     key={item.questionId}
@@ -852,57 +1006,124 @@ export function PaperBuilder({
                         {index + 1}.
                       </span>
                       <div className="min-w-0 flex-1 basis-40">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setModal({
-                              snapshot: item.snapshot,
-                              inPaper: true,
-                              marks: item.marks,
-                            })
-                          }
-                          className="block w-full text-left"
-                        >
-                          <p className="line-clamp-2 text-sm leading-relaxed">
-                            {questionExcerpt(item.snapshot.payload.stem, 180) ||
-                              t("Untitled question")}
-                          </p>
-                        </button>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                          <Badge variant="outline">{item.snapshot.type}</Badge>
-                          <span className="text-xs text-muted-foreground">
-                            {languageLabel(item.snapshot.language)}
-                          </span>
-                          {item.snapshot.institutionId === null ? (
-                            <Badge variant="brand">{t("Global")}</Badge>
-                          ) : null}
-                          {duplicate ? (
-                            <Badge variant="warning">{t("Duplicate")}</Badge>
-                          ) : null}
-                        </div>
+                        {groupPayload && groupLabel ? (
+                          <>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge variant="brand">
+                                {bengali ? groupLabel.labelBn : groupLabel.label}
+                              </Badge>
+                              <span className="rounded-full bg-surface px-2 py-0.5 text-xs tabular-nums text-muted-foreground">
+                                {sectionFormula(groupPayload, bengali)}
+                              </span>
+                              {duplicate ? (
+                                <Badge variant="warning">{t("Duplicate")}</Badge>
+                              ) : null}
+                            </div>
+                            <p className="mt-1.5 line-clamp-1 text-sm text-muted-foreground">
+                              {sectionInstruction(groupPayload, bengali)}
+                            </p>
+                            <div className="mt-1.5 flex flex-wrap gap-1">
+                              {groupPayload.items.slice(0, 6).map((entry, chip) => (
+                                <span
+                                  key={chip}
+                                  className="max-w-40 truncate rounded-full border border-border/60 bg-surface/60 px-2 py-0.5 text-xs"
+                                >
+                                  {stripHtml(entry.prompt)}
+                                </span>
+                              ))}
+                              {groupPayload.items.length > 6 ? (
+                                <span className="rounded-full bg-surface px-2 py-0.5 text-xs tabular-nums text-muted-foreground">
+                                  +{groupPayload.items.length - 6}
+                                </span>
+                              ) : null}
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setModal({
+                                  snapshot: item.snapshot,
+                                  inPaper: true,
+                                  marks: item.marks,
+                                })
+                              }
+                              className="block w-full text-left"
+                            >
+                              <p className="line-clamp-2 text-sm leading-relaxed">
+                                {payloadExcerpt(item.snapshot.payload, 180) ||
+                                  t("Untitled question")}
+                              </p>
+                            </button>
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                              <Badge variant="outline">{item.snapshot.type}</Badge>
+                              <span className="text-xs text-muted-foreground">
+                                {languageLabel(item.snapshot.language)}
+                              </span>
+                              {item.snapshot.institutionId === null ? (
+                                <Badge variant="brand">{t("Global")}</Badge>
+                              ) : null}
+                              {duplicate ? (
+                                <Badge variant="warning">{t("Duplicate")}</Badge>
+                              ) : null}
+                            </div>
+                          </>
+                        )}
                       </div>
                       <div className="ml-auto flex shrink-0 items-center gap-1">
-                        <Input
-                          aria-label={t("Marks for question {number}", {
-                            number: index + 1,
-                          })}
-                          type="number"
-                          inputMode="decimal"
-                          min={0.5}
-                          max={100}
-                          step={0.5}
-                          value={item.marks}
-                          disabled={!editable}
-                          onChange={(event) =>
-                            updateMarks(
-                              item.questionId,
-                              Number.parseFloat(event.target.value),
-                            )
-                          }
-                          className="h-9 w-16 px-2 text-center tabular-nums"
-                        />
+                        {groupPayload ? (
+                          <span
+                            className="w-16 text-center text-sm font-medium tabular-nums"
+                            title={t("Marks come from the section")}
+                          >
+                            {item.marks}
+                          </span>
+                        ) : (
+                          <Input
+                            aria-label={t("Marks for question {number}", {
+                              number: index + 1,
+                            })}
+                            type="number"
+                            inputMode="decimal"
+                            min={0.5}
+                            max={100}
+                            step={0.5}
+                            value={item.marks}
+                            disabled={!editable}
+                            onChange={(event) =>
+                              updateMarks(
+                                item.questionId,
+                                Number.parseFloat(event.target.value),
+                              )
+                            }
+                            className="h-9 w-16 px-2 text-center tabular-nums"
+                          />
+                        )}
                         {editable ? (
                           <>
+                            {groupPayload ? (
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={t("Edit section {number}", {
+                                  number: index + 1,
+                                })}
+                                onClick={() => {
+                                  const option = sectionOptionFor(
+                                    groupPayload,
+                                    sectionTypes,
+                                  );
+                                  if (!option) return;
+                                  setPicker({
+                                    kind: option,
+                                    replaceQuestionId: item.questionId,
+                                  });
+                                }}
+                              >
+                                <Pencil />
+                              </Button>
+                            ) : null}
                             <Button
                               variant="ghost"
                               size="icon-sm"
@@ -947,24 +1168,100 @@ export function PaperBuilder({
         </div>
 
         {editable && canAddQuestions ? (
-          <BuilderSearch
-            paperId={paper.id}
-            chapters={chapters}
-            addedIds={addedIds}
-            limitReached={limitReached}
-            onAdd={(item) =>
-              addQuestion(snapshotFromSearch(item), item.marks)
-            }
-            onPreview={(item) =>
-              setModal({
-                snapshot: snapshotFromSearch(item),
-                inPaper: addedIds.has(item.id),
-                marks: clampItemMarks(item.marks),
-              })
-            }
-          />
+          <div className="flex flex-col gap-3">
+            {isPrimaryPaper ? (
+              <Card className="flex flex-col gap-2.5 p-4">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h2 className="text-sm font-semibold">{t("Add a section")}</h2>
+                  <span className="text-xs text-muted-foreground">
+                    {t("Question types")}
+                  </span>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  {sectionTypes.map((def) => {
+                    const added = usedKinds.has(def.key);
+                    return (
+                      <Button
+                        key={def.id}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={limitReached || added}
+                        title={
+                          added
+                            ? t("This section is already in the paper.")
+                            : undefined
+                        }
+                        onClick={() =>
+                          setPicker({ kind: def, replaceQuestionId: null })
+                        }
+                        className="justify-between"
+                      >
+                        <span className="truncate">
+                          {bengali ? def.labelBn : def.label}
+                        </span>
+                        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                          {added
+                            ? t("Added")
+                            : defaultSectionMarks(
+                                def.perItemMarks,
+                                def.defaultChoose,
+                                bengali,
+                              )}
+                        </span>
+                      </Button>
+                    );
+                  })}
+                </div>
+              </Card>
+            ) : null}
+            <BuilderSearch
+              paperId={paper.id}
+              chapters={chapters}
+              addedIds={addedIds}
+              limitReached={limitReached}
+              onAdd={(item) =>
+                addQuestion(snapshotFromSearch(item), item.marks)
+              }
+              onPreview={(item) =>
+                setModal({
+                  snapshot: snapshotFromSearch(item),
+                  inPaper: addedIds.has(item.id),
+                  marks: clampItemMarks(item.marks),
+                })
+              }
+            />
+          </div>
         ) : null}
       </div>
+
+      {picker && pickerKind ? (
+        <PaperGroupPicker
+          key={`${picker.kind.key}:${picker.replaceQuestionId ?? "new"}`}
+          open
+          onOpenChange={(open) => {
+            if (!open) setPicker(null);
+          }}
+          paperId={paper.id}
+          kind={pickerKind}
+          bengali={bengali}
+          pool={groupPool[picker.kind.key] ?? []}
+          initialItems={editingPayload?.items ?? []}
+          initialPerItemMarks={
+            editingPayload?.perItemMarks ?? pickerKind.perItemMarks
+          }
+          initialChoose={
+            editingPayload ? editingPayload.choose : pickerKind.defaultChoose
+          }
+          initialInstruction={editingPayload?.instruction ?? ""}
+          initialLayout={editingPayload?.layout ?? "block"}
+          replaceQuestionId={picker.replaceQuestionId}
+          usedPrompts={usedGroupPrompts}
+          canGenerate={canGenerate}
+          blocked={limitReached && !picker.replaceQuestionId}
+          onSaved={applyGroupSection}
+        />
+      ) : null}
 
       <QuestionModal
         question={modal}

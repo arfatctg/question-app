@@ -12,7 +12,7 @@ import { PERMISSIONS, permissionScope } from "@/lib/permissions";
 import { questionCapacity } from "@/lib/quota";
 import {
   parseQuestionPayload,
-  questionExcerpt,
+  payloadExcerpt,
   validateQuestionDraft,
   type QuestionDraft,
   type QuestionDraftPart,
@@ -138,6 +138,12 @@ export async function saveLibraryQuestion(
   });
   if (!question) {
     return { ok: false, error: t("That question is no longer available.") };
+  }
+  if (question.type === "GROUP") {
+    return {
+      ok: false,
+      error: t("That question can only be edited inside its paper."),
+    };
   }
 
   const isGlobal = question.institutionId === null;
@@ -537,7 +543,7 @@ export async function loadLibraryPaperTargets(
     const payload = parseQuestionPayload(row.payload);
     group.questions.push({
       id: row.id,
-      excerpt: questionExcerpt(payload?.stem ?? "", 120),
+      excerpt: payload ? payloadExcerpt(payload, 120) : "",
       marks: row.marks ?? 1,
     });
   }

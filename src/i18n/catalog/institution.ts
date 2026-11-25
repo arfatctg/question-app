@@ -142,6 +142,10 @@ export const institution = {
     "DeepSeek-এ ওয়েব সার্চ নেই, তাই প্রশ্নগুলো মডেলের নিজস্ব জ্ঞান থেকে আসে।",
   "Enter an exam name.": "পরীক্ষার নাম লিখুন।",
   "Choose at least one paper type.": "কমপক্ষে একটি প্রশ্নপত্রের ধরন বেছে নিন।",
+  "Primary papers are only for classes 1 to 5. Select a primary class or another paper type.":
+    "প্রাথমিক প্রশ্নপত্র কেবল ১ম থেকে ৫ম শ্রেণির জন্য। একটি প্রাথমিক শ্রেণি অথবা অন্য প্রশ্নপত্রের ধরন বেছে নিন।",
+  "Primary (class 1–5)": "প্রাথমিক (১ম–৫ম শ্রেণি)",
+  Primary: "প্রাথমিক",
   "Select at least one class and subject.":
     "কমপক্ষে একটি শ্রেণি ও বিষয় নির্বাচন করুন।",
   "Question count must be a whole number.":

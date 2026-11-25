@@ -316,6 +316,113 @@
   font-weight: 600;
 }
 
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.groupInstruction {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-weight: 600;
+}
+
+.groupInstruction > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.groupFormula {
+  flex-shrink: 0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.groupItems {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.groupPairs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 18px;
+}
+
+.groupItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  break-inside: avoid;
+}
+
+.groupKey {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+
+.groupItemBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.groupChoices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px 14px;
+}
+
+.groupChoice {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.groupInline {
+  line-height: 1.7;
+}
+
+.groupInlineSep {
+  margin-right: 0.15em;
+}
+
+.groupInlineChoices {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin-left: 6px;
+}
+
+.groupInlineChoice {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+}
+
+.richInline :global(p) {
+  display: inline;
+  margin: 0;
+}
+
+.groupMatch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 18px;
+}
+
+.groupBlank {
+  display: inline-block;
+  min-width: 40mm;
+  border-bottom: 1px dotted #555;
+  height: 1em;
+}
+
 .rich :global(p) {
   margin: 0 0 2px;
 }

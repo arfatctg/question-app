@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { PaperType } from "@prisma/client";
 import { z } from "zod";
 import { getT } from "@/i18n/server";
 import type { Translate } from "@/i18n/translate";
@@ -12,6 +13,7 @@ import {
   type ExamViewer,
 } from "@/lib/exam-access";
 import { SLOT_DEFAULTS } from "@/lib/exam-status";
+import { PRIMARY_MAX_LEVEL } from "@/lib/group-kinds";
 import type { ActionState } from "@/lib/form-state";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requireWriteAccess } from "@/lib/subscription-access";
@@ -30,7 +32,9 @@ const examSchema = z.object({
   startDate: z.string().trim().optional(),
   endDate: z.string().trim().optional(),
   statusMode: examStatusOverride,
-  paperTypes: z.array(z.enum(["MCQ", "CQ"])).min(1, "Choose at least one paper type."),
+  paperTypes: z
+    .array(z.enum(["MCQ", "CQ", "MIXED"]))
+    .min(1, "Choose at least one paper type."),
   cells: z.string().min(1, "Select at least one class and subject."),
 });
 
@@ -82,6 +86,16 @@ function refreshExam(id?: string) {
   revalidatePath("/exams");
   revalidatePath("/home");
   if (id) revalidatePath(`/exams/${id}`);
+}
+
+/** Classes whose level is 1–5; primary (MIXED) slots are created only for these. */
+async function primaryClassIds(classIds: string[]) {
+  if (classIds.length === 0) return new Set<string>();
+  const rows = await db.class.findMany({
+    where: { id: { in: classIds }, level: { lte: PRIMARY_MAX_LEVEL } },
+    select: { id: true },
+  });
+  return new Set(rows.map((row) => row.id));
 }
 
 async function validateCells(cells: { classId: string; subjectId: string }[]) {
@@ -168,7 +182,26 @@ export async function createExam(
   const uniqueCells = [
     ...new Map(cells.map((cell) => [`${cell.classId}:${cell.subjectId}`, cell])).values(),
   ];
-  const paperTypes = parsed.data.paperTypes as ("MCQ" | "CQ")[];
+  const paperTypes = parsed.data.paperTypes as PaperType[];
+  const primary = await primaryClassIds(uniqueCells.map((cell) => cell.classId));
+  const slots = uniqueCells.flatMap((cell) =>
+    paperTypes
+      .filter((paperType) => paperType !== "MIXED" || primary.has(cell.classId))
+      .map((paperType) => ({
+        classId: cell.classId,
+        subjectId: cell.subjectId,
+        paperType,
+        targetCount: SLOT_DEFAULTS[paperType].targetCount,
+        targetMarks: SLOT_DEFAULTS[paperType].targetMarks,
+      })),
+  );
+  if (slots.length === 0) {
+    return {
+      error: t(
+        "Primary papers are only for classes 1 to 5. Select a primary class or another paper type.",
+      ),
+    };
+  }
 
   const exam = await db.exam.create({
     data: {
@@ -183,17 +216,7 @@ export async function createExam(
       status: parsed.data.statusMode === "AUTO" ? "SCHEDULED" : parsed.data.statusMode,
       statusOverride: parsed.data.statusMode !== "AUTO",
       createdById: tenant.user.id,
-      slots: {
-        create: uniqueCells.flatMap((cell) =>
-          paperTypes.map((paperType) => ({
-            classId: cell.classId,
-            subjectId: cell.subjectId,
-            paperType,
-            targetCount: SLOT_DEFAULTS[paperType].targetCount,
-            targetMarks: SLOT_DEFAULTS[paperType].targetMarks,
-          })),
-        ),
-      },
+      slots: { create: slots },
     },
   });
 
@@ -205,7 +228,7 @@ export async function createExam(
     actorId: tenant.user.id,
     metadata: {
       name: exam.name,
-      slots: uniqueCells.length * paperTypes.length,
+      slots: slots.length,
       paperTypes,
     },
   });
@@ -289,11 +312,24 @@ export async function updateExam(
   const uniqueCells = [
     ...new Map(cells.map((cell) => [`${cell.classId}:${cell.subjectId}`, cell])).values(),
   ];
-  const paperTypes = parsed.data.paperTypes as ("MCQ" | "CQ")[];
+  const paperTypes = parsed.data.paperTypes as PaperType[];
+  const primary = await primaryClassIds(uniqueCells.map((cell) => cell.classId));
+  const eligibleTypes = (classId: string) =>
+    paperTypes.filter(
+      (paperType) => paperType !== "MIXED" || primary.has(classId),
+    );
+
+  if (uniqueCells.every((cell) => eligibleTypes(cell.classId).length === 0)) {
+    return {
+      error: t(
+        "Primary papers are only for classes 1 to 5. Select a primary class or another paper type.",
+      ),
+    };
+  }
 
   const desired = new Map(
     uniqueCells.flatMap((cell) =>
-      paperTypes.map((paperType) => [
+      eligibleTypes(cell.classId).map((paperType) => [
         `${cell.classId}:${cell.subjectId}:${paperType}`,
         { ...cell, paperType },
       ] as const),

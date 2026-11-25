@@ -1,7 +1,10 @@
 import { buildFingerprint } from "@/lib/question-fingerprint";
+import type { GroupItem, GroupKindDef } from "@/lib/group-kinds";
 import {
     CQ_PART_ALPHABET,
+    MAX_GROUP_ITEMS,
     cqPartKey,
+    normalizeForCompare,
     sanitizeRichHtml,
     stripHtml,
     validateQuestionDraft,
@@ -547,4 +550,76 @@ function coerceDraft(
         source: "",
         chapterRef,
     };
+}
+
+/* ------------------------------------------------------------------ */
+/* Primary section items                                               */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Reads the items of a generated primary section. The model may answer with
+ * `{"items":[…]}` or a bare array, and any field may arrive as a number or a
+ * nested object, so every item is coerced and de-duplicated before use.
+ */
+export function readGroupItems(
+    value: unknown,
+    kind: GroupKindDef,
+    count: number,
+): GroupItem[] {
+    const list = Array.isArray(value)
+        ? value
+        : value && typeof value === "object" && Array.isArray((value as { items?: unknown }).items)
+          ? ((value as { items: unknown[] }).items)
+          : [];
+    if (list.length === 0) return [];
+
+    const cap = Math.min(count, MAX_GROUP_ITEMS);
+    const seen = new Set<string>();
+    const items: GroupItem[] = [];
+
+    for (const raw of list) {
+        if (!raw || typeof raw !== "object") continue;
+        const record = raw as Record<string, unknown>;
+        const prompt = sanitizeRichHtml(
+            asText(record.prompt ?? record.question ?? record.word ?? record.item).replace(
+                /^(?:[-–—•*]|\d+[.)]|[ক-৯]+[.)])\s*/u,
+                "",
+            ),
+        );
+        if (!stripHtml(prompt)) continue;
+        const key = normalizeForCompare(prompt);
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+
+        const answer = sanitizeRichHtml(
+            asText(record.answer ?? record.meaning ?? record.right ?? record.value),
+        );
+        const item: GroupItem = { prompt };
+        if (answer) item.answer = answer;
+
+        if (kind.shape === "mcq") {
+            const options = Array.isArray(record.options)
+                ? record.options
+                      .map((option) => sanitizeRichHtml(asText(option)))
+                      .filter((option) => stripHtml(option).length > 0)
+                      .slice(0, 4)
+                : [];
+            const correctIndex =
+                typeof record.correctIndex === "number" &&
+                Number.isInteger(record.correctIndex) &&
+                record.correctIndex >= 0 &&
+                record.correctIndex < options.length
+                    ? record.correctIndex
+                    : 0;
+            if (options.length >= 2) {
+                item.options = options;
+                item.correctIndex = correctIndex;
+            }
+        }
+
+        items.push(item);
+        if (items.length >= cap) break;
+    }
+
+    return items;
 }

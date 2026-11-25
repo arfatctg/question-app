@@ -25,10 +25,12 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Field, FormGrid } from "@/components/master/form-fields";
 import { useT } from "@/i18n/client";
+import type { PaperType } from "@prisma/client";
 import { emptyActionState } from "@/lib/form-state";
+import { isPrimaryLevel } from "@/lib/group-kinds";
 import { createExam, updateExam } from "./exam-actions";
 
-export type ExamOption = { id: string; name: string };
+export type ExamOption = { id: string; name: string; level?: number | null };
 
 export type ExamDialogValues = {
   id: string;
@@ -40,7 +42,7 @@ export type ExamDialogValues = {
   startDate: string;
   endDate: string;
   statusMode: "AUTO" | "SCHEDULED" | "RUNNING" | "COMPLETED";
-  slots: { classId: string; subjectId: string; paperType: "MCQ" | "CQ" }[];
+  slots: { classId: string; subjectId: string; paperType: PaperType }[];
 };
 
 type ExamDialogProps = {
@@ -164,6 +166,14 @@ function ExamForm({
     [classes],
   );
 
+  const primaryClassIds = React.useMemo(
+    () =>
+      new Set(
+        classes.filter((item) => isPrimaryLevel(item.level)).map((item) => item.id),
+      ),
+    [classes],
+  );
+
   const visibleSubjects = React.useMemo(() => {
     if (!selectedClasses.length) return [];
     return subjects.filter((subject) =>
@@ -174,19 +184,24 @@ function ExamForm({
   }, [subjects, selectedClasses, validPairs]);
 
   function toggleClass(classId: string) {
-    setSelectedClasses((current) => {
-      if (current.includes(classId)) {
-        setCells((existing) => {
-          const next = new Map(existing);
-          for (const key of next.keys()) {
-            if (key.startsWith(`${classId}:`)) next.delete(key);
-          }
-          return next;
-        });
-        return current.filter((item) => item !== classId);
-      }
-      return [...current, classId];
-    });
+    const removing = selectedClasses.includes(classId);
+    const nextClasses = removing
+      ? selectedClasses.filter((item) => item !== classId)
+      : [...selectedClasses, classId];
+    setSelectedClasses(nextClasses);
+    if (removing) {
+      setCells((existing) => {
+        const next = new Map(existing);
+        for (const key of next.keys()) {
+          if (key.startsWith(`${classId}:`)) next.delete(key);
+        }
+        return next;
+      });
+    }
+    // A primary paper needs a primary class; drop the choice when none is left.
+    if (!nextClasses.some((id) => primaryClassIds.has(id))) {
+      setPaperTypes((current) => current.filter((type) => type !== "MIXED"));
+    }
   }
 
   function toggleCell(classId: string, subjectId: string, checked: boolean) {
@@ -225,7 +240,17 @@ function ExamForm({
   }
 
   const cellCount = cells.size;
-  const slotCount = cellCount * paperTypes.length;
+  const hasPrimaryCell = [...cells.keys()].some((key) =>
+    primaryClassIds.has(key.slice(0, key.indexOf(":"))),
+  );
+  const slotCount = [...cells.values()].reduce(
+    (sum, cell) =>
+      sum +
+      paperTypes.filter(
+        (type) => type !== "MIXED" || primaryClassIds.has(cell.classId),
+      ).length,
+    0,
+  );
 
   return (
     <form action={formAction} className="flex flex-col gap-5">
@@ -392,6 +417,17 @@ function ExamForm({
                   {t("{type} paper", { type })}
                 </label>
               ))}
+              {hasPrimaryCell ? (
+                <label className="flex cursor-pointer items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={paperTypes.includes("MIXED")}
+                    onCheckedChange={(checked) =>
+                      togglePaperType("MIXED", checked === true)
+                    }
+                  />
+                  {t("Primary (class 1–5)")}
+                </label>
+              ) : null}
             </div>
             <p className="text-xs text-muted-foreground tabular-nums">
               {t.plural(cellCount, {

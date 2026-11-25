@@ -22,6 +22,7 @@ import {
   MCQ_OPTION_KEYS,
   QUESTION_LANGUAGES,
   isCqPayload,
+  isGroupPayload,
   isMcqPayload,
   readDraftFromForm,
   romanOptionKey,
@@ -374,7 +375,7 @@ export function QuestionModal({
               </span>
               <RichTextEditor
                 name="stem"
-                defaultValue={payload.stem}
+                defaultValue={isGroupPayload(payload) ? "" : payload.stem}
                 placeholder={t("Write the question…")}
                 minHeight={110}
                 ariaLabel={t("Question text")}

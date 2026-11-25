@@ -26,6 +26,8 @@ export const actions = {
     "আপনি শুধু নিজের তৈরি প্রশ্ন সম্পাদনা করতে পারেন।",
   "Only your institution's own questions can be edited.":
     "শুধু আপনার প্রতিষ্ঠানের নিজের প্রশ্নগুলো সম্পাদনা করা যায়।",
+  "That question can only be edited inside its paper.":
+    "ওই প্রশ্নটি কেবল তার প্রশ্নপত্রের ভেতরে সম্পাদনা করা যায়।",
   "Only your institution's own questions can be removed.":
     "শুধু আপনার প্রতিষ্ঠানের নিজের প্রশ্নগুলো সরানো যায়।",
   "Question is missing.": "প্রশ্নটি পাওয়া যাচ্ছে না।",
@@ -301,6 +303,18 @@ export const actions = {
   "Choose a class and subject.": "একটি শ্রেণি ও বিষয় বেছে নিন।",
   "That class and subject pairing is not available.":
     "ওই শ্রেণি ও বিষয়ের সমন্বয়টি পাওয়া যাচ্ছে না।",
+  "That paper does not use sections.":
+    "এই প্রশ্নপত্রে অংশভিত্তিক প্রশ্ন ব্যবহার করা হয় না।",
+  "Primary papers can only be built for classes 1 to 5.":
+    "প্রাথমিক প্রশ্নপত্র কেবল ১ম থেকে ৫ম শ্রেণির জন্য তৈরি করা যায়।",
+  "That section type is not available.":
+    "ওই ধরনের অংশটি পাওয়া যাচ্ছে না।",
+  "Those items could not be read.":
+    "ওই আইটেমগুলো পড়া যায়নি।",
+  "That section could not be saved.":
+    "ওই অংশটি সংরক্ষণ করা যায়নি।",
+  "The AI could not be reached. Try again.":
+    "AI-এর সাথে সংযোগ করা যায়নি। আবার চেষ্টা করুন।",
   "Textbooks are turned off. Generate from the curriculum instead.":
     "পাঠ্যবই বন্ধ আছে। এর বদলে কারিকুলাম থেকে তৈরি করুন।",
   "This subject has no published book chapters with text yet.":

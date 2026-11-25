@@ -168,7 +168,7 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
     db.class.findMany({
       where: { isActive: true },
       orderBy: { level: "asc" },
-      select: { id: true, name: true },
+      select: { id: true, name: true, level: true },
     }),
     db.subject.findMany({
       where: { isActive: true },

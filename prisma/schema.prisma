@@ -44,6 +44,7 @@ enum RoleScope {
 enum QuestionType {
   MCQ
   CQ
+  GROUP
 }
 
 enum QuestionStatus {
@@ -74,6 +75,16 @@ enum ExamStatus {
 enum PaperType {
   MCQ
   CQ
+  MIXED
+}
+
+/** How a primary-class section prints its items. */
+enum PrimarySectionShape {
+  PAIR
+  TOPIC
+  MCQ
+  MATCHING
+  TABLE
 }
 
 enum PaperStatus {
@@ -426,14 +437,54 @@ model Class {
   curriculumOwner   Class?   @relation("CurriculumAlias", fields: [curriculumClassId], references: [id], onDelete: SetNull)
   curriculumAliases Class[]  @relation("CurriculumAlias")
 
-  subjects            ClassSubject[]
-  questions           Question[]
-  examSlots           ExamSlot[]
-  papers              Paper[]
-  teachingAssignments TeachingAssignment[]
+  subjects                 ClassSubject[]
+  questions                Question[]
+  examSlots                ExamSlot[]
+  papers                   Paper[]
+  teachingAssignments      TeachingAssignment[]
+  primarySectionTypeTargets PrimarySectionTypeTarget[]
 
   @@index([curriculumClassId])
   @@map("classes")
+}
+
+/**
+ * A named section primary papers are built from (শব্দার্থ, মিলকরণ, …). The key is
+ * stored on each GROUP question and must never change once sections exist.
+ */
+model PrimarySectionType {
+  id            String               @id @default(cuid())
+  key           String               @unique
+  label         String
+  labelBn       String
+  instruction   String
+  instructionBn String
+  shape         PrimarySectionShape
+  perItemMarks  Float                @default(1)
+  defaultChoose Int                  @default(1)
+  order         Int                  @default(0)
+  isActive      Boolean              @default(true)
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  targets PrimarySectionTypeTarget[]
+
+  @@map("primary_section_types")
+}
+
+/** Which class and subject pairs a section type is offered for. */
+model PrimarySectionTypeTarget {
+  sectionTypeId String
+  classId       String
+  subjectId     String
+
+  sectionType PrimarySectionType @relation(fields: [sectionTypeId], references: [id], onDelete: Cascade)
+  class       Class              @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subject     Subject            @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@id([sectionTypeId, classId, subjectId])
+  @@index([classId, subjectId])
+  @@map("primary_section_type_targets")
 }
 
 model Subject {
@@ -450,6 +501,7 @@ model Subject {
   examSlots           ExamSlot[]
   papers              Paper[]
   teachingAssignments TeachingAssignment[]
+  primarySectionTypeTargets PrimarySectionTypeTarget[]
 
   @@map("subjects")
 }
@@ -533,6 +585,8 @@ model Question {
   difficulty       QuestionDifficulty?
   marks            Float?
   payload          Json
+  /** For type GROUP: which primary section this set belongs to (word_meaning, matching, …). */
+  groupKind        String?
   searchText       String?
   fingerprint      String?
   source           String?
@@ -561,6 +615,7 @@ model Question {
   @@index([institutionId, unlisted])
   @@index([classSubjectId, type, status])
   @@index([classSubjectId, type, fingerprint])
+  @@index([classSubjectId, groupKind])
   @@index([lessonId])
   @@index([createdById])
   @@map("questions")

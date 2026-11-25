@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getT } from "@/i18n/server";
+import { generationDenial } from "@/lib/ai/generation-grant";
 import { db } from "@/lib/db";
 import { PAPER_STATUS_LABEL, slotTargets } from "@/lib/exam-status";
+import { EMPTY_GROUP_POOL, loadGroupPool } from "@/lib/group-queries";
 import {
   canAccessPaper,
   paperScopeWhere,
@@ -12,6 +14,7 @@ import {
 import { toBuilderItems } from "@/lib/paper-queries";
 import { parseVersionSnapshot, type PaperVersionMeta } from "@/lib/paper-types";
 import { PERMISSIONS } from "@/lib/permissions";
+import { sectionTypesForSubject } from "@/lib/section-types";
 import { can, requireTenant, tenantViewer } from "@/lib/tenant";
 import { resolveClassSubject } from "@/lib/taxonomy-alias";
 import { PaperBuilder } from "./paper-builder";
@@ -54,7 +57,7 @@ export default async function PaperBuilderPage({
       subjectId: true,
       setName: true,
       setNameBn: true,
-      class: { select: { name: true } },
+      class: { select: { name: true, level: true } },
       subject: { select: { name: true } },
       exam: { select: { id: true, name: true } },
       slot: { select: { id: true, paperType: true, targetCount: true, targetMarks: true } },
@@ -102,6 +105,21 @@ export default async function PaperBuilderPage({
 
   const viewScope = resolvePaperScope(viewer, permissions, PERMISSIONS.paperView);
   if (!paper || !canAccessPaper(viewer, viewScope, paper)) notFound();
+
+  // Primary papers pick their items from sections the school already saved.
+  const isPrimaryPaper = paper.paperType === "MIXED";
+  const groupPool = isPrimaryPaper
+    ? await loadGroupPool({
+        institutionId: tenant.institution.id,
+        classId: paper.classId,
+        subjectId: paper.subjectId,
+      })
+    : EMPTY_GROUP_POOL;
+  const canGenerate =
+    isPrimaryPaper && (await generationDenial(tenant, "curriculum")) === null;
+  const sectionTypes = isPrimaryPaper
+    ? await sectionTypesForSubject(paper.class.level, paper.subjectId)
+    : [];
 
   // A class that shares another class's curriculum reads the owner's chapters.
   const classSubject = await resolveClassSubject(paper.classId, paper.subjectId);
@@ -210,6 +228,10 @@ export default async function PaperBuilderPage({
       }}
       initialItems={items}
       liveQuestionIds={liveQuestionIds}
+      classLevel={paper.class.level}
+      sectionTypes={sectionTypes}
+      groupPool={groupPool}
+      canGenerate={canGenerate}
       versions={versions}
       chapters={chapters}
       finalizedSets={finalizedSets.map((set) => ({

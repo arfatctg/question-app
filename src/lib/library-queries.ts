@@ -10,7 +10,7 @@ import { decodeQuestionCursor, encodeQuestionCursor } from "@/lib/paper-queries"
 import { curriculumClassIds } from "@/lib/taxonomy-alias";
 import {
   parseQuestionPayload,
-  questionExcerpt,
+  payloadExcerpt,
   type QuestionPayload,
 } from "@/lib/questions";
 
@@ -113,7 +113,7 @@ function toItem(row: LibraryRow): LibraryQuestionItem | null {
     difficulty: row.difficulty,
     marks: row.marks,
     payload,
-    excerpt: questionExcerpt(payload.stem ?? "", 220),
+    excerpt: payloadExcerpt(payload, 220),
     source: row.source,
     version: row.version,
     originQuestionId: row.originQuestionId,

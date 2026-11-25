@@ -32,6 +32,7 @@ import { QuestionBody } from "@/components/questions/question-body";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
 import { useT } from "@/i18n/client";
 import { emptyActionState } from "@/lib/form-state";
+import { isPrimaryLevel } from "@/lib/group-kinds";
 import {
   CQ_PART_KEYS,
   MCQ_OPTION_KEYS,
@@ -53,6 +54,7 @@ export type ComposerClass = {
   id: string;
   name: string;
   nameBn: string | null;
+  level: number;
 };
 
 type SubjectOption = {
@@ -86,6 +88,8 @@ export function QuestionComposer({
   questionUsage: { used: number; limit: number | null };
 }) {
   const t = useT();
+  // Classes 1–5 write primary sections in the প্রাথমিক tab, not MCQ/CQ rows.
+  const placeableClasses = classes.filter((item) => !isPrimaryLevel(item.level));
   const [type, setType] = React.useState<QuestionTypeValue>("MCQ");
   const [language, setLanguage] = React.useState<QuestionLanguageValue>("BN");
   const [classId, setClassId] = React.useState("");
@@ -408,7 +412,7 @@ export function QuestionComposer({
                 className={SELECT_CLASS}
               >
                 <option value="">{t("Select a class")}</option>
-                {classes.map((item) => (
+                {placeableClasses.map((item) => (
                   <option key={item.id} value={item.id}>
                     {labelFor(item.name, item.nameBn)}
                   </option>

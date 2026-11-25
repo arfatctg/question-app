@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { PaperType } from "@prisma/client";
 import {
   ArrowUpRight,
   CalendarClock,
@@ -28,7 +29,11 @@ import { getLocale, getT } from "@/i18n/server";
 import type { Translate } from "@/i18n/translate";
 import type { Locale } from "@/i18n/locales";
 import { db } from "@/lib/db";
-import { PAPER_STATUS_LABEL, slotTargets } from "@/lib/exam-status";
+import {
+  PAPER_STATUS_LABEL,
+  PAPER_TYPE_LABEL,
+  slotTargets,
+} from "@/lib/exam-status";
 import { paperScopeWhere, resolvePaperScope } from "@/lib/paper-access";
 import {
   hasPaperListFilters,
@@ -129,20 +134,22 @@ function PaperList({
   locale,
 }: {
   papers: PaperRow[];
-  type: "CQ" | "MCQ";
+  type: PaperType;
   filtered: boolean;
   canDelete: boolean;
   t: Translate;
   locale: Locale;
 }) {
+  const typeLabel = t.text(PAPER_TYPE_LABEL[type]);
+
   if (papers.length === 0) {
     return (
       <EmptyState
         icon={Files}
         title={
           filtered
-            ? t("No matching {type} papers", { type })
-            : t("No {type} papers yet", { type })
+            ? t("No matching {type} papers", { type: typeLabel })
+            : t("No {type} papers yet", { type: typeLabel })
         }
         description={
           filtered
@@ -259,6 +266,7 @@ export default async function PapersPage({
 
   const cq = papers.filter((paper) => paper.paperType === "CQ");
   const mcq = papers.filter((paper) => paper.paperType === "MCQ");
+  const mixed = papers.filter((paper) => paper.paperType === "MIXED");
   const drafts = papers.filter(
     (paper) => paper.status === "DRAFT" || paper.status === "IN_PROGRESS",
   ).length;
@@ -366,9 +374,12 @@ export default async function PapersPage({
       </form>
 
       <Tabs defaultValue="cq" className="flex flex-col gap-4">
-        <TabsList className="w-full max-w-xs">
+        <TabsList className="w-full max-w-md">
           <TabsTrigger value="cq">CQ · {cq.length}</TabsTrigger>
           <TabsTrigger value="mcq">MCQ · {mcq.length}</TabsTrigger>
+          <TabsTrigger value="mixed">
+            {t("Primary")} · {mixed.length}
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="cq">
           <PaperList
@@ -384,6 +395,16 @@ export default async function PapersPage({
           <PaperList
             papers={mcq}
             type="MCQ"
+            filtered={filtered}
+            canDelete={canDeletePaper}
+            t={t}
+            locale={locale}
+          />
+        </TabsContent>
+        <TabsContent value="mixed">
+          <PaperList
+            papers={mixed}
+            type="MIXED"
             filtered={filtered}
             canDelete={canDeletePaper}
             t={t}

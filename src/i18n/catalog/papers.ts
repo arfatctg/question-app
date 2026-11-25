@@ -276,4 +276,34 @@ export const papers = {
     "এখনো কোনো লিংক নেই। উপরের সেটিংস দিয়ে একটি লিংক তৈরি করে প্রিন্টের দোকানে পাঠান।",
   "Creating…": "তৈরি হচ্ছে…",
   "Create print-ready link": "প্রিন্টের জন্য প্রস্তুত লিংক তৈরি করুন",
+
+  // Primary (class 1–5) sections
+  "Add a section": "অংশ যোগ করুন",
+  "Question types": "প্রশ্নের ধরন",
+  "Marks come from the section": "নম্বর আসে অংশটি থেকে",
+  "Edit section {number}": "অংশ {number} সম্পাদনা করুন",
+  "Choose questions": "প্রশ্ন বাছাই",
+  "Search items…": "আইটেম খুঁজুন…",
+  "No items yet. Add your own below or generate with AI.":
+    "এখনো কোনো আইটেম নেই। নিচে নিজের যোগ করুন বা এআই দিয়ে তৈরি করুন।",
+  "Add your own item": "নিজের আইটেম যোগ করুন",
+  "Item": "আইটেম",
+  "Yours": "নিজের",
+  "Already used": "আগেই ব্যবহৃত",
+  "Selected": "নির্বাচিত",
+  "Needed": "প্রয়োজন",
+  "Marks per item": "প্রতি আইটেমে নম্বর",
+  "Answer any": "যে কোনো",
+  "Instruction": "নির্দেশনা",
+  "Auto-select": "স্বয়ংক্রিয় নির্বাচন",
+  "Save section": "অংশ সংরক্ষণ করুন",
+  "Pick at least one item.": "অন্তত একটি আইটেম বাছাই করুন।",
+  "Generate more with AI": "এআই দিয়ে আরও তৈরি করুন",
+  "How many to generate": "কতটি তৈরি হবে",
+  "{count} items added.": "{count}টি আইটেম যোগ হয়েছে।",
+  "No new items came back. Try again.": "নতুন কোনো আইটেম আসেনি। আবার চেষ্টা করুন।",
+  "{count} saved items in this list.":
+    "এই তালিকায় {count}টি সংরক্ষিত আইটেম আছে।",
+  "This item is already used in another section.":
+    "এই আইটেমটি অন্য অংশে ব্যবহৃত হয়েছে।",
 };

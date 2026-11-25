@@ -63,7 +63,8 @@ export async function buildGlobalQuestionWhere(
   return {
     institutionId: null,
     deletedAt: null,
-    ...(filters.type ? { type: filters.type } : {}),
+    // Primary sections are GROUP rows; they live in the Primary tab, not the bank.
+    type: filters.type ?? { in: TYPE_VALUES },
     ...(filters.status ? { status: filters.status } : {}),
     ...(classGroup.length > 0 ? { classId: { in: classGroup } } : {}),
     ...(filters.subjectId ? { subjectId: filters.subjectId } : {}),

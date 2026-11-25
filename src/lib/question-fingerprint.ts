@@ -1,11 +1,14 @@
 import { createHash } from "node:crypto";
 import {
   isCqPayload,
+  isGroupPayload,
   isMcqPayload,
   normalizeForCompare,
   type QuestionPayload,
   type QuestionTypeValue,
 } from "@/lib/questions";
+
+export type FingerprintQuestionType = QuestionTypeValue | "GROUP";
 
 /**
  * Identity of a question's content, used to detect duplicates. Answers,
@@ -13,9 +16,17 @@ import {
  * question with a different answer key is still the same question.
  */
 export function buildFingerprint(
-  type: QuestionTypeValue,
+  type: FingerprintQuestionType,
   payload: QuestionPayload,
 ) {
+  if (isGroupPayload(payload)) {
+    const canonical = [payload.groupKind]
+      .concat(payload.items.map((item) => normalizeForCompare(item.prompt)))
+      .join("\u0001");
+    if (!canonical.replace(/\u0001/g, "").trim()) return null;
+    return createHash("sha256").update(canonical).digest("hex");
+  }
+
   const pieces = [normalizeForCompare(payload.stem)];
 
   if (type === "MCQ" && isMcqPayload(payload)) {

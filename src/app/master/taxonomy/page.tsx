@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { ClassesTab } from "./classes-tab";
 import { CurriculumTab } from "./curriculum-tab";
 import { ExamTypesTab } from "./exam-types-tab";
+import { SectionsTab } from "./sections-tab";
 import { SubjectsTab } from "./subjects-tab";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -18,6 +19,7 @@ const TABS: { key: string; label: MessageKey }[] = [
   { key: "classes", label: "Classes" },
   { key: "subjects", label: "Subjects" },
   { key: "exam-types", label: "Exam types" },
+  { key: "sections", label: "Primary sections" },
   { key: "curriculum", label: "Chapters & lessons" },
 ];
 
@@ -68,6 +70,7 @@ export default async function TaxonomyPage({
       {activeTab === "classes" ? <ClassesTab /> : null}
       {activeTab === "subjects" ? <SubjectsTab /> : null}
       {activeTab === "exam-types" ? <ExamTypesTab /> : null}
+      {activeTab === "sections" ? <SectionsTab /> : null}
       {activeTab === "curriculum" ? (
         <CurriculumTab classId={classId} subjectId={subjectId} />
       ) : null}
