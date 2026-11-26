@@ -37,18 +37,20 @@ type Row = {
   answer: string;
   options: string[];
   correctIndex: number;
+  chapterId: string;
 };
 
 const MIN_OPTIONS = 2;
 const MAX_OPTIONS = 6;
 
-function blankRow(key: number, multipleChoice: boolean): Row {
+function blankRow(key: number, multipleChoice: boolean, chapterId = ""): Row {
   return {
     key,
     prompt: "",
     answer: "",
     options: multipleChoice ? ["", "", "", ""] : [],
     correctIndex: 0,
+    chapterId,
   };
 }
 
@@ -59,6 +61,7 @@ function rowsFromItems(items: GroupItem[], multipleChoice: boolean): Row[] {
     answer: item.answer ?? "",
     options: item.options ? [...item.options] : [],
     correctIndex: item.correctIndex ?? 0,
+    chapterId: item.chapterId ?? "",
   }));
   return rows.length ? rows : [blankRow(0, multipleChoice)];
 }
@@ -68,6 +71,7 @@ export function PrimarySectionDialog({
   onOpenChange,
   scope,
   sectionType,
+  chapters,
   classId,
   classSubjectId,
   editing,
@@ -79,6 +83,7 @@ export function PrimarySectionDialog({
   onOpenChange: (open: boolean) => void;
   scope: PrimarySectionScope;
   sectionType: SectionTypeOption;
+  chapters: { id: string; title: string; titleBn: string | null }[];
   classId: string;
   classSubjectId: string;
   editing: PrimarySectionRow | null;
@@ -98,6 +103,33 @@ export function PrimarySectionDialog({
   );
   const [saving, setSaving] = React.useState(false);
   const nextKey = React.useRef(rows.length);
+
+  const chapterTitle = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const chapter of chapters) {
+      map.set(chapter.id, chapter.titleBn || chapter.title);
+    }
+    return map;
+  }, [chapters]);
+
+  function chapterField(row: Row) {
+    if (chapters.length === 0) return null;
+    return (
+      <select
+        aria-label={t("Chapter")}
+        value={row.chapterId}
+        onChange={(event) => updateChapter(row.key, event.target.value)}
+        className="w-full rounded-xl border border-border bg-surface px-2.5 py-1.5 text-xs"
+      >
+        <option value="">{t("No chapter")}</option>
+        {chapters.map((chapter) => (
+          <option key={chapter.id} value={chapter.id}>
+            {chapter.titleBn || chapter.title}
+          </option>
+        ))}
+      </select>
+    );
+  }
 
   const filled = rows.filter((row) => row.prompt.trim());
   const marksPerItem = sectionType.perItemMarks;
@@ -121,6 +153,12 @@ export function PrimarySectionDialog({
   function update(key: number, field: "prompt" | "answer", value: string) {
     setRows((prev) =>
       prev.map((row) => (row.key === key ? { ...row, [field]: value } : row)),
+    );
+  }
+
+  function updateChapter(key: number, chapterId: string) {
+    setRows((prev) =>
+      prev.map((row) => (row.key === key ? { ...row, chapterId } : row)),
     );
   }
 
@@ -180,7 +218,10 @@ export function PrimarySectionDialog({
       toast.error(t("This section already has the maximum number of items."));
       return;
     }
-    setRows((prev) => [...prev, blankRow(nextKey.current++, isMcq)]);
+    setRows((prev) => [
+      ...prev,
+      blankRow(nextKey.current++, isMcq, prev[prev.length - 1]?.chapterId ?? ""),
+    ]);
   }
 
   function removeRow(key: number) {
@@ -209,6 +250,7 @@ export function PrimarySectionDialog({
             ...(original?.meta ? { meta: original.meta } : {}),
             prompt: row.prompt.trim(),
             ...(row.answer.trim() ? { answer: row.answer.trim() } : {}),
+            ...(row.chapterId ? { chapterId: row.chapterId } : {}),
           };
         }
         const correctText = (row.options[row.correctIndex] ?? "").trim();
@@ -220,6 +262,7 @@ export function PrimarySectionDialog({
           options,
           correctIndex,
           answer: options[correctIndex] ?? "",
+          ...(row.chapterId ? { chapterId: row.chapterId } : {}),
         };
       }
       return {
@@ -230,6 +273,7 @@ export function PrimarySectionDialog({
         ...(original?.meta ? { meta: original.meta } : {}),
         prompt: row.prompt.trim(),
         ...(row.answer.trim() ? { answer: row.answer.trim() } : {}),
+        ...(row.chapterId ? { chapterId: row.chapterId } : {}),
       };
     });
     if (items.length === 0) {
@@ -308,6 +352,11 @@ export function PrimarySectionDialog({
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col">
                     <span className="font-bengali">{item.prompt}</span>
+                    {item.chapterId && chapterTitle.get(item.chapterId) ? (
+                      <span className="text-xs text-muted-foreground">
+                        {chapterTitle.get(item.chapterId)}
+                      </span>
+                    ) : null}
                     {item.options?.length ? (
                       <span className="font-bengali text-xs text-muted-foreground">
                         {item.options
@@ -351,10 +400,20 @@ export function PrimarySectionDialog({
                     className={
                       isMcq
                         ? "flex flex-col gap-2 rounded-2xl border border-border/60 p-2"
-                        : "grid gap-2 rounded-2xl border border-border/60 p-2 sm:grid-cols-[1fr_1fr_auto]"
+                        : chapters.length > 0
+                          ? "grid gap-2 rounded-2xl border border-border/60 p-2 sm:grid-cols-[1fr_1fr_minmax(7rem,9rem)_auto]"
+                          : "grid gap-2 rounded-2xl border border-border/60 p-2 sm:grid-cols-[1fr_1fr_auto]"
                     }
                   >
-                    <div className={isMcq ? "grid gap-2 sm:grid-cols-[1fr_auto]" : "contents"}>
+                    <div
+                      className={
+                        isMcq
+                          ? chapters.length > 0
+                            ? "grid gap-2 sm:grid-cols-[1fr_minmax(7rem,9rem)_auto]"
+                            : "grid gap-2 sm:grid-cols-[1fr_auto]"
+                          : "contents"
+                      }
+                    >
                       <Input
                         aria-label={t("Item {number}", { number: index + 1 })}
                         placeholder={t("Item {number}", { number: index + 1 })}
@@ -373,6 +432,7 @@ export function PrimarySectionDialog({
                           className="font-bengali"
                         />
                       )}
+                      {chapterField(row)}
                       <Button
                         type="button"
                         variant="ghost"

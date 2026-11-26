@@ -47,8 +47,11 @@ export type GroupCandidate = {
   meta?: string;
   options?: string[];
   correctIndex?: number;
+  chapterId?: string;
   source: "saved" | "own" | "ai";
 };
+
+export type ChapterOption = { id: string; title: string; titleBn: string | null };
 
 export type GroupPickerSaved = {
   questionId: string;
@@ -81,6 +84,7 @@ export function seedGroupPicker(
       ...(typeof item.correctIndex === "number"
         ? { correctIndex: item.correctIndex }
         : {}),
+      ...(item.chapterId ? { chapterId: item.chapterId } : {}),
       source: "saved",
     });
   }
@@ -95,6 +99,7 @@ export function seedGroupPicker(
       ...(typeof item.correctIndex === "number"
         ? { correctIndex: item.correctIndex }
         : {}),
+      ...(item.chapterId ? { chapterId: item.chapterId } : {}),
       source: "saved",
     });
   }
@@ -111,6 +116,7 @@ function candidateToItem(entry: GroupCandidate): GroupItem {
     ...(typeof entry.correctIndex === "number"
       ? { correctIndex: entry.correctIndex }
       : {}),
+    ...(entry.chapterId ? { chapterId: entry.chapterId } : {}),
   };
 }
 
@@ -121,6 +127,7 @@ export function PaperGroupPicker({
   kind,
   bengali,
   pool,
+  chapters,
   initialItems,
   initialPerItemMarks,
   initialChoose,
@@ -138,6 +145,7 @@ export function PaperGroupPicker({
   kind: SectionTypeOption;
   bengali: boolean;
   pool: GroupPoolItem[];
+  chapters: ChapterOption[];
   initialItems: GroupItem[];
   initialPerItemMarks: number;
   initialChoose: number | null;
@@ -155,6 +163,7 @@ export function PaperGroupPicker({
   const [candidates, setCandidates] = React.useState(seed.candidates);
   const [selected, setSelected] = React.useState(() => new Set(seed.selected));
   const [query, setQuery] = React.useState("");
+  const [chapterFilter, setChapterFilter] = React.useState("all");
   const [perItemMarks, setPerItemMarks] = React.useState(
     String(initialPerItemMarks),
   );
@@ -197,13 +206,25 @@ export function PaperGroupPicker({
     bengali ? toBengaliDigits(value) : String(value);
   const formula = `${number(marksPerItem)}×${number(needed)}=${number(totalMarks)}`;
 
+  const chapterTitle = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const chapter of chapters) {
+      map.set(chapter.id, chapter.titleBn || chapter.title);
+    }
+    return map;
+  }, [chapters]);
+
   const visible = React.useMemo(() => {
+    const inChapter =
+      chapterFilter === "all"
+        ? candidates
+        : candidates.filter((entry) => entry.chapterId === chapterFilter);
     const needle = normalizeForCompare(query);
-    if (!needle) return candidates;
-    return candidates.filter((entry) =>
+    if (!needle) return inChapter;
+    return inChapter.filter((entry) =>
       normalizeForCompare(`${entry.prompt} ${entry.answer}`).includes(needle),
     );
-  }, [candidates, query]);
+  }, [candidates, query, chapterFilter]);
 
   function toggle(key: string, on: boolean) {
     setSelected((prev) => {
@@ -217,7 +238,7 @@ export function PaperGroupPicker({
   function autoSelect() {
     const target = Math.min(kind.defaultChoose, MAX_GROUP_ITEMS);
     const next = new Set<string>();
-    for (const entry of candidates) {
+    for (const entry of visible) {
       if (next.size >= target) break;
       if (usedPrompts.has(normalizeForCompare(entry.prompt))) continue;
       next.add(entry.key);
@@ -246,6 +267,7 @@ export function PaperGroupPicker({
           key,
           prompt,
           answer: manualAnswer.trim(),
+          ...(chapterFilter !== "all" ? { chapterId: chapterFilter } : {}),
           source: "own",
         },
       ]);
@@ -292,6 +314,7 @@ export function PaperGroupPicker({
           ...(typeof item.correctIndex === "number"
             ? { correctIndex: item.correctIndex }
             : {}),
+          ...(chapterFilter !== "all" ? { chapterId: chapterFilter } : {}),
           source: "ai",
         });
       }
@@ -372,6 +395,23 @@ export function PaperGroupPicker({
         </DialogHeader>
 
         <div className="flex flex-wrap items-center gap-2">
+          {chapters.length > 0 ? (
+            <select
+              aria-label={t("Filter by chapter")}
+              value={chapterFilter === "all" ? "" : chapterFilter}
+              onChange={(event) =>
+                setChapterFilter(event.target.value || "all")
+              }
+              className="w-full rounded-xl border border-border bg-surface px-2.5 py-1.5 text-xs sm:w-52"
+            >
+              <option value="">{t("All chapters")}</option>
+              {chapters.map((chapter) => (
+                <option key={chapter.id} value={chapter.id}>
+                  {chapter.titleBn || chapter.title}
+                </option>
+              ))}
+            </select>
+          ) : null}
           <div className="relative min-w-[12rem] flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -445,6 +485,11 @@ export function PaperGroupPicker({
                         ) : null}
                       </span>
                       <span className="flex shrink-0 flex-wrap items-center gap-1">
+                        {entry.chapterId && chapterTitle.get(entry.chapterId) ? (
+                          <Badge variant="outline">
+                            {chapterTitle.get(entry.chapterId)}
+                          </Badge>
+                        ) : null}
                         {usedElsewhere ? (
                           <Badge variant="warning">{t("Already used")}</Badge>
                         ) : null}

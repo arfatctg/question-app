@@ -42,6 +42,8 @@ export type GroupItem = {
   meta?: string;
   options?: string[];
   correctIndex?: number;
+  /** The chapter this item comes from; two items of one section may differ. */
+  chapterId?: string;
 };
 
 export type GroupPayload = {

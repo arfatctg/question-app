@@ -15,6 +15,7 @@ export type GroupPoolItem = {
   answer: string;
   options?: string[];
   correctIndex?: number;
+  chapterId?: string;
 };
 
 /** Items of one section kind, de-duplicated across every saved section. */
@@ -72,6 +73,7 @@ export async function loadGroupPool(input: {
         ...(typeof item.correctIndex === "number"
           ? { correctIndex: item.correctIndex }
           : {}),
+        ...(item.chapterId ? { chapterId: item.chapterId } : {}),
       });
     });
   }

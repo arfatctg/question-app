@@ -40,6 +40,8 @@ type Subject = {
   nameBn: string;
 };
 
+type Chapter = { id: string; title: string; titleBn: string | null };
+
 type LinkedSection = PrimarySectionRow & { classId: string; subjectId: string };
 
 type DialogState = {
@@ -67,6 +69,7 @@ export function PrimarySectionWorkspace({
   const [subjects, setSubjects] = React.useState<Subject[]>([]);
   const [subjectId, setSubjectId] = React.useState("");
   const [loadingSubjects, setLoadingSubjects] = React.useState(false);
+  const [chapters, setChapters] = React.useState<Chapter[]>([]);
   const [sections, setSections] = React.useState<PrimarySectionRow[]>([]);
   const [loadingSections, setLoadingSections] = React.useState(false);
   const [reloadKey, setReloadKey] = React.useState(0);
@@ -143,6 +146,27 @@ export function PrimarySectionWorkspace({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classId, taxonomyApi]);
+
+  React.useEffect(() => {
+    if (!selectedSubject) {
+      setChapters([]);
+      return;
+    }
+    let cancelled = false;
+    fetch(
+      `${taxonomyApi}?classSubjectId=${encodeURIComponent(selectedSubject.classSubjectId)}`,
+    )
+      .then((response) => response.json())
+      .then((data: { chapters?: Chapter[] }) => {
+        if (!cancelled) setChapters(data.chapters ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setChapters([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSubject, taxonomyApi]);
 
   React.useEffect(() => {
     if (!pendingInitial) return;
@@ -461,6 +485,7 @@ export function PrimarySectionWorkspace({
           }}
           scope={scope}
           sectionType={dialog.type}
+          chapters={chapters}
           classId={classId}
           classSubjectId={selectedSubject.classSubjectId}
           editing={dialog.editing}

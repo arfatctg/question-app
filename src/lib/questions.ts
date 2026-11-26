@@ -334,6 +334,10 @@ function parseGroupItems(value: unknown): GroupItem[] | null {
     if (typeof record.meta === "string" && record.meta.trim()) {
       item.meta = sanitizeRichHtml(record.meta);
     }
+    if (typeof record.chapterId === "string") {
+      const chapterId = record.chapterId.trim();
+      if (chapterId && chapterId.length <= 64) item.chapterId = chapterId;
+    }
     const options = Array.isArray(record.options)
       ? record.options
           .filter((option): option is string => typeof option === "string")

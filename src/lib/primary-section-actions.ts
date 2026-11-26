@@ -26,6 +26,7 @@ import { loadSectionTypes } from "@/lib/section-types";
 import { requireMasterAccess } from "@/lib/session";
 import { requireWriteAccess } from "@/lib/subscription-access";
 import {
+  chaptersBelongTo,
   curriculumClassIds,
   resolveClassSubjectForWrite,
 } from "@/lib/taxonomy-alias";
@@ -205,6 +206,16 @@ export async function savePrimarySection(
 
   const link = await resolveClassSubjectForWrite(input.classId, input.classSubjectId);
   if (!link.ok) return { ok: false, error: t.text(link.error) };
+
+  const chapterIds = input.items.flatMap((item) =>
+    item.chapterId ? [item.chapterId] : [],
+  );
+  if (!(await chaptersBelongTo(chapterIds, link.link.id))) {
+    return {
+      ok: false,
+      error: t("One of the chosen chapters does not belong to the chosen subject."),
+    };
+  }
 
   const sectionType =
     (await loadSectionTypes()).find(

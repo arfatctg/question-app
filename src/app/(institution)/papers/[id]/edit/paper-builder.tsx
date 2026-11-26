@@ -1246,6 +1246,7 @@ export function PaperBuilder({
           kind={pickerKind}
           bengali={bengali}
           pool={groupPool[picker.kind.key] ?? []}
+          chapters={chapters}
           initialItems={editingPayload?.items ?? []}
           initialPerItemMarks={
             editingPayload?.perItemMarks ?? pickerKind.perItemMarks

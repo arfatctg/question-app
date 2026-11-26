@@ -25,7 +25,10 @@ import { consumeQuota, QUOTA, releaseQuota } from "@/lib/quota";
 import { buildSearchText, parseQuestionPayload } from "@/lib/questions";
 import { buildFingerprint } from "@/lib/question-fingerprint";
 import { requireWriteAccess } from "@/lib/subscription-access";
-import { resolveClassSubject } from "@/lib/taxonomy-alias";
+import {
+  chaptersBelongTo,
+  resolveClassSubject,
+} from "@/lib/taxonomy-alias";
 import {
   getTenantContext,
   tenantViewer,
@@ -214,6 +217,16 @@ export async function saveGroupSection(
     return {
       ok: false,
       error: t("That class and subject pairing is not available."),
+    };
+  }
+
+  const chapterIds = payload.items.flatMap((item) =>
+    item.chapterId ? [item.chapterId] : [],
+  );
+  if (!(await chaptersBelongTo(chapterIds, link.id))) {
+    return {
+      ok: false,
+      error: t("One of the chosen chapters does not belong to the chosen subject."),
     };
   }
 

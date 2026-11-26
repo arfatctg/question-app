@@ -156,3 +156,19 @@ export async function validateCurriculumAlias(
 
   return { ok: true, ownerId: owner.id };
 }
+
+/**
+ * Every chapter id an item points at must belong to the class·subject the item
+ * is saved under, so a section cannot mix in another subject's chapters.
+ */
+export async function chaptersBelongTo(
+  chapterIds: string[],
+  classSubjectId: string,
+): Promise<boolean> {
+  const wanted = Array.from(new Set(chapterIds));
+  if (wanted.length === 0) return true;
+  const found = await db.chapter.count({
+    where: { id: { in: wanted }, classSubjectId },
+  });
+  return found === wanted.length;
+}
