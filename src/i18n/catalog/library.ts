@@ -99,7 +99,7 @@ export const library = {
   "Stem": "মূল প্রশ্ন",
   "Write the question…": "প্রশ্নটি লিখুন…",
   "Question text": "প্রশ্নের পাঠ",
-  "Options — choose the correct one": "বিকল্প — সঠিকটি বেছে নিন",
+  "Options — mark the correct one": "বিকল্প — সঠিকটি চিহ্নিত করুন",
   "Mark option {letter} correct": "বিকল্প {letter} সঠিক হিসেবে চিহ্নিত করুন",
   "Option {letter}": "বিকল্প {letter}",
   "Explanation": "ব্যাখ্যা",

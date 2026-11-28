@@ -7,6 +7,7 @@ import {
 } from "@/lib/paper-access";
 import { searchPaperQuestions } from "@/lib/paper-queries";
 import { PERMISSIONS } from "@/lib/permissions";
+import { chapterInClassCurriculum } from "@/lib/taxonomy-alias";
 import { can, getTenantContext, tenantViewer } from "@/lib/tenant";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -52,17 +53,11 @@ export async function GET(request: Request, context: RouteContext) {
   const cursor = url.searchParams.get("cursor");
   const chapterId = url.searchParams.get("chapterId") || null;
 
-  if (chapterId) {
-    const chapter = await db.chapter.findFirst({
-      where: {
-        id: chapterId,
-        classSubject: { classId: paper.classId, subjectId: paper.subjectId },
-      },
-      select: { id: true },
-    });
-    if (!chapter) {
-      return NextResponse.json({ error: "Unknown chapter" }, { status: 400 });
-    }
+  if (
+    chapterId &&
+    !(await chapterInClassCurriculum(chapterId, paper.classId, paper.subjectId))
+  ) {
+    return NextResponse.json({ error: "Unknown chapter" }, { status: 400 });
   }
 
   const result = await searchPaperQuestions({

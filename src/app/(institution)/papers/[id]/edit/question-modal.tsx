@@ -388,7 +388,7 @@ export function QuestionModal({
               <>
                 <div className="flex flex-col gap-2">
                   <span className="text-xs font-medium">
-                    {t("Options — choose the correct one")}
+                    {t("Options — mark the correct one")}
                   </span>
                   {(mcq?.options ?? []).map((option, index) => (
                     <div key={index} className="flex items-center gap-2">
@@ -397,7 +397,7 @@ export function QuestionModal({
                         name="correctIndex"
                         value={index}
                         defaultChecked={
-                          (mcq?.correctIndex ?? 0) === index
+                          (mcq?.correctIndex ?? -1) === index
                         }
                         className="accent-brand"
                         aria-label={t("Mark option {option} correct", {
@@ -422,6 +422,16 @@ export function QuestionModal({
                       />
                     </div>
                   ))}
+                  <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <input
+                      type="radio"
+                      name="correctIndex"
+                      value={-1}
+                      defaultChecked={(mcq?.correctIndex ?? -1) < 0}
+                      className="accent-brand"
+                    />
+                    {t("No answer marked (optional)")}
+                  </label>
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <span className="text-xs font-medium">

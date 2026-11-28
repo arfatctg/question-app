@@ -42,7 +42,7 @@ function storedKey(key: unknown): string | null {
 export async function purgeScanImages(now = new Date()) {
   const jobs = await db.aiJob.findMany({
     where: {
-      kind: { in: ["EXTRACT_IMAGE", "EXTRACT_PDF"] },
+      kind: { in: ["EXTRACT_IMAGE", "EXTRACT_PDF", "SCAN_PRIMARY"] },
       createdAt: { lt: cutoff(now) },
     },
     select: { id: true, output: true },

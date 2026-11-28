@@ -87,9 +87,18 @@ export type MediaUploadResult =
 export type McqPayload = {
   stem: string;
   options: string[];
+  /** -1 when the paper printed no answer and the author has not marked one yet. */
   correctIndex: number;
   explanation?: string;
 };
+
+export function hasCorrectAnswer(payload: McqPayload) {
+  return (
+    Number.isInteger(payload.correctIndex) &&
+    payload.correctIndex >= 0 &&
+    payload.correctIndex < payload.options.length
+  );
+}
 
 export type CqPart = {
   key: string;
@@ -345,13 +354,14 @@ function parseGroupItems(value: unknown): GroupItem[] | null {
       : [];
     if (options.length >= 2) {
       item.options = options;
-      item.correctIndex =
+      if (
         typeof record.correctIndex === "number" &&
         Number.isInteger(record.correctIndex) &&
         record.correctIndex >= 0 &&
         record.correctIndex < options.length
-          ? record.correctIndex
-          : 0;
+      ) {
+        item.correctIndex = record.correctIndex;
+      }
     }
     items.push(item);
   }
@@ -431,7 +441,9 @@ export function parseQuestionPayload(value: unknown): QuestionPayload | null {
       record.correctIndex >= 0 &&
       record.correctIndex < options.length
         ? record.correctIndex
-        : 0;
+        : record.correctIndex === -1
+          ? -1
+          : 0;
     return {
       stem,
       options,
@@ -465,7 +477,9 @@ export function parseQuestionPayload(value: unknown): QuestionPayload | null {
           entry.correctIndex >= 0 &&
           entry.correctIndex < options.length
             ? entry.correctIndex
-            : 0;
+            : entry.correctIndex === -1
+              ? -1
+              : 0;
       }
       return [parsed];
     });
@@ -550,7 +564,7 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation 
 
     if (
       !Number.isInteger(draft.correctIndex) ||
-      draft.correctIndex < 0 ||
+      draft.correctIndex < -1 ||
       draft.correctIndex >= options.length
     ) {
       return { ok: false, error: "Choose the correct option." };
@@ -613,7 +627,7 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation 
       }
       if (
         !Number.isInteger(rawPart.correctIndex) ||
-        rawPart.correctIndex < 0 ||
+        rawPart.correctIndex < -1 ||
         rawPart.correctIndex >= options.length
       ) {
         return {
@@ -684,7 +698,7 @@ export function readDraftFromForm(formData: FormData): QuestionDraft {
     language,
     stem: text("stem"),
     options: MCQ_OPTION_KEYS.map((_, optionIndex) => text(`option_${optionIndex}`)),
-    correctIndex: index("correctIndex") >= 0 ? index("correctIndex") : 0,
+    correctIndex: index("correctIndex"),
     explanation: text("explanation"),
     parts: Array.from(partKeys)
       .sort()

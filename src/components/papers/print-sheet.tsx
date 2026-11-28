@@ -11,6 +11,7 @@ import {
 } from "@/lib/group-kinds";
 import {
   cqPartLabel,
+  hasCorrectAnswer,
   isCqPayload,
   isGroupPayload,
   isMcqPayload,
@@ -190,6 +191,7 @@ function InlineAnswer({
   bengali: boolean;
 }) {
   if (isMcqPayload(payload)) {
+    if (!hasCorrectAnswer(payload)) return null;
     const key = optionKey(payload.correctIndex);
     const option = payload.options[payload.correctIndex];
     return (
@@ -245,6 +247,7 @@ function AnswerEntry({
   const payload = item.snapshot.payload;
 
   if (isMcqPayload(payload)) {
+    if (!hasCorrectAnswer(payload)) return null;
     const key = optionKey(payload.correctIndex);
     const option = payload.options[payload.correctIndex];
     return (

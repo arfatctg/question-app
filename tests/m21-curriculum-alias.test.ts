@@ -3,6 +3,7 @@ import { MODELS } from "@/lib/backup/categories";
 import { db } from "@/lib/db";
 import { resolveLibraryWhere } from "@/lib/library-queries";
 import {
+  chapterInClassCurriculum,
   classSubjectPairs,
   curriculumClassIds,
   curriculumOwnerClassId,
@@ -21,6 +22,7 @@ const state: {
   chainId: string;
   subjectId: string;
   linkId: string;
+  chapterId: string;
 } = {} as never;
 
 async function makeClass(name: string, level: number) {
@@ -57,6 +59,12 @@ beforeAll(async () => {
     select: { id: true },
   });
   state.linkId = link.id;
+
+  const chapter = await db.chapter.create({
+    data: { classSubjectId: link.id, title: `M21 Chapter ${suffix}`, order: 1 },
+    select: { id: true },
+  });
+  state.chapterId = chapter.id;
 });
 
 afterAll(async () => {
@@ -170,6 +178,21 @@ describe("shared curriculum resolution", () => {
       classId: state.aliasId,
       subjectId: state.subjectId,
     });
+  });
+
+  it("accepts the owner's chapter for a class that shares its curriculum", async () => {
+    expect(
+      await chapterInClassCurriculum(state.chapterId, state.ownerId, state.subjectId),
+    ).toBe(true);
+    expect(
+      await chapterInClassCurriculum(state.chapterId, state.aliasId, state.subjectId),
+    ).toBe(true);
+    expect(
+      await chapterInClassCurriculum(state.chapterId, state.otherId, state.subjectId),
+    ).toBe(false);
+    expect(
+      await chapterInClassCurriculum("missing-chapter", state.aliasId, state.subjectId),
+    ).toBe(false);
   });
 
   it("expands a library class filter to the shared group", async () => {

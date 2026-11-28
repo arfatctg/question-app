@@ -158,6 +158,26 @@ export async function validateCurriculumAlias(
 }
 
 /**
+ * True when the chapter belongs to this class's curriculum — its own or the
+ * one it shares, since a class that shares a curriculum reads the owner's
+ * chapters.
+ */
+export async function chapterInClassCurriculum(
+  chapterId: string,
+  classId: string,
+  subjectId: string,
+): Promise<boolean> {
+  const classIds = await curriculumClassIds(classId);
+  const found = await db.chapter.count({
+    where: {
+      id: chapterId,
+      classSubject: { classId: { in: classIds }, subjectId },
+    },
+  });
+  return found > 0;
+}
+
+/**
  * Every chapter id an item points at must belong to the class·subject the item
  * is saved under, so a section cannot mix in another subject's chapters.
  */

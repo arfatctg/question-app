@@ -285,7 +285,7 @@ export function QuestionComposer({
             </CardTitle>
             <CardDescription>
               {type === "MCQ"
-                ? t("All four options are required. Pick the correct one.")
+                ? t("All four options are required. Mark the correct one, or leave it unmarked.")
                 : t(
                     "Add as many parts as the paper has. Total marks appear on the right.{cap}",
                     {
@@ -326,11 +326,10 @@ export function QuestionComposer({
                     id="question-correct-index"
                     name="correctIndex"
                     value={correctIndex}
-                    onChange={(event) =>
-                      setCorrectIndex(
-                        Number.parseInt(event.target.value, 10) || 0,
-                      )
-                    }
+                    onChange={(event) => {
+                      const value = Number.parseInt(event.target.value, 10);
+                      setCorrectIndex(Number.isInteger(value) ? value : 0);
+                    }}
                     className={SELECT_CLASS}
                   >
                     {MCQ_OPTION_KEYS.map((key, index) => (
@@ -338,6 +337,9 @@ export function QuestionComposer({
                         {t("Option {letter}", { letter: key })}
                       </option>
                     ))}
+                    <option value={-1}>
+                      {t("No answer marked (optional)")}
+                    </option>
                   </select>
                 </Field>
                 <Field

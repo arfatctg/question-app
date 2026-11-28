@@ -1,0 +1,718 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Loader2,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useT } from "@/i18n/client";
+import type { GroupItem } from "@/lib/group-kinds";
+import type {
+  PrimaryScanKind,
+  PrimaryScanSectionDraft,
+} from "@/lib/ai/primary-scan";
+import {
+  commitPrimaryScan,
+  type PrimaryScanSectionResult,
+} from "@/lib/primary-scan-actions";
+
+type Row = {
+  key: number;
+  prompt: string;
+  answer: string;
+  options: string[];
+  correctIndex: number | null;
+  checked: boolean;
+};
+
+type Draft = {
+  key: string;
+  kind: string;
+  chapterId: string;
+  rows: Row[];
+};
+
+type Chapter = { id: string; title: string; titleBn: string | null };
+
+const MIN_OPTIONS = 2;
+const MAX_OPTIONS = 6;
+
+function rowFromItem(item: GroupItem, key: number): Row {
+  return {
+    key,
+    prompt: item.prompt,
+    answer: item.answer ?? "",
+    options: item.options ? [...item.options] : [],
+    correctIndex: item.correctIndex ?? null,
+    checked: true,
+  };
+}
+
+function buildDrafts(
+  sections: PrimaryScanSectionDraft[],
+  allowedKinds: PrimaryScanKind[],
+): Draft[] {
+  const known = new Set(allowedKinds.map((kind) => kind.key));
+  let nextKey = 0;
+  const drafts: Draft[] = [];
+
+  for (const section of sections) {
+    const kind = known.has(section.groupKind) ? section.groupKind : "";
+    const target =
+      drafts.find((draft) => draft.kind === kind && kind !== "") ??
+      (kind === "" ? drafts.find((draft) => draft.kind === "") : undefined);
+    const draft: Draft =
+      target ??
+      ({
+        key: `section-${drafts.length}`,
+        kind,
+        chapterId: "",
+        rows: [],
+      } satisfies Draft);
+    if (!target) drafts.push(draft);
+    for (const item of section.items) {
+      draft.rows.push(rowFromItem(item, nextKey++));
+    }
+  }
+
+  return drafts.filter((draft) => draft.rows.length > 0);
+}
+
+export function PrimaryScanReview({
+  jobId,
+  sections,
+  allowedKinds,
+  chapters,
+  committedSections,
+  alreadyCommitted,
+}: {
+  jobId: string;
+  sections: PrimaryScanSectionDraft[];
+  allowedKinds: PrimaryScanKind[];
+  chapters: Chapter[];
+  committedSections: string[];
+  alreadyCommitted: boolean;
+}) {
+  const t = useT();
+  const router = useRouter();
+  const [drafts, setDrafts] = React.useState<Draft[]>(() =>
+    buildDrafts(sections, allowedKinds),
+  );
+  const [locked, setLocked] = React.useState<Set<string>>(
+    () => new Set(committedSections),
+  );
+  const [saving, setSaving] = React.useState(false);
+  const [results, setResults] = React.useState<PrimaryScanSectionResult[]>([]);
+  const [added, setAdded] = React.useState(0);
+  const [done, setDone] = React.useState(alreadyCommitted);
+  const nextKey = React.useRef(sections.reduce((sum, s) => sum + s.items.length, 0));
+
+  const kindFor = React.useCallback(
+    (key: string) => allowedKinds.find((kind) => kind.key === key) ?? null,
+    [allowedKinds],
+  );
+
+  const totalItems = drafts.reduce(
+    (sum, draft) => sum + draft.rows.filter((row) => row.prompt.trim()).length,
+    0,
+  );
+  const unplaced = drafts
+    .filter((draft) => !draft.kind)
+    .flatMap((draft) => draft.rows)
+    .filter((row) => row.prompt.trim() && row.checked).length;
+  const unmarked = drafts.reduce(
+    (sum, draft) => {
+      const shape = kindFor(draft.kind)?.shape ?? "pair";
+      if (shape !== "mcq") return sum;
+      return (
+        sum +
+        draft.rows.filter(
+          (row) =>
+            row.prompt.trim() &&
+            row.checked &&
+            row.options.filter((option) => option.trim()).length >= MIN_OPTIONS &&
+            row.correctIndex === null,
+        ).length
+      );
+    },
+    0,
+  );
+
+  function patchRow(sectionKey: string, rowKey: number, patch: Partial<Row>) {
+    setDrafts((prev) =>
+      prev.map((draft) =>
+        draft.key === sectionKey
+          ? {
+              ...draft,
+              rows: draft.rows.map((row) =>
+                row.key === rowKey ? { ...row, ...patch } : row,
+              ),
+            }
+          : draft,
+      ),
+    );
+  }
+
+  function patchSection(sectionKey: string, patch: Partial<Draft>) {
+    setDrafts((prev) =>
+      prev.map((draft) =>
+        draft.key === sectionKey ? { ...draft, ...patch } : draft,
+      ),
+    );
+  }
+
+  function removeRow(sectionKey: string, rowKey: number) {
+    setDrafts((prev) =>
+      prev.map((draft) =>
+        draft.key === sectionKey
+          ? { ...draft, rows: draft.rows.filter((row) => row.key !== rowKey) }
+          : draft,
+      ),
+    );
+  }
+
+  function addRow(sectionKey: string) {
+    setDrafts((prev) =>
+      prev.map((draft) =>
+        draft.key === sectionKey
+          ? {
+              ...draft,
+              rows: [
+                ...draft.rows,
+                {
+                  key: nextKey.current++,
+                  prompt: "",
+                  answer: "",
+                  options:
+                    kindFor(draft.kind)?.shape === "mcq"
+                      ? ["", "", "", ""]
+                      : [],
+                  correctIndex: null,
+                  checked: true,
+                },
+              ],
+            }
+          : draft,
+      ),
+    );
+  }
+
+  function moveTo(rowKey: number, kind: string) {
+    setDrafts((prev) => {
+      const source = prev.find((draft) =>
+        draft.rows.some((row) => row.key === rowKey),
+      );
+      if (!source || source.kind === kind) return prev;
+      const row = source.rows.find((entry) => entry.key === rowKey);
+      if (!row) return prev;
+
+      let next = prev.map((draft) =>
+        draft.key === source.key
+          ? { ...draft, rows: draft.rows.filter((entry) => entry.key !== rowKey) }
+          : draft,
+      );
+      const existing = next.find((draft) => draft.kind === kind);
+      if (existing) {
+        next = next.map((draft) =>
+          draft.key === existing.key
+            ? {
+                ...draft,
+                rows: [...draft.rows, row],
+              }
+            : draft,
+        );
+      } else {
+        next.push({
+          key: `section-${next.length}-${kind}`,
+          kind,
+          chapterId: "",
+          rows: [row],
+        });
+      }
+      return next.filter((draft) => draft.rows.length > 0);
+    });
+  }
+
+  function setCorrect(sectionKey: string, rowKey: number, index: number | null) {
+    patchRow(sectionKey, rowKey, { correctIndex: index });
+  }
+
+  function updateOption(
+    sectionKey: string,
+    rowKey: number,
+    index: number,
+    value: string,
+  ) {
+    const draft = drafts.find((entry) => entry.key === sectionKey);
+    const row = draft?.rows.find((entry) => entry.key === rowKey);
+    if (!row) return;
+    patchRow(sectionKey, rowKey, {
+      options: row.options.map((option, position) =>
+        position === index ? value : option,
+      ),
+    });
+  }
+
+  function addOption(sectionKey: string, rowKey: number) {
+    const draft = drafts.find((entry) => entry.key === sectionKey);
+    const row = draft?.rows.find((entry) => entry.key === rowKey);
+    if (!row || row.options.length >= MAX_OPTIONS) return;
+    patchRow(sectionKey, rowKey, { options: [...row.options, ""] });
+  }
+
+  function removeOption(sectionKey: string, rowKey: number, index: number) {
+    const draft = drafts.find((entry) => entry.key === sectionKey);
+    const row = draft?.rows.find((entry) => entry.key === rowKey);
+    if (!row || row.options.length <= MIN_OPTIONS) return;
+    const options = row.options.filter((_option, position) => position !== index);
+    const correctIndex =
+      row.correctIndex === null
+        ? null
+        : index < row.correctIndex
+          ? row.correctIndex - 1
+          : index === row.correctIndex
+            ? null
+            : row.correctIndex;
+    patchRow(sectionKey, rowKey, {
+      options,
+      correctIndex:
+        correctIndex === null
+          ? null
+          : Math.min(correctIndex, options.length - 1),
+    });
+  }
+
+  async function submit() {
+    if (done) return;
+    const placed = drafts.filter((draft) => draft.kind && !locked.has(draft.kind));
+    if (unplaced > 0) {
+      toast.error(t("Place every item in a section before adding it."));
+      return;
+    }
+
+    const payload: {
+      groupKind: string;
+      chapterId: string;
+      items: GroupItem[];
+    }[] = [];
+
+    for (const draft of placed) {
+      const shape = kindFor(draft.kind)?.shape ?? "pair";
+      const rows = draft.rows.filter((row) => row.checked && row.prompt.trim());
+      const items: GroupItem[] = [];
+      for (const row of rows) {
+        if (shape === "mcq") {
+          const options = row.options
+            .map((option) => option.trim())
+            .filter(Boolean);
+          if (options.length === 0) {
+            items.push({
+              prompt: row.prompt.trim(),
+              ...(row.answer.trim() ? { answer: row.answer.trim() } : {}),
+            });
+            continue;
+          }
+          if (options.length < MIN_OPTIONS) {
+            toast.error(t("Each multiple-choice item needs at least two options."));
+            return;
+          }
+          const marked =
+            row.correctIndex === null
+              ? null
+              : (row.options[row.correctIndex] ?? "").trim();
+          const found = marked ? options.indexOf(marked) : -1;
+          items.push({
+            prompt: row.prompt.trim(),
+            options,
+            ...(found >= 0
+              ? { correctIndex: found, answer: options[found] }
+              : {}),
+          });
+          continue;
+        }
+        items.push({
+          prompt: row.prompt.trim(),
+          ...(row.answer.trim() ? { answer: row.answer.trim() } : {}),
+        });
+      }
+      if (items.length > 0) {
+        payload.push({
+          groupKind: draft.kind,
+          chapterId: draft.chapterId,
+          items,
+        });
+      }
+    }
+
+    if (payload.length === 0) {
+      toast.error(t("Add at least one item before saving."));
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const result = await commitPrimaryScan({ jobId, sections: payload });
+      setResults(result.sections);
+
+      const savedKinds = result.sections
+        .filter((section) => !section.error)
+        .map((section) => section.groupKind);
+      if (savedKinds.length > 0) {
+        setLocked((prev) => new Set([...prev, ...savedKinds]));
+      }
+      const totalAdded = result.sections.reduce(
+        (sum, section) => sum + section.added,
+        0,
+      );
+      setAdded((prev) => prev + totalAdded);
+
+      if (result.ok && result.committed) {
+        setDone(true);
+        toast.success(
+          t("{count} items added to your Primary sections.", {
+            count: totalAdded,
+          }),
+        );
+        router.refresh();
+      } else {
+        toast.error(result.error ?? t("Some sections could not be saved."));
+        router.refresh();
+      }
+    } catch {
+      toast.error(t("Could not reach the server."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (done) {
+    return (
+      <div className="flex flex-col gap-4">
+        <div className="flex items-center gap-2 rounded-2xl bg-[#e8f2e2] px-4 py-3 text-sm text-[#1d4a00]">
+          <CheckCircle2 className="size-4 shrink-0" />
+          {t("{count} items added to your Primary sections.", {
+            count: added || totalItems,
+          })}
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <Button asChild variant="brand">
+            <Link href="/add?tab=primary">
+              {t("Open Primary sections")}
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/add?tab=scan&mode=primary">
+              {t("Scan another primary paper")}
+            </Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {totalItems === 0 ? (
+        <div className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+          {t("No items were found in this paper.")}
+        </div>
+      ) : null}
+
+      {unplaced > 0 ? (
+        <div className="flex items-start gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          {t(
+            "Some items could not be matched to a section type. Choose where each one belongs before adding them.",
+          )}
+        </div>
+      ) : null}
+
+      {unmarked > 0 ? (
+        <div className="flex items-start gap-2 rounded-2xl bg-surface px-4 py-3 text-sm text-muted-foreground">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          {t.plural(unmarked, {
+            one: "{count} multiple-choice item has no marked answer. You can mark it now, or add it unmarked and fill it in later.",
+            other:
+              "{count} multiple-choice items have no marked answer. You can mark them now, or add them unmarked and fill them in later.",
+          })}
+        </div>
+      ) : null}
+
+      {drafts.map((draft) => {
+        const kind = kindFor(draft.kind);
+        const shape = kind?.shape ?? "pair";
+        const isMcq = shape === "mcq";
+        const lockedSection = draft.kind ? locked.has(draft.kind) : false;
+        const result = results.find(
+          (entry) => entry.groupKind === draft.kind,
+        );
+
+        return (
+          <section
+            key={draft.key}
+            className="flex flex-col gap-3 rounded-3xl border border-border/60 p-4"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="flex flex-col gap-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bengali text-sm font-semibold">
+                    {draft.kind ? kind?.labelBn || kind?.label : t("Unplaced items")}
+                  </span>
+                  {draft.kind ? (
+                    <span className="text-xs text-muted-foreground">
+                      {kind?.label}
+                    </span>
+                  ) : null}
+                  <Badge variant={lockedSection ? "success" : "muted"}>
+                    {t("{count} items", {
+                      count: draft.rows.filter((row) => row.prompt.trim()).length,
+                    })}
+                  </Badge>
+                  {result && !result.error ? (
+                    <span className="text-xs text-muted-foreground">
+                      {t("{count} added", { count: result.added })}
+                      {result.skipped > 0
+                        ? ` · ${t("{count} skipped", { count: result.skipped })}`
+                        : ""}
+                    </span>
+                  ) : null}
+                </div>
+                {result?.error ? (
+                  <p className="text-xs text-destructive">{t.text(result.error)}</p>
+                ) : null}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {draft.kind && chapters.length > 0 && !lockedSection ? (
+                  <select
+                    aria-label={t("Chapter")}
+                    value={draft.chapterId}
+                    onChange={(event) =>
+                      patchSection(draft.key, { chapterId: event.target.value })
+                    }
+                    className="rounded-xl border border-border bg-surface px-2.5 py-1.5 text-xs"
+                  >
+                    <option value="">{t("No chapter")}</option>
+                    {chapters.map((chapter) => (
+                      <option key={chapter.id} value={chapter.id}>
+                        {chapter.titleBn || chapter.title}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
+                {!lockedSection ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => addRow(draft.key)}
+                  >
+                    <Plus />
+                    {t("Add item")}
+                  </Button>
+                ) : (
+                  <Badge variant="success">{t("Added")}</Badge>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              {draft.rows.map((row) => (
+                <div
+                  key={row.key}
+                  className="flex flex-col gap-2 rounded-2xl bg-surface/60 p-3"
+                >
+                  <div className="flex items-start gap-2">
+                    <input
+                      type="checkbox"
+                      aria-label={t("Include this item")}
+                      className="mt-2 size-4 shrink-0 accent-foreground"
+                      checked={row.checked}
+                      disabled={lockedSection}
+                      onChange={(event) =>
+                        patchRow(draft.key, row.key, {
+                          checked: event.target.checked,
+                        })
+                      }
+                    />
+                    <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row">
+                      <Input
+                        value={row.prompt}
+                        disabled={lockedSection}
+                        placeholder={t("Question or prompt")}
+                        className="flex-[2]"
+                        onChange={(event) =>
+                          patchRow(draft.key, row.key, {
+                            prompt: event.target.value,
+                          })
+                        }
+                      />
+                      {!isMcq && shape !== "topic" ? (
+                        <Input
+                          value={row.answer}
+                          disabled={lockedSection}
+                          placeholder={
+                            shape === "matching"
+                              ? t("Right column match")
+                              : shape === "table"
+                                ? t("Answer / value")
+                                : t("Answer (if printed)")
+                          }
+                          className="flex-1"
+                          onChange={(event) =>
+                            patchRow(draft.key, row.key, {
+                              answer: event.target.value,
+                            })
+                          }
+                        />
+                      ) : null}
+                    </div>
+                    {!draft.kind && !lockedSection ? (
+                      <select
+                        aria-label={t("Move to")}
+                        value=""
+                        onChange={(event) => {
+                          if (event.target.value) {
+                            moveTo(row.key, event.target.value);
+                          }
+                        }}
+                        className="rounded-xl border border-border bg-surface px-2 py-1.5 text-xs"
+                      >
+                        <option value="">{t("Move to…")}</option>
+                        {allowedKinds.map((option) => (
+                          <option key={option.key} value={option.key}>
+                            {option.labelBn || option.label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : null}
+                    {!lockedSection ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={t("Remove item")}
+                        onClick={() => removeRow(draft.key, row.key)}
+                      >
+                        <Trash2 />
+                      </Button>
+                    ) : null}
+                  </div>
+
+                  {isMcq ? (
+                    <div className="flex flex-col gap-1.5 ps-6">
+                      {row.options.map((option, index) => (
+                        <div key={index} className="flex items-center gap-2">
+                          <input
+                            type="radio"
+                            name={`correct-${row.key}`}
+                            className="size-4 shrink-0 accent-foreground"
+                            checked={row.correctIndex === index}
+                            disabled={lockedSection}
+                            onChange={() =>
+                              setCorrect(draft.key, row.key, index)
+                            }
+                          />
+                          <Input
+                            value={option}
+                            disabled={lockedSection}
+                            placeholder={t("Option {letter}", {
+                              letter: "ABCD"[index] ?? String(index + 1),
+                            })}
+                            className="h-8"
+                            onChange={(event) =>
+                              updateOption(
+                                draft.key,
+                                row.key,
+                                index,
+                                event.target.value,
+                              )
+                            }
+                          />
+                          {row.options.length > MIN_OPTIONS && !lockedSection ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={t("Remove option")}
+                              onClick={() =>
+                                removeOption(draft.key, row.key, index)
+                              }
+                            >
+                              <Trash2 />
+                            </Button>
+                          ) : null}
+                        </div>
+                      ))}
+                      <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <input
+                          type="radio"
+                          name={`correct-${row.key}`}
+                          className="size-4 shrink-0 accent-foreground"
+                          checked={row.correctIndex === null}
+                          disabled={lockedSection}
+                          onChange={() => setCorrect(draft.key, row.key, null)}
+                        />
+                        {t("No answer marked (optional)")}
+                      </label>
+                      {row.options.length < MAX_OPTIONS && !lockedSection ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="self-start"
+                          onClick={() => addOption(draft.key, row.key)}
+                        >
+                          <Plus />
+                          {t("Add option")}
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border/60 p-4">
+        <p className="text-sm text-muted-foreground">
+          {t("Only ticked items are added. You can edit everything again in Primary sections.")}
+        </p>
+        <Button
+          type="button"
+          variant="brand"
+          disabled={saving || totalItems === 0}
+          onClick={submit}
+        >
+          {saving ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
+          {saving
+            ? t("Adding…")
+            : t.plural(
+                drafts.reduce(
+                  (sum, draft) =>
+                    sum +
+                    draft.rows.filter((row) => row.prompt.trim() && row.checked)
+                      .length,
+                  0,
+                ),
+                {
+                  one: "Add {count} item to Primary sections",
+                  other: "Add {count} items to Primary sections",
+                },
+              )}
+        </Button>
+      </div>
+    </div>
+  );
+}

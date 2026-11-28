@@ -201,7 +201,7 @@ export function CqPartsEditor({
                   }
                   className={SELECT_CLASS}
                 >
-                  <option value={-1}>{t("Choose the correct option")}</option>
+                  <option value={-1}>{t("No answer marked (optional)")}</option>
                   {MCQ_OPTION_KEYS.map((label, index) => (
                     <option key={label} value={index}>
                       {t("Option ({letter})", {

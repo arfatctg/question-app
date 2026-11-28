@@ -36,7 +36,8 @@ type Row = {
   prompt: string;
   answer: string;
   options: string[];
-  correctIndex: number;
+  /** Null until an option is marked; the answer is optional. */
+  correctIndex: number | null;
   chapterId: string;
 };
 
@@ -49,7 +50,7 @@ function blankRow(key: number, multipleChoice: boolean, chapterId = ""): Row {
     prompt: "",
     answer: "",
     options: multipleChoice ? ["", "", "", ""] : [],
-    correctIndex: 0,
+    correctIndex: null,
     chapterId,
   };
 }
@@ -60,7 +61,7 @@ function rowsFromItems(items: GroupItem[], multipleChoice: boolean): Row[] {
     prompt: item.prompt,
     answer: item.answer ?? "",
     options: item.options ? [...item.options] : [],
-    correctIndex: item.correctIndex ?? 0,
+    correctIndex: item.correctIndex ?? null,
     chapterId: item.chapterId ?? "",
   }));
   return rows.length ? rows : [blankRow(0, multipleChoice)];
@@ -177,7 +178,7 @@ export function PrimarySectionDialog({
     );
   }
 
-  function setCorrect(key: number, index: number) {
+  function setCorrect(key: number, index: number | null) {
     setRows((prev) =>
       prev.map((row) => (row.key === key ? { ...row, correctIndex: index } : row)),
     );
@@ -199,15 +200,20 @@ export function PrimarySectionDialog({
         if (row.key !== key || row.options.length <= MIN_OPTIONS) return row;
         const options = row.options.filter((_option, position) => position !== index);
         const correctIndex =
-          index < row.correctIndex
-            ? row.correctIndex - 1
-            : index === row.correctIndex
-              ? 0
-              : row.correctIndex;
+          row.correctIndex === null
+            ? null
+            : index < row.correctIndex
+              ? row.correctIndex - 1
+              : index === row.correctIndex
+                ? null
+                : row.correctIndex;
         return {
           ...row,
           options,
-          correctIndex: Math.min(correctIndex, options.length - 1),
+          correctIndex:
+            correctIndex === null
+              ? null
+              : Math.min(correctIndex, options.length - 1),
         };
       }),
     );
@@ -253,15 +259,18 @@ export function PrimarySectionDialog({
             ...(row.chapterId ? { chapterId: row.chapterId } : {}),
           };
         }
-        const correctText = (row.options[row.correctIndex] ?? "").trim();
-        const found = options.indexOf(correctText);
-        const correctIndex = found >= 0 ? found : 0;
+        const marked =
+          row.correctIndex === null
+            ? null
+            : (row.options[row.correctIndex] ?? "").trim();
+        const found = marked ? options.indexOf(marked) : -1;
         return {
           ...(original?.meta ? { meta: original.meta } : {}),
           prompt: row.prompt.trim(),
           options,
-          correctIndex,
-          answer: options[correctIndex] ?? "",
+          ...(found >= 0
+            ? { correctIndex: found, answer: options[found] }
+            : {}),
           ...(row.chapterId ? { chapterId: row.chapterId } : {}),
         };
       }
@@ -492,6 +501,16 @@ export function PrimarySectionDialog({
                             </Button>
                           </div>
                         ))}
+                        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <input
+                            type="radio"
+                            name={`correct-${row.key}`}
+                            className="size-4 shrink-0 accent-foreground"
+                            checked={row.correctIndex === null}
+                            onChange={() => setCorrect(row.key, null)}
+                          />
+                          {t("No answer marked (optional)")}
+                        </label>
                         {row.options.length < MAX_OPTIONS ? (
                           <Button
                             type="button"

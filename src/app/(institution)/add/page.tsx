@@ -152,7 +152,12 @@ export default async function AddQuestionPage({
             ? "generate"
             : first(query.tab) === "primary"
               ? "primary"
-              : undefined
+              : first(query.tab) === "scan"
+                ? "scan"
+                : undefined
+        }
+        initialScanMode={
+          first(query.mode) === "primary" ? "primary" : undefined
         }
       />
     </div>

@@ -511,7 +511,7 @@ export type GroupGenerateResult =
       }
     | { ok: false; error: string; provider?: string; model?: string };
 
-function groupSample(def: GroupKindDef) {
+export function groupSample(def: GroupKindDef) {
     switch (def.shape) {
         case "mcq":
             return '[{"prompt":"the question","options":["first option","second option","third option","fourth option"],"correctIndex":1}]';

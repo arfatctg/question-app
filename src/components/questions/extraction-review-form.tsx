@@ -84,15 +84,12 @@ export type UpdateAction = (
   edit: ExtractionQuestionEdit,
 ) => Promise<ActionState>;
 
-/** The one defect a reviewer can repair here. */
-const MISSING_ANSWER = "Choose the correct option.";
-
+/** The answer is optional; this only flags a card the reviewer could complete. */
 function needsAnswer(question: ExtractedQuestion) {
   return (
-    !question.valid &&
     !question.questionId &&
-    question.error === MISSING_ANSWER &&
-    question.draft.type === "MCQ"
+    question.draft.type === "MCQ" &&
+    question.draft.correctIndex < 0
   );
 }
 
@@ -186,11 +183,10 @@ export function ExtractionReviewForm({
     answers[question.id] ?? question.draft.correctIndex;
 
   const readyFor = (question: ExtractedQuestion) =>
-    !question.questionId &&
-    (question.valid || (needsAnswer(question) && answerFor(question) >= 0));
+    !question.questionId && question.valid;
 
   const ready = questions.filter(readyFor);
-  const awaitingAnswer = questions.filter(
+  const unmarked = questions.filter(
     (question) => needsAnswer(question) && answerFor(question) < 0,
   );
 
@@ -359,47 +355,24 @@ export function ExtractionReviewForm({
 
         {ready.length === 0 && !alreadyCommitted ? (
           <div className="rounded-2xl bg-surface px-4 py-3 text-sm">
-            {awaitingAnswer.length > 0 ? (
-              <>
-                <p className="font-medium text-foreground">
-                  {awaitingAnswer.length === 1
-                    ? t("{count} question is missing the correct answer.", {
-                        count: awaitingAnswer.length,
-                      })
-                    : t("{count} questions are missing the correct answer.", {
-                        count: awaitingAnswer.length,
-                      })}
-                </p>
-                <p className="text-muted-foreground">
-                  {awaitingAnswer.length === 1
-                    ? t(
-                        "Choose the correct option on that card below and it can be added. Nothing else is missing.",
-                      )
-                    : t(
-                        "Choose the correct option on each card below and they can be added. Nothing else is missing.",
-                      )}
-                </p>
-              </>
-            ) : (
-              <p className="text-muted-foreground">
-                {t(
-                  "None of the extracted questions are complete enough to add. Try a clearer photo or scan, or type the questions in by hand.",
-                )}
-              </p>
-            )}
+            <p className="text-muted-foreground">
+              {t(
+                "None of the extracted questions are complete enough to add. Try a clearer photo or scan, or type the questions in by hand.",
+              )}
+            </p>
           </div>
         ) : null}
 
-        {ready.length > 0 && awaitingAnswer.length > 0 && !alreadyCommitted ? (
+        {ready.length > 0 && unmarked.length > 0 && !alreadyCommitted ? (
           <div className="rounded-2xl bg-surface px-4 py-3 text-sm text-muted-foreground">
-            {awaitingAnswer.length === 1
+            {unmarked.length === 1
               ? t(
-                  "{count} more question still needs the correct option marked before it can be added.",
-                  { count: awaitingAnswer.length },
+                  "{count} question has no marked answer. You can mark it on its card, or add it unmarked and fill it in later.",
+                  { count: unmarked.length },
                 )
               : t(
-                  "{count} more questions still need the correct option marked before they can be added.",
-                  { count: awaitingAnswer.length },
+                  "{count} questions have no marked answer. You can mark them on their cards, or add them unmarked and fill them in later.",
+                  { count: unmarked.length },
                 )}
           </div>
         ) : null}
@@ -879,7 +852,7 @@ function QuestionCard({
             <Badge variant="danger">{t("Needs fixing")}</Badge>
           ) : locked ? (
             <Badge variant="muted">{t("Not added")}</Badge>
-          ) : fixable || markedByReviewer ? (
+          ) : markedByReviewer || question.draft.correctIndex >= 0 ? (
             <Badge variant="success">{t("Answer set")}</Badge>
           ) : null}
         </div>
@@ -1228,27 +1201,20 @@ function QuestionCard({
           </div>
         )}
 
-        {question.error ? (
-          fixable ? (
-            <p
-              className={cn(
-                "text-xs",
-                ready ? "text-muted-foreground" : "text-destructive",
-              )}
-            >
-              {ready
-                ? t("Answer set to option {letter}.", {
-                    letter: "ABCD"[answerIndex],
-                  })
-                : saving
-                  ? t("Saving the answer…")
-                  : t(
-                      "The paper did not mark the correct answer. Choose the correct option above.",
-                    )}
-            </p>
-          ) : (
-            <p className="text-xs text-destructive">{t.text(question.error)}</p>
-          )
+        {fixable && !locked ? (
+          <p className="text-xs text-muted-foreground">
+            {answerIndex >= 0
+              ? t("Answer set to option {letter}.", {
+                  letter: "ABCD"[answerIndex],
+                })
+              : saving
+                ? t("Saving the answer…")
+                : t(
+                    "The paper did not mark the correct answer. You can mark one above, or leave it unmarked.",
+                  )}
+          </p>
+        ) : question.error ? (
+          <p className="text-xs text-destructive">{t.text(question.error)}</p>
         ) : null}
 
         {question.questionId && questionLinkBase ? (

@@ -30,19 +30,15 @@ export const institution = {
   "{count} mark": "{count} নম্বর",
   "{count} marks": "{count} নম্বর",
   "{count} marks in total": "মোট {count} নম্বর",
-  "{count} more question still needs the correct option marked before it can be added.":
-    "আরও {count}টি প্রশ্নে সঠিক অপশন চিহ্নিত করা বাকি, তারপর সেটি যোগ করা যাবে।",
-  "{count} more questions still need the correct option marked before they can be added.":
-    "আরও {count}টি প্রশ্নে সঠিক অপশন চিহ্নিত করা বাকি, তারপর সেগুলো যোগ করা যাবে।",
   "{count} people": "{count} জন",
   "{count} person": "{count} জন",
-  "{count} question is missing the correct answer.":
-    "{count}টি প্রশ্নে সঠিক উত্তর নেই।",
+  "{count} question has no marked answer. You can mark it on its card, or add it unmarked and fill it in later.":
+    "{count}টি প্রশ্নে কোনো উত্তর চিহ্নিত নেই। কার্ডে চিহ্নিত করতে পারেন, অথবা না চিহ্নিত করেই যোগ করে পরে পূরণ করতে পারেন।",
   "{count} questions · {marks} marks": "{count}টি প্রশ্ন · {marks} নম্বর",
   "{count} questions added to your library{skipped}. They are ready to use in a paper.":
     "আপনার লাইব্রেরিতে {count}টি প্রশ্ন যোগ হয়েছে{skipped}। সেগুলো এখনই প্রশ্নপত্রে ব্যবহার করা যাবে।",
-  "{count} questions are missing the correct answer.":
-    "{count}টি প্রশ্নে সঠিক উত্তর নেই।",
+  "{count} questions have no marked answer. You can mark them on their cards, or add them unmarked and fill them in later.":
+    "{count}টি প্রশ্নে কোনো উত্তর চিহ্নিত নেই। কার্ডে চিহ্নিত করতে পারেন, অথবা না চিহ্নিত করেই যোগ করে পরে পূরণ করতে পারেন।",
   "{count} ready to add": "{count}টি যোগ করার জন্য প্রস্তুত",
   "{count} scan left.": "আর {count}টি স্ক্যান বাকি।",
   "{count} scans left.": "আর {count}টি স্ক্যান বাকি।",
@@ -158,8 +154,8 @@ export const institution = {
   "Enter a valid email address.": "সঠিক ইমেইল ঠিকানা দিন।",
   "all": "সব",
   "All exams": "সব পরীক্ষা",
-  "All four options are required. Pick the correct one.":
-    "চারটি অপশনই প্রয়োজন। সঠিকটি বেছে নিন।",
+  "All four options are required. Mark the correct one, or leave it unmarked.":
+    "চারটি অপশনই প্রয়োজন। সঠিকটি চিহ্নিত করুন, অথবা চিহ্নিত না করে রাখুন।",
   "All statuses": "সব স্ট্যাটাস",
   "All types": "সব ধরন",
   "Amount": "পরিমাণ",
@@ -428,6 +424,7 @@ export const institution = {
   "New set": "নতুন সেট",
   "No active plan is on record for this institution yet.":
     "এই প্রতিষ্ঠানের জন্য এখনো কোনো সক্রিয় প্ল্যানের তথ্য নেই।",
+  "No answer marked (optional)": "কোনো উত্তর চিহ্নিত নেই (ঐচ্ছিক)",
   "No backups yet": "এখনো কোনো ব্যাকআপ নেই",
   "No chapter": "কোনো অধ্যায় নেই",
   "No class has subjects mapped yet. Add them under Taxonomy first.":
@@ -724,8 +721,8 @@ export const institution = {
   "The microphone could not be started. Check your browser's microphone permission.":
     "মাইক্রোফোন চালু করা যায়নি। ব্রাউজারের মাইক্রোফোন অনুমতি দেখুন।",
   "The original file is no longer available.": "মূল ফাইলটি আর উপলভ্য নেই।",
-  "The paper did not mark the correct answer. Choose the correct option above.":
-    "প্রশ্নপত্রটি সঠিক উত্তর চিহ্নিত করেনি। উপরে সঠিক অপশনটি বেছে নিন।",
+  "The paper did not mark the correct answer. You can mark one above, or leave it unmarked.":
+    "প্রশ্নপত্রে সঠিক উত্তর চিহ্নিত নেই। উপরে একটি চিহ্নিত করতে পারেন, অথবা না চিহ্নিত রেখে দিতে পারেন।",
   "the platform": "প্ল্যাটফর্ম",
   "The questions go straight into the bank as published. Leave it off to keep them as drafts.":
     "প্রশ্নগুলো প্রকাশিত অবস্থায় সরাসরি ব্যাংকে যাবে। খসড়া হিসেবে রাখতে এটি বন্ধ রাখুন।",
@@ -1007,4 +1004,73 @@ export const institution = {
   "That class or subject is unavailable.": "ওই শ্রেণি বা বিষয়টি পাওয়া যাচ্ছে না।",
   "These questions are already in your library.":
     "এই প্রশ্নগুলো ইতিমধ্যে আপনার লাইব্রেরিতে আছে।",
+  "Primary sections are not set up for this class and subject yet.":
+    "এই শ্রেণি ও বিষয়ের জন্য এখনো প্রাথমিক সেকশন সেট করা হয়নি।",
+  "That scan could not be read.": "ওই স্ক্যানটি পড়া যায়নি।",
+  "Choose at least one section to add.":
+    "যোগ করার জন্য অন্তত একটি সেকশন বেছে নিন।",
+  "Some sections could not be saved.":
+    "কিছু সেকশন সংরক্ষণ করা যায়নি।",
+
+  // Primary paper scanning
+  "Primary scan": "প্রাথমিক স্ক্যান",
+  "Scanned primary paper": "স্ক্যান করা প্রাথমিক প্রশ্নপত্র",
+  "Review scanned primary paper":
+    "স্ক্যান করা প্রাথমিক প্রশ্নপত্র রিভিউ করুন",
+  "Scan another primary paper":
+    "আরেকটি প্রাথমিক প্রশ্নপত্র স্ক্যান করুন",
+  "Open Primary sections": "প্রাথমিক সেকশন খুলুন",
+  "Nothing was found in this paper": "এই প্রশ্নপত্রে কিছু পাওয়া যায়নি",
+  "No items were found in this paper.":
+    "এই প্রশ্নপত্রে কোনো আইটেম পাওয়া যায়নি।",
+  "Try a clearer photo, read the remaining pages, or add the items by hand in Primary sections.":
+    "আরও স্পষ্ট ছবি ব্যবহার করুন, বাকি পৃষ্ঠা পড়ুন, বা প্রাথমিক সেকশনে হাতে আইটেম যোগ করুন।",
+  "This paper has been added to your Primary sections.":
+    "এই প্রশ্নপত্রটি আপনার প্রাথমিক সেকশনে যোগ করা হয়েছে।",
+  "Compare each item with its page before adding it. Extracted text can be wrong, so check the wording, answers and section.":
+    "যোগ করার আগে প্রতিটি আইটেম তার পৃষ্ঠার সঙ্গে মিলিয়ে দেখুন। বের করা লেখা ভুল হতে পারে, তাই শব্দ, উত্তর ও সেকশন যাচাই করুন।",
+  "Unplaced items": "অস্থাপিত আইটেম",
+  "Some items could not be matched to a section type. Choose where each one belongs before adding them.":
+    "কিছু আইটেম কোনো সেকশন ধরনের সঙ্গে মেলানো যায়নি। যোগ করার আগে প্রতিটি কোথায় যাবে তা বেছে নিন।",
+  "Place every item in a section before adding it.":
+    "যোগ করার আগে প্রতিটি আইটেম একটি সেকশনে রাখুন।",
+  "Question or prompt": "প্রশ্ন বা নির্দেশ",
+  "Answer (if printed)": "উত্তর (ছাপা থাকলে)",
+  "Answer / value": "উত্তর / মান",
+  "Right column match": "ডান কলামের মিল",
+  "Move to": "সরান",
+  "Move to…": "সরান…",
+  "Include this item": "এই আইটেমটি রাখুন",
+  "Add item": "আইটেম যোগ করুন",
+  "Only ticked items are added. You can edit everything again in Primary sections.":
+    "শুধু টিক দেওয়া আইটেম যোগ হয়। প্রাথমিক সেকশনে সবকিছু আবার সম্পাদনা করতে পারবেন।",
+  "{count} skipped": "{count}টি বাদ দেওয়া হয়েছে",
+  "{count} items added to your Primary sections.":
+    "আপনার প্রাথমিক সেকশনে {count}টি আইটেম যোগ হয়েছে।",
+  "{count} item": "{count}টি আইটেম",
+  "{count} multiple-choice item has no marked answer. You can mark it now, or add it unmarked and fill it in later.":
+    "{count}টি বহুনির্বাচনী আইটেমের উত্তর চিহ্নিত নেই। এখন চিহ্নিত করতে পারেন, বা উত্তর ছাড়াই যোগ করে পরে পূরণ করতে পারেন।",
+  "{count} multiple-choice items have no marked answer. You can mark them now, or add them unmarked and fill them in later.":
+    "{count}টি বহুনির্বাচনী আইটেমের উত্তর চিহ্নিত নেই। এখন চিহ্নিত করতে পারেন, বা উত্তর ছাড়াই যোগ করে পরে পূরণ করতে পারেন।",
+  "Add {count} item to Primary sections":
+    "প্রাথমিক সেকশনে {count}টি আইটেম যোগ করুন",
+  "Add {count} items to Primary sections":
+    "প্রাথমিক সেকশনে {count}টি আইটেম যোগ করুন",
+  "Classes 6–12": "৬–১২ শ্রেণি",
+  "Classes 1–5": "১–৫ শ্রেণি",
+  "Whose paper is this?": "এটি কোন শ্রেণির প্রশ্নপত্র?",
+  "Choose the class and subject so each item lands in the right Primary section.":
+    "শ্রেণি ও বিষয় বেছে নিন, যাতে প্রতিটি আইটেম সঠিক প্রাথমিক সেকশনে যায়।",
+  "No subjects": "কোনো বিষয় নেই",
+  "Scan a class 1–5 paper": "১–৫ শ্রেণির প্রশ্নপত্র স্ক্যান করুন",
+  "Add every page of the paper, put them in order, and the AI files each item into your Primary sections. Nothing is saved until you check it and add it yourself.":
+    "প্রশ্নপত্রের প্রতিটি পৃষ্ঠা যোগ করুন, ক্রমে সাজান, আর AI প্রতিটি আইটেম আপনার প্রাথমিক সেকশনে ভাগ করে দেবে। যাচাই করে নিজে যোগ না দেওয়া পর্যন্ত কিছুই সংরক্ষিত হয় না।",
+  "1. Choose the class and subject, then add every page in reading order.":
+    "১. শ্রেণি ও বিষয় বেছে নিন, তারপর পড়ার ক্রমে প্রতিটি পৃষ্ঠা যোগ করুন।",
+  "2. Read the pages — each one is sorted into sections.":
+    "২. পৃষ্ঠাগুলো পড়ুন — প্রতিটি পৃষ্ঠা সেকশনে ভাগ করা হয়।",
+  "3. Check the wording, answers and section of every item.":
+    "৩. প্রতিটি আইটেমের শব্দ, উত্তর ও সেকশন যাচাই করুন।",
+  "4. Add the ticked items to your Primary sections.":
+    "৪. টিক দেওয়া আইটেমগুলো আপনার প্রাথমিক সেকশনে যোগ করুন।",
 };

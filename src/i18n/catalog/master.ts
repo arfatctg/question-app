@@ -286,8 +286,8 @@ export const master = {
     "গ্লোবাল ব্যাংকে {count}টি প্রশ্ন খসড়া হিসেবে যোগ করবেন?",
   "Address": "ঠিকানা",
   "All areas": "সব ক্ষেত্র",
-  "All four options are required. Pick the correct one.":
-    "চারটি অপশনই আবশ্যক। সঠিকটি বেছে নিন।",
+  "All four options are required. Mark the correct one, or leave it unmarked.":
+    "চারটি অপশনই আবশ্যক। সঠিকটি চিহ্নিত করুন, অথবা চিহ্নিত না করে রাখুন।",
   "All generations": "সব জেনারেশন",
   "All imports": "সব আমদানি",
   "All institutions": "সব প্রতিষ্ঠান",

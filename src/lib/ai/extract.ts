@@ -63,17 +63,25 @@ export type ExtractedQuestion = {
     lessonId?: string | null;
 };
 
-/** Every question in an extraction, whether it uses pages or the legacy array. */
+/** Every question in an extraction, revalidated against the current rules. */
 export function extractionQuestions(
     output: Partial<ExtractionOutput> | null | undefined,
 ): ExtractedQuestion[] {
     if (!output) return [];
-    if (Array.isArray(output.pages)) {
-        return output.pages.flatMap((page) =>
-            Array.isArray(page.questions) ? page.questions : [],
-        );
-    }
-    return Array.isArray(output.questions) ? output.questions : [];
+    const stored = Array.isArray(output.pages)
+        ? output.pages.flatMap((page) =>
+              Array.isArray(page.questions) ? page.questions : [],
+          )
+        : Array.isArray(output.questions)
+          ? output.questions
+          : [];
+    // Stored validation predates rule changes; rebuild it so old jobs read the
+    // same way as new ones.
+    return stored.map((question) =>
+        question.draft
+            ? { ...question, ...toExtractedQuestion(question) }
+            : question,
+    );
 }
 
 /** Finds a question and the page that owns it (null for legacy extractions). */
@@ -565,6 +573,7 @@ export function readGroupItems(
     value: unknown,
     kind: GroupKindDef,
     count: number,
+    { keepUnmarked = false }: { keepUnmarked?: boolean } = {},
 ): GroupItem[] {
     const list = Array.isArray(value)
         ? value
@@ -610,10 +619,12 @@ export function readGroupItems(
                 record.correctIndex >= 0 &&
                 record.correctIndex < options.length
                     ? record.correctIndex
-                    : 0;
+                    : keepUnmarked
+                      ? null
+                      : 0;
             if (options.length >= 2) {
                 item.options = options;
-                item.correctIndex = correctIndex;
+                if (correctIndex !== null) item.correctIndex = correctIndex;
             }
         }
 

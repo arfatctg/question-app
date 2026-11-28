@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { buildFingerprint } from "@/lib/question-fingerprint";
+import { extractionQuestions } from "@/lib/ai/extract";
 import {
   cqPartLabel,
   emptyDraft,
@@ -115,6 +116,38 @@ describe("validateQuestionDraft", () => {
     expect(result.ok).toBe(false);
   });
 
+  it("accepts an MCQ whose answer is not marked", () => {
+    const result = validateQuestionDraft({
+      ...emptyDraft("MCQ"),
+      stem: "Stem",
+      options: ["a", "b", "c", "d"],
+      correctIndex: -1,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.payload).toMatchObject({ correctIndex: -1 });
+  });
+
+  it("round-trips an unmarked MCQ payload without marking option A", () => {
+    const parsed = parseQuestionPayload({
+      stem: "Stem",
+      options: ["a", "b", "c", "d"],
+      correctIndex: -1,
+    });
+    expect(parsed).toMatchObject({ correctIndex: -1 });
+  });
+
+  it("reads a missing correct option from a form as unmarked", () => {
+    const form = new FormData();
+    form.set("type", "MCQ");
+    form.set("stem", "Stem");
+    form.set("option_0", "a");
+    form.set("option_1", "b");
+    form.set("option_2", "c");
+    form.set("option_3", "d");
+    expect(readDraftFromForm(form).correctIndex).toBe(-1);
+  });
+
   it("sums CQ part marks and keeps answers", () => {
     const draft = emptyDraft("CQ");
     draft.stem = "<p>Explain photosynthesis (ক)</p>";
@@ -208,7 +241,7 @@ describe("validateQuestionDraft", () => {
     expect(parsed.parts[0].answer).toBeUndefined();
   });
 
-  it("rejects an MCQ part with no marked option", () => {
+  it("accepts an MCQ part with no marked option", () => {
     const draft = emptyDraft("CQ");
     draft.stem = "<p>Read the passage.</p>";
     draft.parts = [
@@ -224,9 +257,13 @@ describe("validateQuestionDraft", () => {
     ];
 
     const result = validateQuestionDraft(draft);
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.error).toBe("Choose the correct option for part (b).");
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const parsed = parseQuestionPayload(result.payload);
+    expect(parsed && isCqPayload(parsed)).toBe(true);
+    if (!parsed || !isCqPayload(parsed)) return;
+    expect(parsed.parts[0]).toMatchObject({ key: "b", correctIndex: -1 });
   });
 
   it("reads a part-less CQ payload back", () => {
@@ -323,6 +360,31 @@ describe("readDraftFromForm", () => {
     const draft = readDraftFromForm(form);
     expect(draft.parts).toEqual([]);
     expect(draft.marks).toBe(10);
+  });
+});
+
+describe("extractionQuestions", () => {
+  it("revalidates a stored unmarked MCQ so it no longer blocks commit", () => {
+    const draft = emptyDraft("MCQ");
+    draft.stem = "<p>Which river flows through Dhaka?</p>";
+    draft.options = ["<p>Buriganga</p>", "<p>Padma</p>", "<p>Meghna</p>", "<p>Jamuna</p>"];
+    draft.correctIndex = -1;
+    const stored = {
+      id: "q1",
+      draft,
+      preview: "",
+      // A job scanned before answers became optional.
+      valid: false,
+      error: "Choose the correct option.",
+      fingerprint: null,
+      questionId: null,
+      chapterId: null,
+      lessonId: null,
+    };
+    const [question] = extractionQuestions({ questions: [stored] });
+    expect(question.valid).toBe(true);
+    expect(question.error).toBeNull();
+    expect(question.fingerprint).toBeTruthy();
   });
 });
 

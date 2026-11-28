@@ -19,9 +19,11 @@ import {
   QuestionComposer,
   type ComposerClass,
 } from "./question-composer";
+import { PrimaryScanPanel } from "./primary-scan-panel";
 import { ScanPanel } from "./scan-panel";
 
 type Tab = "write" | "primary" | "scan" | "generate";
+type ScanMode = "senior" | "primary";
 type Source = "curriculum" | "book";
 
 export function AddWorkspace({
@@ -40,6 +42,7 @@ export function AddWorkspace({
   webSearchAvailable,
   webSearchReason,
   initialTab,
+  initialScanMode,
 }: {
   classes: ComposerClass[];
   sectionTypes: SectionTypeOption[];
@@ -64,9 +67,13 @@ export function AddWorkspace({
   webSearchAvailable: boolean;
   webSearchReason?: string;
   initialTab?: Tab;
+  initialScanMode?: ScanMode;
 }) {
   const t = useT();
   const [tab, setTab] = React.useState<Tab>(initialTab ?? "write");
+  const [scanMode, setScanMode] = React.useState<ScanMode>(
+    initialScanMode ?? "senior",
+  );
   const [source, setSource] = React.useState<Source>(
     generationSources.curriculum ? "curriculum" : "book",
   );
@@ -139,7 +146,40 @@ export function AddWorkspace({
 
       {canScan ? (
         <div role="tabpanel" hidden={tab !== "scan"}>
-          <ScanPanel configured={scanConfigured} quota={scanQuota} />
+          <div className="mb-4 inline-flex w-fit rounded-full bg-surface p-1">
+            {(
+              [
+                { key: "senior", label: t("Classes 6–12") },
+                { key: "primary", label: t("Classes 1–5") },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setScanMode(item.key)}
+                aria-pressed={scanMode === item.key}
+                className={cn(
+                  "rounded-full px-4 py-1.5 text-sm transition",
+                  scanMode === item.key
+                    ? "bg-white font-medium text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <div hidden={scanMode !== "senior"}>
+            <ScanPanel configured={scanConfigured} quota={scanQuota} />
+          </div>
+          <div hidden={scanMode !== "primary"}>
+            <PrimaryScanPanel
+              classes={primaryClasses}
+              sectionTypes={sectionTypes}
+              configured={scanConfigured}
+              quota={scanQuota}
+            />
+          </div>
         </div>
       ) : null}
 
