@@ -15,19 +15,37 @@ import {
 import { recordAudit } from "@/lib/audit";
 import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
+import { examScopeWhere, resolveExamScope } from "@/lib/exam-access";
+import { saveGroupSection } from "@/lib/group-actions";
 import { isPrimaryLevel, type GroupItem } from "@/lib/group-kinds";
+import { canAccessPaper, resolvePaperScope } from "@/lib/paper-access";
+import {
+  appendRowsToPaper,
+  loadExamPaperTargets,
+  type ExamTarget,
+  type PaperQuestionRow,
+} from "@/lib/paper-targets";
 import { PERMISSIONS } from "@/lib/permissions";
 import {
   listPrimarySections,
   savePrimarySection,
 } from "@/lib/primary-section-actions";
-import { normalizeForCompare, stripHtml } from "@/lib/questions";
-import { consumeQuota, QUOTA, releaseQuota } from "@/lib/quota";
+import {
+  MAX_GROUP_ITEMS,
+  normalizeForCompare,
+  stripHtml,
+} from "@/lib/questions";
+import { consumeQuota, paperCapacity, QUOTA, releaseQuota } from "@/lib/quota";
 import { sectionTypeForTarget, sectionTypesForSubject } from "@/lib/section-types";
 import { storeUpload } from "@/lib/storage";
 import { requireWriteAccess } from "@/lib/subscription-access";
 import { chaptersBelongTo, resolveClassSubjectForWrite } from "@/lib/taxonomy-alias";
-import { can, requireTenant } from "@/lib/tenant";
+import {
+  can,
+  requireTenant,
+  tenantViewer,
+  type TenantContext,
+} from "@/lib/tenant";
 
 const MAX_SCAN_PAGES = 20;
 const SCAN_MIME_TYPES = new Set([
@@ -48,7 +66,6 @@ export type PrimaryScanPageResult =
 
 export type PrimaryScanSectionInput = {
   groupKind: string;
-  chapterId: string;
   items: GroupItem[];
 };
 
@@ -77,6 +94,9 @@ function cleanItem(item: GroupItem, shape: string): GroupItem | null {
   const cleaned: GroupItem = { prompt };
   const answer = stripHtml(item.answer ?? "").trim().slice(0, 300);
   if (answer) cleaned.answer = answer;
+  const chapterId =
+    typeof item.chapterId === "string" ? item.chapterId.trim() : "";
+  if (chapterId && chapterId.length <= 64) cleaned.chapterId = chapterId;
 
   if (shape === "mcq") {
     const options = (item.options ?? [])
@@ -441,6 +461,126 @@ export async function readPrimaryScanPage(
   return { ok: true, items: itemsFound };
 }
 
+/** Appends reviewed sections to the bank, one saved section per type. */
+async function appendSectionsToBank(input: {
+  classId: string;
+  link: { id: string; subjectId: string };
+  level: number;
+  requested: PrimaryScanSectionInput[];
+  allowed: Map<string, PrimaryScanKind>;
+  alreadyCommitted: Set<string>;
+}): Promise<{
+  results: PrimaryScanSectionResult[];
+  savedKinds: string[];
+  added: number;
+}> {
+  const t = await getT();
+  const existing = await listPrimarySections({
+    scope: "institution",
+    classId: input.classId,
+    subjectId: input.link.subjectId,
+  });
+  const bankKeys = new Map<string, Set<string>>();
+  if (existing.ok) {
+    for (const section of existing.sections) {
+      bankKeys.set(
+        section.payload.groupKind,
+        new Set(section.payload.items.map(itemKey)),
+      );
+    }
+  }
+
+  const results: PrimaryScanSectionResult[] = [];
+  const savedKinds: string[] = [];
+
+  for (const section of input.requested) {
+    const kind = typeof section.groupKind === "string" ? section.groupKind : "";
+    const rawItems = Array.isArray(section.items) ? section.items : [];
+
+    if (input.alreadyCommitted.has(kind)) {
+      results.push({ groupKind: kind, added: 0, skipped: rawItems.length });
+      continue;
+    }
+    const kindDef = input.allowed.get(kind);
+    if (!kindDef) {
+      results.push({
+        groupKind: kind,
+        added: 0,
+        skipped: rawItems.length,
+        error: t("That section type is not offered for this class and subject."),
+      });
+      continue;
+    }
+    const type = await sectionTypeForTarget(
+      kind,
+      input.level,
+      input.link.subjectId,
+    );
+    if (!type) {
+      results.push({
+        groupKind: kind,
+        added: 0,
+        skipped: rawItems.length,
+        error: t("That section type is not offered for this class and subject."),
+      });
+      continue;
+    }
+
+    const known = bankKeys.get(kind) ?? new Set<string>();
+    const fresh: GroupItem[] = [];
+    let skipped = 0;
+    for (const raw of rawItems) {
+      const item = cleanItem(raw, kindDef.shape);
+      if (!item) {
+        skipped += 1;
+        continue;
+      }
+      const key = itemKey(item);
+      if (known.has(key)) {
+        skipped += 1;
+        continue;
+      }
+      known.add(key);
+      fresh.push(item);
+    }
+
+    if (fresh.length === 0) {
+      results.push({ groupKind: kind, added: 0, skipped });
+      savedKinds.push(kind);
+      continue;
+    }
+
+    const saved = await savePrimarySection({
+      scope: "institution",
+      classId: input.classId,
+      classSubjectId: input.link.id,
+      sectionTypeId: type.id,
+      items: fresh,
+      append: true,
+      status: null,
+    });
+    if (!saved.ok) {
+      results.push({
+        groupKind: kind,
+        added: 0,
+        skipped,
+        error: saved.error,
+      });
+      continue;
+    }
+
+    bankKeys.set(kind, known);
+    savedKinds.push(kind);
+    results.push({ groupKind: kind, added: fresh.length, skipped });
+  }
+
+  return {
+    results,
+    savedKinds,
+    added: results.reduce((sum, result) => sum + result.added, 0),
+  };
+}
+
 /** Appends the reviewed sections to the primary bank, one saved section per type. */
 export async function commitPrimaryScan(input: {
   jobId: string;
@@ -521,7 +661,9 @@ export async function commitPrimaryScan(input: {
     (output.allowedKinds ?? []).map((kind) => [kind.key, kind]),
   );
   const chapterIds = requested.flatMap((section) =>
-    section.chapterId ? [section.chapterId] : [],
+    (Array.isArray(section.items) ? section.items : [])
+      .map((item) => (typeof item?.chapterId === "string" ? item.chapterId : ""))
+      .filter(Boolean),
   );
   if (!(await chaptersBelongTo(chapterIds, link.link.id))) {
     return {
@@ -532,109 +674,20 @@ export async function commitPrimaryScan(input: {
     };
   }
 
-  const existing = await listPrimarySections({
-    scope: "institution",
+  const { results, savedKinds, added } = await appendSectionsToBank({
     classId: link.link.classId,
-    subjectId: link.link.subjectId,
+    link: link.link,
+    level: classroom.level,
+    requested,
+    allowed,
+    alreadyCommitted: new Set(output.committedSections ?? []),
   });
-  const bankKeys = new Map<string, Set<string>>();
-  if (existing.ok) {
-    for (const section of existing.sections) {
-      bankKeys.set(
-        section.payload.groupKind,
-        new Set(section.payload.items.map(itemKey)),
-      );
-    }
-  }
-
-  const alreadyCommitted = new Set(output.committedSections ?? []);
-  const results: PrimaryScanSectionResult[] = [];
-  const savedKinds: string[] = [];
-
-  for (const section of requested) {
-    const kind = typeof section.groupKind === "string" ? section.groupKind : "";
-    const rawItems = Array.isArray(section.items) ? section.items : [];
-
-    if (alreadyCommitted.has(kind)) {
-      results.push({ groupKind: kind, added: 0, skipped: rawItems.length });
-      continue;
-    }
-    const kindDef = allowed.get(kind);
-    if (!kindDef) {
-      results.push({
-        groupKind: kind,
-        added: 0,
-        skipped: rawItems.length,
-        error: t("That section type is not offered for this class and subject."),
-      });
-      continue;
-    }
-    const type = await sectionTypeForTarget(kind, classroom.level, link.link.subjectId);
-    if (!type) {
-      results.push({
-        groupKind: kind,
-        added: 0,
-        skipped: rawItems.length,
-        error: t("That section type is not offered for this class and subject."),
-      });
-      continue;
-    }
-
-    const known = bankKeys.get(kind) ?? new Set<string>();
-    const fresh: GroupItem[] = [];
-    let skipped = 0;
-    for (const raw of rawItems) {
-      const item = cleanItem(raw, kindDef.shape);
-      if (!item) {
-        skipped += 1;
-        continue;
-      }
-      if (section.chapterId) item.chapterId = section.chapterId;
-      const key = itemKey(item);
-      if (known.has(key)) {
-        skipped += 1;
-        continue;
-      }
-      known.add(key);
-      fresh.push(item);
-    }
-
-    if (fresh.length === 0) {
-      results.push({ groupKind: kind, added: 0, skipped });
-      savedKinds.push(kind);
-      continue;
-    }
-
-    const saved = await savePrimarySection({
-      scope: "institution",
-      classId: link.link.classId,
-      classSubjectId: link.link.id,
-      sectionTypeId: type.id,
-      items: fresh,
-      append: true,
-      status: null,
-    });
-    if (!saved.ok) {
-      results.push({
-        groupKind: kind,
-        added: 0,
-        skipped,
-        error: saved.error,
-      });
-      continue;
-    }
-
-    bankKeys.set(kind, known);
-    savedKinds.push(kind);
-    results.push({ groupKind: kind, added: fresh.length, skipped });
-  }
 
   const failures = results.filter((result) => result.error);
   const committed = failures.length === 0;
   const nextCommitted = Array.from(
     new Set([...(output.committedSections ?? []), ...savedKinds]),
   );
-  const added = results.reduce((sum, result) => sum + result.added, 0);
 
   await db.aiJob.update({
     where: { id: job.id },
@@ -670,6 +723,488 @@ export async function commitPrimaryScan(input: {
     ok: committed,
     committed,
     error: committed ? undefined : t("Some sections could not be saved."),
+    sections: results,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Scanned primary sections straight into a paper                      */
+/* ------------------------------------------------------------------ */
+
+type PrimaryScanTarget =
+  | {
+      ok: true;
+      job: { id: string; output: unknown };
+      output: Partial<PrimaryScanOutput>;
+      link: { id: string; classId: string; subjectId: string };
+      klass: { id: string; name: string; nameBn: string | null; level: number };
+      subject: { id: string; name: string; nameBn: string | null };
+    }
+  | { ok: false; error: string };
+
+async function resolvePrimaryScanTarget(
+  tenant: TenantContext,
+  jobId: string,
+): Promise<PrimaryScanTarget> {
+  const t = await getT();
+  const job = await loadPrimaryScanJob(tenant.institution.id, jobId);
+  if (!job) return { ok: false, error: t("That scan could not be found.") };
+
+  const output = (job.output ?? {}) as Partial<PrimaryScanOutput>;
+  if (output.surface !== "primary-scan" || !output.classId || !output.classSubjectId) {
+    return { ok: false, error: t("That scan could not be read.") };
+  }
+
+  const resolved = await resolveClassSubjectForWrite(
+    output.classId,
+    output.classSubjectId,
+  );
+  if (!resolved.ok) return { ok: false, error: t.text(resolved.error) };
+
+  const [klass, subject] = await Promise.all([
+    db.class.findUnique({
+      where: { id: resolved.link.classId },
+      select: { id: true, name: true, nameBn: true, level: true },
+    }),
+    db.subject.findUnique({
+      where: { id: resolved.link.subjectId },
+      select: { id: true, name: true, nameBn: true },
+    }),
+  ]);
+  if (!klass || !subject || !isPrimaryLevel(klass.level)) {
+    return {
+      ok: false,
+      error: t("Primary sections are only for classes 1 to 5."),
+    };
+  }
+
+  return {
+    ok: true,
+    job,
+    output,
+    link: resolved.link,
+    klass,
+    subject,
+  };
+}
+
+export type PrimaryScanPaperTargetsResult =
+  | {
+      ok: true;
+      className: string;
+      subjectName: string;
+      exams: ExamTarget[];
+    }
+  | { ok: false; error: string };
+
+/** Open exams with a primary (MIXED) slot for this scan's class and subject. */
+export async function loadPrimaryScanPaperTargets(input: {
+  jobId: string;
+}): Promise<PrimaryScanPaperTargetsResult> {
+  const t = await getT();
+  const tenant = await requireTenant();
+  if (!can(tenant, PERMISSIONS.questionImport)) {
+    return { ok: false, error: t("You do not have permission to add scanned questions.") };
+  }
+
+  const target = await resolvePrimaryScanTarget(tenant, input.jobId);
+  if (!target.ok) return { ok: false, error: target.error };
+
+  const exams = await loadExamPaperTargets({
+    tenant,
+    classIds: [target.klass.id],
+    subjectIds: [target.subject.id],
+    questionIds: [],
+  });
+
+  return {
+    ok: true,
+    className: target.klass.nameBn || target.klass.name,
+    subjectName: target.subject.nameBn || target.subject.name,
+    exams: exams
+      .map((exam) => ({
+        ...exam,
+        slots: exam.slots.filter((slot) => slot.paperType === "MIXED"),
+      }))
+      .filter((exam) => exam.slots.length > 0),
+  };
+}
+
+export type PrimaryScanPaperResult = {
+  ok: boolean;
+  error?: string;
+  added: number;
+  skipped: number;
+  paperId?: string;
+  title?: string;
+  className?: string;
+  subjectName?: string;
+  savedToBank: boolean;
+  bankError?: string;
+  sections: PrimaryScanSectionResult[];
+};
+
+/**
+ * Places the reviewed sections in a primary paper, creating the paper from an
+ * exam slot when one is named. With `saveToBank` the sections are also
+ * appended to the Primary sections bank.
+ */
+export async function addPrimaryScanToPaper(input: {
+  jobId: string;
+  sections: PrimaryScanSectionInput[];
+  paperId?: string | null;
+  slotId?: string | null;
+  setName?: string | null;
+  saveToBank: boolean;
+}): Promise<PrimaryScanPaperResult> {
+  const t = await getT();
+  const fail = (error: string): PrimaryScanPaperResult => ({
+    ok: false,
+    error,
+    added: 0,
+    skipped: 0,
+    savedToBank: false,
+    sections: [],
+  });
+
+  const tenant = await requireTenant();
+  if (!can(tenant, PERMISSIONS.questionImport)) {
+    return fail(t("You do not have permission to add scanned questions."));
+  }
+  if (!can(tenant, PERMISSIONS.paperCreate) && !can(tenant, PERMISSIONS.paperUpdate)) {
+    return fail(t("You do not have permission to add questions to papers."));
+  }
+  const write = await requireWriteAccess(tenant.institution.id);
+  if (!write.ok) return fail(t.text(write.error));
+
+  const target = await resolvePrimaryScanTarget(tenant, input.jobId);
+  if (!target.ok) return fail(target.error);
+  const { job, output, link, klass, subject } = target;
+
+  const allowed = new Map(
+    (output.allowedKinds ?? []).map((kind) => [kind.key, kind]),
+  );
+  const requested = Array.isArray(input.sections) ? input.sections : [];
+  const prepared = requested
+    .map((section) => ({
+      groupKind: typeof section?.groupKind === "string" ? section.groupKind : "",
+      items: Array.isArray(section?.items) ? section.items : [],
+    }))
+    .filter((section) => section.groupKind && section.items.length > 0);
+  if (prepared.length === 0) {
+    return fail(t("Choose at least one section to add."));
+  }
+  for (const section of prepared) {
+    if (!allowed.has(section.groupKind)) {
+      return fail(t("That section type is not offered for this class and subject."));
+    }
+  }
+
+  const chapterIds = prepared.flatMap((section) =>
+    section.items
+      .map((item) => (typeof item?.chapterId === "string" ? item.chapterId : ""))
+      .filter(Boolean),
+  );
+  if (!(await chaptersBelongTo(chapterIds, link.id))) {
+    return fail(t("One of the chosen chapters does not belong to the chosen subject."));
+  }
+
+  const viewer = tenantViewer(tenant);
+  let paperId = typeof input.paperId === "string" && input.paperId ? input.paperId : null;
+  let createdPaperId: string | null = null;
+  let title = "";
+
+  if (paperId) {
+    const scope = resolvePaperScope(
+      viewer,
+      tenant.membership?.permissions,
+      PERMISSIONS.paperUpdate,
+    );
+    const paper = await db.paper.findFirst({
+      where: {
+        id: paperId,
+        institutionId: tenant.institution.id,
+        deletedAt: null,
+        classId: klass.id,
+        subjectId: subject.id,
+        paperType: "MIXED",
+      },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        institutionId: true,
+        createdById: true,
+        classId: true,
+        subjectId: true,
+      },
+    });
+    if (!paper || !canAccessPaper(viewer, scope, paper)) {
+      return fail(t("One of the selected papers is unavailable."));
+    }
+    if (paper.status === "FINALIZED") {
+      return fail(
+        t('"{title}" is finalised. Choose a draft paper instead.', {
+          title: paper.title,
+        }),
+      );
+    }
+    title = paper.title;
+  } else if (typeof input.slotId === "string" && input.slotId) {
+    if (!can(tenant, PERMISSIONS.paperCreate)) {
+      return fail(t("You do not have permission to create papers."));
+    }
+    const examScope = resolveExamScope(
+      viewer,
+      tenant.membership?.permissions,
+      PERMISSIONS.examView,
+    );
+    const slot = await db.examSlot.findFirst({
+      where: {
+        id: input.slotId,
+        classId: klass.id,
+        subjectId: subject.id,
+        paperType: "MIXED",
+        exam: {
+          institutionId: tenant.institution.id,
+          deletedAt: null,
+          ...examScopeWhere(viewer, examScope),
+        },
+      },
+      select: {
+        id: true,
+        classId: true,
+        subjectId: true,
+        paperType: true,
+        class: { select: { name: true } },
+        subject: { select: { name: true } },
+        exam: { select: { id: true } },
+      },
+    });
+    if (!slot) return fail(t("That paper slot is unavailable."));
+
+    const capacity = await paperCapacity(tenant.institution.id);
+    if (!capacity.ok) return fail(t.text(capacity.error));
+
+    const setName = (input.setName ?? "").trim().slice(0, 40);
+    const base = `${slot.class.name} ${slot.subject.name} — ${slot.paperType}`;
+    const created = await db.paper.create({
+      data: {
+        institutionId: tenant.institution.id,
+        examId: slot.exam.id,
+        slotId: slot.id,
+        classId: slot.classId,
+        subjectId: slot.subjectId,
+        paperType: slot.paperType,
+        setName: setName || null,
+        title: setName ? `${base} · ${setName}` : base,
+        status: "DRAFT",
+        totalMarks: 0,
+        createdById: tenant.user.id,
+      },
+      select: { id: true, title: true },
+    });
+    paperId = created.id;
+    createdPaperId = created.id;
+    title = created.title;
+  } else {
+    return fail(t("Choose a paper to add these sections to."));
+  }
+
+  const existingKinds = new Set(
+    (
+      await db.paperItem.findMany({
+        where: { paperId },
+        select: { question: { select: { groupKind: true } } },
+      })
+    )
+      .map((item) => item.question.groupKind)
+      .filter((kind): kind is string => Boolean(kind)),
+  );
+
+  const results: PrimaryScanSectionResult[] = [];
+  const rows: PaperQuestionRow[] = [];
+  const itemsPerRow = new Map<string, number>();
+  const usedKinds = new Set(existingKinds);
+  let added = 0;
+  let skipped = 0;
+
+  for (const section of prepared) {
+    const kindDef = allowed.get(section.groupKind);
+    if (!kindDef) continue;
+
+    if (usedKinds.has(section.groupKind)) {
+      skipped += section.items.length;
+      results.push({
+        groupKind: section.groupKind,
+        added: 0,
+        skipped: section.items.length,
+      });
+      continue;
+    }
+
+    const seen = new Set<string>();
+    const items: GroupItem[] = [];
+    let sectionSkipped = 0;
+    for (const raw of section.items) {
+      const item = cleanItem(raw, kindDef.shape);
+      if (!item) {
+        sectionSkipped += 1;
+        continue;
+      }
+      const key = itemKey(item);
+      if (seen.has(key)) {
+        sectionSkipped += 1;
+        continue;
+      }
+      seen.add(key);
+      items.push(item);
+    }
+    sectionSkipped += Math.max(items.length - MAX_GROUP_ITEMS, 0);
+    const kept = items.slice(0, MAX_GROUP_ITEMS);
+    if (kept.length === 0) {
+      skipped += sectionSkipped;
+      results.push({
+        groupKind: section.groupKind,
+        added: 0,
+        skipped: sectionSkipped,
+      });
+      continue;
+    }
+
+    const saved = await saveGroupSection({
+      paperId,
+      groupKind: section.groupKind,
+      items: kept,
+    });
+    if (!saved.ok) {
+      skipped += sectionSkipped;
+      results.push({
+        groupKind: section.groupKind,
+        added: 0,
+        skipped: sectionSkipped,
+        error: saved.error,
+      });
+      continue;
+    }
+
+    usedKinds.add(section.groupKind);
+    rows.push({
+      questionId: saved.questionId,
+      snapshot: saved.snapshot,
+      marks: saved.marks,
+    });
+    itemsPerRow.set(saved.questionId, kept.length);
+    skipped += sectionSkipped;
+    results.push({
+      groupKind: section.groupKind,
+      added: kept.length,
+      skipped: sectionSkipped,
+    });
+  }
+
+  if (rows.length === 0) {
+    if (createdPaperId) {
+      await db.paper
+        .deleteMany({ where: { id: createdPaperId, items: { none: {} } } })
+        .catch(() => undefined);
+    }
+    return {
+      ok: false,
+      error:
+        results.some((result) => result.error)
+          ? t("Some sections could not be added.")
+          : t("These sections are already in the paper."),
+      added: 0,
+      skipped,
+      savedToBank: false,
+      sections: results,
+    };
+  }
+
+  const placed = await appendRowsToPaper({ paperId: paperId as string, rows });
+  if (!placed.ok) {
+    if (createdPaperId) {
+      await db.paper
+        .deleteMany({ where: { id: createdPaperId, items: { none: {} } } })
+        .catch(() => undefined);
+    }
+    return {
+      ok: false,
+      error: t.text(placed.error),
+      added: 0,
+      skipped,
+      savedToBank: false,
+      sections: results,
+    };
+  }
+  // A paper row holds a whole section, so report items rather than rows.
+  const placedIds = new Set(placed.addedIds);
+  for (const row of rows) {
+    const count = itemsPerRow.get(row.questionId) ?? 1;
+    if (placedIds.has(row.questionId)) added += count;
+    else skipped += count;
+  }
+
+  let savedToBank = false;
+  let bankError: string | undefined;
+  if (input.saveToBank) {
+    const bank = await appendSectionsToBank({
+      classId: klass.id,
+      link,
+      level: klass.level,
+      requested: prepared,
+      allowed,
+      alreadyCommitted: new Set(output.committedSections ?? []),
+    });
+    const committed = bank.results.every((result) => !result.error);
+    const nextCommitted = Array.from(
+      new Set([...(output.committedSections ?? []), ...bank.savedKinds]),
+    );
+    await db.aiJob.update({
+      where: { id: job.id },
+      data: {
+        output: scanOutput(
+          {
+            ...output,
+            committedSections: nextCommitted,
+            committedAt: committed
+              ? new Date().toISOString()
+              : output.committedAt,
+          },
+          Array.isArray(output.pages) ? output.pages : [],
+        ) as unknown as Prisma.InputJsonValue,
+      },
+    });
+    savedToBank = committed;
+    bankError = committed ? undefined : t("Some sections could not be saved.");
+  }
+
+  await recordAudit({
+    action: "paper.questions.added",
+    entityType: "Paper",
+    entityId: paperId as string,
+    institutionId: tenant.institution.id,
+    actorId: tenant.user.id,
+    metadata: { added, skipped, surface: "primary-scan", bank: savedToBank },
+  });
+
+  revalidatePath("/add");
+  revalidatePath("/library");
+  revalidatePath("/papers");
+  revalidatePath("/exams");
+  revalidatePath(`/add/primary-scan/${job.id}`);
+
+  return {
+    ok: true,
+    added,
+    skipped,
+    paperId: paperId as string,
+    title,
+    className: klass.nameBn || klass.name,
+    subjectName: subject.nameBn || subject.name,
+    savedToBank,
+    bankError,
     sections: results,
   };
 }

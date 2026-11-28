@@ -404,7 +404,6 @@ export async function placeQuestionsInPapers(input: {
       outcome = await appendQuestionsToPaper({
         paperId,
         questions: groupQuestions,
-        userId: tenant.user.id,
       });
     } catch {
       outcome = null;
@@ -457,18 +456,30 @@ export async function placeQuestionsInPapers(input: {
   };
 }
 
-async function appendQuestionsToPaper(input: {
+export type PaperQuestionRow = {
+  questionId: string;
+  snapshot: PaperQuestionSnapshot;
+  marks: number;
+};
+
+/**
+ * Adds already-built rows to a paper, skipping ones the paper already holds.
+ * The snapshot is stored as-is, so any question type can be appended.
+ */
+export async function appendRowsToPaper(input: {
   paperId: string;
-  questions: PlaceableQuestion[];
-  userId: string;
-}): Promise<{ ok: true; added: number; skipped: number } | { ok: false; error: string }> {
+  rows: PaperQuestionRow[];
+}): Promise<
+  | { ok: true; added: number; skipped: number; addedIds: string[] }
+  | { ok: false; error: string }
+> {
   const t = await getT();
   const paper = await db.paper.findFirst({
     where: { id: input.paperId, deletedAt: null },
     select: {
       id: true,
+      title: true,
       status: true,
-      totalMarks: true,
       items: {
         orderBy: { position: "desc" },
         select: { questionId: true, marks: true, position: true },
@@ -478,52 +489,29 @@ async function appendQuestionsToPaper(input: {
   if (!paper) return { ok: false, error: t("That paper is unavailable.") };
 
   const existingIds = new Set(paper.items.map((item) => item.questionId));
-  const fresh = input.questions.filter((question) => !existingIds.has(question.id));
-  const skipped = input.questions.length - fresh.length;
+  const fresh = input.rows.filter((row) => !existingIds.has(row.questionId));
+  const skipped = input.rows.length - fresh.length;
 
   const room = MAX_PAPER_ITEMS - paper.items.length;
   if (fresh.length > room) {
     return {
       ok: false,
-      error: t(
-        '"{paper}" can hold {max} questions; only {room} more will fit.',
-        {
-          paper: paper.id,
-          max: MAX_PAPER_ITEMS,
-          room: Math.max(room, 0),
-        },
-      ),
+      error: t('"{paper}" can hold {max} questions; only {room} more will fit.', {
+        paper: paper.title,
+        max: MAX_PAPER_ITEMS,
+        room: Math.max(room, 0),
+      }),
     };
   }
-  if (fresh.length === 0) return { ok: true, added: 0, skipped };
+  if (fresh.length === 0) return { ok: true, added: 0, skipped, addedIds: [] };
 
   const lastPosition = paper.items.length
     ? Math.max(...paper.items.map((item) => item.position))
     : -1;
 
-  const snapshots: {
-    question: (typeof fresh)[number];
-    snapshot: PaperQuestionSnapshot;
-    marks: number;
-  }[] = [];
-  for (const question of fresh) {
-    const snapshot = buildQuestionSnapshot(question);
-    if (!snapshot) {
-      return {
-        ok: false,
-        error: t("One of the selected questions could not be read."),
-      };
-    }
-    snapshots.push({
-      question,
-      snapshot,
-      marks: question.marks && question.marks > 0 ? question.marks : 1,
-    });
-  }
-
   const totalMarks =
     paper.items.reduce((sum, item) => sum + (item.marks ?? 0), 0) +
-    snapshots.reduce((sum, item) => sum + item.marks, 0);
+    fresh.reduce((sum, row) => sum + row.marks, 0);
 
   const nextStatus: PaperStatus =
     paper.status === "COMPLETE" ? "COMPLETE" : "IN_PROGRESS";
@@ -531,12 +519,12 @@ async function appendQuestionsToPaper(input: {
   await db.$transaction(
     async (tx) => {
       await tx.paperItem.createMany({
-        data: snapshots.map((item, index) => ({
+        data: fresh.map((row, index) => ({
           paperId: input.paperId,
-          questionId: item.question.id,
+          questionId: row.questionId,
           position: lastPosition + 1 + index,
-          marks: item.marks,
-          snapshot: item.snapshot as unknown as Prisma.InputJsonValue,
+          marks: row.marks,
+          snapshot: row.snapshot as unknown as Prisma.InputJsonValue,
         })),
       });
       await tx.paper.update({
@@ -548,5 +536,33 @@ async function appendQuestionsToPaper(input: {
     { timeout: 20_000 },
   );
 
-  return { ok: true, added: snapshots.length, skipped };
+  return {
+    ok: true,
+    added: fresh.length,
+    skipped,
+    addedIds: fresh.map((row) => row.questionId),
+  };
+}
+
+async function appendQuestionsToPaper(input: {
+  paperId: string;
+  questions: PlaceableQuestion[];
+}): Promise<{ ok: true; added: number; skipped: number } | { ok: false; error: string }> {
+  const t = await getT();
+  const rows: PaperQuestionRow[] = [];
+  for (const question of input.questions) {
+    const snapshot = buildQuestionSnapshot(question);
+    if (!snapshot) {
+      return {
+        ok: false,
+        error: t("One of the selected questions could not be read."),
+      };
+    }
+    rows.push({
+      questionId: question.id,
+      snapshot,
+      marks: question.marks && question.marks > 0 ? question.marks : 1,
+    });
+  }
+  return appendRowsToPaper({ paperId: input.paperId, rows });
 }

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   CheckCircle2,
+  FilePlus2,
   Loader2,
   Plus,
   Trash2,
@@ -14,6 +15,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PrimaryPaperDialog } from "@/components/primary/primary-paper-dialog";
 import { useT } from "@/i18n/client";
 import type { GroupItem } from "@/lib/group-kinds";
 import type {
@@ -22,6 +24,8 @@ import type {
 } from "@/lib/ai/primary-scan";
 import {
   commitPrimaryScan,
+  type PrimaryScanPaperResult,
+  type PrimaryScanSectionInput,
   type PrimaryScanSectionResult,
 } from "@/lib/primary-scan-actions";
 
@@ -31,13 +35,13 @@ type Row = {
   answer: string;
   options: string[];
   correctIndex: number | null;
+  chapterId: string;
   checked: boolean;
 };
 
 type Draft = {
   key: string;
   kind: string;
-  chapterId: string;
   rows: Row[];
 };
 
@@ -53,6 +57,7 @@ function rowFromItem(item: GroupItem, key: number): Row {
     answer: item.answer ?? "",
     options: item.options ? [...item.options] : [],
     correctIndex: item.correctIndex ?? null,
+    chapterId: item.chapterId ?? "",
     checked: true,
   };
 }
@@ -75,7 +80,6 @@ function buildDrafts(
       ({
         key: `section-${drafts.length}`,
         kind,
-        chapterId: "",
         rows: [],
       } satisfies Draft);
     if (!target) drafts.push(draft);
@@ -114,6 +118,10 @@ export function PrimaryScanReview({
   const [results, setResults] = React.useState<PrimaryScanSectionResult[]>([]);
   const [added, setAdded] = React.useState(0);
   const [done, setDone] = React.useState(alreadyCommitted);
+  const [paperOpen, setPaperOpen] = React.useState(false);
+  const [paperSections, setPaperSections] = React.useState<
+    PrimaryScanSectionInput[]
+  >([]);
   const nextKey = React.useRef(sections.reduce((sum, s) => sum + s.items.length, 0));
 
   const kindFor = React.useCallback(
@@ -124,6 +132,12 @@ export function PrimaryScanReview({
   const totalItems = drafts.reduce(
     (sum, draft) => sum + draft.rows.filter((row) => row.prompt.trim()).length,
     0,
+  );
+  const unsaved = drafts.some(
+    (draft) =>
+      draft.kind &&
+      !locked.has(draft.kind) &&
+      draft.rows.some((row) => row.checked && row.prompt.trim()),
   );
   const unplaced = drafts
     .filter((draft) => !draft.kind)
@@ -162,14 +176,6 @@ export function PrimaryScanReview({
     );
   }
 
-  function patchSection(sectionKey: string, patch: Partial<Draft>) {
-    setDrafts((prev) =>
-      prev.map((draft) =>
-        draft.key === sectionKey ? { ...draft, ...patch } : draft,
-      ),
-    );
-  }
-
   function removeRow(sectionKey: string, rowKey: number) {
     setDrafts((prev) =>
       prev.map((draft) =>
@@ -197,6 +203,7 @@ export function PrimaryScanReview({
                       ? ["", "", "", ""]
                       : [],
                   correctIndex: null,
+                  chapterId: "",
                   checked: true,
                 },
               ],
@@ -234,7 +241,6 @@ export function PrimaryScanReview({
         next.push({
           key: `section-${next.length}-${kind}`,
           kind,
-          chapterId: "",
           rows: [row],
         });
       }
@@ -291,25 +297,19 @@ export function PrimaryScanReview({
     });
   }
 
-  async function submit() {
-    if (done) return;
-    const placed = drafts.filter((draft) => draft.kind && !locked.has(draft.kind));
-    if (unplaced > 0) {
-      toast.error(t("Place every item in a section before adding it."));
-      return;
-    }
+  function buildPayload(
+    source: Draft[],
+  ):
+    | { ok: true; sections: PrimaryScanSectionInput[] }
+    | { ok: false; error: string } {
+    const payload: PrimaryScanSectionInput[] = [];
 
-    const payload: {
-      groupKind: string;
-      chapterId: string;
-      items: GroupItem[];
-    }[] = [];
-
-    for (const draft of placed) {
+    for (const draft of source) {
       const shape = kindFor(draft.kind)?.shape ?? "pair";
       const rows = draft.rows.filter((row) => row.checked && row.prompt.trim());
       const items: GroupItem[] = [];
       for (const row of rows) {
+        const chapter = row.chapterId ? { chapterId: row.chapterId } : {};
         if (shape === "mcq") {
           const options = row.options
             .map((option) => option.trim())
@@ -317,13 +317,16 @@ export function PrimaryScanReview({
           if (options.length === 0) {
             items.push({
               prompt: row.prompt.trim(),
+              ...chapter,
               ...(row.answer.trim() ? { answer: row.answer.trim() } : {}),
             });
             continue;
           }
           if (options.length < MIN_OPTIONS) {
-            toast.error(t("Each multiple-choice item needs at least two options."));
-            return;
+            return {
+              ok: false,
+              error: t("Each multiple-choice item needs at least two options."),
+            };
           }
           const marked =
             row.correctIndex === null
@@ -333,6 +336,7 @@ export function PrimaryScanReview({
           items.push({
             prompt: row.prompt.trim(),
             options,
+            ...chapter,
             ...(found >= 0
               ? { correctIndex: found, answer: options[found] }
               : {}),
@@ -341,22 +345,70 @@ export function PrimaryScanReview({
         }
         items.push({
           prompt: row.prompt.trim(),
+          ...chapter,
           ...(row.answer.trim() ? { answer: row.answer.trim() } : {}),
         });
       }
       if (items.length > 0) {
         payload.push({
           groupKind: draft.kind,
-          chapterId: draft.chapterId,
           items,
         });
       }
     }
 
     if (payload.length === 0) {
-      toast.error(t("Add at least one item before saving."));
+      return { ok: false, error: t("Add at least one item before saving.") };
+    }
+    return { ok: true, sections: payload };
+  }
+
+  function openPaper() {
+    if (unplaced > 0) {
+      toast.error(t("Place every item in a section before adding it."));
       return;
     }
+    const built = buildPayload(drafts.filter((draft) => draft.kind));
+    if (!built.ok) {
+      toast.error(built.error);
+      return;
+    }
+    setPaperSections(built.sections);
+    setPaperOpen(true);
+  }
+
+  function paperDone(result: PrimaryScanPaperResult) {
+    setPaperOpen(false);
+    if (result.savedToBank) {
+      const kinds = result.sections
+        .filter((section) => !section.error)
+        .map((section) => section.groupKind);
+      setLocked((prev) => new Set([...prev, ...kinds]));
+    }
+    if (result.added > 0) {
+      toast.success(
+        t("{count} items added to {title}.", {
+          count: result.added,
+          title: result.title ?? "",
+        }),
+      );
+    }
+  }
+
+  async function submit() {
+    if (done) return;
+    const placed = drafts.filter((draft) => draft.kind && !locked.has(draft.kind));
+    if (unplaced > 0) {
+      toast.error(t("Place every item in a section before adding it."));
+      return;
+    }
+
+    const built = buildPayload(placed);
+    if (!built.ok) {
+      toast.error(built.error);
+      return;
+    }
+    const payload = built.sections;
 
     setSaving(true);
     try {
@@ -409,12 +461,24 @@ export function PrimaryScanReview({
               {t("Open Primary sections")}
             </Link>
           </Button>
+          <Button type="button" variant="outline" onClick={openPaper}>
+            <FilePlus2 />
+            {t("Add to paper")}
+          </Button>
           <Button asChild variant="outline">
             <Link href="/add?tab=scan&mode=primary">
               {t("Scan another primary paper")}
             </Link>
           </Button>
         </div>
+
+        <PrimaryPaperDialog
+          open={paperOpen}
+          jobId={jobId}
+          sections={paperSections}
+          onClose={() => setPaperOpen(false)}
+          onDone={paperDone}
+        />
       </div>
     );
   }
@@ -492,23 +556,6 @@ export function PrimaryScanReview({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {draft.kind && chapters.length > 0 && !lockedSection ? (
-                  <select
-                    aria-label={t("Chapter")}
-                    value={draft.chapterId}
-                    onChange={(event) =>
-                      patchSection(draft.key, { chapterId: event.target.value })
-                    }
-                    className="rounded-xl border border-border bg-surface px-2.5 py-1.5 text-xs"
-                  >
-                    <option value="">{t("No chapter")}</option>
-                    {chapters.map((chapter) => (
-                      <option key={chapter.id} value={chapter.id}>
-                        {chapter.titleBn || chapter.title}
-                      </option>
-                    ))}
-                  </select>
-                ) : null}
                 {!lockedSection ? (
                   <Button
                     type="button"
@@ -608,6 +655,29 @@ export function PrimaryScanReview({
                     ) : null}
                   </div>
 
+                  {chapters.length > 0 && !lockedSection ? (
+                    <label className="flex flex-wrap items-center gap-2 ps-6 text-xs text-muted-foreground">
+                      {t("Chapter")}
+                      <select
+                        aria-label={t("Chapter")}
+                        value={row.chapterId}
+                        onChange={(event) =>
+                          patchRow(draft.key, row.key, {
+                            chapterId: event.target.value,
+                          })
+                        }
+                        className="rounded-xl border border-border bg-surface px-2.5 py-1.5 text-xs text-foreground"
+                      >
+                        <option value="">{t("All chapters")}</option>
+                        {chapters.map((chapter) => (
+                          <option key={chapter.id} value={chapter.id}>
+                            {chapter.titleBn || chapter.title}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
+
                   {isMcq ? (
                     <div className="flex flex-col gap-1.5 ps-6">
                       {row.options.map((option, index) => (
@@ -686,33 +756,62 @@ export function PrimaryScanReview({
       })}
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border/60 p-4">
-        <p className="text-sm text-muted-foreground">
-          {t("Only ticked items are added. You can edit everything again in Primary sections.")}
-        </p>
-        <Button
-          type="button"
-          variant="brand"
-          disabled={saving || totalItems === 0}
-          onClick={submit}
-        >
-          {saving ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
-          {saving
-            ? t("Adding…")
-            : t.plural(
-                drafts.reduce(
-                  (sum, draft) =>
-                    sum +
-                    draft.rows.filter((row) => row.prompt.trim() && row.checked)
-                      .length,
-                  0,
-                ),
-                {
-                  one: "Add {count} item to Primary sections",
-                  other: "Add {count} items to Primary sections",
-                },
+        <div className="flex flex-col gap-1">
+          <p className="text-sm text-muted-foreground">
+            {t("Only ticked items are added. You can edit everything again in Primary sections.")}
+          </p>
+          {chapters.length > 0 ? (
+            <p className="text-xs text-muted-foreground">
+              {t(
+                "Each item can have its own chapter. Leave it on All chapters when you are unsure.",
               )}
-        </Button>
+            </p>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saving || totalItems === 0}
+            onClick={openPaper}
+          >
+            <FilePlus2 />
+            {t("Add to paper")}
+          </Button>
+          <Button
+            type="button"
+            variant="brand"
+            disabled={saving || totalItems === 0 || !unsaved}
+            onClick={submit}
+          >
+            {saving ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
+            {saving
+              ? t("Adding…")
+              : t.plural(
+                  drafts.reduce(
+                    (sum, draft) =>
+                      sum +
+                      draft.rows.filter(
+                        (row) => row.prompt.trim() && row.checked,
+                      ).length,
+                    0,
+                  ),
+                  {
+                    one: "Add {count} item to Primary sections",
+                    other: "Add {count} items to Primary sections",
+                  },
+                )}
+          </Button>
+        </div>
       </div>
+
+      <PrimaryPaperDialog
+        open={paperOpen}
+        jobId={jobId}
+        sections={paperSections}
+        onClose={() => setPaperOpen(false)}
+        onDone={paperDone}
+      />
     </div>
   );
 }

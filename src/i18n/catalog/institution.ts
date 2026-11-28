@@ -1044,6 +1044,37 @@ export const institution = {
   "Add item": "আইটেম যোগ করুন",
   "Only ticked items are added. You can edit everything again in Primary sections.":
     "শুধু টিক দেওয়া আইটেম যোগ হয়। প্রাথমিক সেকশনে সবকিছু আবার সম্পাদনা করতে পারবেন।",
+  "Each item can have its own chapter. Leave it on All chapters when you are unsure.":
+    "প্রতিটি আইটেমের নিজস্ব অধ্যায় থাকতে পারে। নিশ্চিত না হলে সব অধ্যায় রাখুন।",
+  "Pick the paper these sections go into.":
+    "যে প্রশ্নপত্রে এই সেকশনগুলো যাবে সেটি বেছে নিন।",
+  "Your sections are in the paper below.":
+    "আপনার সেকশনগুলো নিচের প্রশ্নপত্রে যোগ হয়েছে।",
+  "Primary paper": "প্রাথমিক প্রশ্নপত্র",
+  "No paper has been created for this exam yet. Create one now.":
+    "এই পরীক্ষার জন্য এখনো কোনো প্রশ্নপত্র তৈরি হয়নি। এখনই একটি তৈরি করুন।",
+  "Choose a paper first.": "আগে একটি প্রশ্নপত্র বেছে নিন।",
+  "Choose a paper to add these sections to.":
+    "এই সেকশনগুলো যে প্রশ্নপত্রে যোগ করবেন সেটি বেছে নিন।",
+  "Some sections could not be added.": "কিছু সেকশন যোগ করা যায়নি।",
+  "These sections are already in the paper.":
+    "এই সেকশনগুলো ইতিমধ্যেই প্রশ্নপত্রে আছে।",
+  "Also save to Primary sections": "প্রাথমিক সেকশনেও সংরক্ষণ করুন",
+  "Untick to keep these sections only in the paper. Sections no paper uses are removed after 30 days.":
+    "শুধু প্রশ্নপত্রে রাখতে টিক তুলে দিন। কোনো প্রশ্নপত্র ব্যবহার না করলে সেকশনগুলো ৩০ দিন পর মুছে যাবে।",
+  "These sections are also in your Primary sections.":
+    "এই সেকশনগুলো আপনার প্রাথমিক সেকশনেও আছে।",
+  "These sections stay out of Primary sections. Sections no paper uses are removed after 30 days.":
+    "এই সেকশনগুলো প্রাথমিক সেকশনে যাবে না। কোনো প্রশ্নপত্র ব্যবহার না করলে সেকশনগুলো ৩০ দিন পর মুছে যাবে।",
+  "No sections were added.": "কোনো সেকশন যোগ হয়নি।",
+  "No sections selected.": "কোনো সেকশন বাছাই করা হয়নি।",
+  "Could not add the sections. Try again.":
+    "সেকশনগুলো যোগ করা যায়নি। আবার চেষ্টা করুন।",
+  "No open exam includes this class and subject.":
+    "এই শ্রেণি ও বিষয়ের জন্য কোনো চলমান পরীক্ষা নেই।",
+  "Add {count} item to a paper": "প্রশ্নপত্রে {count}টি আইটেম যোগ করুন",
+  "Add {count} items to a paper": "প্রশ্নপত্রে {count}টি আইটেম যোগ করুন",
+  "{count} items added to {title}.": "{title}-এ {count}টি আইটেম যোগ হয়েছে।",
   "{count} skipped": "{count}টি বাদ দেওয়া হয়েছে",
   "{count} items added to your Primary sections.":
     "আপনার প্রাথমিক সেকশনে {count}টি আইটেম যোগ হয়েছে।",
