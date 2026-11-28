@@ -249,6 +249,14 @@ export function PaperGroupPicker({
   function addManual() {
     const prompt = manualPrompt.trim();
     if (!prompt) return;
+    if (selected.size >= MAX_GROUP_ITEMS) {
+      toast.error(
+        t("A section can hold at most {limit} items.", {
+          limit: MAX_GROUP_ITEMS,
+        }),
+      );
+      return;
+    }
     const normalized = normalizeForCompare(prompt);
     if (usedPrompts.has(normalized)) {
       toast.error(t("This item is already used in another section."));
@@ -259,7 +267,7 @@ export function PaperGroupPicker({
     );
     if (existing) {
       setSelected((prev) => new Set(prev).add(existing.key));
-    } else if (candidates.length < MAX_GROUP_ITEMS) {
+    } else {
       const key = `m${seqRef.current++}`;
       setCandidates((prev) => [
         ...prev,
@@ -595,7 +603,7 @@ export function PaperGroupPicker({
               type="submit"
               variant="outline"
               size="sm"
-              disabled={!manualPrompt.trim() || candidates.length >= MAX_GROUP_ITEMS}
+              disabled={!manualPrompt.trim()}
             >
               <Plus />
               {t("Add")}
