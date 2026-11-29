@@ -6,7 +6,7 @@
  */
 
 const CAPTURE_MODELS: Record<string, string> = {
-    openrouter: "anthropic/claude-sonnet-4.6",
+    openrouter: "google/gemini-3.1-flash-image",
     anthropic: "claude-sonnet-4-6",
 };
 

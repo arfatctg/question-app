@@ -56,7 +56,7 @@ function promptOf(index: number) {
 
 describe("imageCaptureModel", () => {
   it("maps the provider to its Sonnet model", () => {
-    expect(imageCaptureModel("openrouter")).toBe("anthropic/claude-sonnet-4.6");
+    expect(imageCaptureModel("openrouter")).toBe("google/gemini-3.1-flash-image");
     expect(imageCaptureModel(" Anthropic ")).toBe("claude-sonnet-4-6");
   });
 
@@ -90,8 +90,8 @@ describe("extractQuestions picture capture", () => {
 
     const request = promptOf(0);
     expect(request.prompt).toContain(IMAGE_CAPTURE_PROMPT.trim());
-    expect(request.model).toBe("anthropic/claude-sonnet-4.6");
-    expect(result.ok && result.model).toBe("anthropic/claude-sonnet-4.6");
+    expect(request.model).toBe("google/gemini-3.1-flash-image");
+    expect(result.ok && result.model).toBe("google/gemini-3.1-flash-image");
   });
 });
 

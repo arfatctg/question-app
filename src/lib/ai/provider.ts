@@ -52,6 +52,22 @@ export type ProviderRequest = {
     webSearch?: boolean;
 };
 
+/** Chat replies arrive as a string, or as parts when the model can emit images. */
+function readChatText(content: unknown): string {
+    if (typeof content === "string") return content;
+    if (!Array.isArray(content)) return "";
+    return content
+        .map((part) => {
+            if (typeof part === "string") return part;
+            if (part && typeof part === "object") {
+                const text = (part as Record<string, unknown>).text;
+                if (typeof text === "string") return text;
+            }
+            return "";
+        })
+        .join("");
+}
+
 export async function loadAiConfig(): Promise<
     { ok: true; config: AiConfig } | { ok: false; error: string }
 > {
@@ -543,12 +559,12 @@ async function callChatCompletions(
     }
 
     const payload = (await response.json()) as {
-        choices?: { message?: { content?: string }; finish_reason?: string }[];
+        choices?: { message?: { content?: unknown }; finish_reason?: string }[];
         usage?: { total_tokens?: number };
     };
 
     const choice = payload.choices?.[0];
-    const text = choice?.message?.content ?? "";
+    const text = readChatText(choice?.message?.content);
 
     if (choice?.finish_reason === "content_filter") {
         return {
