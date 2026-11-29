@@ -3,7 +3,9 @@ import path from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import {
   IMAGE_CAPTURE_PROMPT,
+  IMAGE_ENHANCE_PROMPT,
   imageCaptureModel,
+  imageEnhanceModel,
   placeImages,
   readDraftImages,
 } from "@/lib/ai/image-capture";
@@ -50,7 +52,11 @@ afterAll(async () => {
 
 function promptOf(index: number) {
   const call = vi.mocked(callProvider);
-  const request = call.mock.calls[index][1] as { prompt: string; model?: string };
+  const request = call.mock.calls[index][1] as {
+    prompt: string;
+    model?: string;
+    imageOutput?: boolean;
+  };
   return request;
 }
 
@@ -63,6 +69,14 @@ describe("imageCaptureModel", () => {
   it("returns null for a provider without an override", () => {
     expect(imageCaptureModel("openai")).toBeNull();
     expect(imageCaptureModel("deepseek")).toBeNull();
+  });
+});
+
+describe("imageEnhanceModel", () => {
+  it("maps OpenRouter to the image model and other providers to nothing", () => {
+    expect(imageEnhanceModel("openrouter")).toBe("google/gemini-3.1-flash-image");
+    expect(imageEnhanceModel("anthropic")).toBeNull();
+    expect(imageEnhanceModel("openai")).toBeNull();
   });
 });
 
@@ -239,5 +253,73 @@ describe("applyExtractedImages", () => {
       path.join(process.cwd(), "public", ...asset!.key.split("/")),
     );
     expect([cropped.width, cropped.height]).toEqual([20, 20]);
+  });
+
+  it("stores the redrawn picture when the model returns one", async () => {
+    let canvas: typeof import("@napi-rs/canvas");
+    try {
+      canvas = await import("@napi-rs/canvas");
+    } catch {
+      return;
+    }
+
+    const user = await db.user.create({
+      data: {
+        name: `M25 Enhance ${suffix}`,
+        email: `m25-enhance-${suffix}@example.test`,
+      },
+      select: { id: true },
+    });
+    createdUserIds.push(user.id);
+
+    const source = canvas.createCanvas(40, 40);
+    const context = source.getContext("2d");
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, 40, 40);
+    context.fillStyle = "#1a73e8";
+    context.fillRect(10, 10, 20, 20);
+
+    const redrawn = canvas.createCanvas(30, 30);
+    const redrawnContext = redrawn.getContext("2d");
+    redrawnContext.fillStyle = "#ffffff";
+    redrawnContext.fillRect(0, 0, 30, 30);
+    const redrawnBytes = new Uint8Array(redrawn.toBuffer("image/png"));
+
+    vi.mocked(callProvider).mockClear();
+    vi.mocked(callProvider).mockImplementationOnce(async () => ({
+      ok: true,
+      text: "",
+      tokensUsed: 9,
+      images: [{ bytes: redrawnBytes, mimeType: "image/png" }],
+    }));
+
+    const result = await applyExtractedImages(
+      [draftWithImage("<p>Before [[IMG1]] after</p>")],
+      {
+        bytes: new Uint8Array(source.toBuffer("image/png")),
+        mimeType: "image/png",
+      },
+      { institutionId: null, uploadedById: user.id },
+    );
+
+    expect(result.added).toBe(1);
+    const request = promptOf(0);
+    expect(request.prompt).toBe(IMAGE_ENHANCE_PROMPT);
+    expect(request.imageOutput).toBe(true);
+    expect(request.model).toBe("google/gemini-3.1-flash-image");
+
+    const match = result.drafts[0].stem.match(
+      /<img src="(\/uploads\/questions\/[^"]+)"/,
+    );
+    expect(match).not.toBeNull();
+
+    const asset = await db.mediaAsset.findFirst({
+      where: { uploadedById: user.id, url: match![1] },
+      select: { key: true },
+    });
+    const stored = await canvas.loadImage(
+      path.join(process.cwd(), "public", ...asset!.key.split("/")),
+    );
+    expect([stored.width, stored.height]).toEqual([30, 30]);
   });
 });

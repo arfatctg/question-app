@@ -16,11 +16,15 @@ export type ProviderAttachment = {
     fileName: string;
 };
 
+export type ProviderImage = { bytes: Uint8Array; mimeType: string };
+
 export type ProviderCall =
     | {
           ok: true;
           text: string;
           tokensUsed: number | null;
+          /** Pictures the model returned, when `imageOutput` was asked for. */
+          images?: ProviderImage[];
           /** True only when the request that answered actually carried a search tool. */
           webSearchUsed?: boolean;
           /** Set when search was asked for but the provider could not run it. */
@@ -50,6 +54,8 @@ export type ProviderRequest = {
     pdfEngine?: PdfEngine;
     /** Anthropic and OpenRouter can ground the answer in live web results. */
     webSearch?: boolean;
+    /** Asks an image-capable OpenRouter model to return a picture too. */
+    imageOutput?: boolean;
 };
 
 /** Chat replies arrive as a string, or as parts when the model can emit images. */
@@ -66,6 +72,55 @@ function readChatText(content: unknown): string {
             return "";
         })
         .join("");
+}
+
+const DATA_URL = /^data:([^;,]+)((?:;[^,]*)?),([\s\S]*)$/;
+
+function imageBytes(mimeType: string, base64Payload: string): ProviderImage | null {
+    const type = mimeType.trim().toLowerCase();
+    if (!type.startsWith("image/")) return null;
+    const bytes = new Uint8Array(Buffer.from(base64Payload, "base64"));
+    return bytes.length ? { bytes, mimeType: type } : null;
+}
+
+function readImageValue(value: unknown): ProviderImage | null {
+    if (typeof value === "string") {
+        const match = DATA_URL.exec(value);
+        return match ? imageBytes(match[1], match[3]) : null;
+    }
+    if (!value || typeof value !== "object") return null;
+
+    const record = value as Record<string, unknown>;
+    if (typeof record.b64_json === "string") {
+        const type =
+            typeof record.mime_type === "string"
+                ? record.mime_type
+                : typeof record.media_type === "string"
+                  ? record.media_type
+                  : "image/png";
+        return imageBytes(type, record.b64_json);
+    }
+
+    const nested = record.image_url;
+    const url =
+        typeof nested === "string"
+            ? nested
+            : nested && typeof nested === "object"
+              ? (nested as Record<string, unknown>).url
+              : (record.url ?? nested);
+    return typeof url === "string" ? readImageValue(url) : null;
+}
+
+/** Reads `message.images`, OpenRouter's shape for a model that draws a reply. */
+function readChatImages(value: unknown): ProviderImage[] {
+    if (!Array.isArray(value)) return [];
+    const images: ProviderImage[] = [];
+    for (const raw of value) {
+        const image = readImageValue(raw);
+        if (image) images.push(image);
+        if (images.length >= 4) break;
+    }
+    return images;
 }
 
 export async function loadAiConfig(): Promise<
@@ -532,7 +587,8 @@ async function callChatCompletions(
     request: ProviderRequest,
     options: ChatOptions,
 ): Promise<ProviderCall> {
-    const jsonMode = request.jsonMode ?? true;
+    // `response_format` and image output cannot be asked for together.
+    const jsonMode = (request.jsonMode ?? true) && !request.imageOutput;
     const wantsWeb = options.webSearch === true;
     let webSearchUsed = wantsWeb;
 
@@ -559,12 +615,18 @@ async function callChatCompletions(
     }
 
     const payload = (await response.json()) as {
-        choices?: { message?: { content?: unknown }; finish_reason?: string }[];
+        choices?: {
+            message?: { content?: unknown; images?: unknown };
+            finish_reason?: string;
+        }[];
         usage?: { total_tokens?: number };
     };
 
     const choice = payload.choices?.[0];
     const text = readChatText(choice?.message?.content);
+    const images = request.imageOutput
+        ? readChatImages(choice?.message?.images)
+        : [];
 
     if (choice?.finish_reason === "content_filter") {
         return {
@@ -578,7 +640,7 @@ async function callChatCompletions(
             error: "The file holds more questions than one pass can return. Split the paper and try again.",
         };
     }
-    if (!text.trim()) {
+    if (!text.trim() && !images.length) {
         return { ok: false, error: "The AI provider returned an empty reply." };
     }
 
@@ -586,6 +648,7 @@ async function callChatCompletions(
         ok: true,
         text,
         tokensUsed: payload.usage?.total_tokens ?? null,
+        ...(images.length ? { images } : {}),
         webSearchUsed,
         ...(wantsWeb && !webSearchUsed
             ? { notice: WEB_SEARCH_FALLBACK_NOTICE }
@@ -659,6 +722,7 @@ function chatBody(
     return {
         model: request.model ?? config.model,
         ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
+        ...(request.imageOutput ? { modalities: ["image", "text"] } : {}),
         messages: [{ role: "user", content }],
         ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
         ...(plugins.length ? { plugins } : {}),

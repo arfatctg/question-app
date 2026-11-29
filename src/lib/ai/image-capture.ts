@@ -15,6 +15,22 @@ export function imageCaptureModel(provider: string): string | null {
     return CAPTURE_MODELS[provider.trim().toLowerCase()] ?? null;
 }
 
+const ENHANCE_MODELS: Record<string, string> = {
+    openrouter: "google/gemini-3.1-flash-image",
+};
+
+/**
+ * The model that redraws a crop, or null when the provider cannot return an
+ * image. Only providers whose chat endpoint accepts `modalities` belong here;
+ * the caller falls back to the plain crop when this is null.
+ */
+export function imageEnhanceModel(provider: string): string | null {
+    return ENHANCE_MODELS[provider.trim().toLowerCase()] ?? null;
+}
+
+/** Sent with each crop so the picture comes back clean instead of a photo. */
+export const IMAGE_ENHANCE_PROMPT = `Extract and crop only the main visual subject(s) (whether one or multiple diagrams, illustrations, charts, or objects) from the provided image, removing all unrelated background clutter, surrounding text, page edges, margins, noise, and shadows. Place the cropped subject(s) cleanly on a pure, solid white background with balanced spacing and alignment. Redraw and enhance the visual elements cleanly with crisp, sharp, high-contrast lines, smooth curves, clear shapes, and accurate details while preserving the exact original meaning, proportions, and structure. Convert any existing labels, numbers, symbols, or text (whether in Bangla, English, or any other language) into clean, legible, sharp, high-contrast typed text with accurate spelling and proper alignment. Do not add new information or alter the intended meaning.`;
+
 export const IMAGE_CAPTURE_PROMPT = `
 The page may contain pictures — diagrams, charts, maps, tables or photographs — that a question depends on. When that happens:
 - In "stem", put a marker "[[IMG1]]" (then "[[IMG2]]", up to 4) exactly where the picture sits on the page relative to the text: before the text when the picture is above it, between two lines when it sits between them, after the text when it is below. Put the marker on its own line when the picture sits between paragraphs.
