@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { useT } from "@/i18n/client";
 import {
   ScanUploader,
@@ -21,13 +22,15 @@ export function ScanPanel({
   quota: ScanUploaderQuota;
 }) {
   const t = useT();
+  const [captureImages, setCaptureImages] = React.useState(false);
 
-  const start: ScanUploaderStart = async (files, report) => {
+  const start: ScanUploaderStart = async (files, report, options) => {
     const batch = await createInstitutionScanBatch({
       files: files.map((file) => ({
         name: file.name,
         mimeType: scanMimeOf(file),
       })),
+      captureImages: options.captureImages,
     });
     if (!batch.ok) return { ok: false, error: batch.error };
 
@@ -102,6 +105,7 @@ export function ScanPanel({
         })
       }
       start={start}
+      imageCapture={{ checked: captureImages, onChange: setCaptureImages }}
     />
   );
 }

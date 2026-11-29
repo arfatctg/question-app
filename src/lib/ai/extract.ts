@@ -20,6 +20,12 @@ import {
     loadAiConfig,
     readJson,
 } from "@/lib/ai/provider";
+import {
+    IMAGE_CAPTURE_PROMPT,
+    imageCaptureModel,
+    readDraftImages,
+    type DraftImage,
+} from "@/lib/ai/image-capture";
 
 export { loadAiConfig };
 
@@ -31,6 +37,8 @@ export type ExtractionOutput = {
     committedAt?: string;
     imported?: number;
     skipped?: number;
+    /** Set when the scan asked the model to mark and crop pictures. */
+    imageCapture?: boolean;
 };
 
 export type ExtractionPage = {
@@ -158,7 +166,11 @@ export function deriveExtractionJobStatus(
 }
 
 /** A parsed draft that still remembers which chapter the model claimed. */
-export type RawDraft = QuestionDraft & { chapterRef?: string | null };
+export type RawDraft = QuestionDraft & {
+    chapterRef?: string | null;
+    /** Picture boxes from the page, kept only for "Have image" scans. */
+    images?: DraftImage[];
+};
 
 /** What a reviewer may change on a stored extraction card before committing it. */
 export type ExtractionQuestionEdit = {
@@ -251,7 +263,7 @@ export type ExtractionRequest = {
 export type ExtractionResult =
     | {
           ok: true;
-          drafts: QuestionDraft[];
+          drafts: RawDraft[];
           provider: string;
           model: string;
           tokensUsed: number | null;
@@ -311,25 +323,34 @@ Rules:
 
 export async function extractQuestions(
     request: ExtractionRequest,
+    options: { captureImages?: boolean } = {},
 ): Promise<ExtractionResult> {
     const loaded = await loadAiConfig();
     if (!loaded.ok) return { ok: false, error: loaded.error };
 
     const { config } = loaded;
+    const override = options.captureImages
+        ? imageCaptureModel(config.provider)
+        : null;
+    const model = override ?? config.model;
+    const prompt = options.captureImages
+        ? `${PROMPT}\n\n${IMAGE_CAPTURE_PROMPT}`
+        : PROMPT;
 
     let text: string;
     let tokensUsed: number | null;
     try {
         const call = await callProvider(config, {
-            prompt: PROMPT,
+            prompt,
             attachment: request,
+            ...(override ? { model: override } : {}),
         });
         if (!call.ok) {
             return {
                 ok: false,
                 error: call.error,
                 provider: config.provider,
-                model: config.model,
+                model,
             };
         }
         text = call.text;
@@ -339,7 +360,7 @@ export async function extractQuestions(
             ok: false,
             error: describeTransportError(error),
             provider: config.provider,
-            model: config.model,
+            model,
         };
     }
 
@@ -349,7 +370,7 @@ export async function extractQuestions(
             ok: false,
             error: "The AI reply was not valid JSON. Try the file again, or use CSV import.",
             provider: config.provider,
-            model: config.model,
+            model,
         };
     }
 
@@ -357,7 +378,7 @@ export async function extractQuestions(
         ok: true,
         drafts,
         provider: config.provider,
-        model: config.model,
+        model,
         tokensUsed,
     };
 }
@@ -423,6 +444,7 @@ function coerceDraft(
     const chapterRef =
         asText(record.chapter ?? record.chapterNumber ?? record.chapterTitle) ||
         null;
+    const images = readDraftImages(record.images);
 
     const rawOptions = Array.isArray(record.options)
         ? record.options.map(asText)
@@ -478,6 +500,7 @@ function coerceDraft(
             marks: rawMarks ?? 1,
             source: "",
             chapterRef,
+            ...(images.length ? { images } : {}),
         };
     }
 
@@ -557,6 +580,7 @@ function coerceDraft(
         marks: rawMarks,
         source: "",
         chapterRef,
+        ...(images.length ? { images } : {}),
     };
 }
 

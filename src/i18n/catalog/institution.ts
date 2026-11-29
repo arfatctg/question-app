@@ -941,6 +941,18 @@ export const institution = {
   "Drop pages here, or choose files": "এখানে পৃষ্ঠা ফেলুন, বা ফাইল বেছে নিন",
   "PNG, JPEG, WebP or PDF · up to 10 MB each.":
     "PNG, JPEG, WebP বা PDF · প্রতিটি সর্বোচ্চ ১০ MB।",
+  "Have image": "ছবি আছে",
+  "Pictures are cropped from each page and placed inside their question. Photos only — no PDFs.":
+    "প্রতিটি পৃষ্ঠা থেকে ছবি কেটে সংশ্লিষ্ট প্রশ্নের ভেতরে বসানো হবে। শুধু ছবি — PDF নয়।",
+  "PNG, JPEG, WebP or GIF photos · up to 10 MB each.":
+    "PNG, JPEG, WebP বা GIF ছবি · প্রতিটি সর্বোচ্চ ১০ MB।",
+  "Have image needs a photo of each page, not a PDF. Remove the PDF pages or turn off Have image.":
+    "ছবি আছে চালু থাকলে প্রতিটি পৃষ্ঠার ছবি লাগবে, PDF নয়। PDF পৃষ্ঠাগুলো সরান বা ছবি আছে বন্ধ করুন।",
+  "Remove the PDF pages or turn off Have image.":
+    "PDF পৃষ্ঠাগুলো সরান বা ছবি আছে বন্ধ করুন।",
+  "Pictures were cropped from each page and placed inside their question. Open a question to check them.":
+    "প্রতিটি পৃষ্ঠা থেকে ছবি কেটে সংশ্লিষ্ট প্রশ্নের ভেতরে বসানো হয়েছে। যাচাই করতে প্রশ্নটি খুলুন।",
+  "Picture in this question": "এই প্রশ্নের ছবি",
   "Add pages": "পৃষ্ঠা যোগ করুন",
   "A scan can hold up to {count} pages.":
     "একটি স্ক্যানে সর্বোচ্চ {count}টি পৃষ্ঠা রাখা যায়।",

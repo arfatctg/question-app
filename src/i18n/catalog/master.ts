@@ -351,6 +351,7 @@ export const master = {
   "Choose a chapter": "একটি অধ্যায় বেছে নিন",
   "Choose a class": "একটি শ্রেণি বেছে নিন",
   "Choose a different PDF": "অন্য একটি PDF বেছে নিন",
+  "Choose a photo": "একটি ছবি বেছে নিন",
   "Choose a photo of the contents page": "সূচিপত্রের একটি ছবি বেছে নিন",
   "Choose a photo of the contents page first.":
     "প্রথমে সূচিপত্রের একটি ছবি বেছে নিন।",
@@ -772,6 +773,12 @@ export const master = {
   "PNG, JPEG, WEBP or GIF up to 10 MB.": "PNG, JPEG, WEBP বা GIF সর্বোচ্চ 10 MB।",
   "PNG, JPEG, WebP or PDF · up to 10 MB. Reading usually takes up to a minute.":
     "PNG, JPEG, WebP বা PDF · সর্বোচ্চ 10 MB। পড়তে সাধারণত এক মিনিট পর্যন্ত লাগে।",
+  "Pictures are cropped from the page and placed inside their question. Photos only — no PDFs.":
+    "পৃষ্ঠা থেকে ছবি কেটে সংশ্লিষ্ট প্রশ্নের ভেতরে বসানো হবে। শুধু ছবি — PDF নয়।",
+  "PNG, JPEG, WebP or GIF photos · up to 10 MB. Reading usually takes up to a minute.":
+    "PNG, JPEG, WebP বা GIF ছবি · সর্বোচ্চ 10 MB। পড়তে সাধারণত এক মিনিট পর্যন্ত লাগে।",
+  "Have image needs a photo of the page, not a PDF. Choose an image or turn off Have image.":
+    "ছবি আছে চালু থাকলে পৃষ্ঠার ছবি লাগবে, PDF নয়। একটি ছবি বেছে নিন বা ছবি আছে বন্ধ করুন।",
   "Page content": "পৃষ্ঠার বিষয়বস্তু",
   "Page ranges": "পৃষ্ঠা পরিসর",
   "Page {number}": "পৃষ্ঠা {number}",

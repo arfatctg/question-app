@@ -168,6 +168,14 @@ export default async function TenantExtractionReviewPage({
         }
       />
 
+      {output.imageCapture ? (
+        <p className="rounded-2xl bg-surface px-4 py-3 text-sm text-muted-foreground">
+          {t(
+            "Pictures were cropped from each page and placed inside their question. Open a question to check them.",
+          )}
+        </p>
+      ) : null}
+
       {justCommitted ? (
         <div className="flex items-center gap-2 rounded-2xl bg-[#e8f2e2] px-4 py-3 text-sm text-[#1d4a00]">
           <CheckCircle2 className="size-4 shrink-0" />

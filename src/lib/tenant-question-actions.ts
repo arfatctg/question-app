@@ -21,6 +21,7 @@ import {
 } from "@/lib/ai/extract";
 import { MAX_AUDIO_BYTES, transcribeAudio } from "@/lib/ai/voice";
 import { recordAudit } from "@/lib/audit";
+import { applyExtractedImages } from "@/lib/extraction-images";
 import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import type { ActionState } from "@/lib/form-state";
@@ -464,6 +465,7 @@ function scanPageOutput(
  */
 export async function createInstitutionScanBatch(input: {
   files: { name: string; mimeType: string }[];
+  captureImages?: boolean;
 }): Promise<ScanBatchResult> {
   const t = await getT();
   const tenant = await requireTenant();
@@ -483,11 +485,20 @@ export async function createInstitutionScanBatch(input: {
       error: t("A scan can hold up to {count} pages.", { count: MAX_SCAN_PAGES }),
     };
   }
+  const captureImages = input?.captureImages === true;
   for (const file of files) {
     if (!file || typeof file.name !== "string" || !SCAN_MIME_TYPES.has(file.mimeType)) {
       return {
         ok: false,
         error: t("Upload a PNG, JPEG, WebP, GIF or PDF file."),
+      };
+    }
+    if (captureImages && file.mimeType === "application/pdf") {
+      return {
+        ok: false,
+        error: t(
+          "Have image needs a photo of each page, not a PDF. Remove the PDF pages or turn off Have image.",
+        ),
       };
     }
   }
@@ -516,6 +527,7 @@ export async function createInstitutionScanBatch(input: {
             : `${pages.length} scanned pages`,
         questions: [],
         pages,
+        ...(captureImages ? { imageCapture: true } : {}),
       } as unknown as Prisma.InputJsonValue,
     },
     select: { id: true },
@@ -553,6 +565,14 @@ export async function uploadInstitutionScanPage(
   const file = formData.get("file");
   if (!(file instanceof File)) {
     return { ok: false, error: t("Choose an image or PDF of the question paper.") };
+  }
+  if (output.imageCapture === true && file.type === "application/pdf") {
+    return {
+      ok: false,
+      error: t(
+        "Have image needs a photo of each page, not a PDF. Remove the PDF pages or turn off Have image.",
+      ),
+    };
   }
 
   const stored = await storeUpload(file, "extractions", { allowPdf: true });
@@ -648,17 +668,34 @@ export async function readInstitutionScanPage(
     return fail("That page's file is no longer available. Upload it again.", true);
   }
 
-  const result = await extractQuestions({
-    bytes,
-    mimeType: page.mimeType,
-    fileName: page.fileName,
-  });
+  const capture = output.imageCapture === true;
+  const result = await extractQuestions(
+    {
+      bytes,
+      mimeType: page.mimeType,
+      fileName: page.fileName,
+    },
+    { captureImages: capture },
+  );
   if (!result.ok) return fail(result.error, true);
   if (result.drafts.length === 0) {
     return fail("No questions were found on that page.", true);
   }
 
-  const questions: ExtractedQuestion[] = result.drafts.map((draft, draftIndex) =>
+  const drafts = capture
+    ? (
+        await applyExtractedImages(
+          result.drafts,
+          { bytes, mimeType: page.mimeType },
+          {
+            institutionId: tenant.institution.id,
+            uploadedById: tenant.user.id,
+          },
+        )
+      ).drafts
+    : result.drafts;
+
+  const questions: ExtractedQuestion[] = drafts.map((draft, draftIndex) =>
     toExtractedQuestion({
       id: `p${index + 1}q${draftIndex + 1}`,
       draft,

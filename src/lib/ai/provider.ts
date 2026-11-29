@@ -35,6 +35,8 @@ export type PdfEngine = "native" | "ocr";
 
 export type ProviderRequest = {
     prompt: string;
+    /** Overrides the configured model for this one call. */
+    model?: string;
     attachment?: ProviderAttachment;
     /** One image per page, in page order. Takes precedence over `attachment`. */
     attachments?: ProviderAttachment[];
@@ -288,7 +290,7 @@ async function sendAnthropicAttempts(
             },
             signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
             body: JSON.stringify({
-                model: config.model,
+                model: request.model ?? config.model,
                 max_tokens: maxTokens,
                 stream: true,
                 messages: [{ role: "user", content }],
@@ -639,7 +641,7 @@ function chatBody(
     ];
 
     return {
-        model: config.model,
+        model: request.model ?? config.model,
         ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
         messages: [{ role: "user", content }],
         ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),

@@ -15,6 +15,7 @@ import {
 } from "@/lib/ai/extract";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { applyExtractedImages } from "@/lib/extraction-images";
 import { getT } from "@/i18n/server";
 import type { ActionState } from "@/lib/form-state";
 import { PERMISSIONS } from "@/lib/permissions";
@@ -50,6 +51,14 @@ export async function startQuestionExtraction(
   if (!(file instanceof File)) {
     return { error: t("Choose an image or PDF of the question paper.") };
   }
+  const captureImages = text(formData, "captureImages") === "on";
+  if (captureImages && file.type === "application/pdf") {
+    return {
+      error: t(
+        "Have image needs a photo of the page, not a PDF. Choose an image or turn off Have image.",
+      ),
+    };
+  }
 
   const ai = await loadAiConfig();
   if (!ai.ok) return { error: t.text(ai.error) };
@@ -74,11 +83,16 @@ export async function startQuestionExtraction(
     select: { id: true },
   });
 
-  const result = await extractQuestions({
-    bytes: Buffer.from(await file.arrayBuffer()),
-    mimeType: stored.file.mimeType,
-    fileName,
-  });
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const captureFlag = captureImages ? { imageCapture: true } : {};
+  const result = await extractQuestions(
+    {
+      bytes,
+      mimeType: stored.file.mimeType,
+      fileName,
+    },
+    { captureImages },
+  );
 
   if (!result.ok) {
     await db.aiJob.update({
@@ -88,14 +102,24 @@ export async function startQuestionExtraction(
         provider: result.provider ?? null,
         model: result.model ?? null,
         error: result.error.slice(0, 1000),
-        output: { fileName } satisfies Partial<ExtractionOutput>,
+        output: { fileName, ...captureFlag } satisfies Partial<ExtractionOutput>,
       },
     });
     revalidatePath("/master/imports");
     return { error: t.text(result.error) };
   }
 
-  const questions: ExtractedQuestion[] = result.drafts.map((draft, index) =>
+  const drafts = captureImages
+    ? (
+        await applyExtractedImages(
+          result.drafts,
+          { bytes, mimeType: stored.file.mimeType },
+          { institutionId: null, uploadedById: session.user.id },
+        )
+      ).drafts
+    : result.drafts;
+
+  const questions: ExtractedQuestion[] = drafts.map((draft, index) =>
     toExtractedQuestion({ id: `q${index + 1}`, draft }),
   );
 
@@ -109,7 +133,11 @@ export async function startQuestionExtraction(
         model: result.model,
         tokensUsed: result.tokensUsed,
         error,
-        output: { fileName, questions: [] } satisfies ExtractionOutput,
+        output: {
+          fileName,
+          questions: [],
+          ...captureFlag,
+        } satisfies ExtractionOutput,
       },
     });
     revalidatePath("/master/imports");
@@ -123,7 +151,11 @@ export async function startQuestionExtraction(
       provider: result.provider,
       model: result.model,
       tokensUsed: result.tokensUsed,
-      output: { fileName, questions } satisfies ExtractionOutput,
+      output: {
+        fileName,
+        questions,
+        ...captureFlag,
+      } satisfies ExtractionOutput,
     },
   });
 

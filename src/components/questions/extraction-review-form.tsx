@@ -67,6 +67,21 @@ function plain(value: string) {
   return value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 }
 
+/** Uploaded pictures inside a stem, for the review thumbnail strip. */
+function stemPictures(html: string) {
+  const urls: string[] = [];
+  const tag = /<img\b[^>]*\bsrc=["']([^"']+)["']/gi;
+  let match: RegExpExecArray | null;
+  while ((match = tag.exec(html))) {
+    const src = match[1];
+    if (src.startsWith("/uploads/questions/") && !src.includes("..")) {
+      urls.push(src);
+    }
+    if (urls.length >= 4) break;
+  }
+  return urls;
+}
+
 export type CommitAction = (
   state: ActionState,
   formData: FormData,
@@ -758,6 +773,7 @@ function QuestionCard({
   const t = useT();
   const partsMarks = question.draft.parts.reduce((sum, part) => sum + part.marks, 0);
   const marks = question.draft.marks ?? (partsMarks > 0 ? partsMarks : null);
+  const pictures = stemPictures(question.draft.stem);
   const chooses = fixable && !locked;
 
   const router = useRouter();
@@ -882,6 +898,20 @@ function QuestionCard({
         <p className="text-sm font-medium">
           {plain(question.draft.stem) || question.preview}
         </p>
+
+        {pictures.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {pictures.map((src) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={src}
+                src={src}
+                alt={t("Picture in this question")}
+                className="h-16 w-auto max-w-40 rounded-lg border border-border/70 bg-white object-contain"
+              />
+            ))}
+          </div>
+        ) : null}
 
         {placement && onPlacementChange ? (
           <div className="flex flex-wrap items-center gap-2">
