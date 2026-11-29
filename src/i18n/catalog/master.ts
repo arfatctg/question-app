@@ -856,6 +856,7 @@ export const master = {
   "Publish this book so every institution can read it?":
     "এই বইটি প্রকাশ করবেন যাতে প্রতিটি প্রতিষ্ঠান এটি পড়তে পারে?",
   "Published questions": "প্রকাশিত প্রশ্ন",
+  "Primary questions": "প্রাথমিক প্রশ্ন",
   "Question actions": "প্রশ্নের কার্যক্রম",
   "Question attachment": "প্রশ্নের সংযুক্তি",
   "Question created and saved to the global bank.":

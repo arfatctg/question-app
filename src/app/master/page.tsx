@@ -44,6 +44,7 @@ export default async function MasterOverviewPage({
     publishedQuestions,
     draftQuestions,
     archivedQuestions,
+    primaryQuestionRows,
     recentInstitutions,
     renewals,
   ] = await Promise.all([
@@ -71,6 +72,14 @@ export default async function MasterOverviewPage({
     db.question.count({
       where: { institutionId: null, deletedAt: null, status: "ARCHIVED" },
     }),
+    db.$queryRaw<Array<{ items: number }>>`
+      select coalesce(sum(jsonb_array_length(payload->'items')), 0)::int as items
+      from questions
+      where "institutionId" is null
+        and "deletedAt" is null
+        and status = 'PUBLISHED'::"QuestionStatus"
+        and type = 'GROUP'::"QuestionType"
+    `,
     db.institution.findMany({
       where: { deletedAt: null },
       orderBy: { createdAt: "desc" },
@@ -93,6 +102,7 @@ export default async function MasterOverviewPage({
       },
     }),
   ]);
+  const primaryQuestions = primaryQuestionRows[0]?.items ?? 0;
 
   return (
     <div className="flex flex-col gap-5">
@@ -164,6 +174,7 @@ export default async function MasterOverviewPage({
           href="/master/questions"
           items={[
             { label: t("Published questions"), value: publishedQuestions },
+            { label: t("Primary questions"), value: primaryQuestions },
             { label: t("Drafts"), value: draftQuestions },
             { label: t("Archived"), value: archivedQuestions },
             ...(renewalsDue > 0
