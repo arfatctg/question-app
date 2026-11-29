@@ -454,8 +454,11 @@
 
 .rich :global(img) {
   display: block;
-  max-width: 100%;
+  width: auto;
+  max-width: 60%;
+  max-height: 55mm;
   height: auto;
+  margin: 3px auto;
 }
 
 .answerInline {

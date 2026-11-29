@@ -2,6 +2,7 @@ import { rm } from "node:fs/promises";
 import path from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import {
+  groupRowImages,
   IMAGE_CAPTURE_PROMPT,
   IMAGE_ENHANCE_PROMPT,
   imageCaptureModel,
@@ -138,6 +139,32 @@ describe("readDraftImages", () => {
       box: { x: 0, y: 0, w: 0.5, h: 0.5 },
     }));
     expect(readDraftImages(many)).toHaveLength(4);
+  });
+});
+
+describe("groupRowImages", () => {
+  it("joins pictures printed side by side into one landscape box", () => {
+    expect(
+      groupRowImages([
+        { ref: "1", box: [0.1, 0.2, 0.4, 0.6] },
+        { ref: "2", box: [0.5, 0.2, 0.9, 0.6] },
+      ]),
+    ).toEqual([{ refs: ["1", "2"], box: [0.1, 0.2, 0.9, 0.6] }]);
+  });
+
+  it("keeps stacked or distant pictures separate", () => {
+    expect(
+      groupRowImages([
+        { ref: "1", box: [0.1, 0.1, 0.4, 0.3] },
+        { ref: "2", box: [0.1, 0.6, 0.4, 0.8] },
+      ]),
+    ).toHaveLength(2);
+    expect(
+      groupRowImages([
+        { ref: "1", box: [0.05, 0.2, 0.2, 0.5] },
+        { ref: "2", box: [0.6, 0.2, 0.9, 0.5] },
+      ]),
+    ).toHaveLength(2);
   });
 });
 
@@ -321,5 +348,62 @@ describe("applyExtractedImages", () => {
       path.join(process.cwd(), "public", ...asset!.key.split("/")),
     );
     expect([stored.width, stored.height]).toEqual([30, 30]);
+  });
+
+  it("stores side-by-side pictures as one landscape crop", async () => {
+    let canvas: typeof import("@napi-rs/canvas");
+    try {
+      canvas = await import("@napi-rs/canvas");
+    } catch {
+      return;
+    }
+
+    const user = await db.user.create({
+      data: {
+        name: `M25 Row ${suffix}`,
+        email: `m25-row-${suffix}@example.test`,
+      },
+      select: { id: true },
+    });
+    createdUserIds.push(user.id);
+
+    const source = canvas.createCanvas(40, 40);
+    const context = source.getContext("2d");
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, 40, 40);
+    context.fillStyle = "#1a73e8";
+    context.fillRect(4, 8, 32, 16);
+
+    const result = await applyExtractedImages(
+      [
+        {
+          ...draftWithImage("<p>[[IMG1]] Both [[IMG2]]</p>"),
+          images: [
+            { ref: "1", box: [0.1, 0.2, 0.4, 0.6] },
+            { ref: "2", box: [0.5, 0.2, 0.9, 0.6] },
+          ],
+        },
+      ],
+      {
+        bytes: new Uint8Array(source.toBuffer("image/png")),
+        mimeType: "image/png",
+      },
+      { institutionId: null, uploadedById: user.id },
+    );
+
+    expect(result.added).toBe(1);
+    expect(result.failed).toBe(0);
+    expect(result.drafts[0].stem.match(/<img /g) ?? []).toHaveLength(1);
+
+    const assets = await db.mediaAsset.findMany({
+      where: { uploadedById: user.id },
+      select: { key: true },
+    });
+    expect(assets).toHaveLength(1);
+
+    const stored = await canvas.loadImage(
+      path.join(process.cwd(), "public", ...assets[0].key.split("/")),
+    );
+    expect([stored.width, stored.height]).toEqual([32, 16]);
   });
 });

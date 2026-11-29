@@ -205,8 +205,11 @@
 
 .rich-text img {
   display: block;
+  width: auto;
   max-width: 100%;
+  max-height: 12rem;
   height: auto;
+  margin: 0.5rem auto;
   border-radius: 0.75rem;
 }
 

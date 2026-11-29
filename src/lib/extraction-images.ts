@@ -1,4 +1,5 @@
 import {
+    groupRowImages,
     imageEnhanceModel,
     IMAGE_ENHANCE_PROMPT,
     placeImages,
@@ -94,9 +95,11 @@ async function enhanceCrop(
 }
 
 /**
- * Cuts every box the model reported out of the page it read, stores each crop as
- * question media and puts its `<img>` where the marker sat in the stem. A crop
- * that fails only loses that picture; the page's questions still come back.
+ * Cuts every picture the model reported out of the page it read, stores each
+ * crop as question media and puts its `<img>` where the marker sat in the stem.
+ * Pictures printed side by side are cut as one landscape crop placed at the
+ * first marker, so they read as a single picture. A crop that fails only loses
+ * that picture; the page's questions still come back.
  */
 export async function applyExtractedImages(
     drafts: RawDraft[],
@@ -120,9 +123,9 @@ export async function applyExtractedImages(
         }
 
         const placed: { ref: string; url: string }[] = [];
-        for (const image of images) {
+        for (const group of groupRowImages(images)) {
             try {
-                const crop = await cropImage(page.bytes, image.box);
+                const crop = await cropImage(page.bytes, group.box);
                 const enhancerNow = await (enhancer ??= findEnhancer());
                 const enhanced = enhancerNow
                     ? await enhanceCrop(enhancerNow, crop)
@@ -133,7 +136,8 @@ export async function applyExtractedImages(
                     owner,
                 );
                 if (url) {
-                    placed.push({ ref: image.ref, url });
+                    // The rest of the row's markers are dropped by placeImages.
+                    placed.push({ ref: group.refs[0], url });
                     added += 1;
                 } else {
                     failed += 1;

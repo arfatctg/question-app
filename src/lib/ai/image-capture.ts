@@ -136,6 +136,45 @@ export function readDraftImages(value: unknown): DraftImage[] {
     return images;
 }
 
+export type DraftImageGroup = { refs: string[]; box: DraftImage["box"] };
+
+/** Two pictures this close on the page are one picture printed in panels. */
+const SAME_ROW_OVERLAP = 0.5;
+const SAME_ROW_GAP = 0.15;
+
+function sameRow(a: DraftImage["box"], b: DraftImage["box"]) {
+    const overlap = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
+    const shorter = Math.min(a[3] - a[1], b[3] - b[1]);
+    if (shorter <= 0 || overlap / shorter < SAME_ROW_OVERLAP) return false;
+
+    const gap = Math.max(a[0], b[0]) - Math.min(a[2], b[2]);
+    return gap <= SAME_ROW_GAP;
+}
+
+/**
+ * Joins pictures printed side by side on one row into a single landscape crop,
+ * so the question keeps one picture instead of two stacked halves. Pictures that
+ * are stacked or far apart stay separate.
+ */
+export function groupRowImages(images: DraftImage[]): DraftImageGroup[] {
+    const groups: DraftImageGroup[] = [];
+    for (const image of images) {
+        const group = groups.find((entry) => sameRow(entry.box, image.box));
+        if (!group) {
+            groups.push({ refs: [image.ref], box: [...image.box] });
+            continue;
+        }
+        group.refs.push(image.ref);
+        group.box = [
+            Math.min(group.box[0], image.box[0]),
+            Math.min(group.box[1], image.box[1]),
+            Math.max(group.box[2], image.box[2]),
+            Math.max(group.box[3], image.box[3]),
+        ];
+    }
+    return groups;
+}
+
 function imageHtml(url: string) {
     return `<img src="${url}" alt="">`;
 }
