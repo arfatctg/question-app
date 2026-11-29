@@ -144,7 +144,10 @@ export async function uploadInstitutionMedia(
   const t = await getT();
   const tenant = await getTenantContext();
   if (!tenant) return { ok: false, error: t("Your session expired. Sign in again.") };
-  if (!can(tenant, PERMISSIONS.questionCreate)) {
+  if (
+    !can(tenant, PERMISSIONS.questionCreate) &&
+    !can(tenant, PERMISSIONS.questionImport)
+  ) {
     return { ok: false, error: t("You do not have permission to upload media.") };
   }
   const write = await requireWriteAccess(tenant.institution.id);
@@ -172,6 +175,18 @@ export async function uploadInstitutionMedia(
   });
 
   return { ok: true, media: asset };
+}
+
+/** Review editors pass a File straight from the insert-image button. */
+export async function uploadInstitutionReviewImage(
+  file: File,
+): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const data = new FormData();
+  data.append("file", file);
+  const result = await uploadInstitutionMedia(data);
+  return result.ok
+    ? { ok: true, url: result.media.url }
+    : { ok: false, error: result.error };
 }
 
 export type VoiceActionResult =

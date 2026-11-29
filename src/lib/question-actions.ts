@@ -306,7 +306,8 @@ export async function uploadQuestionMedia(
   const session = await auth();
   const allowed =
     canMaster(session, PERMISSIONS.questionCreate) ||
-    canMaster(session, PERMISSIONS.questionUpdate);
+    canMaster(session, PERMISSIONS.questionUpdate) ||
+    canMaster(session, PERMISSIONS.questionImport);
   if (!session?.user?.id || !allowed) {
     return { ok: false, error: t("You do not have permission to upload media.") };
   }
@@ -333,4 +334,16 @@ export async function uploadQuestionMedia(
   });
 
   return { ok: true, media: asset };
+}
+
+/** Review editors pass a File straight from the insert-image button. */
+export async function uploadMasterReviewImage(
+  file: File,
+): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const data = new FormData();
+  data.append("file", file);
+  const result = await uploadQuestionMedia(data);
+  return result.ok
+    ? { ok: true, url: result.media.url }
+    : { ok: false, error: result.error };
 }

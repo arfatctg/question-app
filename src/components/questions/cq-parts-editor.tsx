@@ -52,6 +52,7 @@ export function CqPartsEditor({
   voiceFallbackEnabled,
   defaultMarks = 1,
   active = true,
+  imageUpload,
 }: {
   parts: CqPartRow[];
   setParts: React.Dispatch<React.SetStateAction<CqPartRow[]>>;
@@ -59,6 +60,8 @@ export function CqPartsEditor({
   voiceLanguage?: "BN" | "EN" | "MIXED";
   voiceFallbackEnabled?: boolean;
   defaultMarks?: number;
+  /** Uploads one picture and resolves to the URL to insert. */
+  imageUpload?: (file: File) => Promise<string>;
   /** False while the parent form is in MCQ mode, so the hidden part-less marks field is not submitted. */
   active?: boolean;
 }) {
@@ -103,6 +106,7 @@ export function CqPartsEditor({
                   minHeight={90}
                   voiceLanguage={voiceLanguage}
                   voiceFallbackEnabled={voiceFallbackEnabled}
+                  imageUpload={imageUpload}
                 />
               </div>
               <div className="w-24 shrink-0">
@@ -184,6 +188,7 @@ export function CqPartsEditor({
                         minHeight={52}
                         voiceLanguage={voiceLanguage}
                         voiceFallbackEnabled={voiceFallbackEnabled}
+                        imageUpload={imageUpload}
                       />
                     </div>
                   </div>
@@ -230,6 +235,7 @@ export function CqPartsEditor({
                   minHeight={70}
                   voiceLanguage={voiceLanguage}
                   voiceFallbackEnabled={voiceFallbackEnabled}
+                  imageUpload={imageUpload}
                 />
               </div>
             </details>

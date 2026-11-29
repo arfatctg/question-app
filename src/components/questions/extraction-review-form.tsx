@@ -84,6 +84,11 @@ export type UpdateAction = (
   edit: ExtractionQuestionEdit,
 ) => Promise<ActionState>;
 
+/** Stores one picture and returns the URL the inline editor should insert. */
+export type ReviewImageUpload = (
+  file: File,
+) => Promise<{ ok: true; url: string } | { ok: false; error: string }>;
+
 /** The answer is optional; this only flags a card the reviewer could complete. */
 function needsAnswer(question: ExtractedQuestion) {
   return (
@@ -109,6 +114,7 @@ export function ExtractionReviewForm({
   canPublish = false,
   perQuestionPlacement = false,
   paperPlacement = false,
+  uploadImage,
 }: {
   jobId: string;
   questions: ExtractedQuestion[];
@@ -134,8 +140,21 @@ export function ExtractionReviewForm({
   perQuestionPlacement?: boolean;
   /** Tenant scans: the ticked questions can be sent straight into a paper. */
   paperPlacement?: boolean;
+  /** Enables the Insert image button inside the edit dialog. */
+  uploadImage?: ReviewImageUpload;
 }) {
   const t = useT();
+  const imageUpload = React.useMemo(
+    () =>
+      uploadImage
+        ? async (file: File) => {
+            const result = await uploadImage(file);
+            if (!result.ok) throw new Error(result.error);
+            return result.url;
+          }
+        : undefined,
+    [uploadImage],
+  );
   const [state, formAction] = React.useActionState(commit, {
     error: undefined,
     success: undefined,
@@ -429,6 +448,7 @@ export function ExtractionReviewForm({
               onPlacementChange={(patch) => patchPlacement(question.id, patch)}
               onChoose={(index) => chooseAnswer(question, index)}
               onSaveEdit={(edit) => updateQuestion(jobId, question.id, edit)}
+              imageUpload={imageUpload}
               onSaved={() =>
                 setSelected((current) => new Set(current).add(question.id))
               }
@@ -713,6 +733,7 @@ function QuestionCard({
   onChoose,
   onSaveEdit,
   onSaved,
+  imageUpload,
 }: {
   question: ExtractedQuestion;
   checked: boolean;
@@ -732,6 +753,7 @@ function QuestionCard({
   onChoose: (index: number) => void;
   onSaveEdit: (edit: ExtractionQuestionEdit) => Promise<ActionState>;
   onSaved: () => void;
+  imageUpload?: (file: File) => Promise<string>;
 }) {
   const t = useT();
   const partsMarks = question.draft.parts.reduce((sum, part) => sum + part.marks, 0);
@@ -925,6 +947,7 @@ function QuestionCard({
                   ariaLabel={t("Question text")}
                   voiceLanguage={question.draft.language}
                   onChange={setStem}
+                  imageUpload={imageUpload}
                 />
               </div>
 
@@ -956,6 +979,7 @@ function QuestionCard({
                           letter: "ABCD"[index],
                         })}
                         voiceLanguage={question.draft.language}
+                        imageUpload={imageUpload}
                         onChange={(html) =>
                           setOptions((current) =>
                             current.map((item, at) =>
@@ -1062,6 +1086,7 @@ function QuestionCard({
                 ariaLabel={t("Question text")}
                 voiceLanguage={question.draft.language}
                 onChange={setStem}
+                imageUpload={imageUpload}
               />
             </div>
 
@@ -1072,6 +1097,7 @@ function QuestionCard({
                   part={part}
                   index={index}
                   language={question.draft.language}
+                  imageUpload={imageUpload}
                   onChange={(patch) => patchPart(part.id, patch)}
                   onRemove={() =>
                     setParts((current) =>
@@ -1236,12 +1262,14 @@ function PartEditorRow({
   language,
   onChange,
   onRemove,
+  imageUpload,
 }: {
   part: EditPart;
   index: number;
   language: "BN" | "EN" | "MIXED";
   onChange: (patch: Partial<EditPart>) => void;
   onRemove: () => void;
+  imageUpload?: (file: File) => Promise<string>;
 }) {
   const t = useT();
   const key = cqPartKey(index);
@@ -1294,6 +1322,7 @@ function PartEditorRow({
         ariaLabel={t("Part ({part}) text", { part: key })}
         voiceLanguage={language}
         onChange={(html) => onChange({ text: html })}
+        imageUpload={imageUpload}
       />
 
       {isMcq ? (
@@ -1332,6 +1361,7 @@ function PartEditorRow({
                     next[position] = html;
                     onChange({ options: next });
                   }}
+                  imageUpload={imageUpload}
                 />
               </div>
             </div>
@@ -1346,6 +1376,7 @@ function PartEditorRow({
           ariaLabel={t("Part ({part}) answer", { part: key })}
           voiceLanguage={language}
           onChange={(html) => onChange({ answer: html })}
+          imageUpload={imageUpload}
         />
       )}
     </div>

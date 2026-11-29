@@ -27,6 +27,7 @@ import {
   commitInstitutionExtraction,
   setInstitutionExtractionAnswer,
   setInstitutionExtractionQuestion,
+  uploadInstitutionReviewImage,
 } from "@/lib/tenant-question-actions";
 import { ResumeScanPages } from "./resume-pages";
 
@@ -360,6 +361,7 @@ export default async function TenantExtractionReviewPage({
           submitTarget="library"
           editableTypes={["CQ", "MCQ"]}
           paperPlacement
+          uploadImage={uploadInstitutionReviewImage}
         />
       )}
     </div>

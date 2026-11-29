@@ -19,6 +19,7 @@ import {
 } from "@/lib/generation-actions";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requirePermission, requireTenant } from "@/lib/tenant";
+import { uploadInstitutionReviewImage } from "@/lib/tenant-question-actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -233,6 +234,7 @@ export default async function TenantGenerationReviewPage({
           commit={commitInstitutionGeneration}
           setAnswer={setInstitutionGenerationAnswer}
           updateQuestion={setInstitutionGenerationQuestion}
+          uploadImage={uploadInstitutionReviewImage}
           taxonomyUrl="/api/taxonomy"
           submitTarget="library"
           initialTaxonomy={

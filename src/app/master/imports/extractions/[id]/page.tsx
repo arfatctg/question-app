@@ -16,6 +16,7 @@ import {
   setExtractionAnswer,
   updateExtractionQuestion,
 } from "@/lib/extract-actions";
+import { uploadMasterReviewImage } from "@/lib/question-actions";
 import { requireMasterAccess } from "@/lib/session";
 import { ExtractionReviewForm } from "@/components/questions/extraction-review-form";
 
@@ -178,6 +179,7 @@ export default async function ExtractionReviewPage({
           commit={commitExtraction}
           setAnswer={setExtractionAnswer}
           updateQuestion={updateExtractionQuestion}
+          uploadImage={uploadMasterReviewImage}
           taxonomyUrl="/api/master/taxonomy"
           questionLinkBase="/master/questions"
         />

@@ -17,6 +17,7 @@ import {
   updateGenerationQuestion,
 } from "@/lib/generation-actions";
 import { PERMISSIONS } from "@/lib/permissions";
+import { uploadMasterReviewImage } from "@/lib/question-actions";
 import { canMaster, requireMasterAccess } from "@/lib/session";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -208,6 +209,7 @@ export default async function GenerationReviewPage({
           commit={commitGeneration}
           setAnswer={setGenerationAnswer}
           updateQuestion={updateGenerationQuestion}
+          uploadImage={uploadMasterReviewImage}
           taxonomyUrl="/api/master/taxonomy"
           questionLinkBase="/master/questions"
           initialTaxonomy={

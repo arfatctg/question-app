@@ -312,6 +312,7 @@ export function QuestionComposer({
                       minHeight={64}
                       voiceLanguage={language}
                       voiceFallbackEnabled={voiceEnabled}
+                      imageUpload={uploadInlineImage}
                     />
                   </div>
                 </div>
@@ -373,6 +374,7 @@ export function QuestionComposer({
                   minHeight={80}
                   voiceLanguage={language}
                   voiceFallbackEnabled={voiceEnabled}
+                  imageUpload={uploadInlineImage}
                 />
               </Field>
             </div>
@@ -384,6 +386,7 @@ export function QuestionComposer({
                 voiceLanguage={language}
                 voiceFallbackEnabled={voiceEnabled}
                 active={type === "CQ"}
+                imageUpload={uploadInlineImage}
               />
             </div>
           </CardContent>

@@ -284,6 +284,14 @@ export function QuestionEditor({
     setLessonId("");
   }
 
+  async function uploadInlineImage(file: File) {
+    const data = new FormData();
+    data.append("file", file);
+    const result = await uploadQuestionMedia(data);
+    if (!result.ok) throw new Error(t.text(result.error));
+    return result.media.url;
+  }
+
   async function handleUpload(file: File | undefined) {
     if (!file) return;
     if (media.length >= MAX_MEDIA) {
@@ -400,6 +408,7 @@ export function QuestionEditor({
                 ariaLabel={t("Question text")}
                 minHeight={150}
                 voiceLanguage={language}
+                imageUpload={uploadInlineImage}
               />
             </Field>
           </CardContent>
@@ -433,6 +442,7 @@ export function QuestionEditor({
                       ariaLabel={t("Option {key}", { key })}
                       minHeight={64}
                       voiceLanguage={language}
+                      imageUpload={uploadInlineImage}
                     />
                   </div>
                 </div>
@@ -485,6 +495,7 @@ export function QuestionEditor({
                   ariaLabel={t("Explanation")}
                   minHeight={80}
                   voiceLanguage={language}
+                  imageUpload={uploadInlineImage}
                 />
               </Field>
             </div>
@@ -497,6 +508,7 @@ export function QuestionEditor({
                 voiceLanguage={language}
                 defaultMarks={question?.marks ?? 1}
                 active={type === "CQ"}
+                imageUpload={uploadInlineImage}
               />
             </div>
           </CardContent>
