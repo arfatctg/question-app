@@ -11,6 +11,7 @@ import {
 } from "@/lib/group-kinds";
 import {
   cqPartLabel,
+  groupRichImages,
   hasCorrectAnswer,
   isCqPayload,
   isGroupPayload,
@@ -35,7 +36,9 @@ import styles from "./print-sheet.module.css";
 type PrintLabels = (typeof PRINT_LABELS)[keyof typeof PRINT_LABELS];
 
 function Rich({ html, inline = false }: { html: string; inline?: boolean }) {
-  const content = { __html: sanitizeRichHtml(html) };
+  const content = {
+    __html: groupRichImages(sanitizeRichHtml(html)),
+  };
   if (inline) {
     return <span className={styles.richInline} dangerouslySetInnerHTML={content} />;
   }

@@ -15,6 +15,7 @@ import {
 import { toBengaliDigits } from "@/lib/pdf/print-options";
 import {
   cqPartLabel,
+  groupRichImages,
   isCqPayload,
   isGroupPayload,
   isMcqPayload,
@@ -35,7 +36,9 @@ function Rich({
   className?: string;
   inline?: boolean;
 }) {
-  const content = { __html: sanitizeRichHtml(html) };
+  const content = {
+    __html: groupRichImages(sanitizeRichHtml(html)),
+  };
   if (inline) {
     return (
       <span

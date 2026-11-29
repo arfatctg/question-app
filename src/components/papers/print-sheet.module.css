@@ -461,6 +461,23 @@
   margin: 3px auto;
 }
 
+.rich :global(.rich-img-row) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4mm;
+  margin: 2mm 0;
+}
+
+.rich :global(.rich-img-row img) {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  max-width: 100%;
+  max-height: 45mm;
+  margin: 0;
+}
+
 .answerInline {
   margin: 6px 0 0 30px;
   border-left: 3px solid #cfcfcf;

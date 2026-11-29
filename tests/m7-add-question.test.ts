@@ -5,6 +5,7 @@ import { extractionQuestions } from "@/lib/ai/extract";
 import {
   cqPartLabel,
   emptyDraft,
+  groupRichImages,
   isCqPayload,
   parseQuestionPayload,
   questionExcerpt,
@@ -69,6 +70,31 @@ describe("sanitizeRichHtml", () => {
     ]) {
       expect(sanitizeRichHtml(`<p>a</p><img src="${src}">`)).toBe("<p>a</p>");
     }
+  });
+});
+
+describe("groupRichImages", () => {
+  const a = '<img src="/uploads/questions/a.png" alt="">';
+  const b = '<img src="/uploads/questions/b.png" alt="">';
+
+  it("puts pictures that sit next to each other into one row", () => {
+    expect(groupRichImages(`© ${a} ${b} ০°C`)).toBe(
+      `© <span class="rich-img-row">${a} ${b}</span> ০°C`,
+    );
+  });
+
+  it("joins across a line break and keeps separate paragraphs apart", () => {
+    expect(groupRichImages(`${a}<br>${b}`)).toBe(
+      `<span class="rich-img-row">${a} ${b}</span>`,
+    );
+    expect(groupRichImages(`<p>${a}</p><p>${b}</p>`)).toBe(
+      `<p>${a}</p><p>${b}</p>`,
+    );
+  });
+
+  it("leaves a single picture alone and tolerates text between pictures", () => {
+    expect(groupRichImages(`<p>See ${a}</p>`)).toBe(`<p>See ${a}</p>`);
+    expect(groupRichImages(`${a} text ${b}`)).toBe(`${a} text ${b}`);
   });
 });
 

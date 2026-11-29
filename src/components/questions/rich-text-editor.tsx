@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
-import { sanitizeRichHtml } from "@/lib/questions";
+import { groupRichImages, sanitizeRichHtml } from "@/lib/questions";
 import { VoiceButton } from "@/components/questions/voice-dictation";
 
 const TOOLS = [
@@ -57,7 +57,7 @@ export function RichTextEditor({
   const t = useT();
   const placeholderText = placeholder ?? t("Type here…");
   const initialHtml = React.useMemo(
-    () => sanitize(defaultValue),
+    () => groupRichImages(sanitize(defaultValue)),
     [sanitize, defaultValue],
   );
   const [html, setHtml] = React.useState(initialHtml);
@@ -200,7 +200,11 @@ export function RichTextEditor({
           const pasted = event.clipboardData.getData("text/html");
           if (!pasted) return;
           event.preventDefault();
-          document.execCommand("insertHTML", false, sanitize(pasted));
+          document.execCommand(
+            "insertHTML",
+            false,
+            groupRichImages(sanitize(pasted)),
+          );
           sync();
         }}
         className={cn(

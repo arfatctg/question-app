@@ -255,6 +255,23 @@ export function sanitizeRichHtml(input: string) {
   return sanitizeHtml(input, ALLOWED_TAGS);
 }
 
+/** Two or more pictures in a row on the page were cut as separate files. */
+const ADJACENT_IMAGES = /<img\b[^>]*>(?:(?:\s|<br\s*\/?>)*<img\b[^>]*>)+/gi;
+
+/**
+ * Puts pictures that sit next to each other into one row, so a question with
+ * side-by-side diagrams reads as one picture instead of a stack. Runs of a
+ * single picture are left alone.
+ */
+export function groupRichImages(html: string) {
+  return html.replace(ADJACENT_IMAGES, (run) => {
+    const images = run.match(/<img\b[^>]*>/gi) ?? [];
+    return images.length > 1
+      ? `<span class="rich-img-row">${images.join(" ")}</span>`
+      : run;
+  });
+}
+
 const ENTITY_MAP: Record<string, string> = {
   "&nbsp;": " ",
   "&amp;": "&",
