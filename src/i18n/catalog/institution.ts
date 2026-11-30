@@ -58,8 +58,8 @@ export const institution = {
   "{done} of {total} steps done": "{total}টি ধাপের {done}টি সম্পন্ন",
   "{done} of {total} steps done. Finish these to get your first paper out the door.":
     "{total}টি ধাপের {done}টি সম্পন্ন। এগুলো শেষ করলেই আপনার প্রথম প্রশ্নপত্র তৈরি হয়ে যাবে।",
-  "{exam} will be removed from this institution. Papers already built under it are kept.":
-    "{exam} এই প্রতিষ্ঠান থেকে মুছে ফেলা হবে। এর অধীনে ইতিমধ্যে তৈরি প্রশ্নপত্রগুলো সংরক্ষিত থাকবে।",
+  "{exam} will be removed from this institution.":
+    "{exam} এই প্রতিষ্ঠান থেকে মুছে ফেলা হবে।",
   "{institution} at a glance — questions, exams and paper progress.":
     "{institution}-এর এক নজরে — প্রশ্ন, পরীক্ষা ও প্রশ্নপত্রের অগ্রগতি।",
   "{institution} does not have an active subscription. The platform team can start a trial or a yearly package — quote institution ID {code}.":
@@ -100,6 +100,8 @@ export const institution = {
   "A {extension} file made by this app": "এই অ্যাপে তৈরি একটি {extension} ফাইল",
   "A long run can take a minute. Keep this page open.":
     "একটি দীর্ঘ রান এক মিনিট সময় নিতে পারে। পেজটি খোলা রাখুন।",
+  "Also delete the papers built under this exam":
+    "এই পরীক্ষার অধীনে তৈরি প্রশ্নপত্রগুলোও মুছুন",
   "A paper already exists for a slot you removed. Delete or finish those papers first.":
     "আপনি যে স্লটটি সরিয়েছেন তার জন্য একটি প্রশ্নপত্র ইতিমধ্যে আছে। আগে সেই প্রশ্নপত্রগুলো মুছুন বা শেষ করুন।",
   "AA large": "AA বড়",
@@ -839,6 +841,8 @@ export const institution = {
   "Write the prompt students will see, or dictate it with the microphone.":
     "শিক্ষার্থীরা যে প্রশ্নটি দেখবে তা লিখুন, অথবা মাইক্রোফোন দিয়ে ডিক্টেট করুন।",
   "Writing questions…": "প্রশ্ন লেখা হচ্ছে…",
+  "You can only create exams for the classes and subjects assigned to you.":
+    "আপনি কেবল আপনার নির্ধারিত শ্রেণি ও বিষয়ের জন্যই পরীক্ষা তৈরি করতে পারবেন।",
   "You can still read and edit this run, but adding its questions is turned off.":
     "আপনি এখনো এই রানটি পড়তে ও সম্পাদনা করতে পারবেন, তবে এর প্রশ্ন যোগ করা বন্ধ আছে।",
   "You cannot change this slot.": "আপনি এই স্লট পরিবর্তন করতে পারবেন না।",

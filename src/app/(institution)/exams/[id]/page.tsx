@@ -7,7 +7,6 @@ import {
   Plus,
   Settings2,
   Trash2,
-  Users,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,7 +25,13 @@ import {
 import { formatDate } from "@/i18n/format";
 import { getLocale, getT } from "@/i18n/server";
 import { db } from "@/lib/db";
-import { canAccessExam, resolveExamScope } from "@/lib/exam-access";
+import {
+  canAccessExam,
+  limitTaxonomy,
+  resolveExamScope,
+  teachingLimit,
+  withinTeachingLimit,
+} from "@/lib/exam-access";
 import {
   dateInputValue,
   deriveExamStatus,
@@ -154,17 +159,12 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
   const canEdit = canAccessExam(viewer, updateScope, exam);
   const canDelete = canAccessExam(viewer, deleteScope, exam);
   const canCreatePaper = can(tenant, PERMISSIONS.paperCreate);
-  const canManageTeam = can(tenant, PERMISSIONS.staffManage);
+  const limit = teachingLimit(viewer, tenant.membership?.roleKey ?? null);
+  const visibleSlots = limit
+    ? exam.slots.filter((slot) => withinTeachingLimit(limit, slot))
+    : exam.slots;
 
-  const [teachers, classes, subjects, pairs, examTypes] = await Promise.all([
-    db.membership.findMany({
-      where: { institutionId, status: "ACTIVE" },
-      orderBy: { createdAt: "asc" },
-      select: {
-        user: { select: { name: true } },
-        teachingAssignments: { select: { classId: true, subjectId: true } },
-      },
-    }),
+  const [classes, subjects, pairs, examTypes] = await Promise.all([
     db.class.findMany({
       where: { isActive: true },
       orderBy: { level: "asc" },
@@ -183,26 +183,16 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
     }),
   ]);
 
+  const taxonomy = limitTaxonomy(limit, classes, subjects, pairs);
   const derivedStatus = deriveExamStatus(exam);
-  const paperCount = exam.slots.filter((slot) => slot.papers.length > 0).length;
-  const completedSlots = exam.slots.filter((slot) => {
+  const paperCount = visibleSlots.filter((slot) => slot.papers.length > 0).length;
+  const completedSlots = visibleSlots.filter((slot) => {
     const selected = slot.papers.reduce(
       (sum, paper) => sum + paper._count.items,
       0,
     );
     return slotProgress(selected, slotTargets(slot).count).complete;
   }).length;
-
-  const teachersByPair = new Map<string, string[]>();
-  for (const member of teachers) {
-    for (const assignment of member.teachingAssignments) {
-      const key = `${assignment.classId}:${assignment.subjectId}`;
-      teachersByPair.set(key, [
-        ...(teachersByPair.get(key) ?? []),
-        member.user.name,
-      ]);
-    }
-  }
 
   const editValues: ExamDialogValues = {
     id: exam.id,
@@ -215,7 +205,7 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
     endDate: dateInputValue(exam.endDate),
     statusMode:
       exam.statusOverride && exam.status !== "ARCHIVED" ? exam.status : "AUTO",
-    slots: exam.slots.map((slot) => ({
+    slots: visibleSlots.map((slot) => ({
       classId: slot.classId,
       subjectId: slot.subjectId,
       paperType: slot.paperType,
@@ -241,9 +231,9 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
               <ExamDialog
                 mode="edit"
                 exam={editValues}
-                classes={classes}
-                subjects={subjects}
-                pairs={pairs}
+                classes={taxonomy.classes}
+                subjects={taxonomy.subjects}
+                pairs={taxonomy.pairs}
                 examTypes={examTypes}
                 trigger={
                   <Button variant="outline">
@@ -293,62 +283,10 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
       </div>
 
       <div className="grid gap-6 md:grid-cols-3">
-        <StatCard label={t("Paper slots")} value={exam.slots.length} />
+        <StatCard label={t("Paper slots")} value={visibleSlots.length} />
         <StatCard label={t("Papers started")} value={paperCount} />
         <StatCard label={t("Slots complete")} value={completedSlots} />
       </div>
-
-      <Card className="p-5">
-        <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold">{t("Subject teachers")}</h2>
-            <p className="text-sm text-muted-foreground">
-              {t(
-                "Teachers see and build the papers for the classes and subjects assigned to them in team settings.",
-              )}
-            </p>
-          </div>
-          {canManageTeam ? (
-            <Button asChild variant="outline" size="sm">
-              <Link href="/settings/team">
-                {t("Manage in team settings")}
-                <Users />
-              </Link>
-            </Button>
-          ) : null}
-        </div>
-        {exam.slots.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t("No subjects in this exam yet.")}
-          </p>
-        ) : (
-          <ul className="max-h-80 divide-y divide-border/60 overflow-y-auto pr-1 text-sm">
-            {exam.slots.map((slot) => {
-              const names =
-                teachersByPair.get(`${slot.classId}:${slot.subjectId}`) ?? [];
-              return (
-                <li
-                  key={slot.id}
-                  className="flex flex-wrap items-center justify-between gap-2 py-2"
-                >
-                  <span>
-                    {slot.class.name} · {slot.subject.name}
-                  </span>
-                  <span
-                    className={
-                      names.length
-                        ? "text-foreground"
-                        : "text-muted-foreground"
-                    }
-                  >
-                    {names.length ? names.join(", ") : t("No teacher assigned")}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
 
       <Card className="p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 px-1">
@@ -361,14 +299,14 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
             </p>
           </div>
           <span className="text-sm text-muted-foreground tabular-nums">
-            {t.plural(exam.slots.length, {
+            {t.plural(visibleSlots.length, {
               one: "{count} slot",
               other: "{count} slots",
             })}
           </span>
         </div>
 
-        {exam.slots.length === 0 ? (
+        {visibleSlots.length === 0 ? (
           <EmptyState
             title={t("No slots yet")}
             description={t(
@@ -390,7 +328,7 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {exam.slots.map((slot) => {
+                {visibleSlots.map((slot) => {
                   const targets = slotTargets(slot);
                   const selected = slot.papers.reduce(
                     (sum, paper) => sum + paper._count.items,

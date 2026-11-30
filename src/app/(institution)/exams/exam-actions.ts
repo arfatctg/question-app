@@ -10,6 +10,8 @@ import { db } from "@/lib/db";
 import {
   canAccessExam,
   resolveExamScope,
+  teachingLimit,
+  withinTeachingLimit,
   type ExamViewer,
 } from "@/lib/exam-access";
 import { SLOT_DEFAULTS } from "@/lib/exam-status";
@@ -139,6 +141,8 @@ export async function createExam(
   }
   const lapsed = await lapsedPlan(tenant.institution.id);
   if (lapsed) return { error: lapsed };
+  const viewer = viewerOf(tenant);
+  const limit = teachingLimit(viewer, tenant.membership?.roleKey ?? null);
 
   const parsed = examSchema.safeParse({
     name: text(formData, "name"),
@@ -175,6 +179,14 @@ export async function createExam(
     return {
       error: t(
         "One of the selected class and subject combinations is not offered.",
+      ),
+    };
+  }
+
+  if (!cells.every((cell) => withinTeachingLimit(limit, cell))) {
+    return {
+      error: t(
+        "You can only create exams for the classes and subjects assigned to you.",
       ),
     };
   }
@@ -246,6 +258,7 @@ export async function updateExam(
   const lapsed = await lapsedPlan(tenant.institution.id);
   if (lapsed) return { error: lapsed };
   const viewer = viewerOf(tenant);
+  const limit = teachingLimit(viewer, tenant.membership?.roleKey ?? null);
   const updateScope = resolveExamScope(
     viewer,
     tenant.membership?.permissions,
@@ -309,6 +322,14 @@ export async function updateExam(
     };
   }
 
+  if (!cells.every((cell) => withinTeachingLimit(limit, cell))) {
+    return {
+      error: t(
+        "You can only create exams for the classes and subjects assigned to you.",
+      ),
+    };
+  }
+
   const uniqueCells = [
     ...new Map(cells.map((cell) => [`${cell.classId}:${cell.subjectId}`, cell])).values(),
   ];
@@ -338,7 +359,13 @@ export async function updateExam(
 
   const existing = await db.examSlot.findMany({
     where: { examId: exam.id },
-    select: { id: true, classId: true, subjectId: true, paperType: true, _count: { select: { papers: true } } },
+    select: {
+      id: true,
+      classId: true,
+      subjectId: true,
+      paperType: true,
+      _count: { select: { papers: { where: { deletedAt: null } } } },
+    },
   });
 
   const existingKeys = new Set(
@@ -356,8 +383,12 @@ export async function updateExam(
       targetMarks: SLOT_DEFAULTS[cell.paperType].targetMarks,
     }));
 
+  // Only the slots this viewer may choose are removable; slots outside their
+  // classes and subjects stay untouched.
   const removedSlots = existing.filter(
-    (slot) => !desired.has(`${slot.classId}:${slot.subjectId}:${slot.paperType}`),
+    (slot) =>
+      withinTeachingLimit(limit, slot) &&
+      !desired.has(`${slot.classId}:${slot.subjectId}:${slot.paperType}`),
   );
   if (removedSlots.some((slot) => slot._count.papers > 0)) {
     return {
@@ -434,9 +465,23 @@ export async function deleteExam(
     return { error: t("You cannot delete this exam.") };
   }
 
-  await db.exam.update({
-    where: { id: exam.id },
-    data: { deletedAt: new Date() },
+  const deletePapers = text(formData, "deletePapers") === "on";
+
+  const papersDeleted = await db.$transaction(async (tx) => {
+    await tx.exam.update({
+      where: { id: exam.id },
+      data: { deletedAt: new Date() },
+    });
+    if (!deletePapers) return 0;
+    const removed = await tx.paper.updateMany({
+      where: {
+        institutionId: tenant.institution.id,
+        examId: exam.id,
+        deletedAt: null,
+      },
+      data: { deletedAt: new Date() },
+    });
+    return removed.count;
   });
 
   await recordAudit({
@@ -445,9 +490,10 @@ export async function deleteExam(
     entityId: exam.id,
     institutionId: tenant.institution.id,
     actorId: tenant.user.id,
-    metadata: { name: exam.name },
+    metadata: { name: exam.name, papersDeleted },
   });
 
+  if (papersDeleted) revalidatePath("/papers");
   refreshExam(exam.id);
   return { success: t("Exam deleted.") };
 }

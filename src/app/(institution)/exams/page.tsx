@@ -38,7 +38,10 @@ import { db } from "@/lib/db";
 import {
   canAccessExam,
   examScopeWhere,
+  limitTaxonomy,
   resolveExamScope,
+  teachingLimit,
+  withinTeachingLimit,
 } from "@/lib/exam-access";
 import {
   dateInputValue,
@@ -113,6 +116,7 @@ export default async function ExamsPage({
   );
   const canCreate = can(tenant, PERMISSIONS.examCreate);
   const needsTaxonomy = canCreate || updateScope !== null;
+  const limit = teachingLimit(viewer, tenant.membership?.roleKey ?? null);
 
   const [exams, examTypes, taxonomy] = await Promise.all([
     db.exam.findMany({
@@ -196,7 +200,8 @@ export default async function ExamsPage({
 
   const hasFilters = Boolean(needle) || status !== "all" || type !== "all";
 
-  const dialogTaxonomy = { classes, subjects, pairs, examTypes };
+  const taxonomyOptions = limitTaxonomy(limit, classes, subjects, pairs);
+  const dialogTaxonomy = { ...taxonomyOptions, examTypes };
 
   return (
     <div className="flex flex-col gap-5">
@@ -331,7 +336,11 @@ export default async function ExamsPage({
                       exam.statusOverride && exam.status !== "ARCHIVED"
                         ? exam.status
                         : "AUTO",
-                    slots: exam.slots,
+                    slots: limit
+                      ? exam.slots.filter((slot) =>
+                          withinTeachingLimit(limit, slot),
+                        )
+                      : exam.slots,
                   };
                   return (
                     <TableRow key={exam.id}>

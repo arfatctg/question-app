@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -48,10 +49,9 @@ export function DeleteExamDialog({
         <DialogHeader>
           <DialogTitle>{t("Delete exam")}</DialogTitle>
           <DialogDescription>
-            {t(
-              "{exam} will be removed from this institution. Papers already built under it are kept.",
-              { exam: examName },
-            )}
+            {t("{exam} will be removed from this institution.", {
+              exam: examName,
+            })}
           </DialogDescription>
         </DialogHeader>
         {open ? (
@@ -78,6 +78,7 @@ function DeleteForm({
 }) {
   const t = useT();
   const router = useRouter();
+  const [deletePapers, setDeletePapers] = React.useState(true);
   const [state, formAction, pending] = React.useActionState(
     deleteExam,
     emptyActionState,
@@ -95,6 +96,16 @@ function DeleteForm({
   return (
     <form action={formAction}>
       <input type="hidden" name="examId" value={examId} />
+      <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-surface px-4 py-3 text-sm">
+        <Checkbox
+          checked={deletePapers}
+          onCheckedChange={(checked) => setDeletePapers(checked === true)}
+        />
+        <span>{t("Also delete the papers built under this exam")}</span>
+      </label>
+      {deletePapers ? (
+        <input type="hidden" name="deletePapers" value="on" />
+      ) : null}
       <DialogFooter>
         <Button
           type="submit"

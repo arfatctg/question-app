@@ -35,6 +35,56 @@ function assignedPairs(viewer: ExamViewer) {
   return viewer.assignments ?? [];
 }
 
+/**
+ * The class+subject pairs a viewer may work with, or null when they are not
+ * limited to specific ones. Institution admins and platform staff see
+ * everything; a teacher is limited to their teaching assignments.
+ */
+export function teachingLimit(
+  viewer: ExamViewer,
+  roleKey: string | null,
+): TeachingPair[] | null {
+  if (viewer.isPlatformAdmin || roleKey === "school_admin") return null;
+  const pairs = assignedPairs(viewer);
+  if (pairs.length) return pairs;
+  return roleKey === "teacher" ? [] : null;
+}
+
+export function pairKey(pair: TeachingPair) {
+  return `${pair.classId}:${pair.subjectId}`;
+}
+
+export function withinTeachingLimit(
+  limit: TeachingPair[] | null,
+  pair: TeachingPair,
+) {
+  return (
+    limit === null ||
+    limit.some(
+      (item) => item.classId === pair.classId && item.subjectId === pair.subjectId,
+    )
+  );
+}
+
+/** Narrows the class/subject picker to the pairs a viewer may choose. */
+export function limitTaxonomy<C extends { id: string }, S extends { id: string }>(
+  limit: TeachingPair[] | null,
+  classes: C[],
+  subjects: S[],
+  pairs: TeachingPair[],
+) {
+  if (!limit) return { classes, subjects, pairs };
+  const allowed = new Set(limit.map(pairKey));
+  const kept = pairs.filter((pair) => allowed.has(pairKey(pair)));
+  const classIds = new Set(kept.map((pair) => pair.classId));
+  const subjectIds = new Set(kept.map((pair) => pair.subjectId));
+  return {
+    classes: classes.filter((item) => classIds.has(item.id)),
+    subjects: subjects.filter((item) => subjectIds.has(item.id)),
+    pairs: kept,
+  };
+}
+
 function teaches(viewer: ExamViewer, pair: TeachingPair) {
   return assignedPairs(viewer).some(
     (item) => item.classId === pair.classId && item.subjectId === pair.subjectId,
