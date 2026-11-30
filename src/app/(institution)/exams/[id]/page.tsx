@@ -320,10 +320,7 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
                 <TableRow className="hover:bg-transparent">
                   <TableHead>{t("Class")}</TableHead>
                   <TableHead>{t("Subject")}</TableHead>
-                  <TableHead>{t("Paper")}</TableHead>
-                  <TableHead>{t("Target")}</TableHead>
                   <TableHead>{t("Progress")}</TableHead>
-                  <TableHead>{t("Paper status")}</TableHead>
                   <TableHead className="w-28 text-right">{t("Action")}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -340,57 +337,59 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
                       <TableCell className="whitespace-nowrap font-medium">
                         {slot.class.name}
                       </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {slot.subject.name}
-                      </TableCell>
                       <TableCell>
-                        <Badge variant="outline">{slot.paperType}</Badge>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-sm text-muted-foreground tabular-nums">
-                        {t("{count} questions · {marks} marks", {
-                          count: targets.count,
-                          marks: targets.marks,
-                        })}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <div className="h-2 w-24 overflow-hidden rounded-full bg-surface-alt">
-                            <div
-                              className="h-full rounded-full bg-brand"
-                              style={{ width: `${progress.percent}%` }}
-                            />
+                        <div className="flex flex-col gap-1">
+                          <span>{slot.subject.name}</span>
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                            <Badge variant="outline">{slot.paperType}</Badge>
+                            <span className="tabular-nums">
+                              {t("{count} questions · {marks} marks", {
+                                count: targets.count,
+                                marks: targets.marks,
+                              })}
+                            </span>
                           </div>
-                          <span className="text-xs text-muted-foreground tabular-nums">
-                            {progress.selected}/{progress.target}
-                          </span>
                         </div>
                       </TableCell>
                       <TableCell>
-                        {slot.papers.length ? (
-                          <div className="flex flex-col gap-1">
-                            {slot.papers.map((item) => (
-                              <Link
-                                key={item.id}
-                                href={`/papers/${item.id}/edit`}
-                                className="flex items-center gap-2 hover:underline"
-                              >
-                                <Badge variant={paperStatusBadge[item.status]}>
-                                  {t.text(PAPER_STATUS_LABEL[item.status])}
-                                </Badge>
-                                <span className="max-w-40 truncate text-xs">
-                                  {item.setName || item.setNameBn || item.title}
-                                </span>
-                                <span className="text-xs text-muted-foreground tabular-nums">
-                                  {item._count.items}
-                                </span>
-                              </Link>
-                            ))}
+                        <div className="flex flex-col gap-1.5">
+                          <div className="flex items-center gap-2">
+                            <div className="h-2 w-24 overflow-hidden rounded-full bg-surface-alt">
+                              <div
+                                className="h-full rounded-full bg-brand"
+                                style={{ width: `${progress.percent}%` }}
+                              />
+                            </div>
+                            <span className="text-xs text-muted-foreground tabular-nums">
+                              {progress.selected}/{progress.target}
+                            </span>
                           </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">
-                            {t("Not started")}
-                          </span>
-                        )}
+                          {slot.papers.length ? (
+                            <div className="flex flex-col gap-1">
+                              {slot.papers.map((item) => (
+                                <Link
+                                  key={item.id}
+                                  href={`/papers/${item.id}/edit`}
+                                  className="flex items-center gap-2 hover:underline"
+                                >
+                                  <Badge variant={paperStatusBadge[item.status]}>
+                                    {t.text(PAPER_STATUS_LABEL[item.status])}
+                                  </Badge>
+                                  <span className="max-w-40 truncate text-xs">
+                                    {item.setName || item.setNameBn || item.title}
+                                  </span>
+                                  <span className="text-xs text-muted-foreground tabular-nums">
+                                    {item._count.items}
+                                  </span>
+                                </Link>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">
+                              {t("Not started")}
+                            </span>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center justify-end gap-1">
