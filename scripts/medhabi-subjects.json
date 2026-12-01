@@ -1,0 +1,723 @@
+{
+  "generatedAt": "2026-12-01T12:00:30.929Z",
+  "baseUrl": "https://api.medhabi.bd",
+  "subjects": [
+    {
+      "subjectId": "ac_s_six_agriculture_studies",
+      "levels": [
+        6
+      ],
+      "subject": "agriculture_studies",
+      "nameBn": "কৃষিশিক্ষা",
+      "appSubject": "agriculture",
+      "questionCount": 847,
+      "chapterCount": 6
+    },
+    {
+      "subjectId": "ac_s_six_bangla_1st_paper",
+      "levels": [
+        6
+      ],
+      "subject": "bangla_1st_paper",
+      "nameBn": "বাংলা ১ম পত্র",
+      "appSubject": "bangla",
+      "questionCount": 3823,
+      "chapterCount": 28
+    },
+    {
+      "subjectId": "ac_s_six_bangla_2nd_paper",
+      "levels": [
+        6
+      ],
+      "subject": "bangla_2nd_paper",
+      "nameBn": "বাংলা ২য় পত্র",
+      "appSubject": "bangla",
+      "questionCount": 914,
+      "chapterCount": 13
+    },
+    {
+      "subjectId": "ac_s_six_bangladesh_and_global_studies",
+      "levels": [
+        6
+      ],
+      "subject": "bangladesh_and_global_studies",
+      "nameBn": "বাংলাদেশ ও বিশ্বপরিচয়",
+      "appSubject": "bgs",
+      "questionCount": 2102,
+      "chapterCount": 8
+    },
+    {
+      "subjectId": "ac_s_six_english_1st_paper",
+      "levels": [
+        6
+      ],
+      "subject": "english_1st_paper",
+      "nameBn": "ইংরেজি ১ম পত্র",
+      "appSubject": "english",
+      "questionCount": 713,
+      "chapterCount": 8
+    },
+    {
+      "subjectId": "ac_s_six_english_2nd_paper",
+      "levels": [
+        6
+      ],
+      "subject": "english_2nd_paper",
+      "nameBn": "ইংরেজি ২য় পত্র",
+      "appSubject": "english",
+      "questionCount": 648,
+      "chapterCount": 9
+    },
+    {
+      "subjectId": "ac_s_six_hindu_religion_studies",
+      "levels": [
+        6
+      ],
+      "subject": "hindu_religion_studies",
+      "nameBn": "হিন্দুধর্ম শিক্ষা",
+      "appSubject": "hindu",
+      "questionCount": 789,
+      "chapterCount": 8
+    },
+    {
+      "subjectId": "ac_s_six_home_science",
+      "levels": [
+        6
+      ],
+      "subject": "home_science",
+      "nameBn": "গৃহবিজ্ঞান",
+      "appSubject": null,
+      "questionCount": 545,
+      "chapterCount": 10
+    },
+    {
+      "subjectId": "ac_s_six_ict",
+      "levels": [
+        6
+      ],
+      "subject": "ict",
+      "nameBn": "তথ্য ও যোগাযোগ প্রযুক্তি",
+      "appSubject": "ict",
+      "questionCount": 926,
+      "chapterCount": 5
+    },
+    {
+      "subjectId": "ac_s_six_islam_education",
+      "levels": [
+        6
+      ],
+      "subject": "islam_education",
+      "nameBn": "ইসলাম শিক্ষা",
+      "appSubject": "islam",
+      "questionCount": 1095,
+      "chapterCount": 5
+    },
+    {
+      "subjectId": "ac_s_six_math",
+      "levels": [
+        6
+      ],
+      "subject": "math",
+      "nameBn": "গণিত",
+      "appSubject": "mathematics",
+      "questionCount": 1676,
+      "chapterCount": 8
+    },
+    {
+      "subjectId": "ac_s_six_physical_education_and_health",
+      "levels": [
+        6
+      ],
+      "subject": "physical_education_and_health",
+      "nameBn": "শারীরিক শিক্ষা ও স্বাস্থ্য",
+      "appSubject": "physical",
+      "questionCount": 675,
+      "chapterCount": 5
+    },
+    {
+      "subjectId": "ac_s_six_science",
+      "levels": [
+        6
+      ],
+      "subject": "science",
+      "nameBn": "বিজ্ঞান",
+      "appSubject": "science",
+      "questionCount": 3027,
+      "chapterCount": 14
+    },
+    {
+      "subjectId": "ac_s_seven_agriculture_studies",
+      "levels": [
+        7
+      ],
+      "subject": "agriculture_studies",
+      "nameBn": "কৃষিশিক্ষা",
+      "appSubject": "agriculture",
+      "questionCount": 907,
+      "chapterCount": 6
+    },
+    {
+      "subjectId": "ac_s_seven_bangla_1st_paper",
+      "levels": [
+        7
+      ],
+      "subject": "bangla_1st_paper",
+      "nameBn": "বাংলা ১ম পত্র",
+      "appSubject": "bangla",
+      "questionCount": 1578,
+      "chapterCount": 27
+    },
+    {
+      "subjectId": "ac_s_seven_bangla_2nd_paper",
+      "levels": [
+        7
+      ],
+      "subject": "bangla_2nd_paper",
+      "nameBn": "বাংলা ২য় পত্র",
+      "appSubject": "bangla",
+      "questionCount": 1196,
+      "chapterCount": 15
+    },
+    {
+      "subjectId": "ac_s_seven_bangladesh_and_global_studies",
+      "levels": [
+        7
+      ],
+      "subject": "bangladesh_and_global_studies",
+      "nameBn": "বাংলাদেশ ও বিশ্বপরিচয়",
+      "appSubject": "bgs",
+      "questionCount": 1464,
+      "chapterCount": 11
+    },
+    {
+      "subjectId": "ac_s_seven_english_1st_paper",
+      "levels": [
+        7
+      ],
+      "subject": "english_1st_paper",
+      "nameBn": "ইংরেজি ১ম পত্র",
+      "appSubject": "english",
+      "questionCount": 1094,
+      "chapterCount": 15
+    },
+    {
+      "subjectId": "ac_s_seven_english_2nd_paper",
+      "levels": [
+        7
+      ],
+      "subject": "english_2nd_paper",
+      "nameBn": "ইংরেজি ২য় পত্র",
+      "appSubject": "english",
+      "questionCount": 783,
+      "chapterCount": 8
+    },
+    {
+      "subjectId": "ac_s_seven_hindu_religion_studies",
+      "levels": [
+        7
+      ],
+      "subject": "hindu_religion_studies",
+      "nameBn": "হিন্দুধর্ম শিক্ষা",
+      "appSubject": "hindu",
+      "questionCount": 723,
+      "chapterCount": 8
+    },
+    {
+      "subjectId": "ac_s_seven_home_science",
+      "levels": [
+        7
+      ],
+      "subject": "home_science",
+      "nameBn": "গৃহবিজ্ঞান",
+      "appSubject": null,
+      "questionCount": 707,
+      "chapterCount": 15
+    },
+    {
+      "subjectId": "ac_s_seven_ict",
+      "levels": [
+        7
+      ],
+      "subject": "ict",
+      "nameBn": "তথ্য ও যোগাযোগ প্রযুক্তি",
+      "appSubject": "ict",
+      "questionCount": 995,
+      "chapterCount": 5
+    },
+    {
+      "subjectId": "ac_s_seven_islam_education",
+      "levels": [
+        7
+      ],
+      "subject": "islam_education",
+      "nameBn": "ইসলাম শিক্ষা",
+      "appSubject": "islam",
+      "questionCount": 962,
+      "chapterCount": 5
+    },
+    {
+      "subjectId": "ac_s_seven_math",
+      "levels": [
+        7
+      ],
+      "subject": "math",
+      "nameBn": "গণিত",
+      "appSubject": "mathematics",
+      "questionCount": 1741,
+      "chapterCount": 11
+    },
+    {
+      "subjectId": "ac_s_seven_physical_education_and_health",
+      "levels": [
+        7
+      ],
+      "subject": "physical_education_and_health",
+      "nameBn": "শারীরিক শিক্ষা ও স্বাস্থ্য",
+      "appSubject": "physical",
+      "questionCount": 540,
+      "chapterCount": 5
+    },
+    {
+      "subjectId": "ac_s_seven_science",
+      "levels": [
+        7
+      ],
+      "subject": "science",
+      "nameBn": "বিজ্ঞান",
+      "appSubject": "science",
+      "questionCount": 2148,
+      "chapterCount": 14
+    },
+    {
+      "subjectId": "ac_s_eight_agriculture_studies",
+      "levels": [
+        8
+      ],
+      "subject": "agriculture_studies",
+      "nameBn": "কৃষিশিক্ষা",
+      "appSubject": "agriculture",
+      "questionCount": 950,
+      "chapterCount": 6
+    },
+    {
+      "subjectId": "ac_s_eight_bangla_1st_paper",
+      "levels": [
+        8
+      ],
+      "subject": "bangla_1st_paper",
+      "nameBn": "বাংলা ১ম পত্র",
+      "appSubject": "bangla",
+      "questionCount": 4035,
+      "chapterCount": 34
+    },
+    {
+      "subjectId": "ac_s_eight_bangla_2nd_paper",
+      "levels": [
+        8
+      ],
+      "subject": "bangla_2nd_paper",
+      "nameBn": "বাংলা ২য় পত্র",
+      "appSubject": "bangla",
+      "questionCount": 1553,
+      "chapterCount": 15
+    },
+    {
+      "subjectId": "ac_s_eight_bangladesh_and_global_studies",
+      "levels": [
+        8
+      ],
+      "subject": "bangladesh_and_global_studies",
+      "nameBn": "বাংলাদেশ ও বিশ্বপরিচয়",
+      "appSubject": "bgs",
+      "questionCount": 3843,
+      "chapterCount": 13
+    },
+    {
+      "subjectId": "ac_s_eight_english_1st_paper",
+      "levels": [
+        8
+      ],
+      "subject": "english_1st_paper",
+      "nameBn": "ইংরেজি ১ম পত্র",
+      "appSubject": "english",
+      "questionCount": 2074,
+      "chapterCount": 18
+    },
+    {
+      "subjectId": "ac_s_eight_english_2nd_paper",
+      "levels": [
+        8
+      ],
+      "subject": "english_2nd_paper",
+      "nameBn": "ইংরেজি ২য় পত্র",
+      "appSubject": "english",
+      "questionCount": 966,
+      "chapterCount": 8
+    },
+    {
+      "subjectId": "ac_s_eight_hindu_religion_studies",
+      "levels": [
+        8
+      ],
+      "subject": "hindu_religion_studies",
+      "nameBn": "হিন্দুধর্ম শিক্ষা",
+      "appSubject": "hindu",
+      "questionCount": 1320,
+      "chapterCount": 8
+    },
+    {
+      "subjectId": "ac_s_eight_home_science",
+      "levels": [
+        8
+      ],
+      "subject": "home_science",
+      "nameBn": "গৃহবিজ্ঞান",
+      "appSubject": null,
+      "questionCount": 469,
+      "chapterCount": 8
+    },
+    {
+      "subjectId": "ac_s_eight_ict",
+      "levels": [
+        8
+      ],
+      "subject": "ict",
+      "nameBn": "তথ্য ও যোগাযোগ প্রযুক্তি",
+      "appSubject": "ict",
+      "questionCount": 1448,
+      "chapterCount": 5
+    },
+    {
+      "subjectId": "ac_s_eight_islam_education",
+      "levels": [
+        8
+      ],
+      "subject": "islam_education",
+      "nameBn": "ইসলাম শিক্ষা",
+      "appSubject": "islam",
+      "questionCount": 1692,
+      "chapterCount": 5
+    },
+    {
+      "subjectId": "ac_s_eight_math",
+      "levels": [
+        8
+      ],
+      "subject": "math",
+      "nameBn": "গণিত",
+      "appSubject": "mathematics",
+      "questionCount": 3625,
+      "chapterCount": 11
+    },
+    {
+      "subjectId": "ac_s_eight_physical_education_and_health",
+      "levels": [
+        8
+      ],
+      "subject": "physical_education_and_health",
+      "nameBn": "শারীরিক শিক্ষা ও স্বাস্থ্য",
+      "appSubject": "physical",
+      "questionCount": 741,
+      "chapterCount": 4
+    },
+    {
+      "subjectId": "ac_s_eight_science",
+      "levels": [
+        8
+      ],
+      "subject": "science",
+      "nameBn": "বিজ্ঞান",
+      "appSubject": "science",
+      "questionCount": 5391,
+      "chapterCount": 14
+    },
+    {
+      "subjectId": "ac_s_ssc_accounting",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "accounting",
+      "nameBn": "হিসাববিজ্ঞান",
+      "appSubject": "accounting",
+      "questionCount": 4457,
+      "chapterCount": 12
+    },
+    {
+      "subjectId": "ac_s_ssc_agriculture_studies",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "agriculture_studies",
+      "nameBn": "কৃষিশিক্ষা",
+      "appSubject": "agriculture",
+      "questionCount": 5097,
+      "chapterCount": 8
+    },
+    {
+      "subjectId": "ac_s_ssc_bangla_1st_paper",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "bangla_1st_paper",
+      "nameBn": "বাংলা ১ম পত্র",
+      "appSubject": "bangla",
+      "questionCount": 13626,
+      "chapterCount": 63
+    },
+    {
+      "subjectId": "ac_s_ssc_bangla_2nd_paper",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "bangla_2nd_paper",
+      "nameBn": "বাংলা ২য় পত্র",
+      "appSubject": "bangla",
+      "questionCount": 8521,
+      "chapterCount": 51
+    },
+    {
+      "subjectId": "ac_s_ssc_bangladesh_and_global_studies",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "bangladesh_and_global_studies",
+      "nameBn": "বাংলাদেশ ও বিশ্বপরিচয়",
+      "appSubject": "bgs",
+      "questionCount": 6472,
+      "chapterCount": 17
+    },
+    {
+      "subjectId": "ac_s_ssc_biology",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "biology",
+      "nameBn": "জীববিজ্ঞান",
+      "appSubject": "biology",
+      "questionCount": 8035,
+      "chapterCount": 15
+    },
+    {
+      "subjectId": "ac_s_ssc_business_entrepreneurship",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "business_entrepreneurship",
+      "nameBn": "ব্যবসায় উদ্যোগ",
+      "appSubject": "business",
+      "questionCount": 4512,
+      "chapterCount": 13
+    },
+    {
+      "subjectId": "ac_s_ssc_chemistry",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "chemistry",
+      "nameBn": "রসায়ন",
+      "appSubject": "chemistry",
+      "questionCount": 5599,
+      "chapterCount": 13
+    },
+    {
+      "subjectId": "ac_s_ssc_civics_and_citizenship",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "civics_and_citizenship",
+      "nameBn": "পৌরনীতি ও নাগরিকতা",
+      "appSubject": "civics",
+      "questionCount": 4701,
+      "chapterCount": 12
+    },
+    {
+      "subjectId": "ac_s_ssc_economics",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "economics",
+      "nameBn": "অর্থনীতি",
+      "appSubject": "economics",
+      "questionCount": 5759,
+      "chapterCount": 11
+    },
+    {
+      "subjectId": "ac_s_ssc_english_1st_paper",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "english_1st_paper",
+      "nameBn": "ইংরেজি ১ম পত্র",
+      "appSubject": "english",
+      "questionCount": 5748,
+      "chapterCount": 23
+    },
+    {
+      "subjectId": "ac_s_ssc_english_2nd_paper",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "english_2nd_paper",
+      "nameBn": "ইংরেজি ২য় পত্র",
+      "appSubject": "english",
+      "questionCount": 1024,
+      "chapterCount": 12
+    },
+    {
+      "subjectId": "ac_s_ssc_finance_and_banking",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "finance_and_banking",
+      "nameBn": "ফিন্যান্স ও ব্যাংকিং",
+      "appSubject": "finance",
+      "questionCount": 5131,
+      "chapterCount": 14
+    },
+    {
+      "subjectId": "ac_s_ssc_geography_and_environment",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "geography_and_environment",
+      "nameBn": "ভূগোল ও পরিবেশ",
+      "appSubject": "geography",
+      "questionCount": 5098,
+      "chapterCount": 16
+    },
+    {
+      "subjectId": "ac_s_ssc_higher_math",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "higher_math",
+      "nameBn": "উচ্চতর গণিত",
+      "appSubject": "higher-math",
+      "questionCount": 6065,
+      "chapterCount": 15
+    },
+    {
+      "subjectId": "ac_s_ssc_hindu_religion_studies",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "hindu_religion_studies",
+      "nameBn": "হিন্দুধর্ম শিক্ষা",
+      "appSubject": "hindu",
+      "questionCount": 5596,
+      "chapterCount": 11
+    },
+    {
+      "subjectId": "ac_s_ssc_history_of_bangladesh_and_world_civilization",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "history_of_bangladesh_and_world_civilization",
+      "nameBn": "বাংলাদেশ ও বিশ্বসভ্যতার ইতিহাস",
+      "appSubject": "history",
+      "questionCount": 5547,
+      "chapterCount": 16
+    },
+    {
+      "subjectId": "ac_s_ssc_home_science",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "home_science",
+      "nameBn": "গৃহবিজ্ঞান",
+      "appSubject": null,
+      "questionCount": 5356,
+      "chapterCount": 18
+    },
+    {
+      "subjectId": "ac_s_ssc_ict",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "ict",
+      "nameBn": "তথ্য ও যোগাযোগ প্রযুক্তি",
+      "appSubject": "ict",
+      "questionCount": 2841,
+      "chapterCount": 10
+    },
+    {
+      "subjectId": "ac_s_ssc_islam_and_moral_education",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "islam_and_moral_education",
+      "nameBn": "ইসলাম ও নৈতিক শিক্ষা",
+      "appSubject": "islam",
+      "questionCount": 4928,
+      "chapterCount": 6
+    },
+    {
+      "subjectId": "ac_s_ssc_math",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "math",
+      "nameBn": "গণিত",
+      "appSubject": "mathematics",
+      "questionCount": 10254,
+      "chapterCount": 18
+    },
+    {
+      "subjectId": "ac_s_ssc_physical_education_health_and_sports",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "physical_education_health_and_sports",
+      "nameBn": "শারীরিক শিক্ষা, স্বাস্থ্য ও ক্রীড়া",
+      "appSubject": "physical",
+      "questionCount": 1622,
+      "chapterCount": 10
+    },
+    {
+      "subjectId": "ac_s_ssc_physics",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "physics",
+      "nameBn": "পদার্থবিজ্ঞান",
+      "appSubject": "physics",
+      "questionCount": 6045,
+      "chapterCount": 15
+    },
+    {
+      "subjectId": "ac_s_ssc_science",
+      "levels": [
+        9,
+        10
+      ],
+      "subject": "science",
+      "nameBn": "বিজ্ঞান",
+      "appSubject": "science",
+      "questionCount": 5700,
+      "chapterCount": 15
+    }
+  ]
+}
