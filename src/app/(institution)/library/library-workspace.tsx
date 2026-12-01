@@ -78,6 +78,7 @@ function buildQuery(filters: LibraryFilters) {
   if (filters.classId) params.set("classId", filters.classId);
   if (filters.subjectId) params.set("subjectId", filters.subjectId);
   if (filters.lessonId) params.set("lessonId", filters.lessonId);
+  if (filters.sourceType) params.set("sourceType", filters.sourceType);
   if (filters.difficulty) params.set("difficulty", filters.difficulty);
   if (filters.from) params.set("from", filters.from);
   if (filters.to) params.set("to", filters.to);
@@ -127,6 +128,7 @@ export function LibraryWorkspace({
   const [active, setActive] = React.useState<LibraryQuestionItem | null>(null);
   const [addOpen, setAddOpen] = React.useState(false);
   const [chapters, setChapters] = React.useState<ChapterNode[]>([]);
+  const [sourceTypes, setSourceTypes] = React.useState<string[]>([]);
   const [showFilters, setShowFilters] = React.useState(false);
 
   const t = useT();
@@ -160,6 +162,25 @@ export function LibraryWorkspace({
       cancelled = true;
     };
   }, [classSubjectId]);
+
+  React.useEffect(() => {
+    const params = new URLSearchParams();
+    params.set("type", filters.type);
+    params.set("origin", filters.origin);
+    if (filters.classId) params.set("classId", filters.classId);
+    if (filters.subjectId) params.set("subjectId", filters.subjectId);
+    if (filters.trash) params.set("trash", "1");
+    let cancelled = false;
+    fetch(`/api/library/source-types?${params}`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { sourceTypes?: string[] } | null) => {
+        if (!cancelled) setSourceTypes(data?.sourceTypes ?? []);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [filters.type, filters.origin, filters.classId, filters.subjectId, filters.trash]);
 
   const load = React.useCallback(async (next: LibraryFilters) => {
     setLoading(true);
@@ -248,6 +269,7 @@ export function LibraryWorkspace({
       if (update.type || update.trash !== undefined) {
         setSelected(new Set());
       }
+      if (update.type) next.sourceType = "";
       if (update.trash) next.origin = "mine";
       return next;
     });
@@ -266,6 +288,7 @@ export function LibraryWorkspace({
     filters.classId,
     filters.subjectId,
     filters.lessonId,
+    filters.sourceType,
     filters.difficulty,
     filters.from,
     filters.to,
@@ -277,6 +300,7 @@ export function LibraryWorkspace({
       classId: "",
       subjectId: "",
       lessonId: "",
+      sourceType: "",
       difficulty: "",
       origin: "mine",
       from: "",
@@ -468,7 +492,8 @@ export function LibraryWorkspace({
                       <div className="flex min-w-0 flex-1 flex-col gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Badge variant="outline">
-                            {item.type === "GROUP" ? item.type : t(item.type)}
+                            {item.sourceType ??
+                              (item.type === "GROUP" ? item.type : t(item.type))}
                           </Badge>
                           <Badge variant={status.variant}>
                             {t.text(status.label)}
@@ -620,7 +645,7 @@ export function LibraryWorkspace({
               label={t("Class")}
               value={filters.classId}
               onChange={(value) =>
-                patch({ classId: value, subjectId: "", lessonId: "" })
+                patch({ classId: value, subjectId: "", lessonId: "", sourceType: "" })
               }
               options={classes.map((entry) => ({
                 value: entry.id,
@@ -632,7 +657,9 @@ export function LibraryWorkspace({
             <FilterSelect
               label={t("Subject")}
               value={filters.subjectId}
-              onChange={(value) => patch({ subjectId: value, lessonId: "" })}
+              onChange={(value) =>
+                patch({ subjectId: value, lessonId: "", sourceType: "" })
+              }
               options={subjectOptions}
               placeholder={t("All subjects")}
               disabled={subjectOptions.length === 0}
@@ -645,6 +672,15 @@ export function LibraryWorkspace({
               options={lessonOptions}
               placeholder={t("All lessons")}
               disabled={!classSubjectId}
+            />
+
+            <FilterSelect
+              label={t("Question type")}
+              value={filters.sourceType}
+              onChange={(value) => patch({ sourceType: value })}
+              options={sourceTypes.map((label) => ({ value: label, label }))}
+              placeholder={t("Any type")}
+              disabled={sourceTypes.length === 0}
             />
 
             <FilterSelect

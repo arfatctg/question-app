@@ -11,8 +11,9 @@ import { db } from "@/lib/db";
 import { examScopeWhere, resolveExamScope } from "@/lib/exam-access";
 import { deriveExamStatus } from "@/lib/exam-status";
 import { canAccessPaper, resolvePaperScope } from "@/lib/paper-access";
+import { effectivePaperMarks, groupPaperItems } from "@/lib/paper-groups";
 import { buildQuestionSnapshot } from "@/lib/paper-queries";
-import type { PaperQuestionSnapshot } from "@/lib/paper-types";
+import { parsePaperSectionRows, type PaperQuestionSnapshot } from "@/lib/paper-types";
 import { MAX_PAPER_ITEMS } from "@/lib/paper-utils";
 import { PERMISSIONS } from "@/lib/permissions";
 import { paperCapacity } from "@/lib/quota";
@@ -480,9 +481,13 @@ export async function appendRowsToPaper(input: {
       id: true,
       title: true,
       status: true,
+      sections: {
+        orderBy: { order: "asc" },
+        select: { title: true, payload: true },
+      },
       items: {
         orderBy: { position: "desc" },
-        select: { questionId: true, marks: true, position: true },
+        select: { questionId: true, marks: true, position: true, snapshot: true },
       },
     },
   });
@@ -509,9 +514,30 @@ export async function appendRowsToPaper(input: {
     ? Math.max(...paper.items.map((item) => item.position))
     : -1;
 
-  const totalMarks =
-    paper.items.reduce((sum, item) => sum + (item.marks ?? 0), 0) +
-    fresh.reduce((sum, row) => sum + row.marks, 0);
+  const markedItems = [
+    ...paper.items.map((item) => ({
+      position: item.position,
+      questionId: item.questionId,
+      marks: item.marks ?? 0,
+      snapshot: item.snapshot,
+    })),
+    ...fresh.map((row, index) => ({
+      position: lastPosition + 1 + index,
+      questionId: row.questionId,
+      marks: row.marks,
+      snapshot: row.snapshot as unknown as Prisma.JsonValue,
+    })),
+  ].sort((a, b) => a.position - b.position);
+  const totalMarks = effectivePaperMarks(
+    groupPaperItems(
+      markedItems.map(({ questionId, marks, snapshot }) => ({
+        questionId,
+        marks,
+        snapshot: snapshot as unknown as PaperQuestionSnapshot,
+      })),
+      parsePaperSectionRows(paper.sections),
+    ),
+  );
 
   const nextStatus: PaperStatus =
     paper.status === "COMPLETE" ? "COMPLETE" : "IN_PROGRESS";

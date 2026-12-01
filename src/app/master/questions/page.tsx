@@ -46,7 +46,7 @@ export default async function GlobalQuestionsPage({
   const params = await searchParams;
 
   const filters = readGlobalQuestionFilters(params);
-  const { q, type, status, classId, subjectId, chapterId } = filters;
+  const { q, type, status, classId, subjectId, chapterId, sourceType } = filters;
   const where = await buildGlobalQuestionWhere(filters);
 
   const requestedPage = Number.parseInt(first(params.page), 10);
@@ -87,6 +87,19 @@ export default async function GlobalQuestionsPage({
       })
     : [];
 
+  const sourceTypeWhere = await buildGlobalQuestionWhere({
+    ...filters,
+    sourceType: "",
+  });
+  const sourceTypeGroups = await db.question.groupBy({
+    by: ["sourceType"],
+    where: { ...sourceTypeWhere, sourceType: { not: null } },
+    orderBy: { sourceType: "asc" },
+  });
+  const sourceTypes = sourceTypeGroups
+    .map((group) => group.sourceType)
+    .filter((label): label is string => Boolean(label));
+
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const start = total === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
@@ -104,6 +117,7 @@ export default async function GlobalQuestionsPage({
       language: true,
       marks: true,
       payload: true,
+      sourceType: true,
       updatedAt: true,
       class: { select: { name: true, nameBn: true } },
       subject: { select: { name: true, nameBn: true } },
@@ -113,7 +127,7 @@ export default async function GlobalQuestionsPage({
     },
   });
   const filtered = Boolean(
-    q || type || status || classId || subjectId || chapterId,
+    q || type || status || classId || subjectId || chapterId || sourceType,
   );
 
   const tableRows: QuestionTableRow[] = questions.map((item) => {
@@ -133,6 +147,7 @@ export default async function GlobalQuestionsPage({
         : t("(unreadable question)"),
       classLabel: labelFor(item.class.name, item.class.nameBn),
       subjectLabel: labelFor(item.subject.name, item.subject.nameBn),
+      sourceType: item.sourceType,
       scope,
       hasImage: item.media.length > 0,
       marks: item.marks,
@@ -144,6 +159,7 @@ export default async function GlobalQuestionsPage({
     classId,
     subjectId,
     chapterId,
+    sourceType,
     ...(type ? { type } : {}),
     ...(status ? { status } : {}),
   };
@@ -156,6 +172,7 @@ export default async function GlobalQuestionsPage({
     if (classId) query.set("classId", classId);
     if (subjectId) query.set("subjectId", subjectId);
     if (chapterId) query.set("chapterId", chapterId);
+    if (sourceType) query.set("sourceType", sourceType);
     if (targetPage > 1) query.set("page", String(targetPage));
     const suffix = query.toString();
     return suffix ? `/master/questions?${suffix}` : "/master/questions";
@@ -226,6 +243,20 @@ export default async function GlobalQuestionsPage({
               <option value="">{t("All types")}</option>
               <option value="MCQ">{t("MCQ")}</option>
               <option value="CQ">{t("CQ")}</option>
+            </select>
+            <select
+              name="sourceType"
+              defaultValue={sourceType}
+              aria-label={t("Filter by question type")}
+              className={SELECT_CLASS}
+              disabled={sourceTypes.length === 0}
+            >
+              <option value="">{t("All question types")}</option>
+              {sourceTypes.map((label) => (
+                <option key={label} value={label}>
+                  {label}
+                </option>
+              ))}
             </select>
             <select
               name="status"

@@ -15,6 +15,35 @@ export const primary = {
   "No section types yet. Add the sections primary papers are built from.":
     "এখনো কোনো অংশের ধরন নেই। প্রাথমিক প্রশ্নপত্র যে অংশগুলো দিয়ে তৈরি হয় সেগুলো যোগ করুন।",
   "Section type": "অংশের ধরন",
+  "Question types": "প্রশ্নের ধরন",
+  "The question types each class and subject offers — বহুনির্বাচনী, সৃজনশীল, শব্দার্থ and so on.":
+    "প্রতিটি শ্রেণি ও বিষয়ে যে প্রশ্নের ধরনগুলো থাকবে — বহুনির্বাচনী, সৃজনশীল, শব্দার্থ ইত্যাদি।",
+  "Add question type": "প্রশ্নের ধরন যোগ করুন",
+  "Add a question type": "একটি প্রশ্নের ধরন যোগ করুন",
+  "Save question type": "প্রশ্নের ধরন সংরক্ষণ করুন",
+  "No question types yet. Add the types each class and subject offers.":
+    "এখনো কোনো প্রশ্নের ধরন নেই। প্রতিটি শ্রেণি ও বিষয়ে যে ধরনগুলো থাকবে সেগুলো যোগ করুন।",
+  "Question type": "প্রশ্নের ধরন",
+  "Questions": "প্রশ্ন",
+  "Choose how the question type prints.":
+    "প্রশ্নের ধরনটি কীভাবে ছাপা হবে তা বাছুন।",
+  "Default marks": "ডিফল্ট নম্বর",
+  "Fills a new question's marks, and is the per-item mark in primary papers.":
+    "নতুন প্রশ্নের নম্বর এখান থেকে বসে, এবং প্রাথমিক প্রশ্নপত্রে এটি প্রতি আইটেমের নম্বর।",
+  "{name} is used by {count} saved questions. Disable it instead.":
+    "{name} টি {count}টি সংরক্ষিত প্রশ্নে ব্যবহৃত হয়েছে। বরং এটি নিষ্ক্রিয় করুন।",
+  "Multiple choice": "বহুনির্বাচনী",
+  "Stem with lettered parts": "ক–ঘ অংশসহ উদ্দীপক",
+  "Pick a class and subject first.": "আগে শ্রেণি ও বিষয় বাছুন।",
+  "Select a question type": "প্রশ্নের ধরন বাছুন",
+  "Loading question types…": "প্রশ্নের ধরন লোড হচ্ছে…",
+  "No question types are configured for this class and subject yet. Ask your administrator to add them.":
+    "এই শ্রেণি ও বিষয়ের জন্য এখনো কোনো প্রশ্নের ধরন নির্ধারিত হয়নি। আপনার প্রশাসককে যোগ করতে বলুন।",
+  "No question types are configured for this class and subject yet. Add them in Question types.":
+    "এই শ্রেণি ও বিষয়ের জন্য এখনো কোনো প্রশ্নের ধরন নির্ধারিত হয়নি। প্রশ্নের ধরন পাতায় যোগ করুন।",
+  "This question carries its own marks.":
+    "এই প্রশ্নের নম্বর এখানেই বসবে।",
+  "Answer for this question": "এই প্রশ্নের উত্তর",
   "Word meaning": "শব্দার্থ",
   "Prints as": "যেভাবে ছাপা হবে",
   "Sections": "অংশ",

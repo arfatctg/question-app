@@ -8,6 +8,12 @@ import { toBengaliDigits } from "@/lib/pdf/print-options";
 
 export type GroupShape = "pair" | "topic" | "mcq" | "matching" | "table";
 
+/**
+ * How a question type is authored and printed. Group shapes collect small items
+ * into one section; `parts` is one stem with lettered sub-questions (সৃজনশীল).
+ */
+export type SectionShape = GroupShape | "parts";
+
 export type GroupLayout = "block" | "inline";
 
 const GROUP_LAYOUTS: GroupLayout[] = ["block", "inline"];
@@ -28,13 +34,33 @@ export function isGroupShape(value: unknown): value is GroupShape {
   return typeof value === "string" && GROUP_SHAPES.includes(value as GroupShape);
 }
 
-export const PRIMARY_SECTION_SHAPES: { value: GroupShape; label: string }[] = [
+export const SECTION_SHAPES: { value: SectionShape; label: string }[] = [
   { value: "pair", label: "Item and answer" },
   { value: "topic", label: "Written answer" },
-  { value: "mcq", label: "Tick the correct answer" },
+  { value: "mcq", label: "Multiple choice" },
   { value: "matching", label: "Matching columns" },
   { value: "table", label: "Form rows" },
+  { value: "parts", label: "Stem with lettered parts" },
 ];
+
+export const SECTION_SHAPE_VALUES = SECTION_SHAPES.map((shape) => shape.value);
+
+export function isSectionShape(value: unknown): value is SectionShape {
+  return (
+    typeof value === "string" &&
+    SECTION_SHAPE_VALUES.includes(value as SectionShape)
+  );
+}
+
+/** The Question.type a type of this shape is stored as. */
+export const SHAPE_STORAGE_TYPE: Record<SectionShape, "MCQ" | "CQ"> = {
+  pair: "CQ",
+  topic: "CQ",
+  mcq: "MCQ",
+  matching: "CQ",
+  table: "CQ",
+  parts: "CQ",
+};
 
 export type GroupItem = {
   prompt: string;
@@ -86,13 +112,48 @@ export type SectionTypeTarget = {
 };
 
 /** A section type as the UI needs it (built-in defs and DB rows share this shape). */
-export type SectionTypeOption = GroupKindDef & {
+export type SectionTypeOption = Omit<GroupKindDef, "shape"> & {
+  shape: SectionShape;
   id: string;
   targets: SectionTypeTarget[];
   classLevels: number[];
   order: number;
   isActive: boolean;
 };
+
+/** The part of a question type the authoring forms need. */
+export type QuestionTypeOption = {
+  key: string;
+  label: string;
+  labelBn: string;
+  shape: SectionShape;
+  perItemMarks: number;
+  order: number;
+  instruction: string;
+  instructionBn: string;
+};
+
+export function toQuestionTypeOption(type: {
+  key: string;
+  label: string;
+  labelBn: string;
+  shape: SectionShape;
+  perItemMarks: number;
+  order: number;
+  instruction: string;
+  instructionBn: string;
+}): QuestionTypeOption {
+  return {
+    key: type.key,
+    label: type.label,
+    labelBn: type.labelBn,
+    shape: type.shape,
+    perItemMarks: type.perItemMarks,
+    order: type.order,
+    instruction: type.instruction,
+    instructionBn: type.instructionBn,
+  };
+}
 
 export const PRIMARY_MAX_LEVEL = 5;
 

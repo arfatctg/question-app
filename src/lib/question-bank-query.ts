@@ -12,6 +12,7 @@ export type GlobalQuestionFilters = {
   classId: string;
   subjectId: string;
   chapterId: string;
+  sourceType: string;
 };
 
 function first(value: string | string[] | undefined) {
@@ -30,6 +31,7 @@ export function readGlobalQuestionFilters(
     classId: first(params.classId),
     subjectId: first(params.subjectId),
     chapterId: first(params.chapterId),
+    sourceType: first(params.sourceType).slice(0, 80),
   };
 }
 
@@ -69,6 +71,7 @@ export async function buildGlobalQuestionWhere(
     ...(classGroup.length > 0 ? { classId: { in: classGroup } } : {}),
     ...(filters.subjectId ? { subjectId: filters.subjectId } : {}),
     ...(chapterId ? { chapterId } : {}),
+    ...(filters.sourceType ? { sourceType: filters.sourceType } : {}),
     ...(filters.q
       ? { searchText: { contains: filters.q, mode: "insensitive" as const } }
       : {}),

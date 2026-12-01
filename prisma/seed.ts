@@ -58,6 +58,12 @@ const classes = [
 const subjects = [
   { code: "bangla", name: "Bangla", nameBn: "বাংলা" },
   { code: "english", name: "English", nameBn: "ইংরেজি" },
+  // Classes 6–10 read Bangla and English as two papers each; classes 1–5 and
+  // 11–12 keep the merged subjects.
+  { code: "bangla_1st", name: "Bangla 1st Paper", nameBn: "বাংলা ১ম পত্র" },
+  { code: "bangla_2nd", name: "Bangla 2nd Paper", nameBn: "বাংলা ২য় পত্র" },
+  { code: "english_1st", name: "English 1st Paper", nameBn: "ইংরেজি ১ম পত্র" },
+  { code: "english_2nd", name: "English 2nd Paper", nameBn: "ইংরেজি ২য় পত্র" },
   { code: "mathematics", name: "Mathematics", nameBn: "গণিত" },
   { code: "science", name: "Science", nameBn: "বিজ্ঞান" },
   {
@@ -173,8 +179,10 @@ const stageSubjects = {
     "work",
   ],
   junior: [
-    "bangla",
-    "english",
+    "bangla_1st",
+    "bangla_2nd",
+    "english_1st",
+    "english_2nd",
     "mathematics",
     "science",
     "bgs",
@@ -189,8 +197,10 @@ const stageSubjects = {
     "work",
   ],
   ssc: [
-    "bangla",
-    "english",
+    "bangla_1st",
+    "bangla_2nd",
+    "english_1st",
+    "english_2nd",
     "mathematics",
     "science",
     "bgs",

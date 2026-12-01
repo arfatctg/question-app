@@ -139,6 +139,8 @@ const shapeToGroup = {
   MCQ: "mcq",
   MATCHING: "matching",
   TABLE: "table",
+  // Primary section payloads have no `parts` shape; these imports never use it.
+  PARTS: "topic",
 } as const;
 
 /** Underlined LaTeX marks and the little choice tables become plain HTML/text. */

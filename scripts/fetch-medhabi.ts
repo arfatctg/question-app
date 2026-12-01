@@ -38,14 +38,14 @@ type SubjectDef = {
 };
 
 const SUBJECT_DEFS: SubjectDef[] = [
-  { slug: "bangla_1st", nameBn: "বাংলা ১ম পত্র", appSubject: "bangla" },
-  { slug: "bangla_1st_paper", nameBn: "বাংলা ১ম পত্র", appSubject: "bangla" },
-  { slug: "bangla_2nd", nameBn: "বাংলা ২য় পত্র", appSubject: "bangla" },
-  { slug: "bangla_2nd_paper", nameBn: "বাংলা ২য় পত্র", appSubject: "bangla" },
-  { slug: "english_1st", nameBn: "ইংরেজি ১ম পত্র", appSubject: "english" },
-  { slug: "english_1st_paper", nameBn: "ইংরেজি ১ম পত্র", appSubject: "english" },
-  { slug: "english_2nd", nameBn: "ইংরেজি ২য় পত্র", appSubject: "english" },
-  { slug: "english_2nd_paper", nameBn: "ইংরেজি ২য় পত্র", appSubject: "english" },
+  { slug: "bangla_1st", nameBn: "বাংলা ১ম পত্র", appSubject: "bangla_1st" },
+  { slug: "bangla_1st_paper", nameBn: "বাংলা ১ম পত্র", appSubject: "bangla_1st" },
+  { slug: "bangla_2nd", nameBn: "বাংলা ২য় পত্র", appSubject: "bangla_2nd" },
+  { slug: "bangla_2nd_paper", nameBn: "বাংলা ২য় পত্র", appSubject: "bangla_2nd" },
+  { slug: "english_1st", nameBn: "ইংরেজি ১ম পত্র", appSubject: "english_1st" },
+  { slug: "english_1st_paper", nameBn: "ইংরেজি ১ম পত্র", appSubject: "english_1st" },
+  { slug: "english_2nd", nameBn: "ইংরেজি ২য় পত্র", appSubject: "english_2nd" },
+  { slug: "english_2nd_paper", nameBn: "ইংরেজি ২য় পত্র", appSubject: "english_2nd" },
   { slug: "math", nameBn: "গণিত", appSubject: "mathematics" },
   { slug: "mathematics", nameBn: "গণিত", appSubject: "mathematics" },
   { slug: "science", nameBn: "বিজ্ঞান", appSubject: "science" },

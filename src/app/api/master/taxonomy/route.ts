@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
+import { toQuestionTypeOption } from "@/lib/group-kinds";
 import { PERMISSIONS } from "@/lib/permissions";
+import { sectionTypesForClassSubject } from "@/lib/section-types";
 import { canMaster } from "@/lib/session";
 import { curriculumOwnerClassId } from "@/lib/taxonomy-alias";
 
@@ -21,20 +23,31 @@ export async function GET(request: Request) {
   const classSubjectId = url.searchParams.get("classSubjectId")?.trim();
 
   if (classSubjectId) {
-    const chapters = await db.chapter.findMany({
-      where: { classSubjectId },
-      orderBy: { order: "asc" },
-      select: {
-        id: true,
-        title: true,
-        titleBn: true,
-        lessons: {
-          orderBy: { order: "asc" },
-          select: { id: true, title: true, titleBn: true },
-        },
-      },
+    const link = await db.classSubject.findUnique({
+      where: { id: classSubjectId },
+      select: { classId: true, subjectId: true },
     });
-    return NextResponse.json({ chapters });
+    const [chapters, questionTypes] = await Promise.all([
+      db.chapter.findMany({
+        where: { classSubjectId },
+        orderBy: { order: "asc" },
+        select: {
+          id: true,
+          title: true,
+          titleBn: true,
+          lessons: {
+            orderBy: { order: "asc" },
+            select: { id: true, title: true, titleBn: true },
+          },
+        },
+      }),
+      link
+        ? sectionTypesForClassSubject(link.classId, link.subjectId).then(
+            (types) => types.map(toQuestionTypeOption),
+          )
+        : Promise.resolve([]),
+    ]);
+    return NextResponse.json({ chapters, questionTypes });
   }
 
   if (classId) {

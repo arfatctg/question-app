@@ -20,7 +20,7 @@
       ],
       "subject": "bangla_1st_paper",
       "nameBn": "বাংলা ১ম পত্র",
-      "appSubject": "bangla",
+      "appSubject": "bangla_1st",
       "questionCount": 3823,
       "chapterCount": 28
     },
@@ -31,7 +31,7 @@
       ],
       "subject": "bangla_2nd_paper",
       "nameBn": "বাংলা ২য় পত্র",
-      "appSubject": "bangla",
+      "appSubject": "bangla_2nd",
       "questionCount": 914,
       "chapterCount": 13
     },
@@ -53,7 +53,7 @@
       ],
       "subject": "english_1st_paper",
       "nameBn": "ইংরেজি ১ম পত্র",
-      "appSubject": "english",
+      "appSubject": "english_1st",
       "questionCount": 713,
       "chapterCount": 8
     },
@@ -64,7 +64,7 @@
       ],
       "subject": "english_2nd_paper",
       "nameBn": "ইংরেজি ২য় পত্র",
-      "appSubject": "english",
+      "appSubject": "english_2nd",
       "questionCount": 648,
       "chapterCount": 9
     },
@@ -163,7 +163,7 @@
       ],
       "subject": "bangla_1st_paper",
       "nameBn": "বাংলা ১ম পত্র",
-      "appSubject": "bangla",
+      "appSubject": "bangla_1st",
       "questionCount": 1578,
       "chapterCount": 27
     },
@@ -174,7 +174,7 @@
       ],
       "subject": "bangla_2nd_paper",
       "nameBn": "বাংলা ২য় পত্র",
-      "appSubject": "bangla",
+      "appSubject": "bangla_2nd",
       "questionCount": 1196,
       "chapterCount": 15
     },
@@ -196,7 +196,7 @@
       ],
       "subject": "english_1st_paper",
       "nameBn": "ইংরেজি ১ম পত্র",
-      "appSubject": "english",
+      "appSubject": "english_1st",
       "questionCount": 1094,
       "chapterCount": 15
     },
@@ -207,7 +207,7 @@
       ],
       "subject": "english_2nd_paper",
       "nameBn": "ইংরেজি ২য় পত্র",
-      "appSubject": "english",
+      "appSubject": "english_2nd",
       "questionCount": 783,
       "chapterCount": 8
     },
@@ -306,7 +306,7 @@
       ],
       "subject": "bangla_1st_paper",
       "nameBn": "বাংলা ১ম পত্র",
-      "appSubject": "bangla",
+      "appSubject": "bangla_1st",
       "questionCount": 4035,
       "chapterCount": 34
     },
@@ -317,7 +317,7 @@
       ],
       "subject": "bangla_2nd_paper",
       "nameBn": "বাংলা ২য় পত্র",
-      "appSubject": "bangla",
+      "appSubject": "bangla_2nd",
       "questionCount": 1553,
       "chapterCount": 15
     },
@@ -339,7 +339,7 @@
       ],
       "subject": "english_1st_paper",
       "nameBn": "ইংরেজি ১ম পত্র",
-      "appSubject": "english",
+      "appSubject": "english_1st",
       "questionCount": 2074,
       "chapterCount": 18
     },
@@ -350,7 +350,7 @@
       ],
       "subject": "english_2nd_paper",
       "nameBn": "ইংরেজি ২য় পত্র",
-      "appSubject": "english",
+      "appSubject": "english_2nd",
       "questionCount": 966,
       "chapterCount": 8
     },
@@ -463,7 +463,7 @@
       ],
       "subject": "bangla_1st_paper",
       "nameBn": "বাংলা ১ম পত্র",
-      "appSubject": "bangla",
+      "appSubject": "bangla_1st",
       "questionCount": 13626,
       "chapterCount": 63
     },
@@ -475,7 +475,7 @@
       ],
       "subject": "bangla_2nd_paper",
       "nameBn": "বাংলা ২য় পত্র",
-      "appSubject": "bangla",
+      "appSubject": "bangla_2nd",
       "questionCount": 8521,
       "chapterCount": 51
     },
@@ -559,7 +559,7 @@
       ],
       "subject": "english_1st_paper",
       "nameBn": "ইংরেজি ১ম পত্র",
-      "appSubject": "english",
+      "appSubject": "english_1st",
       "questionCount": 5748,
       "chapterCount": 23
     },
@@ -571,7 +571,7 @@
       ],
       "subject": "english_2nd_paper",
       "nameBn": "ইংরেজি ২য় পত্র",
-      "appSubject": "english",
+      "appSubject": "english_2nd",
       "questionCount": 1024,
       "chapterCount": 12
     },

@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/table";
 import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
-import { PRIMARY_SECTION_SHAPES, type SectionTypeTarget } from "@/lib/group-kinds";
+import { SECTION_SHAPES, type SectionTypeTarget } from "@/lib/group-kinds";
 import {
   createSectionType,
   deleteSectionType,
@@ -29,32 +29,40 @@ import {
 
 export async function SectionsTab() {
   const t = await getT();
-  const [sectionTypes, classroomRows, subjects, usedCounts] = await Promise.all([
-    loadSectionTypes(),
-    db.class.findMany({
-      where: { level: { lte: 5 } },
-      orderBy: { level: "asc" },
-      select: {
-        id: true,
-        name: true,
-        nameBn: true,
-        level: true,
-        subjects: {
-          where: { isActive: true, subject: { isActive: true } },
-          orderBy: { subject: { name: "asc" } },
-          select: { subject: { select: { id: true, name: true, nameBn: true } } },
+  const [sectionTypes, classroomRows, subjects, groupUsed, typeUsed] =
+    await Promise.all([
+      loadSectionTypes(),
+      db.class.findMany({
+        // A class that shares another class's curriculum reads that class's
+        // types, so only curriculum owners hold targets.
+        where: { curriculumClassId: null },
+        orderBy: { level: "asc" },
+        select: {
+          id: true,
+          name: true,
+          nameBn: true,
+          level: true,
+          subjects: {
+            where: { isActive: true, subject: { isActive: true } },
+            orderBy: { subject: { name: "asc" } },
+            select: { subject: { select: { id: true, name: true, nameBn: true } } },
+          },
         },
-      },
-    }),
-    db.subject.findMany({
-      select: { id: true, name: true, nameBn: true },
-    }),
-    db.question.groupBy({
-      by: ["groupKind"],
-      where: { type: "GROUP", deletedAt: null },
-      _count: { _all: true },
-    }),
-  ]);
+      }),
+      db.subject.findMany({
+        select: { id: true, name: true, nameBn: true },
+      }),
+      db.question.groupBy({
+        by: ["groupKind"],
+        where: { groupKind: { not: null }, deletedAt: null },
+        _count: { _all: true },
+      }),
+      db.question.groupBy({
+        by: ["questionTypeKey"],
+        where: { questionTypeKey: { not: null }, deletedAt: null },
+        _count: { _all: true },
+      }),
+    ]);
 
   const classrooms: TaxonomyClassroom[] = classroomRows.map((room) => ({
     id: room.id,
@@ -66,11 +74,12 @@ export async function SectionsTab() {
 
   const classById = new Map(classrooms.map((room) => [room.id, room]));
   const subjectById = new Map(subjects.map((subject) => [subject.id, subject]));
-  const usedByKey = new Map(
-    usedCounts.flatMap((row) =>
-      row.groupKind ? [[row.groupKind, row._count._all] as const] : [],
-    ),
-  );
+  const usedByKey = new Map<string, number>();
+  for (const row of [...groupUsed, ...typeUsed]) {
+    const key = "groupKind" in row ? row.groupKind : row.questionTypeKey;
+    if (!key) continue;
+    usedByKey.set(key, (usedByKey.get(key) ?? 0) + row._count._all);
+  }
 
   function badgesFor(targets: SectionTypeTarget[]) {
     const byClass = new Map<string, string[]>();
@@ -96,10 +105,10 @@ export async function SectionsTab() {
     <Card className="gap-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-medium">{t("Primary sections")}</h2>
+          <h2 className="text-xl font-medium">{t("Question types")}</h2>
           <p className="text-sm text-muted-foreground">
             {t(
-              "The section types classes 1–5 build their question papers from — শব্দার্থ, মিলকরণ and so on.",
+              "The question types each class and subject offers — বহুনির্বাচনী, সৃজনশীল, শব্দার্থ and so on.",
             )}
           </p>
         </div>
@@ -107,12 +116,12 @@ export async function SectionsTab() {
           trigger={
             <Button>
               <Plus />
-              {t("Add section type")}
+              {t("Add question type")}
             </Button>
           }
-          title={t("Add a section type")}
+          title={t("Add a question type")}
           action={createSectionType}
-          submitLabel={t("Add section type")}
+          submitLabel={t("Add question type")}
           wide
         >
           <SectionTypeFields classrooms={classrooms} />
@@ -121,18 +130,18 @@ export async function SectionsTab() {
 
       {sectionTypes.length === 0 ? (
         <p className="py-6 text-sm text-muted-foreground">
-          {t("No section types yet. Add the sections primary papers are built from.")}
+          {t("No question types yet. Add the types each class and subject offers.")}
         </p>
       ) : (
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="w-16">#</TableHead>
-              <TableHead>{t("Section type")}</TableHead>
+              <TableHead>{t("Question type")}</TableHead>
               <TableHead>{t("Prints as")}</TableHead>
               <TableHead>{t("Marks")}</TableHead>
               <TableHead>{t("Classes and subjects")}</TableHead>
-              <TableHead>{t("Sections")}</TableHead>
+              <TableHead>{t("Questions")}</TableHead>
               <TableHead>{t("Status")}</TableHead>
               <TableHead className="text-right">{t("Actions")}</TableHead>
             </TableRow>
@@ -141,8 +150,8 @@ export async function SectionsTab() {
             {sectionTypes.map((row) => {
               const used = usedByKey.get(row.key) ?? 0;
               const shapeLabel =
-                PRIMARY_SECTION_SHAPES.find((shape) => shape.value === row.shape)
-                  ?.label ?? row.shape;
+                SECTION_SHAPES.find((shape) => shape.value === row.shape)?.label ??
+                row.shape;
               const badges = badgesFor(row.targets);
               return (
                 <TableRow key={row.id}>
@@ -192,7 +201,7 @@ export async function SectionsTab() {
                         }
                         title={t("Edit {name}", { name: row.label })}
                         action={updateSectionType}
-                        submitLabel={t("Save section type")}
+                        submitLabel={t("Save question type")}
                         wide
                       >
                         <SectionTypeFields classrooms={classrooms} row={row} />

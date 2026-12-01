@@ -1,0 +1,394 @@
+import { describe, expect, it } from "vitest";
+import {
+  effectivePaperMarks,
+  flattenGroups,
+  groupEffectiveMarks,
+  groupHeading,
+  groupMetaLine,
+  groupPaperItems,
+  isGroupBlock,
+  paperGroupKey,
+  resolveTypeLabel,
+} from "@/lib/paper-groups";
+import {
+  parseGroupSections,
+  parsePaperSectionRows,
+  parsePaperSnapshot,
+  parseVersionSnapshot,
+  type PaperBuilderItem,
+  type PaperGroupSection,
+  type PaperQuestionSnapshot,
+} from "@/lib/paper-types";
+import { toBengaliDigits } from "@/lib/pdf/print-options";
+import type { CqPayload, McqPayload } from "@/lib/questions";
+
+function cq(stem: string): CqPayload {
+  return {
+    stem,
+    parts: [
+      { key: "a", text: "জ্ঞানমূলক", marks: 1, answer: "উত্তর" },
+      { key: "b", text: "অনুধাবনমূলক", marks: 2, answer: "উত্তর" },
+      { key: "c", text: "প্রয়োগমূলক", marks: 3, answer: "উত্তর" },
+    ],
+  };
+}
+
+function mcq(stem: string): McqPayload {
+  return {
+    stem,
+    options: ["ক", "খ", "গ", "ঘ"],
+    correctIndex: 0,
+    explanation: "",
+  };
+}
+
+function snapshot(
+  questionId: string,
+  overrides: Partial<PaperQuestionSnapshot> = {},
+): PaperQuestionSnapshot {
+  return {
+    questionId,
+    type: "CQ",
+    language: "BN",
+    marks: 10,
+    payload: cq(questionId),
+    questionTypeKey: null,
+    sourceType: null,
+    fingerprint: null,
+    source: null,
+    version: 1,
+    classId: "c1",
+    subjectId: "s1",
+    classSubjectId: "cs1",
+    chapterId: null,
+    lessonId: null,
+    institutionId: null,
+    createdById: null,
+    capturedAt: new Date(0).toISOString(),
+    ...overrides,
+  };
+}
+
+function item(
+  questionId: string,
+  overrides: Partial<PaperQuestionSnapshot> = {},
+): PaperBuilderItem {
+  return {
+    questionId,
+    marks: overrides.marks ?? 10,
+    snapshot: snapshot(questionId, overrides),
+  };
+}
+
+const types = [
+  { key: "srijonshil", label: "Creative", labelBn: "সৃজনশীল" },
+  { key: "bohunirbachoni", label: "MCQ", labelBn: "বহুনির্বাচনী" },
+];
+
+describe("paperGroupKey", () => {
+  it("prefers the registry key, then the imported name, then the type", () => {
+    expect(
+      paperGroupKey(snapshot("q1", { questionTypeKey: "srijonshil" })),
+    ).toBe("srijonshil");
+    expect(
+      paperGroupKey(
+        snapshot("q1", { questionTypeKey: "  ", sourceType: "সৃজনশীল" }),
+      ),
+    ).toBe("সৃজনশীল");
+    expect(paperGroupKey(snapshot("q1"))).toBe("CQ");
+  });
+
+  it("gives every GROUP row its own block", () => {
+    const key = paperGroupKey(
+      snapshot("q1", { type: "GROUP", questionTypeKey: "srijonshil" }),
+    );
+    expect(key).toBe("group:q1");
+    expect(isGroupBlock(key)).toBe(true);
+  });
+});
+
+describe("resolveTypeLabel", () => {
+  it("uses the registry, then the imported name, then the type", () => {
+    expect(
+      resolveTypeLabel(snapshot("q1", { questionTypeKey: "bohunirbachoni" }), types),
+    ).toEqual({ label: "MCQ", labelBn: "বহুনির্বাচনী" });
+    expect(
+      resolveTypeLabel(snapshot("q1", { sourceType: "সংক্ষিপ্ত প্রশ্ন" }), types),
+    ).toEqual({ label: "সংক্ষিপ্ত প্রশ্ন", labelBn: "সংক্ষিপ্ত প্রশ্ন" });
+    expect(resolveTypeLabel(snapshot("q1"))).toEqual({
+      label: "CQ",
+      labelBn: "সৃজনশীল",
+    });
+  });
+});
+
+describe("groupPaperItems", () => {
+  it("buckets by type in first-appearance order and keeps inner order", () => {
+    const groups = groupPaperItems([
+      item("a", { questionTypeKey: "srijonshil" }),
+      item("b", { questionTypeKey: "bohunirbachoni" }),
+      item("c", { questionTypeKey: "srijonshil" }),
+    ]);
+    expect(groups.map((group) => group.key)).toEqual([
+      "srijonshil",
+      "bohunirbachoni",
+    ]);
+    expect(groups[0].items.map((entry) => entry.questionId)).toEqual(["a", "c"]);
+    expect(groups[0].labelBn).toBe("সৃজনশীল");
+  });
+
+  it("lets saved sections set order and titles and drops empty ones", () => {
+    const saved: PaperGroupSection[] = [
+      { key: "bohunirbachoni", title: "বহুনির্বাচনী অংশ", label: "MCQ", labelBn: "বহুনির্বাচনী" },
+      { key: "missing", title: "খালি", label: "Empty", labelBn: "খালি" },
+      { key: "srijonshil", title: "", label: "Creative", labelBn: "সৃজনশীল" },
+    ];
+    const groups = groupPaperItems(
+      [
+        item("a", { questionTypeKey: "srijonshil" }),
+        item("b", { questionTypeKey: "bohunirbachoni" }),
+      ],
+      saved,
+      types,
+    );
+    expect(groups.map((group) => group.key)).toEqual([
+      "bohunirbachoni",
+      "srijonshil",
+    ]);
+    expect(groups[0].title).toBe("বহুনির্বাচনী অংশ");
+    expect(groups[1].title).toBe("");
+  });
+
+  it("appends a group the saved list does not know where its first question sits", () => {
+    const groups = groupPaperItems(
+      [
+        item("a", { questionTypeKey: "short_written" }),
+        item("b", { questionTypeKey: "srijonshil" }),
+      ],
+      [{ key: "srijonshil", title: "সৃজনশীল" }],
+      types,
+    );
+    expect(groups.map((group) => group.key)).toEqual([
+      "srijonshil",
+      "short_written",
+    ]);
+  });
+
+  it("round-trips through flattenGroups", () => {
+    const items = [
+      item("a", { questionTypeKey: "srijonshil" }),
+      item("b", { questionTypeKey: "bohunirbachoni" }),
+      item("c", { questionTypeKey: "srijonshil" }),
+    ];
+    const { items: flat, sections } = flattenGroups(
+      groupPaperItems(items, [{ key: "bohunirbachoni", title: "MCQ" }], types),
+    );
+    expect(flat.map((entry) => entry.questionId)).toEqual(["b", "a", "c"]);
+    expect(sections.map((section) => section.key)).toEqual([
+      "bohunirbachoni",
+      "srijonshil",
+    ]);
+    expect(sections[0].title).toBe("MCQ");
+  });
+
+  it("names a heading from the teacher's title or the type's name", () => {
+    expect(groupHeading({ title: "নিজের শিরোনাম", label: "CQ", labelBn: "সৃজনশীল" }, true)).toBe(
+      "নিজের শিরোনাম",
+    );
+    expect(groupHeading({ title: "  ", label: "CQ", labelBn: "সৃজনশীল" }, true)).toBe(
+      "সৃজনশীল",
+    );
+    expect(groupHeading({ title: "", label: "CQ", labelBn: "সৃজনশীল" }, false)).toBe(
+      "CQ",
+    );
+  });
+});
+
+describe("group settings", () => {
+  it("carries choose, instruction and hideTitle from the saved section", () => {
+    const groups = groupPaperItems(
+      [item("a", { questionTypeKey: "srijonshil" }), item("b", { questionTypeKey: "srijonshil" })],
+      [
+        {
+          key: "srijonshil",
+          title: "সৃজনশীল",
+          choose: 1,
+          instruction: "যেকোনো একটি",
+          hideTitle: true,
+        },
+      ],
+    );
+    expect(groups[0].choose).toBe(1);
+    expect(groups[0].instruction).toBe("যেকোনো একটি");
+    expect(groups[0].hideTitle).toBe(true);
+  });
+
+  it("defaults a group without saved settings", () => {
+    const groups = groupPaperItems([item("a", { questionTypeKey: "srijonshil" })]);
+    expect(groups[0].choose).toBeNull();
+    expect(groups[0].instruction).toBe("");
+    expect(groups[0].hideTitle).toBe(false);
+  });
+
+  it("round-trips the settings through flattenGroups", () => {
+    const groups = groupPaperItems(
+      [item("a", { questionTypeKey: "srijonshil" })],
+      [{ key: "srijonshil", title: "", choose: 1, instruction: "নোট" }],
+    );
+    const { sections } = flattenGroups(groups);
+    expect(sections[0]).toEqual({
+      key: "srijonshil",
+      title: "",
+      label: "CQ",
+      labelBn: "সৃজনশীল",
+      choose: 1,
+      instruction: "নোট",
+    });
+    const plain = flattenGroups(groupPaperItems([item("a")])).sections;
+    expect(plain[0]).toEqual({
+      key: "CQ",
+      title: "",
+      label: "CQ",
+      labelBn: "সৃজনশীল",
+    });
+  });
+
+  it("counts only the required answers in the group and paper totals", () => {
+    const groups = groupPaperItems([
+      { ...item("a", { questionTypeKey: "srijonshil" }), marks: 10 },
+      { ...item("b", { questionTypeKey: "srijonshil" }), marks: 5 },
+      { ...item("c", { questionTypeKey: "bohunirbachoni" }), marks: 1 },
+    ], [
+      { key: "srijonshil", title: "", choose: 1 },
+      { key: "bohunirbachoni", title: "" },
+    ]);
+    expect(groupEffectiveMarks(groups[0])).toBe(10);
+    expect(groupEffectiveMarks(groups[1])).toBe(1);
+    expect(effectivePaperMarks(groups)).toBe(11);
+  });
+
+  it("treats a choose at or above the item count as all", () => {
+    const group = { items: [{ marks: 4 }, { marks: 6 }], choose: 5 };
+    expect(groupEffectiveMarks(group)).toBe(10);
+    expect(groupEffectiveMarks({ ...group, choose: 2 })).toBe(10);
+    expect(groupEffectiveMarks({ ...group, choose: null })).toBe(10);
+  });
+
+  it("writes the instruction and the answer-any note", () => {
+    const group = { choose: 1, instruction: "", items: [item("a"), item("b")] };
+    expect(groupMetaLine({ ...group, choose: null }, true, toBengaliDigits)).toBe("");
+    expect(groupMetaLine(group, true, toBengaliDigits)).toBe("(যে কোনো ১টি)");
+    expect(groupMetaLine(group, false)).toBe("(answer any 1)");
+    expect(groupMetaLine({ ...group, choose: 2 }, false)).toBe("");
+    expect(
+      groupMetaLine(
+        { ...group, instruction: "সব প্রশ্নের উত্তর দাও" },
+        true,
+        toBengaliDigits,
+      ),
+    ).toBe("সব প্রশ্নের উত্তর দাও (যে কোনো ১টি)");
+  });
+});
+
+describe("section settings parsers", () => {
+  it("reads settings from PaperSection rows and skips keys it cannot use", () => {
+    expect(
+      parsePaperSectionRows([
+        {
+          title: "ক",
+          payload: {
+            typeKey: " srijonshil ",
+            choose: 2.7,
+            instruction: "  নোট  ",
+            hideTitle: true,
+          },
+        },
+        { title: "খ", payload: {} },
+        { title: "গ", payload: null },
+      ]),
+    ).toEqual([
+      { key: "srijonshil", title: "ক", choose: 2, instruction: "নোট", hideTitle: true },
+    ]);
+  });
+
+  it("ignores invalid values and clamps long instructions", () => {
+    expect(
+      parsePaperSectionRows([
+        { title: "", payload: { typeKey: "x", choose: 0, instruction: "   " } },
+        { title: "", payload: { typeKey: "y", choose: -3, hideTitle: "yes" } },
+      ]),
+    ).toEqual([
+      { key: "x", title: "" },
+      { key: "y", title: "" },
+    ]);
+  });
+
+  it("parses settings in version snapshots and leaves old groups plain", () => {
+    const sections = parseGroupSections([
+      { key: "srijonshil", title: "", label: "C", labelBn: "সৃজনশীল", choose: 1 },
+      { key: "bohunirbachoni", title: "", label: "M", labelBn: "বহুনির্বাচনী" },
+    ]);
+    expect(sections?.[0]).toEqual({
+      key: "srijonshil",
+      title: "",
+      label: "C",
+      labelBn: "সৃজনশীল",
+      choose: 1,
+    });
+    expect(sections?.[1]).toEqual({
+      key: "bohunirbachoni",
+      title: "",
+      label: "M",
+      labelBn: "বহুনির্বাচনী",
+    });
+  });
+});
+
+describe("snapshot parsers", () => {
+  it("reads the type keys and fills them with null for old snapshots", () => {
+    const base = {
+      questionId: "q1",
+      type: "MCQ",
+      language: "BN",
+      marks: 1,
+      payload: mcq("প্রশ্ন"),
+      classId: "c1",
+      subjectId: "s1",
+      classSubjectId: "cs1",
+    };
+    expect(parsePaperSnapshot(base)?.questionTypeKey).toBeNull();
+    expect(parsePaperSnapshot(base)?.sourceType).toBeNull();
+    const parsed = parsePaperSnapshot({
+      ...base,
+      questionTypeKey: "bohunirbachoni",
+      sourceType: "বহুনির্বাচনী",
+    });
+    expect(parsed?.questionTypeKey).toBe("bohunirbachoni");
+    expect(parsed?.sourceType).toBe("বহুনির্বাচনী");
+  });
+
+  it("keeps working when a version snapshot has no sections", () => {
+    const parsed = parseVersionSnapshot({
+      paper: { title: "Paper", totalMarks: 10 },
+      items: [item("a")],
+    });
+    expect(parsed?.sections).toBeUndefined();
+  });
+
+  it("parses saved version sections and skips invalid or duplicate keys", () => {
+    const parsed = parseVersionSnapshot({
+      paper: { title: "Paper", totalMarks: 10 },
+      items: [item("a")],
+      sections: [
+        { key: "srijonshil", title: "ক", label: "Creative", labelBn: "সৃজনশীল" },
+        { key: "srijonshil", title: "দ্বিতীয়", label: "Creative", labelBn: "সৃজনশীল" },
+        { key: "", title: "খালি", label: "Empty", labelBn: "খালি" },
+        { key: "bohunirbachoni", title: "", label: "MCQ", labelBn: "বহুনির্বাচনী" },
+      ],
+    });
+    expect(parsed?.sections).toEqual([
+      { key: "srijonshil", title: "ক", label: "Creative", labelBn: "সৃজনশীল" },
+      { key: "bohunirbachoni", title: "", label: "MCQ", labelBn: "বহুনির্বাচনী" },
+    ]);
+  });
+});

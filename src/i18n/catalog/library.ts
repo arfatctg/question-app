@@ -49,6 +49,7 @@ export const library = {
   "All subjects": "সব বিষয়",
   "All lessons": "সব পাঠ",
   "Any difficulty": "যেকোনো কাঠিন্য",
+  "Any type": "যেকোনো ধরন",
   "Added between": "যোগ করার সময়কাল",
   "From date": "শুরুর তারিখ",
   "To date": "শেষের তারিখ",

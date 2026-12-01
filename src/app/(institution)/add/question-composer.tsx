@@ -30,14 +30,18 @@ import {
 } from "@/components/questions/cq-parts-editor";
 import { QuestionBody } from "@/components/questions/question-body";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
+import { WrittenQuestionFields } from "@/components/questions/written-question-fields";
 import { useT } from "@/i18n/client";
 import { emptyActionState } from "@/lib/form-state";
-import { isPrimaryLevel } from "@/lib/group-kinds";
+import {
+  isPrimaryLevel,
+  SHAPE_STORAGE_TYPE,
+  type QuestionTypeOption,
+} from "@/lib/group-kinds";
 import {
   CQ_PART_KEYS,
   MCQ_OPTION_KEYS,
   QUESTION_LANGUAGES,
-  QUESTION_TYPES,
   readDraftFromForm,
   validateQuestionDraft,
   type QuestionLanguageValue,
@@ -48,7 +52,6 @@ import {
   createInstitutionQuestion,
   uploadInstitutionMedia,
 } from "@/lib/tenant-question-actions";
-import { cn } from "@/lib/utils";
 
 export type ComposerClass = {
   id: string;
@@ -90,7 +93,7 @@ export function QuestionComposer({
   const t = useT();
   // Classes 1–5 write primary sections in the প্রাথমিক tab, not MCQ/CQ rows.
   const placeableClasses = classes.filter((item) => !isPrimaryLevel(item.level));
-  const [type, setType] = React.useState<QuestionTypeValue>("MCQ");
+  const [questionTypeKey, setQuestionTypeKey] = React.useState("");
   const [language, setLanguage] = React.useState<QuestionLanguageValue>("BN");
   const [classId, setClassId] = React.useState("");
   const [subjectId, setSubjectId] = React.useState("");
@@ -99,8 +102,12 @@ export function QuestionComposer({
   const [lessonId, setLessonId] = React.useState("");
   const [subjects, setSubjects] = React.useState<SubjectOption[]>([]);
   const [chapters, setChapters] = React.useState<ChapterOption[]>([]);
+  const [questionTypes, setQuestionTypes] = React.useState<QuestionTypeOption[]>(
+    [],
+  );
   const [loadingSubjects, setLoadingSubjects] = React.useState(false);
   const [loadingChapters, setLoadingChapters] = React.useState(false);
+  const [loadingTypes, setLoadingTypes] = React.useState(false);
   const [correctIndex, setCorrectIndex] = React.useState(0);
   const [mcqMarks, setMcqMarks] = React.useState(1);
   const [parts, setParts] = React.useState<CqPartRow[]>(() =>
@@ -146,26 +153,57 @@ export function QuestionComposer({
   React.useEffect(() => {
     if (!classSubjectId) {
       setChapters([]);
+      setQuestionTypes([]);
       return;
     }
     let cancelled = false;
     setLoadingChapters(true);
+    setLoadingTypes(true);
     fetch(`/api/taxonomy?classSubjectId=${encodeURIComponent(classSubjectId)}`)
       .then((response) => (response.ok ? response.json() : Promise.reject()))
-      .then((data: { chapters?: ChapterOption[] }) => {
-        if (!cancelled) setChapters(data.chapters ?? []);
-      })
+      .then(
+        (data: {
+          chapters?: ChapterOption[];
+          questionTypes?: QuestionTypeOption[];
+        }) => {
+          if (cancelled) return;
+          setChapters(data.chapters ?? []);
+          setQuestionTypes(data.questionTypes ?? []);
+        },
+      )
       .catch(() => {
         if (!cancelled)
           toast.error(t("Could not load chapters for that subject."));
       })
       .finally(() => {
-        if (!cancelled) setLoadingChapters(false);
+        if (!cancelled) {
+          setLoadingChapters(false);
+          setLoadingTypes(false);
+        }
       });
     return () => {
       cancelled = true;
     };
   }, [classSubjectId, t]);
+
+  // Pick the first type once a class and subject are chosen, and keep marks in
+  // step with the type's default.
+  React.useEffect(() => {
+    if (questionTypes.length === 0) {
+      if (questionTypeKey) setQuestionTypeKey("");
+      return;
+    }
+    const current = questionTypes.find((item) => item.key === questionTypeKey);
+    const chosen = current ?? questionTypes[0];
+    if (!current) setQuestionTypeKey(chosen.key);
+    setMcqMarks(chosen.perItemMarks > 0 ? chosen.perItemMarks : 1);
+  }, [questionTypes, questionTypeKey]);
+
+  const selectedType =
+    questionTypes.find((item) => item.key === questionTypeKey) ?? null;
+  const shape = selectedType?.shape ?? null;
+  const type: QuestionTypeValue = shape ? SHAPE_STORAGE_TYPE[shape] : "MCQ";
+  const isWritten = shape !== null && shape !== "mcq" && shape !== "parts";
 
   const activeChapter = chapters.find((chapter) => chapter.id === chapterId);
   const totalMarks = parts.reduce((sum, part) => sum + (part.marks || 0), 0);
@@ -179,6 +217,8 @@ export function QuestionComposer({
     setChapterId("");
     setLessonId("");
     setChapters([]);
+    setQuestionTypes([]);
+    setQuestionTypeKey("");
   }
 
   function changeSubject(next: string) {
@@ -188,6 +228,8 @@ export function QuestionComposer({
     setChapterId("");
     setLessonId("");
     setChapters([]);
+    setQuestionTypes([]);
+    setQuestionTypeKey("");
   }
 
   function changeChapter(next: string) {
@@ -225,172 +267,163 @@ export function QuestionComposer({
       <div className="flex flex-col gap-4">
         <Card>
           <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <CardTitle>{t("Question")}</CardTitle>
-                <CardDescription>
-                  {t(
-                    "Write the prompt students will see, or dictate it with the microphone.",
-                  )}
-                </CardDescription>
-              </div>
-              <div
-                className="inline-flex rounded-full bg-surface p-1"
-                role="group"
-                aria-label={t("Question type")}
-              >
-                {QUESTION_TYPES.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    aria-pressed={type === option.value}
-                    onClick={() => setType(option.value)}
-                    className={cn(
-                      "rounded-full px-4 py-2 text-sm transition",
-                      type === option.value
-                        ? "bg-white font-medium text-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {t(option.value)}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <CardTitle>{t("Question")}</CardTitle>
+            <CardDescription>
+              {t(
+                "Write the prompt students will see, or dictate it with the microphone.",
+              )}
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <Field
-              label={t("Question text")}
-              hint={t(
-                "Type, dictate with Voice, or add a picture inside the text.",
-              )}
-            >
-              <RichTextEditor
-                name="stem"
-                placeholder={t("Write the question…")}
-                ariaLabel={t("Question text")}
-                minHeight={150}
+            {isWritten ? (
+              <WrittenQuestionFields
+                key={questionTypeKey}
+                marksDefault={selectedType?.perItemMarks ?? 1}
                 voiceLanguage={language}
                 voiceFallbackEnabled={voiceEnabled}
                 imageUpload={uploadInlineImage}
               />
-            </Field>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              {type === "MCQ" ? t("Answer options") : t("CQ parts")}
-            </CardTitle>
-            <CardDescription>
-              {type === "MCQ"
-                ? t("All four options are required. Mark the correct one, or leave it unmarked.")
-                : t(
-                    "Add as many parts as the paper has. Total marks appear on the right.{cap}",
-                    {
-                      cap:
-                        totalMarks > 100
-                          ? ` ${t("Marks are capped at 100.")}`
-                          : "",
-                    },
-                  )}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className={type === "MCQ" ? "flex flex-col gap-3" : "hidden"}>
-              {MCQ_OPTION_KEYS.map((key, index) => (
-                <div key={key} className="flex items-start gap-3">
-                  <span className="mt-3 flex size-8 shrink-0 items-center justify-center rounded-full bg-surface text-sm font-medium">
-                    {key}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <RichTextEditor
-                      name={`option_${index}`}
-                      placeholder={t("Option {letter}", { letter: key })}
-                      ariaLabel={t("Option {letter}", { letter: key })}
-                      minHeight={64}
-                      voiceLanguage={language}
-                      voiceFallbackEnabled={voiceEnabled}
-                      imageUpload={uploadInlineImage}
-                    />
-                  </div>
-                </div>
-              ))}
-
-              <div className="mt-2 grid gap-4 sm:grid-cols-2">
-                <Field
-                  label={t("Correct answer")}
-                  htmlFor="question-correct-index"
-                >
-                  <select
-                    id="question-correct-index"
-                    name="correctIndex"
-                    value={correctIndex}
-                    onChange={(event) => {
-                      const value = Number.parseInt(event.target.value, 10);
-                      setCorrectIndex(Number.isInteger(value) ? value : 0);
-                    }}
-                    className={SELECT_CLASS}
-                  >
-                    {MCQ_OPTION_KEYS.map((key, index) => (
-                      <option key={key} value={index}>
-                        {t("Option {letter}", { letter: key })}
-                      </option>
-                    ))}
-                    <option value={-1}>
-                      {t("No answer marked (optional)")}
-                    </option>
-                  </select>
-                </Field>
-                <Field
-                  label={t("Marks")}
-                  htmlFor="question-marks"
-                  hint={t("Defaults to 1 mark.")}
-                >
-                  <Input
-                    id="question-marks"
-                    type="number"
-                    name={type === "MCQ" ? "marks" : "mcq-marks"}
-                    min={0.5}
-                    max={100}
-                    step={0.5}
-                    value={mcqMarks}
-                    onChange={(event) =>
-                      setMcqMarks(Number.parseFloat(event.target.value) || 1)
-                    }
-                  />
-                </Field>
-              </div>
-
+            ) : (
               <Field
-                label={t("Explanation")}
-                hint={t("Optional. Shown with answers in previews and papers.")}
+                label={t("Question text")}
+                hint={t(
+                  "Type, dictate with Voice, or add a picture inside the text.",
+                )}
               >
                 <RichTextEditor
-                  name="explanation"
-                  placeholder={t("Why is this answer correct?")}
-                  ariaLabel={t("Explanation")}
-                  minHeight={80}
+                  name="stem"
+                  placeholder={t("Write the question…")}
+                  ariaLabel={t("Question text")}
+                  minHeight={150}
                   voiceLanguage={language}
                   voiceFallbackEnabled={voiceEnabled}
                   imageUpload={uploadInlineImage}
                 />
               </Field>
-            </div>
-
-            <div className={type === "CQ" ? "" : "hidden"}>
-              <CqPartsEditor
-                parts={parts}
-                setParts={setParts}
-                voiceLanguage={language}
-                voiceFallbackEnabled={voiceEnabled}
-                active={type === "CQ"}
-                imageUpload={uploadInlineImage}
-              />
-            </div>
+            )}
           </CardContent>
         </Card>
+
+        {isWritten ? null : (
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                {shape === "mcq" ? t("Answer options") : t("CQ parts")}
+              </CardTitle>
+              <CardDescription>
+                {shape === "mcq"
+                  ? t("All four options are required. Mark the correct one, or leave it unmarked.")
+                  : t(
+                      "Add as many parts as the paper has. Total marks appear on the right.{cap}",
+                      {
+                        cap:
+                          totalMarks > 100
+                            ? ` ${t("Marks are capped at 100.")}`
+                            : "",
+                      },
+                    )}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div
+                className={
+                  shape === "mcq" ? "flex flex-col gap-3" : "hidden"
+                }
+              >
+                {MCQ_OPTION_KEYS.map((key, index) => (
+                  <div key={key} className="flex items-start gap-3">
+                    <span className="mt-3 flex size-8 shrink-0 items-center justify-center rounded-full bg-surface text-sm font-medium">
+                      {key}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <RichTextEditor
+                        name={`option_${index}`}
+                        placeholder={t("Option {letter}", { letter: key })}
+                        ariaLabel={t("Option {letter}", { letter: key })}
+                        minHeight={64}
+                        voiceLanguage={language}
+                        voiceFallbackEnabled={voiceEnabled}
+                        imageUpload={uploadInlineImage}
+                      />
+                    </div>
+                  </div>
+                ))}
+
+                <div className="mt-2 grid gap-4 sm:grid-cols-2">
+                  <Field
+                    label={t("Correct answer")}
+                    htmlFor="question-correct-index"
+                  >
+                    <select
+                      id="question-correct-index"
+                      name="correctIndex"
+                      value={correctIndex}
+                      onChange={(event) => {
+                        const value = Number.parseInt(event.target.value, 10);
+                        setCorrectIndex(Number.isInteger(value) ? value : 0);
+                      }}
+                      className={SELECT_CLASS}
+                    >
+                      {MCQ_OPTION_KEYS.map((key, index) => (
+                        <option key={key} value={index}>
+                          {t("Option {letter}", { letter: key })}
+                        </option>
+                      ))}
+                      <option value={-1}>
+                        {t("No answer marked (optional)")}
+                      </option>
+                    </select>
+                  </Field>
+                  <Field
+                    label={t("Marks")}
+                    htmlFor="question-marks"
+                    hint={t("Defaults to 1 mark.")}
+                  >
+                    <Input
+                      id="question-marks"
+                      type="number"
+                      name={shape === "mcq" ? "marks" : "mcq-marks"}
+                      min={0.5}
+                      max={100}
+                      step={0.5}
+                      value={mcqMarks}
+                      onChange={(event) =>
+                        setMcqMarks(Number.parseFloat(event.target.value) || 1)
+                      }
+                    />
+                  </Field>
+                </div>
+
+                <Field
+                  label={t("Explanation")}
+                  hint={t("Optional. Shown with answers in previews and papers.")}
+                >
+                  <RichTextEditor
+                    name="explanation"
+                    placeholder={t("Why is this answer correct?")}
+                    ariaLabel={t("Explanation")}
+                    minHeight={80}
+                    voiceLanguage={language}
+                    voiceFallbackEnabled={voiceEnabled}
+                    imageUpload={uploadInlineImage}
+                  />
+                </Field>
+              </div>
+
+              <div className={shape === "parts" ? "" : "hidden"}>
+                <CqPartsEditor
+                  parts={parts}
+                  setParts={setParts}
+                  voiceLanguage={language}
+                  voiceFallbackEnabled={voiceEnabled}
+                  defaultMarks={selectedType?.perItemMarks ?? 1}
+                  active={shape === "parts"}
+                  imageUpload={uploadInlineImage}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </div>
 
       <aside
@@ -451,6 +484,44 @@ export function QuestionComposer({
                 ))}
               </select>
               <input type="hidden" name="subjectId" value={subjectId} />
+            </Field>
+
+            <Field
+              label={t("Question type")}
+              htmlFor="question-type"
+              hint={
+                classSubjectId ? undefined : t("Pick a class and subject first.")
+              }
+            >
+              <select
+                id="question-type"
+                name="questionTypeKey"
+                required
+                value={questionTypeKey}
+                disabled={
+                  !classSubjectId || loadingTypes || questionTypes.length === 0
+                }
+                onChange={(event) => setQuestionTypeKey(event.target.value)}
+                className={SELECT_CLASS}
+              >
+                <option value="">
+                  {loadingTypes
+                    ? t("Loading question types…")
+                    : t("Select a question type")}
+                </option>
+                {questionTypes.map((item) => (
+                  <option key={item.key} value={item.key}>
+                    {item.labelBn || item.label}
+                  </option>
+                ))}
+              </select>
+              {classSubjectId && !loadingTypes && questionTypes.length === 0 ? (
+                <p className="mt-1 text-xs text-destructive">
+                  {t(
+                    "No question types are configured for this class and subject yet. Ask your administrator to add them.",
+                  )}
+                </p>
+              ) : null}
             </Field>
 
             <Field
@@ -566,7 +637,7 @@ export function QuestionComposer({
               type="submit"
               variant="brand"
               size="lg"
-              disabled={pending || capacityFull}
+              disabled={pending || capacityFull || !selectedType}
             >
               {pending ? <Loader2 className="animate-spin" /> : null}
               {t("Add to library")}

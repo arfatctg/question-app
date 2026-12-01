@@ -21,6 +21,7 @@ import type { ActionState } from "@/lib/form-state";
 import { PERMISSIONS } from "@/lib/permissions";
 import { buildFingerprint } from "@/lib/question-fingerprint";
 import { validateQuestionDraft } from "@/lib/questions";
+import { defaultQuestionTypeForShape } from "@/lib/section-types";
 import { canMaster } from "@/lib/session";
 import { storeUpload } from "@/lib/storage";
 import { resolveClassSubjectForWrite } from "@/lib/taxonomy-alias";
@@ -257,6 +258,11 @@ export async function commitExtraction(
       .map((row) => `${row.type}:${row.fingerprint}`),
   );
 
+  const [mcqType, cqType] = await Promise.all([
+    defaultQuestionTypeForShape(link.classId, link.subjectId, "mcq"),
+    defaultQuestionTypeForShape(link.classId, link.subjectId, "parts"),
+  ]);
+
   const created = new Map<string, string>();
   let skipped = 0;
 
@@ -289,6 +295,8 @@ export async function commitExtraction(
               chapterId: chapterId || null,
               lessonId: lessonId || null,
               type: item.draft.type,
+              questionTypeKey:
+                (item.draft.type === "MCQ" ? mcqType : cqType)?.key ?? null,
               language: item.draft.language,
               status: "DRAFT",
               marks: validation.marks,

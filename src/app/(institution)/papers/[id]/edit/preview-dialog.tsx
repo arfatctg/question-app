@@ -10,7 +10,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { QuestionBody } from "@/components/questions/question-body";
-import { useT } from "@/i18n/client";
+import { useLocale, useT } from "@/i18n/client";
+import { toBengaliDigits } from "@/lib/pdf/print-options";
+import {
+  groupHeading,
+  groupMetaLine,
+  type PaperGroup,
+} from "@/lib/paper-groups";
 import type { PaperBuilderItem } from "@/lib/paper-types";
 
 export function PreviewDialog({
@@ -18,6 +24,7 @@ export function PreviewDialog({
   onOpenChange,
   paper,
   items,
+  groups,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -33,9 +40,20 @@ export function PreviewDialog({
     instructions: string | null;
   };
   items: PaperBuilderItem[];
+  groups: PaperGroup[];
 }) {
   const t = useT();
+  const locale = useLocale();
+  const bengali = locale === "bn";
   const [showAnswers, setShowAnswers] = React.useState(false);
+  const numbering = React.useMemo(() => {
+    const numbers = new Map<string, number>();
+    let next = 0;
+    for (const group of groups) {
+      for (const item of group.items) numbers.set(item.questionId, (next += 1));
+    }
+    return numbers;
+  }, [groups]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -88,26 +106,41 @@ export function PreviewDialog({
             {t("This paper has no questions yet.")}
           </p>
         ) : (
-          <ol className="flex flex-col gap-5">
-            {items.map((item, index) => (
-              <li key={item.questionId} className="flex gap-3">
-                <span className="w-6 shrink-0 text-sm font-medium text-muted-foreground tabular-nums">
-                  {index + 1}.
-                </span>
-                <div className="min-w-0 flex-1">
-                  <QuestionBody
-                    payload={item.snapshot.payload}
-                    showAnswers={showAnswers}
-                    language={item.snapshot.language}
-                  />
-                  <p className="mt-1 text-right text-xs text-muted-foreground tabular-nums">
-                    {item.marks}{" "}
-                    {t.plural(item.marks, { one: "mark", other: "marks" })}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
+          <div className="flex flex-col gap-5">
+            {groups.map((group) => {
+              const note = groupMetaLine(group, bengali, (value) =>
+                bengali ? toBengaliDigits(value) : String(value),
+              );
+              return (
+                <section key={group.key} className="flex flex-col gap-2">
+                  {group.hideTitle ? null : (
+                    <h3 className="text-sm font-semibold">
+                      {groupHeading(group, bengali)}
+                    </h3>
+                  )}
+                  {note ? (
+                    <p className="text-xs text-muted-foreground">{note}</p>
+                  ) : null}
+                  <ol className="flex flex-col gap-5">
+                    {group.items.map((item) => (
+                      <li key={item.questionId} className="flex gap-3">
+                        <span className="w-6 shrink-0 text-sm font-medium text-muted-foreground tabular-nums">
+                          {numbering.get(item.questionId) ?? 1}.
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <QuestionBody
+                            payload={item.snapshot.payload}
+                            showAnswers={showAnswers}
+                            language={item.snapshot.language}
+                          />
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              );
+            })}
+          </div>
         )}
       </DialogContent>
     </Dialog>

@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/client";
-import { PRIMARY_SECTION_SHAPES, type SectionTypeOption } from "@/lib/group-kinds";
+import { SECTION_SHAPES, type SectionTypeOption } from "@/lib/group-kinds";
 
 export type TaxonomyClassroom = {
   id: string;
@@ -155,7 +155,7 @@ export function SectionTypeFields({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {PRIMARY_SECTION_SHAPES.map((shape) => (
+              {SECTION_SHAPES.map((shape) => (
                 <SelectItem key={shape.value} value={shape.value}>
                   {t.text(shape.label)}
                 </SelectItem>
@@ -163,7 +163,11 @@ export function SectionTypeFields({
             </SelectContent>
           </Select>
         </Field>
-        <Field label={t("Marks per item")} htmlFor={row ? `smarks-${row.id}` : "smarks"}>
+        <Field
+          label={t("Default marks")}
+          htmlFor={row ? `smarks-${row.id}` : "smarks"}
+          hint={t("Fills a new question's marks, and is the per-item mark in primary papers.")}
+        >
           <Input
             id={row ? `smarks-${row.id}` : "smarks"}
             name="perItemMarks"

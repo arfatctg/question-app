@@ -12,6 +12,7 @@ import { buildFingerprint } from "@/lib/question-fingerprint";
 import {
   formText as text,
   resolveQuestionTaxonomy,
+  resolveQuestionType,
   syncQuestionMedia,
 } from "@/lib/question-form";
 import {
@@ -47,6 +48,15 @@ export async function saveGlobalQuestion(
   if (!taxonomy.ok) return { error: t.text(taxonomy.error) };
 
   const draft = readDraftFromForm(formData);
+  const questionType = await resolveQuestionType(
+    formData,
+    taxonomy.data.classId,
+    taxonomy.data.subjectId,
+    draft.type,
+  );
+  if (!questionType.ok) return { error: t.text(questionType.error) };
+  draft.type = questionType.type;
+
   const validation = validateQuestionDraft(draft);
   if (!validation.ok) return { error: t.text(validation.error) };
 
@@ -85,6 +95,7 @@ export async function saveGlobalQuestion(
       data: {
         ...taxonomy.data,
         type: draft.type,
+        questionTypeKey: questionType.questionTypeKey,
         language: draft.language,
         marks: validation.marks,
         payload: validation.payload,
@@ -113,6 +124,7 @@ export async function saveGlobalQuestion(
       institutionId: null,
       ...taxonomy.data,
       type: draft.type,
+      questionTypeKey: questionType.questionTypeKey,
       language: draft.language,
       marks: validation.marks,
       payload: validation.payload,

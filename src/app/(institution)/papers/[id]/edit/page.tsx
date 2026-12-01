@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getT } from "@/i18n/server";
 import { generationDenial } from "@/lib/ai/generation-grant";
+import { loadVoiceConfig } from "@/lib/ai/voice";
 import { db } from "@/lib/db";
 import { PAPER_STATUS_LABEL, slotTargets } from "@/lib/exam-status";
 import { EMPTY_GROUP_POOL, loadGroupPool } from "@/lib/group-queries";
@@ -11,12 +12,23 @@ import {
   resolvePaperScope,
   resolveQuestionScope,
 } from "@/lib/paper-access";
-import { toBuilderItems } from "@/lib/paper-queries";
-import { parseVersionSnapshot, type PaperVersionMeta } from "@/lib/paper-types";
+import {
+  questionVisibilityWhere,
+  toBuilderItems,
+} from "@/lib/paper-queries";
+import {
+  parsePaperSectionRows,
+  parseVersionSnapshot,
+  type PaperVersionMeta,
+} from "@/lib/paper-types";
 import { PERMISSIONS } from "@/lib/permissions";
-import { sectionTypesForSubject } from "@/lib/section-types";
+import { QUOTA, readQuota } from "@/lib/quota";
+import { sectionTypesForClassSubject } from "@/lib/section-types";
 import { can, requireTenant, tenantViewer } from "@/lib/tenant";
-import { resolveClassSubject } from "@/lib/taxonomy-alias";
+import {
+  curriculumClassIds,
+  resolveClassSubject,
+} from "@/lib/taxonomy-alias";
 import { PaperBuilder } from "./paper-builder";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -61,12 +73,17 @@ export default async function PaperBuilderPage({
       subject: { select: { name: true } },
       exam: { select: { id: true, name: true } },
       slot: { select: { id: true, paperType: true, targetCount: true, targetMarks: true } },
+      sections: {
+        orderBy: { order: "asc" },
+        select: { order: true, title: true, payload: true },
+      },
       items: {
         orderBy: { position: "asc" },
         select: {
           questionId: true,
           marks: true,
           snapshot: true,
+          sectionId: true,
           question: {
             select: {
               id: true,
@@ -77,6 +94,8 @@ export default async function PaperBuilderPage({
               payload: true,
               fingerprint: true,
               source: true,
+              sourceType: true,
+              questionTypeKey: true,
               version: true,
               classId: true,
               subjectId: true,
@@ -117,9 +136,17 @@ export default async function PaperBuilderPage({
     : EMPTY_GROUP_POOL;
   const canGenerate =
     isPrimaryPaper && (await generationDenial(tenant, "curriculum")) === null;
-  const sectionTypes = isPrimaryPaper
-    ? await sectionTypesForSubject(paper.class.level, paper.subjectId)
-    : [];
+  // Every paper groups by question type; class 10 resolves to class 9's types.
+  const sectionTypes = await sectionTypesForClassSubject(
+    paper.classId,
+    paper.subjectId,
+  );
+  const [voice, voiceQuota] = await Promise.all([
+    loadVoiceConfig(),
+    readQuota(tenant.institution.id, QUOTA.voice),
+  ]);
+  const voiceEnabled =
+    voice.ok && (voiceQuota.remaining === null || voiceQuota.remaining > 0);
 
   // A class that shares another class's curriculum reads the owner's chapters.
   const classSubject = await resolveClassSubject(paper.classId, paper.subjectId);
@@ -182,7 +209,27 @@ export default async function PaperBuilderPage({
     Boolean(deleteScope) && canAccessPaper(viewer, deleteScope, paper);
   const questionScope = resolveQuestionScope(viewer, permissions);
 
+  const sourceTypeGroups = await db.question.groupBy({
+    by: ["sourceType"],
+    where: {
+      deletedAt: null,
+      unlisted: false,
+      type: isPrimaryPaper
+        ? { in: ["MCQ" as const, "CQ" as const] }
+        : (paper.paperType as "MCQ" | "CQ"),
+      classId: { in: await curriculumClassIds(paper.classId) },
+      subjectId: paper.subjectId,
+      sourceType: { not: null },
+      AND: [questionVisibilityWhere(viewer, questionScope, tenant.institution.id)],
+    },
+    orderBy: { sourceType: "asc" },
+  });
+  const sourceTypes = sourceTypeGroups
+    .map((group) => group.sourceType)
+    .filter((label): label is string => Boolean(label));
+
   const items = toBuilderItems(paper.items);
+  const initialSections = parsePaperSectionRows(paper.sections);
   const liveQuestionIds = paper.items
     .filter((item) => !item.question.deletedAt)
     .map((item) => item.questionId);
@@ -227,6 +274,8 @@ export default async function PaperBuilderPage({
         targetMarks: paper.slot ? targets.marks : null,
       }}
       initialItems={items}
+      initialSections={initialSections}
+      voiceEnabled={voiceEnabled}
       liveQuestionIds={liveQuestionIds}
       classLevel={paper.class.level}
       sectionTypes={sectionTypes}
@@ -234,6 +283,7 @@ export default async function PaperBuilderPage({
       canGenerate={canGenerate}
       versions={versions}
       chapters={chapters}
+      sourceTypes={sourceTypes}
       finalizedSets={finalizedSets.map((set) => ({
         id: set.id,
         label: set.setName || set.setNameBn || set.title,

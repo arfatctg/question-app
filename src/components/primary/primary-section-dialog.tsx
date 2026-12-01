@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n/client";
 import {
   groupItemLabel,
+  isGroupShape,
   sectionMarks,
   type GroupItem,
   type GroupPayload,
@@ -142,7 +143,7 @@ export function PrimarySectionDialog({
     })),
     perItemMarks: marksPerItem,
     choose: null,
-    shape: sectionType.shape,
+    shape: isGroupShape(sectionType.shape) ? sectionType.shape : "topic",
     label: sectionType.label,
     labelBn: sectionType.labelBn,
     defaultInstruction: sectionType.instruction,

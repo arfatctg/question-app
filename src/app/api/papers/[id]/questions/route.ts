@@ -52,6 +52,7 @@ export async function GET(request: Request, context: RouteContext) {
   const q = url.searchParams.get("q") ?? "";
   const cursor = url.searchParams.get("cursor");
   const chapterId = url.searchParams.get("chapterId") || null;
+  const sourceType = (url.searchParams.get("sourceType") || "").trim().slice(0, 80) || null;
 
   if (
     chapterId &&
@@ -69,6 +70,7 @@ export async function GET(request: Request, context: RouteContext) {
     paperType: paper.paperType,
     q,
     chapterId,
+    sourceType,
     cursor,
   });
 

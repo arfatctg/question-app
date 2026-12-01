@@ -11,6 +11,10 @@ export type PaperQuestionSnapshot = {
   language: QuestionLanguage;
   marks: number | null;
   payload: QuestionPayload;
+  /** Registry key of the question's type, e.g. `srijonshil`. */
+  questionTypeKey: string | null;
+  /** The imported Bengali type name when the registry has no link. */
+  sourceType: string | null;
   fingerprint: string | null;
   source: string | null;
   version: number;
@@ -39,6 +43,25 @@ export type PaperBuilderItem = {
   edit?: PaperItemEdit;
 };
 
+export type PaperSectionSettings = {
+  /** Answer any N questions; null or absent means every question counts. */
+  choose?: number | null;
+  /** A line printed under the group heading. */
+  instruction?: string;
+  /** Hide the group heading on preview and print. */
+  hideTitle?: boolean;
+};
+
+export type PaperSectionTitle = { key: string; title: string } &
+  PaperSectionSettings;
+
+/** A saved type group: its stable key, the teacher's title (may be empty) and
+ * the type's names captured at save time. */
+export type PaperGroupSection = PaperSectionTitle & {
+  label: string;
+  labelBn: string;
+};
+
 export type PaperAutosavePayload = {
   title: string;
   setName: string;
@@ -46,6 +69,8 @@ export type PaperAutosavePayload = {
   instructions: string;
   durationMin: number | null;
   items: { questionId: string; marks: number; edit?: PaperItemEdit }[];
+  /** Type groups in display order. */
+  sections?: PaperSectionTitle[];
 };
 
 export type PaperAutosaveResult =
@@ -79,6 +104,9 @@ export type PaperQuestionSearchItem = {
   chapterTitle: string | null;
   updatedAt: string;
   excerpt: string;
+  /** The imported Bengali type name (মেডহাবি), when the row came from there. */
+  sourceType: string | null;
+  questionTypeKey: string | null;
   hasMedia: boolean;
 };
 
@@ -114,6 +142,8 @@ export type PaperVersionSnapshot = {
     instructions: string | null;
   };
   items: PaperBuilderItem[];
+  /** Groups as they stood when the version was cut; old versions have none. */
+  sections?: PaperGroupSection[];
   savedAt: string;
 };
 
@@ -156,6 +186,8 @@ export function parsePaperSnapshot(value: unknown): PaperQuestionSnapshot | null
     language: asLanguage(record.language),
     marks: asNumber(record.marks),
     payload,
+    questionTypeKey: asString(record.questionTypeKey),
+    sourceType: asString(record.sourceType),
     fingerprint: asString(record.fingerprint),
     source: asString(record.source),
     version: asNumber(record.version) ?? 1,
@@ -235,6 +267,56 @@ export function parseBuilderItems(value: unknown): PaperBuilderItem[] {
   return items;
 }
 
+/** Reads the optional group controls from a section row or version snapshot. */
+export function parseSectionSettings(value: unknown): PaperSectionSettings {
+  const record = asRecord(value);
+  if (!record) return {};
+  const settings: PaperSectionSettings = {};
+  const choose = asNumber(record.choose);
+  if (choose != null && choose >= 1) settings.choose = Math.floor(choose);
+  const instruction = asString(record.instruction)?.trim();
+  if (instruction) settings.instruction = instruction.slice(0, 400);
+  if (record.hideTitle === true) settings.hideTitle = true;
+  return settings;
+}
+
+/** Builds the saved group list from `PaperSection` rows. */
+export function parsePaperSectionRows(
+  rows: readonly { title: string; payload: unknown }[],
+): PaperSectionTitle[] {
+  const sections: PaperSectionTitle[] = [];
+  for (const row of rows) {
+    const record = asRecord(row.payload);
+    const key = asString(record?.typeKey)?.trim();
+    if (!key) continue;
+    sections.push({ key, title: row.title, ...parseSectionSettings(record) });
+  }
+  return sections;
+}
+
+/** Missing sections stay undefined so old version snapshots render flat. */
+export function parseGroupSections(value: unknown): PaperGroupSection[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const sections: PaperGroupSection[] = [];
+  const seen = new Set<string>();
+  for (const entry of value) {
+    const record = asRecord(entry);
+    if (!record) continue;
+    const key = asString(record.key)?.trim();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    const label = asString(record.label)?.trim() || key;
+    sections.push({
+      key,
+      title: asString(record.title) ?? "",
+      label,
+      labelBn: asString(record.labelBn)?.trim() || label,
+      ...parseSectionSettings(record),
+    });
+  }
+  return sections;
+}
+
 export function parseVersionSnapshot(value: unknown): PaperVersionSnapshot | null {
   const record = asRecord(value);
   if (!record) return null;
@@ -259,6 +341,7 @@ export function parseVersionSnapshot(value: unknown): PaperVersionSnapshot | nul
       instructions: asString(paper.instructions),
     },
     items: parseBuilderItems(record.items),
+    sections: parseGroupSections(record.sections),
     savedAt: asString(record.savedAt) ?? new Date(0).toISOString(),
   };
 }

@@ -7,9 +7,10 @@ import { getT } from "@/i18n/server";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
-import { isGroupShape } from "@/lib/group-kinds";
+import { isSectionShape } from "@/lib/group-kinds";
 import { SHAPE_TO_DB } from "@/lib/section-types";
 import { requireMasterAccess } from "@/lib/session";
+import { curriculumOwnerClassId } from "@/lib/taxonomy-alias";
 import type { ActionState } from "@/lib/form-state";
 
 function text(formData: FormData, key: string) {
@@ -77,13 +78,31 @@ function readFields(formData: FormData) {
   });
 }
 
-/** Every pair must be an active class-subject link of a primary class. */
+/**
+ * Every pair must be an active class-subject link. Targets are stored on the
+ * class that owns the curriculum, so a class sharing another's curriculum
+ * (10 → 9) resolves to its owner and duplicates are dropped.
+ */
 async function validTargets(pairs: TargetRef[]): Promise<TargetRef[] | null> {
-  const classIds = Array.from(new Set(pairs.map((pair) => pair.classId)));
-  const subjectIds = Array.from(new Set(pairs.map((pair) => pair.subjectId)));
+  const owners = new Map<string, string>();
+  for (const classId of new Set(pairs.map((pair) => pair.classId))) {
+    owners.set(classId, await curriculumOwnerClassId(classId));
+  }
+  const normalized: TargetRef[] = [];
+  const seen = new Set<string>();
+  for (const pair of pairs) {
+    const classId = owners.get(pair.classId) ?? pair.classId;
+    const key = `${classId}:${pair.subjectId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    normalized.push({ classId, subjectId: pair.subjectId });
+  }
+
+  const classIds = Array.from(new Set(normalized.map((pair) => pair.classId)));
+  const subjectIds = Array.from(new Set(normalized.map((pair) => pair.subjectId)));
   const [classrooms, links] = await Promise.all([
     db.class.findMany({
-      where: { id: { in: classIds }, level: { lte: 5 } },
+      where: { id: { in: classIds } },
       select: { id: true },
     }),
     db.classSubject.findMany({
@@ -100,12 +119,12 @@ async function validTargets(pairs: TargetRef[]): Promise<TargetRef[] | null> {
   const knownPairs = new Set(
     links.map((link) => `${link.classId}:${link.subjectId}`),
   );
-  const valid = pairs.every(
+  const valid = normalized.every(
     (pair) =>
       knownClasses.has(pair.classId) &&
       knownPairs.has(`${pair.classId}:${pair.subjectId}`),
   );
-  return valid ? pairs : null;
+  return valid ? normalized : null;
 }
 
 function refresh() {
@@ -121,8 +140,9 @@ export async function createSectionType(
 
   const parsed = readFields(formData);
   if (!parsed.success) return { error: t.text(firstIssue(parsed.error)) };
-  if (!isGroupShape(parsed.data.shape)) {
-    return { error: t("Choose how the section prints.") };
+  const shapeKey = parsed.data.shape;
+  if (!isSectionShape(shapeKey)) {
+    return { error: t("Choose how the question type prints.") };
   }
 
   const key = sluga(text(formData, "key") || parsed.data.label);
@@ -138,7 +158,7 @@ export async function createSectionType(
     return { error: t("Pick a subject that is linked to its class.") };
   }
 
-  const shape: PrimarySectionShape = SHAPE_TO_DB[parsed.data.shape];
+  const shape: PrimarySectionShape = SHAPE_TO_DB[shapeKey];
   const created = await db.primarySectionType.create({
     data: {
       key,
@@ -183,8 +203,9 @@ export async function updateSectionType(
 
   const parsed = readFields(formData);
   if (!parsed.success) return { error: t.text(firstIssue(parsed.error)) };
-  if (!isGroupShape(parsed.data.shape)) {
-    return { error: t("Choose how the section prints.") };
+  const shapeKey = parsed.data.shape;
+  if (!isSectionShape(shapeKey)) {
+    return { error: t("Choose how the question type prints.") };
   }
 
   const mapped = await validTargets(parsed.data.targets);
@@ -192,7 +213,7 @@ export async function updateSectionType(
     return { error: t("Pick a subject that is linked to its class.") };
   }
 
-  const shape: PrimarySectionShape = SHAPE_TO_DB[parsed.data.shape];
+  const shape: PrimarySectionShape = SHAPE_TO_DB[shapeKey];
   await db.$transaction([
     db.primarySectionType.update({
       where: { id: current.id },
@@ -280,11 +301,14 @@ export async function deleteSectionType(
   if (!current) return { error: t("Section type not found.") };
 
   const used = await db.question.count({
-    where: { type: "GROUP", groupKind: current.key, deletedAt: null },
+    where: {
+      deletedAt: null,
+      OR: [{ groupKind: current.key }, { questionTypeKey: current.key }],
+    },
   });
   if (used > 0) {
     return {
-      error: t("{name} is used by {count} saved sections. Disable it instead.", {
+      error: t("{name} is used by {count} saved questions. Disable it instead.", {
         name: current.label,
         count: used,
       }),

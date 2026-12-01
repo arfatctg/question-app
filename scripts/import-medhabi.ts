@@ -60,6 +60,7 @@ const apply = flag("apply");
 const includeImageQuestions = flag("include-image-questions");
 const includeOtherTypes = flag("include-other-types");
 const strictTypes = flag("strict-types");
+const backfillTypes = flag("backfill-types");
 const levels = parseLevels(option("levels", "6-10"));
 const subjectFilter = option("subject", "");
 const limit = Number(option("limit", "0")) || 0;
@@ -75,6 +76,13 @@ const BATCH = 500;
  * Written-answer types that become one-part CQ. Grammar drills, fill-in-the-
  * blanks, matching and true/false are not CQ; they need --include-other-types.
  */
+function typeKey(label: string) {
+  return label
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\s\p{P}\p{S}]+/gu, "");
+}
+
 const WRITTEN_RESPONSE_TYPES = new Set(
   [
     "ছোট লিখিত/সংক্ষিপ্ত প্রশ্ন",
@@ -95,11 +103,23 @@ const WRITTEN_RESPONSE_TYPES = new Set(
     "Letter",
     "Composition",
     "Dialogue",
-  ].map((label) => label.trim().toLowerCase()),
+    // Medhabi labels that differ from the list above only by wording.
+    "চিঠিপত্র",
+    "সারাংশ ও সারমর্ম",
+    "ভাব-সম্প্রসারণ",
+    "অনুচ্ছেদ",
+    "প্রবন্ধ রচনা",
+    "অনুবাদ",
+    "প্রতিবেদন",
+    "আর্থিক বিবরণী",
+    "Writing Dialogue",
+    "Completing a Story",
+    "Answering Questions (Stories)",
+  ].map(typeKey),
 );
 
 function isWrittenResponseType(label: string) {
-  return WRITTEN_RESPONSE_TYPES.has(label.trim().toLowerCase());
+  return WRITTEN_RESPONSE_TYPES.has(typeKey(label));
 }
 
 type SubjectEntry = {
@@ -148,6 +168,9 @@ type SubjectReport = {
   chaptersCreated: string[];
   chaptersRenamed: string[];
   createdIds: string[];
+  backfilled?: number;
+  alreadyLabelled?: number;
+  unmatched?: number;
   note?: string;
   error?: string;
 };
@@ -413,6 +436,79 @@ async function main() {
         file.questionTypes.map((type) => [type.type, type.shape]),
       );
 
+      if (backfillTypes) {
+        const rows = await db.question.findMany({
+          where: {
+            classSubjectId: link.id,
+            institutionId: null,
+            deletedAt: null,
+            fingerprint: { not: null },
+          },
+          select: { id: true, fingerprint: true, sourceType: true },
+        });
+        const byFingerprint = new Map<
+          string,
+          { id: string; sourceType: string | null }
+        >();
+        for (const row of rows) {
+          if (row.fingerprint) byFingerprint.set(row.fingerprint, row);
+        }
+
+        const updates = new Map<string, string[]>();
+        const seen = new Set<string>();
+        let already = 0;
+        let unmatched = 0;
+        for (const item of items) {
+          const converted = convertMedhabiQuestion(
+            item,
+            shapes.get(item.questionType),
+            { includeImageQuestions },
+          );
+          if (!converted.ok) continue;
+          const fingerprint = buildFingerprint(
+            converted.question.kind,
+            converted.question.payload,
+          );
+          if (!fingerprint || seen.has(fingerprint)) continue;
+          seen.add(fingerprint);
+          const row = byFingerprint.get(fingerprint);
+          if (!row) {
+            unmatched += 1;
+            continue;
+          }
+          if (row.sourceType) {
+            already += 1;
+            continue;
+          }
+          const ids = updates.get(converted.question.sourceType) ?? [];
+          ids.push(row.id);
+          updates.set(converted.question.sourceType, ids);
+        }
+
+        report.alreadyLabelled = already;
+        report.unmatched = unmatched;
+        report.backfilled = [...updates.values()].reduce(
+          (sum, ids) => sum + ids.length,
+          0,
+        );
+
+        if (apply) {
+          for (const [label, ids] of updates) {
+            for (let start = 0; start < ids.length; start += BATCH) {
+              await db.question.updateMany({
+                where: { id: { in: ids.slice(start, start + BATCH) }, sourceType: null },
+                data: { sourceType: label },
+              });
+            }
+          }
+        }
+
+        console.log(
+          `  class ${level} · ${entry.subject}: backfill ${apply ? "labelled" : "would label"} ${report.backfilled} · already ${already} · unmatched ${unmatched}`,
+        );
+        continue;
+      }
+
       const chapterMap = chapterCache.get(link.id) ?? new Map<string, string>();
       chapterCache.set(link.id, chapterMap);
       const claimed = claimedChapters.get(link.id) ?? new Set<string>();
@@ -579,6 +675,7 @@ async function main() {
           searchText: buildSearchText(question.kind, question.payload),
           fingerprint,
           source: question.source,
+          sourceType: question.sourceType,
           createdById: admin.id,
           unlisted: question.unlisted,
         });
@@ -637,9 +734,18 @@ async function main() {
     }),
     { total: 0, created: 0, duplicates: 0, skipped: 0, excluded: 0, chapters: 0 },
   );
-  console.log(
-    `\n${apply ? "Created" : "Would create"} ${totals.created} of ${totals.total} items · duplicates ${totals.duplicates} · skipped ${totals.skipped} · excluded types ${totals.excluded} · chapters +${totals.chapters}`,
-  );
+  if (backfillTypes) {
+    const labelled = reports.reduce((sum, report) => sum + (report.backfilled ?? 0), 0);
+    const already = reports.reduce((sum, report) => sum + (report.alreadyLabelled ?? 0), 0);
+    const unmatched = reports.reduce((sum, report) => sum + (report.unmatched ?? 0), 0);
+    console.log(
+      `\n${apply ? "Labelled" : "Would label"} ${labelled} of ${totals.total} items · already labelled ${already} · unmatched ${unmatched}`,
+    );
+  } else {
+    console.log(
+      `\n${apply ? "Created" : "Would create"} ${totals.created} of ${totals.total} items · duplicates ${totals.duplicates} · skipped ${totals.skipped} · excluded types ${totals.excluded} · chapters +${totals.chapters}`,
+    );
+  }
   console.log(`Report: ${reportPath}`);
   if (!apply) console.log("Dry run: pass --apply to write.");
   if (reports.some((report) => report.error && report.error !== "file not fetched yet")) {

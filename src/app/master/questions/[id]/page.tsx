@@ -30,6 +30,7 @@ export default async function EditGlobalQuestionPage({
     select: {
       id: true,
       type: true,
+      questionTypeKey: true,
       language: true,
       status: true,
       marks: true,
@@ -88,6 +89,7 @@ export default async function EditGlobalQuestionPage({
         question={{
           id: question.id,
           type: question.type,
+          questionTypeKey: question.questionTypeKey,
           language: question.language,
           status: question.status,
           marks: question.marks ?? 1,

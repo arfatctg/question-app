@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 export function BuilderSearch({
   paperId,
   chapters,
+  sourceTypes,
   addedIds,
   limitReached,
   onAdd,
@@ -25,6 +26,7 @@ export function BuilderSearch({
 }: {
   paperId: string;
   chapters: { id: string; title: string; titleBn: string | null }[];
+  sourceTypes: string[];
   addedIds: Set<string>;
   limitReached: boolean;
   onAdd: (item: PaperQuestionSearchItem) => void;
@@ -33,6 +35,7 @@ export function BuilderSearch({
   const t = useT();
   const [query, setQuery] = React.useState("");
   const [chapterId, setChapterId] = React.useState("");
+  const [sourceType, setSourceType] = React.useState("");
   const [items, setItems] = React.useState<PaperQuestionSearchItem[]>([]);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -51,6 +54,7 @@ export function BuilderSearch({
       const params = new URLSearchParams();
       if (query.trim()) params.set("q", query.trim());
       if (chapterId) params.set("chapterId", chapterId);
+      if (sourceType) params.set("sourceType", sourceType);
       if (cursor) params.set("cursor", cursor);
       try {
         const response = await fetch(
@@ -86,7 +90,7 @@ export function BuilderSearch({
         }
       }
     },
-    [chapterId, paperId, query, t],
+    [chapterId, paperId, query, sourceType, t],
   );
 
   React.useEffect(() => {
@@ -147,6 +151,20 @@ export function BuilderSearch({
           {chapters.map((chapter) => (
             <option key={chapter.id} value={chapter.id}>
               {chapter.titleBn || chapter.title}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label={t("Filter by question type")}
+          value={sourceType}
+          onChange={(event) => setSourceType(event.target.value)}
+          className="w-full rounded-xl border border-border bg-surface px-2.5 py-1.5 text-xs"
+          disabled={sourceTypes.length === 0}
+        >
+          <option value="">{t("All question types")}</option>
+          {sourceTypes.map((label) => (
+            <option key={label} value={label}>
+              {label}
             </option>
           ))}
         </select>
@@ -220,7 +238,8 @@ export function BuilderSearch({
                   <div className="mt-1.5 flex items-center justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                       <Badge variant="outline">
-                        {item.type === "GROUP" ? item.type : t(item.type)}
+                        {item.sourceType ??
+                          (item.type === "GROUP" ? item.type : t(item.type))}
                       </Badge>
                       <span className="truncate">
                         {item.lessonTitle ?? item.chapterTitle ?? t("Unassigned")}

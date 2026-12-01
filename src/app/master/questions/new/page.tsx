@@ -64,7 +64,7 @@ export default async function NewGlobalQuestionPage({
         mode="create"
         classes={classes}
         sectionTypes={sectionTypes}
-        initialTab={primary ? "primary" : "MCQ"}
+        initialTab={primary ? "primary" : "questions"}
         initialSectionId={sectionId}
       />
     </div>

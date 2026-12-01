@@ -657,6 +657,7 @@ describe("library scoping", () => {
     classId: "",
     subjectId: "",
     lessonId: "",
+    sourceType: "",
     difficulty: "" as const,
     origin: "mine" as const,
     from: "",

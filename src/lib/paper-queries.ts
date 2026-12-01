@@ -64,6 +64,8 @@ export function buildQuestionSnapshot(
     lessonId: string | null;
     institutionId: string | null;
     createdById: string | null;
+    questionTypeKey?: string | null;
+    sourceType?: string | null;
   },
 ): PaperQuestionSnapshot | null {
   const payload = parseQuestionPayload(question.payload);
@@ -74,6 +76,8 @@ export function buildQuestionSnapshot(
     language: question.language,
     marks: question.marks,
     payload,
+    questionTypeKey: question.questionTypeKey ?? null,
+    sourceType: question.sourceType ?? null,
     fingerprint: question.fingerprint,
     source: question.source,
     version: question.version,
@@ -99,6 +103,8 @@ const searchSelect = {
   createdById: true,
   fingerprint: true,
   source: true,
+  sourceType: true,
+  questionTypeKey: true,
   version: true,
   classId: true,
   subjectId: true,
@@ -137,6 +143,8 @@ function toSearchItem(row: SearchRow): PaperQuestionSearchItem | null {
     chapterTitle: row.chapter?.title ?? null,
     updatedAt: row.updatedAt.toISOString(),
     excerpt: payloadExcerpt(payload, 140),
+    sourceType: row.sourceType,
+    questionTypeKey: row.questionTypeKey,
     hasMedia: row._count.media > 0,
   };
 }
@@ -163,6 +171,7 @@ export async function searchPaperQuestions(input: {
   paperType: PaperType;
   q?: string;
   chapterId?: string | null;
+  sourceType?: string | null;
   cursor?: string | null;
 }): Promise<PaperQuestionSearchResponse> {
   const needle = input.q?.trim().slice(0, 120) ?? "";
@@ -195,6 +204,7 @@ export async function searchPaperQuestions(input: {
       classId: { in: classIds },
       subjectId: input.paperSubjectId,
       ...(input.chapterId ? { chapterId: input.chapterId } : {}),
+      ...(input.sourceType ? { sourceType: input.sourceType } : {}),
       ...(needle ? { searchText: { contains: needle, mode: "insensitive" } } : {}),
       AND: filters,
     },
@@ -238,6 +248,8 @@ export function toBuilderItems(
       lessonId: string | null;
       institutionId: string | null;
       createdById: string | null;
+      questionTypeKey?: string | null;
+      sourceType?: string | null;
     };
   }[],
 ): PaperBuilderItem[] {
@@ -245,7 +257,8 @@ export function toBuilderItems(
   for (const item of items) {
     const parsed = item.snapshot ? parsePaperSnapshot(item.snapshot) : null;
     const snapshot =
-      parsed ?? buildQuestionSnapshot(item.question);
+      (parsed ? withQuestionTypeKeys(parsed, item.question) : null) ??
+      buildQuestionSnapshot(item.question);
     if (!snapshot) continue;
     result.push({
       questionId: item.questionId,
@@ -254,4 +267,25 @@ export function toBuilderItems(
     });
   }
   return result;
+}
+
+/**
+ * Older stored snapshots predate the type keys. The joined question row
+ * backfills them on read (and they are written back on the next save), so a
+ * legacy paper groups by type as soon as it is opened.
+ */
+export function withQuestionTypeKeys(
+  snapshot: PaperQuestionSnapshot,
+  question: { questionTypeKey?: string | null; sourceType?: string | null },
+): PaperQuestionSnapshot {
+  const questionTypeKey =
+    snapshot.questionTypeKey ?? question.questionTypeKey ?? null;
+  const sourceType = snapshot.sourceType ?? question.sourceType ?? null;
+  if (
+    questionTypeKey === snapshot.questionTypeKey &&
+    sourceType === snapshot.sourceType
+  ) {
+    return snapshot;
+  }
+  return { ...snapshot, questionTypeKey, sourceType };
 }

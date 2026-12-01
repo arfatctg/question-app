@@ -1,0 +1,870 @@
+{
+  "version": 1,
+  "generatedFrom": "2026-12-01T12:30:54.782Z",
+  "types": [
+    {
+      "key": "bohunirbachoni",
+      "label": "Multiple choice",
+      "labelBn": "বহুনির্বাচনি প্রশ্ন",
+      "shape": "MCQ",
+      "perItemMarks": 1,
+      "order": 1,
+      "sourceLabels": [
+        "বহুনির্বাচনি প্রশ্ন"
+      ]
+    },
+    {
+      "key": "srijonshil",
+      "label": "Creative questions",
+      "labelBn": "সৃজনশীল প্রশ্ন",
+      "shape": "PARTS",
+      "perItemMarks": 1,
+      "order": 2,
+      "sourceLabels": [
+        "সৃজনশীল প্রশ্ন"
+      ]
+    },
+    {
+      "key": "short_written",
+      "label": "Short written questions",
+      "labelBn": "ছোট লিখিত/সংক্ষিপ্ত প্রশ্ন",
+      "shape": "PAIR",
+      "perItemMarks": 2,
+      "order": 3,
+      "sourceLabels": [
+        "ছোট লিখিত/সংক্ষিপ্ত প্রশ্ন"
+      ]
+    },
+    {
+      "key": "long_written",
+      "label": "Long written questions",
+      "labelBn": "বড় লিখিত/রচনামূলক প্রশ্ন",
+      "shape": "TOPIC",
+      "perItemMarks": 5,
+      "order": 4,
+      "sourceLabels": [
+        "বড় লিখিত/রচনামূলক প্রশ্ন"
+      ]
+    },
+    {
+      "key": "knowledge_question",
+      "label": "Knowledge-based questions",
+      "labelBn": "জ্ঞানমূলক প্রশ্ন",
+      "shape": "TOPIC",
+      "perItemMarks": 1,
+      "order": 5,
+      "sourceLabels": [
+        "জ্ঞানমূলক প্রশ্ন"
+      ]
+    },
+    {
+      "key": "comprehension_question",
+      "label": "Comprehension questions",
+      "labelBn": "অনুধাবনমূলক প্রশ্ন",
+      "shape": "TOPIC",
+      "perItemMarks": 1,
+      "order": 6,
+      "sourceLabels": [
+        "অনুধাবনমূলক প্রশ্ন"
+      ]
+    },
+    {
+      "key": "idea_expansion",
+      "label": "Expansion of ideas",
+      "labelBn": "ভাবসম্প্রসারণ",
+      "shape": "TOPIC",
+      "perItemMarks": 10,
+      "order": 13,
+      "sourceLabels": [
+        "ভাবসম্প্রসারণ",
+        "ভাব-সম্প্রসারণ"
+      ]
+    },
+    {
+      "key": "essay",
+      "label": "Essay",
+      "labelBn": "রচনা",
+      "shape": "TOPIC",
+      "perItemMarks": 10,
+      "order": 14,
+      "sourceLabels": [
+        "রচনা",
+        "প্রবন্ধ রচনা",
+        "Composition"
+      ]
+    },
+    {
+      "key": "summary_bn",
+      "label": "Summary (Bangla)",
+      "labelBn": "সারাংশ",
+      "shape": "TOPIC",
+      "perItemMarks": 10,
+      "order": 15,
+      "sourceLabels": [
+        "সারাংশ"
+      ]
+    },
+    {
+      "key": "letter",
+      "label": "Letter",
+      "labelBn": "পত্র/চিঠি",
+      "shape": "TOPIC",
+      "perItemMarks": 10,
+      "order": 16,
+      "sourceLabels": [
+        "পত্র লিখন",
+        "চিঠিপত্র",
+        "Letter"
+      ]
+    },
+    {
+      "key": "vocabulary",
+      "label": "Vocabulary",
+      "labelBn": "Vocabulary",
+      "shape": "TOPIC",
+      "perItemMarks": 1,
+      "order": 17,
+      "sourceLabels": [
+        "Vocabulary"
+      ]
+    },
+    {
+      "key": "true_false",
+      "label": "True/False",
+      "labelBn": "সত্য/মিথ্যা",
+      "shape": "MCQ",
+      "perItemMarks": 1,
+      "order": 18,
+      "sourceLabels": [
+        "সত্য/মিথ্যা"
+      ]
+    },
+    {
+      "key": "answering_poems",
+      "label": "Answering Questions (Poems)",
+      "labelBn": "Answering Questions (Poems)",
+      "shape": "TOPIC",
+      "perItemMarks": 1,
+      "order": 19,
+      "sourceLabels": [
+        "Answering Questions (Poems)"
+      ]
+    },
+    {
+      "key": "matching",
+      "label": "Matching",
+      "labelBn": "মিলকরণ",
+      "shape": "MATCHING",
+      "perItemMarks": 1,
+      "order": 20,
+      "sourceLabels": [
+        "Matching"
+      ]
+    },
+    {
+      "key": "fill_blank",
+      "label": "Fill in the blanks",
+      "labelBn": "শূন্যস্থান পূরণ",
+      "shape": "PAIR",
+      "perItemMarks": 1,
+      "order": 21,
+      "sourceLabels": [
+        "শূন্যস্থান পূরণ"
+      ]
+    },
+    {
+      "key": "seen_passage",
+      "label": "Seen Passage",
+      "labelBn": "Seen Passage",
+      "shape": "TOPIC",
+      "perItemMarks": 1,
+      "order": 22,
+      "sourceLabels": [
+        "Seen Passage"
+      ]
+    },
+    {
+      "key": "paragraph",
+      "label": "Paragraph",
+      "labelBn": "অনুচ্ছেদ",
+      "shape": "TOPIC",
+      "perItemMarks": 5,
+      "order": 23,
+      "sourceLabels": [
+        "অনুচ্ছেদ"
+      ]
+    },
+    {
+      "key": "paragraph_en",
+      "label": "Paragraph",
+      "labelBn": "Paragraph",
+      "shape": "TOPIC",
+      "perItemMarks": 10,
+      "order": 24,
+      "sourceLabels": [
+        "Paragraph"
+      ]
+    },
+    {
+      "key": "dialogue",
+      "label": "Dialogue",
+      "labelBn": "Dialogue",
+      "shape": "TOPIC",
+      "perItemMarks": 10,
+      "order": 25,
+      "sourceLabels": [
+        "Dialogue",
+        "Writing Dialogue"
+      ]
+    },
+    {
+      "key": "information_transfer",
+      "label": "Information Transfer",
+      "labelBn": "Information Transfer",
+      "shape": "TOPIC",
+      "perItemMarks": 1,
+      "order": 26,
+      "sourceLabels": [
+        "Information Transfer"
+      ]
+    },
+    {
+      "key": "rearrange",
+      "label": "Rearrange",
+      "labelBn": "সাজানো",
+      "shape": "PAIR",
+      "perItemMarks": 1,
+      "order": 27,
+      "sourceLabels": [
+        "Rearrange"
+      ]
+    },
+    {
+      "key": "summary",
+      "label": "Summary",
+      "labelBn": "Summary",
+      "shape": "TOPIC",
+      "perItemMarks": 10,
+      "order": 28,
+      "sourceLabels": [
+        "Summary"
+      ]
+    },
+    {
+      "key": "summary_saromormo",
+      "label": "Summary and gist",
+      "labelBn": "সারাংশ ও সারমর্ম",
+      "shape": "TOPIC",
+      "perItemMarks": 10,
+      "order": 29,
+      "sourceLabels": [
+        "সারাংশ ও সারমর্ম"
+      ]
+    },
+    {
+      "key": "unseen_passage",
+      "label": "Unseen Passage",
+      "labelBn": "Unseen Passage",
+      "shape": "TOPIC",
+      "perItemMarks": 1,
+      "order": 30,
+      "sourceLabels": [
+        "Unseen Passage"
+      ]
+    },
+    {
+      "key": "completing_story",
+      "label": "Completing a story",
+      "labelBn": "Completing a Story",
+      "shape": "TOPIC",
+      "perItemMarks": 10,
+      "order": 31,
+      "sourceLabels": [
+        "Completing Stories",
+        "Completing a Story"
+      ]
+    },
+    {
+      "key": "right_form_of_verbs",
+      "label": "Right Form of Verbs",
+      "labelBn": "Right Form of Verbs",
+      "shape": "TOPIC",
+      "perItemMarks": 1,
+      "order": 32,
+      "sourceLabels": [
+        "Right Form of Verbs"
+      ]
+    },
+    {
+      "key": "parts_of_speech",
+      "label": "Parts of Speech",
+      "labelBn": "Parts of Speech",
+      "shape": "TOPIC",
+      "perItemMarks": 1,
+      "order": 33,
+      "sourceLabels": [
+        "Parts of Speech"
+      ]
+    },
+    {
+      "key": "changing_sentences",
+      "label": "Changing Sentences",
+      "labelBn": "Changing Sentences",
+      "shape": "TOPIC",
+      "perItemMarks": 1,
+      "order": 34,
+      "sourceLabels": [
+        "Changing Sentences"
+      ]
+    },
+    {
+      "key": "substitution_table",
+      "label": "Substitution Table",
+      "labelBn": "Substitution Table",
+      "shape": "TOPIC",
+      "perItemMarks": 1,
+      "order": 35,
+      "sourceLabels": [
+        "Substitution Table"
+      ]
+    },
+    {
+      "key": "punctuation",
+      "label": "Punctuation",
+      "labelBn": "বিরাম চিহ্ন",
+      "shape": "PAIR",
+      "perItemMarks": 1,
+      "order": 36,
+      "sourceLabels": [
+        "Punctuation"
+      ]
+    },
+    {
+      "key": "articles",
+      "label": "Articles",
+      "labelBn": "Articles",
+      "shape": "TOPIC",
+      "perItemMarks": 5,
+      "order": 37,
+      "sourceLabels": [
+        "Articles"
+      ]
+    },
+    {
+      "key": "narration",
+      "label": "Narration",
+      "labelBn": "Narration",
+      "shape": "TOPIC",
+      "perItemMarks": 1,
+      "order": 38,
+      "sourceLabels": [
+        "Narration"
+      ]
+    },
+    {
+      "key": "financial_statement",
+      "label": "Financial statements",
+      "labelBn": "আর্থিক বিবরণী",
+      "shape": "TOPIC",
+      "perItemMarks": 10,
+      "order": 39,
+      "sourceLabels": [
+        "আর্থিক বিবরণী"
+      ]
+    },
+    {
+      "key": "translation",
+      "label": "Translation",
+      "labelBn": "অনুবাদ",
+      "shape": "TOPIC",
+      "perItemMarks": 5,
+      "order": 40,
+      "sourceLabels": [
+        "অনুবাদ"
+      ]
+    },
+    {
+      "key": "report",
+      "label": "Report",
+      "labelBn": "প্রতিবেদন",
+      "shape": "TOPIC",
+      "perItemMarks": 10,
+      "order": 41,
+      "sourceLabels": [
+        "প্রতিবেদন"
+      ]
+    },
+    {
+      "key": "answering_stories",
+      "label": "Answering Questions (Stories)",
+      "labelBn": "Answering Questions (Stories)",
+      "shape": "TOPIC",
+      "perItemMarks": 1,
+      "order": 42,
+      "sourceLabels": [
+        "Answering Questions (Stories)"
+      ]
+    },
+    {
+      "key": "preposition",
+      "label": "Preposition",
+      "labelBn": "Preposition",
+      "shape": "TOPIC",
+      "perItemMarks": 1,
+      "order": 43,
+      "sourceLabels": [
+        "Preposition"
+      ]
+    },
+    {
+      "key": "tag_questions",
+      "label": "Tag Questions",
+      "labelBn": "Tag Questions",
+      "shape": "TOPIC",
+      "perItemMarks": 1,
+      "order": 44,
+      "sourceLabels": [
+        "Tag Questions"
+      ]
+    },
+    {
+      "key": "suffix_prefix",
+      "label": "Suffix and Prefix",
+      "labelBn": "Suffix and Prefix",
+      "shape": "TOPIC",
+      "perItemMarks": 1,
+      "order": 45,
+      "sourceLabels": [
+        "Suffix and Prefix"
+      ]
+    },
+    {
+      "key": "connectors",
+      "label": "Connectors",
+      "labelBn": "Connectors",
+      "shape": "TOPIC",
+      "perItemMarks": 1,
+      "order": 46,
+      "sourceLabels": [
+        "Connectors"
+      ]
+    }
+  ],
+  "subjects": {
+    "ac_s_six_agriculture_studies": [
+      "bohunirbachoni",
+      "long_written",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_six_bangla_1st_paper": [
+      "bohunirbachoni",
+      "comprehension_question",
+      "knowledge_question",
+      "long_written",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_six_bangla_2nd_paper": [
+      "bohunirbachoni",
+      "comprehension_question",
+      "essay",
+      "idea_expansion",
+      "letter",
+      "summary_bn"
+    ],
+    "ac_s_six_bangladesh_and_global_studies": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_six_english_1st_paper": [
+      "answering_poems",
+      "bohunirbachoni",
+      "completing_story",
+      "dialogue",
+      "fill_blank",
+      "information_transfer",
+      "matching",
+      "paragraph_en",
+      "rearrange",
+      "seen_passage",
+      "short_written",
+      "summary",
+      "true_false",
+      "unseen_passage",
+      "vocabulary"
+    ],
+    "ac_s_six_english_2nd_paper": [
+      "articles",
+      "changing_sentences",
+      "essay",
+      "fill_blank",
+      "letter",
+      "paragraph_en",
+      "parts_of_speech",
+      "punctuation",
+      "right_form_of_verbs",
+      "substitution_table"
+    ],
+    "ac_s_six_hindu_religion_studies": [
+      "bohunirbachoni",
+      "comprehension_question",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_six_home_science": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_six_ict": [
+      "bohunirbachoni",
+      "short_written"
+    ],
+    "ac_s_six_islam_education": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_six_math": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_six_physical_education_and_health": [
+      "bohunirbachoni",
+      "short_written"
+    ],
+    "ac_s_six_science": [
+      "bohunirbachoni",
+      "comprehension_question",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_seven_agriculture_studies": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_seven_bangla_1st_paper": [
+      "bohunirbachoni",
+      "long_written",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_seven_bangla_2nd_paper": [
+      "bohunirbachoni",
+      "comprehension_question",
+      "essay",
+      "idea_expansion",
+      "letter",
+      "summary_bn"
+    ],
+    "ac_s_seven_bangladesh_and_global_studies": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_seven_english_1st_paper": [
+      "answering_poems",
+      "bohunirbachoni",
+      "completing_story",
+      "dialogue",
+      "fill_blank",
+      "information_transfer",
+      "matching",
+      "paragraph_en",
+      "rearrange",
+      "seen_passage",
+      "short_written",
+      "summary",
+      "true_false",
+      "unseen_passage",
+      "vocabulary"
+    ],
+    "ac_s_seven_english_2nd_paper": [
+      "changing_sentences",
+      "essay",
+      "fill_blank",
+      "letter",
+      "narration",
+      "punctuation",
+      "right_form_of_verbs",
+      "substitution_table"
+    ],
+    "ac_s_seven_hindu_religion_studies": [
+      "bohunirbachoni",
+      "comprehension_question",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_seven_home_science": [
+      "bohunirbachoni",
+      "comprehension_question",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_seven_ict": [
+      "bohunirbachoni",
+      "short_written"
+    ],
+    "ac_s_seven_islam_education": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_seven_math": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_seven_physical_education_and_health": [
+      "bohunirbachoni",
+      "short_written"
+    ],
+    "ac_s_seven_science": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_eight_agriculture_studies": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_eight_bangla_1st_paper": [
+      "bohunirbachoni",
+      "long_written",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_eight_bangla_2nd_paper": [
+      "bohunirbachoni",
+      "comprehension_question",
+      "essay",
+      "idea_expansion",
+      "letter",
+      "summary_bn"
+    ],
+    "ac_s_eight_bangladesh_and_global_studies": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_eight_english_1st_paper": [
+      "answering_poems",
+      "bohunirbachoni",
+      "completing_story",
+      "dialogue",
+      "fill_blank",
+      "information_transfer",
+      "matching",
+      "paragraph_en",
+      "rearrange",
+      "seen_passage",
+      "short_written",
+      "summary",
+      "true_false",
+      "unseen_passage",
+      "vocabulary"
+    ],
+    "ac_s_eight_english_2nd_paper": [
+      "changing_sentences",
+      "essay",
+      "fill_blank",
+      "letter",
+      "narration",
+      "punctuation",
+      "right_form_of_verbs",
+      "substitution_table"
+    ],
+    "ac_s_eight_hindu_religion_studies": [
+      "bohunirbachoni",
+      "comprehension_question",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_eight_home_science": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_eight_ict": [
+      "bohunirbachoni",
+      "short_written"
+    ],
+    "ac_s_eight_islam_education": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_eight_math": [
+      "bohunirbachoni",
+      "knowledge_question",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_eight_physical_education_and_health": [
+      "bohunirbachoni",
+      "short_written"
+    ],
+    "ac_s_eight_science": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_ssc_accounting": [
+      "bohunirbachoni",
+      "financial_statement",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_ssc_agriculture_studies": [
+      "bohunirbachoni",
+      "comprehension_question",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_ssc_bangla_1st_paper": [
+      "bohunirbachoni",
+      "long_written",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_ssc_bangla_2nd_paper": [
+      "bohunirbachoni",
+      "essay",
+      "idea_expansion",
+      "letter",
+      "paragraph",
+      "report",
+      "summary_bn",
+      "summary_saromormo",
+      "translation"
+    ],
+    "ac_s_ssc_bangladesh_and_global_studies": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_ssc_biology": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_ssc_business_entrepreneurship": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_ssc_chemistry": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_ssc_civics_and_citizenship": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_ssc_economics": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_ssc_english_1st_paper": [
+      "answering_poems",
+      "answering_stories",
+      "bohunirbachoni",
+      "completing_story",
+      "dialogue",
+      "essay",
+      "fill_blank",
+      "information_transfer",
+      "letter",
+      "matching",
+      "paragraph_en",
+      "rearrange",
+      "seen_passage",
+      "short_written",
+      "summary",
+      "unseen_passage"
+    ],
+    "ac_s_ssc_english_2nd_paper": [
+      "changing_sentences",
+      "connectors",
+      "essay",
+      "fill_blank",
+      "letter",
+      "paragraph_en",
+      "preposition",
+      "punctuation",
+      "right_form_of_verbs",
+      "substitution_table",
+      "suffix_prefix",
+      "tag_questions"
+    ],
+    "ac_s_ssc_finance_and_banking": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_ssc_geography_and_environment": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_ssc_higher_math": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_ssc_hindu_religion_studies": [
+      "bohunirbachoni",
+      "comprehension_question",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_ssc_history_of_bangladesh_and_world_civilization": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_ssc_home_science": [
+      "bohunirbachoni",
+      "comprehension_question",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_ssc_ict": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_ssc_islam_and_moral_education": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_ssc_math": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_ssc_physical_education_health_and_sports": [
+      "bohunirbachoni",
+      "srijonshil"
+    ],
+    "ac_s_ssc_physics": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ],
+    "ac_s_ssc_science": [
+      "bohunirbachoni",
+      "short_written",
+      "srijonshil"
+    ]
+  }
+}

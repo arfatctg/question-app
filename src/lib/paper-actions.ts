@@ -15,9 +15,17 @@ import {
   type PaperPermissionKey,
 } from "@/lib/paper-access";
 import {
+  effectivePaperMarks,
+  groupPaperItems,
+  isGroupBlock,
+  paperGroupKey,
+  resolveTypeLabel,
+} from "@/lib/paper-groups";
+import {
   buildQuestionSnapshot,
   questionVisibilityWhere,
   toBuilderItems,
+  withQuestionTypeKeys,
 } from "@/lib/paper-queries";
 import {
   clampItemMarks,
@@ -26,13 +34,16 @@ import {
 } from "@/lib/paper-utils";
 import {
   parseEditDraft,
+  parsePaperSectionRows,
   parsePaperSnapshot,
   parseVersionSnapshot,
   type PaperAutosavePayload,
   type PaperAutosaveResult,
   type PaperBuilderItem,
+  type PaperGroupSection,
   type PaperItemEdit,
   type PaperQuestionSnapshot,
+  type PaperSectionTitle,
   type PaperVersionSnapshot,
 } from "@/lib/paper-types";
 import { PERMISSIONS, permissionScope } from "@/lib/permissions";
@@ -45,6 +56,10 @@ import {
   type QuestionDraftPart,
 } from "@/lib/questions";
 import { buildFingerprint } from "@/lib/question-fingerprint";
+import {
+  defaultQuestionTypeForShape,
+  sectionTypesForClassSubject,
+} from "@/lib/section-types";
 import { requireWriteAccess } from "@/lib/subscription-access";
 import { curriculumClassIds } from "@/lib/taxonomy-alias";
 import { can, getTenantContext, type TenantContext, tenantViewer } from "@/lib/tenant";
@@ -235,12 +250,21 @@ export async function autosavePaper(
 
   const existingItems = await db.paperItem.findMany({
     where: { paperId: paper.id },
-    select: { questionId: true, snapshot: true },
+    select: {
+      questionId: true,
+      snapshot: true,
+      question: { select: { questionTypeKey: true, sourceType: true } },
+    },
   });
   const existingSnapshots = new Map<string, PaperQuestionSnapshot>();
   for (const item of existingItems) {
     const snapshot = parsePaperSnapshot(item.snapshot);
-    if (snapshot) existingSnapshots.set(item.questionId, snapshot);
+    if (snapshot) {
+      existingSnapshots.set(
+        item.questionId,
+        withQuestionTypeKeys(snapshot, item.question),
+      );
+    }
   }
 
   const missingFromPaper = requested.filter(
@@ -270,6 +294,8 @@ export async function autosavePaper(
         payload: true,
         fingerprint: true,
         source: true,
+        sourceType: true,
+        questionTypeKey: true,
         version: true,
         classId: true,
         subjectId: true,
@@ -319,7 +345,73 @@ export async function autosavePaper(
     });
   }
 
-  const totalMarks = items.reduce((sum, item) => sum + item.marks, 0);
+  // Group order comes from the client's sections; a key it does not know is
+  // appended where its first question appears. Keys themselves are re-derived
+  // from the snapshots, so a stale client cannot invent a group.
+  const sectionMeta = new Map<
+    string,
+    {
+      title: string;
+      choose: number | null;
+      instruction: string;
+      hideTitle: boolean;
+    }
+  >();
+  const sectionOrder: string[] = [];
+  const incomingSections = Array.isArray(payload?.sections) ? payload.sections : [];
+  for (const section of incomingSections.slice(0, MAX_PAPER_ITEMS)) {
+    const key = typeof section?.key === "string" ? section.key.trim() : "";
+    if (!key || sectionMeta.has(key)) continue;
+    const choose =
+      typeof section.choose === "number" &&
+      Number.isFinite(section.choose) &&
+      section.choose >= 1
+        ? Math.min(Math.floor(section.choose), MAX_PAPER_ITEMS)
+        : null;
+    const instruction =
+      typeof section.instruction === "string"
+        ? section.instruction.trim().slice(0, 400)
+        : "";
+    sectionMeta.set(key, {
+      title: typeof section.title === "string" ? section.title : "",
+      choose,
+      instruction,
+      hideTitle: section.hideTitle === true,
+    });
+    sectionOrder.push(key);
+  }
+
+  const buckets = new Map<string, PaperBuilderItem[]>();
+  for (const item of items) {
+    const key = paperGroupKey(item.snapshot);
+    const bucket = buckets.get(key);
+    if (bucket) bucket.push(item);
+    else buckets.set(key, [item]);
+  }
+  const orderedKeys = [
+    ...sectionOrder.filter((key) => buckets.has(key)),
+    ...[...buckets.keys()].filter((key) => !sectionOrder.includes(key)),
+  ];
+  const orderedItems = orderedKeys.flatMap((key) => buckets.get(key) ?? []);
+  const sectionTypes = await sectionTypesForClassSubject(
+    paper.classId,
+    paper.subjectId,
+  );
+  const savedSections: PaperSectionTitle[] = orderedKeys.map((key) => {
+    const meta = sectionMeta.get(key);
+    return {
+      key,
+      title: meta?.title ?? "",
+      ...(meta?.choose != null ? { choose: meta.choose } : {}),
+      ...(meta?.instruction ? { instruction: meta.instruction } : {}),
+      ...(meta?.hideTitle ? { hideTitle: true } : {}),
+    };
+  });
+
+  // “Answer any N” groups contribute only their required answers.
+  const totalMarks = effectivePaperMarks(
+    groupPaperItems(orderedItems, savedSections, sectionTypes),
+  );
   const title =
     typeof payload.title === "string" && payload.title.trim()
       ? payload.title.trim().slice(0, 160)
@@ -344,7 +436,7 @@ export async function autosavePaper(
       : null;
 
   const nextStatus =
-    items.length === 0
+    orderedItems.length === 0
       ? "DRAFT"
       : paper.status === "COMPLETE"
         ? "COMPLETE"
@@ -354,12 +446,43 @@ export async function autosavePaper(
 
   await db.$transaction(async (tx) => {
     await tx.paperItem.deleteMany({ where: { paperId: paper.id } });
-    if (items.length > 0) {
+    await tx.paperSection.deleteMany({ where: { paperId: paper.id } });
+
+    const sectionIdByKey = new Map<string, string>();
+    let order = 0;
+    for (const key of orderedKeys) {
+      if (isGroupBlock(key)) continue;
+      const first = buckets.get(key)?.[0];
+      if (!first) continue;
+      const { label, labelBn } = resolveTypeLabel(first.snapshot, sectionTypes);
+      const meta = sectionMeta.get(key);
+      const section = await tx.paperSection.create({
+        data: {
+          paperId: paper.id,
+          title: (meta?.title ?? "").trim().slice(0, 120),
+          order,
+          payload: {
+            typeKey: key,
+            label,
+            labelBn,
+            ...(meta?.choose != null ? { choose: meta.choose } : {}),
+            ...(meta?.instruction ? { instruction: meta.instruction } : {}),
+            ...(meta?.hideTitle ? { hideTitle: true } : {}),
+          } as Prisma.InputJsonValue,
+        },
+        select: { id: true },
+      });
+      sectionIdByKey.set(key, section.id);
+      order += 1;
+    }
+
+    if (orderedItems.length > 0) {
       await tx.paperItem.createMany({
-        data: items.map((item, index) => ({
+        data: orderedItems.map((item, index) => ({
           paperId: paper.id,
           questionId: item.questionId,
           position: index,
+          sectionId: sectionIdByKey.get(paperGroupKey(item.snapshot)) ?? null,
           marks: item.marks,
           snapshot: item.snapshot as unknown as Prisma.InputJsonValue,
         })),
@@ -383,9 +506,9 @@ export async function autosavePaper(
   return {
     ok: true,
     savedAt: new Date().toISOString(),
-    count: items.length,
+    count: orderedItems.length,
     totalMarks,
-    duplicateQuestionIds: findDuplicateQuestionIds(items),
+    duplicateQuestionIds: findDuplicateQuestionIds(orderedItems),
   };
 }
 
@@ -423,6 +546,8 @@ export async function finalizePaper(input: {
             payload: true,
             fingerprint: true,
             source: true,
+            sourceType: true,
+            questionTypeKey: true,
             version: true,
             classId: true,
             subjectId: true,
@@ -441,6 +566,10 @@ export async function finalizePaper(input: {
         class: { select: { name: true, nameBn: true } },
         subject: { select: { name: true, nameBn: true } },
         exam: { select: { name: true, nameBn: true } },
+        sections: {
+          orderBy: { order: "asc" },
+          select: { title: true, payload: true },
+        },
       },
     }),
   ]);
@@ -451,8 +580,9 @@ export async function finalizePaper(input: {
 
   const builderItems: PaperBuilderItem[] = [];
   for (const item of items) {
+    const parsed = parsePaperSnapshot(item.snapshot);
     const snapshot =
-      parsePaperSnapshot(item.snapshot) ??
+      (parsed ? withQuestionTypeKeys(parsed, item.question) : null) ??
       buildQuestionSnapshot(item.question);
     if (!snapshot) continue;
     builderItems.push({
@@ -466,7 +596,14 @@ export async function finalizePaper(input: {
     return { ok: false, error: t("The paper's questions could not be read.") };
   }
 
-  const totalMarks = builderItems.reduce((sum, item) => sum + item.marks, 0);
+  const savedSections = parsePaperSectionRows(meta.sections);
+  const sectionTypes = await sectionTypesForClassSubject(
+    paper.classId,
+    paper.subjectId,
+  );
+  const groups = groupPaperItems(builderItems, savedSections, sectionTypes);
+
+  const totalMarks = effectivePaperMarks(groups);
   const snapshot: PaperVersionSnapshot = {
     paper: {
       title: paper.title,
@@ -484,6 +621,15 @@ export async function finalizePaper(input: {
       instructions: paper.instructions,
     },
     items: builderItems,
+    sections: groups.map(({ key, title, label, labelBn, choose, instruction, hideTitle }) => ({
+      key,
+      title,
+      label,
+      labelBn,
+      ...(choose != null ? { choose } : {}),
+      ...(instruction ? { instruction } : {}),
+      ...(hideTitle ? { hideTitle } : {}),
+    })),
     savedAt: new Date().toISOString(),
   };
   const duplicates = findDuplicateQuestionIds(builderItems).length;
@@ -593,6 +739,7 @@ export async function forkQuestionToInstitution(
       chapterId: true,
       lessonId: true,
       type: true,
+      questionTypeKey: true,
       language: true,
       marks: true,
       payload: true,
@@ -654,6 +801,7 @@ export async function forkQuestionToInstitution(
       chapterId: source.chapterId,
       lessonId: source.lessonId,
       type: source.type,
+      questionTypeKey: source.questionTypeKey,
       status: "PUBLISHED",
       language: source.language,
       marks: source.marks,
@@ -860,7 +1008,12 @@ export async function loadPaperVersion(versionId: string): Promise<VersionResult
 }
 
 type CopyContentResult =
-  | { ok: true; items: PaperBuilderItem[]; totalMarks: number }
+  | {
+      ok: true;
+      items: PaperBuilderItem[];
+      sections: PaperSectionTitle[];
+      totalMarks: number;
+    }
   | { ok: false; error: string };
 
 /**
@@ -898,6 +1051,10 @@ export async function copyPaperContent(input: {
       classId: true,
       subjectId: true,
       paperType: true,
+      sections: {
+        orderBy: { order: "asc" },
+        select: { title: true, payload: true },
+      },
       versions: {
         orderBy: { version: "desc" },
         take: 1,
@@ -953,6 +1110,8 @@ export async function copyPaperContent(input: {
             payload: true,
             fingerprint: true,
             source: true,
+            sourceType: true,
+            questionTypeKey: true,
             version: true,
             classId: true,
             subjectId: true,
@@ -972,15 +1131,62 @@ export async function copyPaperContent(input: {
     return { ok: false, error: t("That set has no questions to copy.") };
   }
 
-  const totalMarks = items.reduce((sum, item) => sum + item.marks, 0);
+  let sections: PaperGroupSection[] | undefined = version?.sections;
+  if (!sections) {
+    const savedSections = parsePaperSectionRows(source.sections);
+    const sectionTypes = await sectionTypesForClassSubject(
+      source.classId,
+      source.subjectId,
+    );
+    sections = groupPaperItems(items, savedSections, sectionTypes).map(
+      ({ key, title, label, labelBn, choose, instruction, hideTitle }) => ({
+        key,
+        title,
+        label,
+        labelBn,
+        ...(choose != null ? { choose } : {}),
+        ...(instruction ? { instruction } : {}),
+        ...(hideTitle ? { hideTitle } : {}),
+      }),
+    );
+  }
+
+  const totalMarks = effectivePaperMarks(groupPaperItems(items, sections ?? []));
 
   await db.$transaction(async (tx) => {
     await tx.paperItem.deleteMany({ where: { paperId: target.id } });
+    await tx.paperSection.deleteMany({ where: { paperId: target.id } });
+
+    const sectionIdByKey = new Map<string, string>();
+    let order = 0;
+    for (const section of sections ?? []) {
+      if (isGroupBlock(section.key)) continue;
+      const created = await tx.paperSection.create({
+        data: {
+          paperId: target.id,
+          title: section.title.trim().slice(0, 120),
+          order,
+          payload: {
+            typeKey: section.key,
+            label: section.label,
+            labelBn: section.labelBn,
+            ...(section.choose != null ? { choose: section.choose } : {}),
+            ...(section.instruction ? { instruction: section.instruction } : {}),
+            ...(section.hideTitle ? { hideTitle: true } : {}),
+          } as Prisma.InputJsonValue,
+        },
+        select: { id: true },
+      });
+      sectionIdByKey.set(section.key, created.id);
+      order += 1;
+    }
+
     await tx.paperItem.createMany({
       data: items.map((item, index) => ({
         paperId: target.id,
         questionId: item.questionId,
         position: index,
+        sectionId: sectionIdByKey.get(paperGroupKey(item.snapshot)) ?? null,
         marks: item.marks,
         snapshot: item.snapshot as unknown as Prisma.InputJsonValue,
       })),
@@ -1008,7 +1214,20 @@ export async function copyPaperContent(input: {
   revalidatePath(`/papers/${target.id}/edit`);
   if (target.examId) revalidatePath(`/exams/${target.examId}`);
 
-  return { ok: true, items, totalMarks };
+  return {
+    ok: true,
+    items,
+    sections: (sections ?? []).map(
+      ({ key, title, choose, instruction, hideTitle }) => ({
+        key,
+        title,
+        ...(choose != null ? { choose } : {}),
+        ...(instruction ? { instruction } : {}),
+        ...(hideTitle ? { hideTitle } : {}),
+      }),
+    ),
+    totalMarks,
+  };
 }
 
 type SaveFromPaperResult =
@@ -1093,6 +1312,12 @@ export async function savePaperItemToLibrary(input: {
   const capacity = await questionCapacity(tenant.institution.id);
   if (!capacity.ok) return { ok: false, error: t.text(capacity.error) };
 
+  const typeOption = await defaultQuestionTypeForShape(
+    snapshot.classId,
+    snapshot.subjectId,
+    snapshot.type === "MCQ" ? "mcq" : "parts",
+  );
+
   const created = await db.question.create({
     data: {
       institutionId: tenant.institution.id,
@@ -1102,6 +1327,7 @@ export async function savePaperItemToLibrary(input: {
       chapterId: snapshot.chapterId,
       lessonId: snapshot.lessonId,
       type: snapshot.type,
+      questionTypeKey: typeOption?.key ?? null,
       status: "DRAFT",
       language: snapshot.language,
       marks: snapshot.marks,

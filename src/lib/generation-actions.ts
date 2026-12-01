@@ -38,6 +38,7 @@ import { lessonForChapter } from "@/lib/generation-placement";
 import { PERMISSIONS } from "@/lib/permissions";
 import { getBooksEnabled } from "@/lib/platform-settings";
 import { buildFingerprint } from "@/lib/question-fingerprint";
+import { defaultQuestionTypeForShape } from "@/lib/section-types";
 import {
   validateQuestionDraft,
   type QuestionDraft,
@@ -785,6 +786,11 @@ async function commitGeneratedQuestions(
       .map((row) => `${row.type}:${row.fingerprint}`),
   );
 
+  const [mcqType, cqType] = await Promise.all([
+    defaultQuestionTypeForShape(link.classId, link.subjectId, "mcq"),
+    defaultQuestionTypeForShape(link.classId, link.subjectId, "parts"),
+  ]);
+
   const created = new Map<string, string>();
   let skipped = 0;
 
@@ -818,6 +824,8 @@ async function commitGeneratedQuestions(
               chapterId: placement?.chapterId ?? null,
               lessonId: placement?.lessonId ?? null,
               type: item.draft.type,
+              questionTypeKey:
+                (item.draft.type === "MCQ" ? mcqType : cqType)?.key ?? null,
               language: item.draft.language,
               difficulty: item.draft.difficulty ?? null,
               status:

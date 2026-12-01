@@ -23,6 +23,7 @@ export type LibraryFilters = {
   classId: string;
   subjectId: string;
   lessonId: string;
+  sourceType: string;
   difficulty: QuestionDifficulty | "";
   origin: LibraryOrigin;
   from: string;
@@ -43,6 +44,8 @@ export type LibraryQuestionItem = {
   payload: QuestionPayload;
   excerpt: string;
   source: string | null;
+  /** The imported Bengali type name (মেডহাবি), when the row came from there. */
+  sourceType: string | null;
   version: number;
   originQuestionId: string | null;
   institutionId: string | null;
@@ -83,6 +86,7 @@ const librarySelect = {
   marks: true,
   payload: true,
   source: true,
+  sourceType: true,
   originQuestionId: true,
   version: true,
   createdById: true,
@@ -115,6 +119,7 @@ function toItem(row: LibraryRow): LibraryQuestionItem | null {
     payload,
     excerpt: payloadExcerpt(payload, 220),
     source: row.source,
+    sourceType: row.sourceType,
     version: row.version,
     originQuestionId: row.originQuestionId,
     institutionId: row.institutionId,
@@ -179,6 +184,7 @@ export function libraryWhere(
   if (filters.classId) where.classId = filters.classId;
   if (filters.subjectId) where.subjectId = filters.subjectId;
   if (filters.lessonId) where.lessonId = filters.lessonId;
+  if (filters.sourceType) where.sourceType = filters.sourceType;
   if (filters.difficulty) where.difficulty = filters.difficulty;
   if (filters.q) {
     where.searchText = { contains: filters.q, mode: "insensitive" };
@@ -267,12 +273,37 @@ export async function listLibraryQuestions(input: {
   };
 }
 
+/**
+ * Distinct original source labels available under the current filters, so the
+ * question-type filter only offers values that can return something.
+ */
+export async function listLibrarySourceTypes(input: {
+  institutionId: string;
+  userId: string;
+  questionScope: PermissionScope | null;
+  filters: LibraryFilters;
+}): Promise<string[]> {
+  const where = await resolveLibraryWhere({
+    ...input,
+    filters: { ...input.filters, sourceType: "" },
+  });
+  const groups = await db.question.groupBy({
+    by: ["sourceType"],
+    where: { ...where, sourceType: { not: null } },
+    orderBy: { sourceType: "asc" },
+  });
+  return groups
+    .map((group) => group.sourceType)
+    .filter((label): label is string => Boolean(label));
+}
+
 export function emptyLibraryFilters(type: QuestionType = "MCQ"): LibraryFilters {
   return {
     type,
     classId: "",
     subjectId: "",
     lessonId: "",
+    sourceType: "",
     difficulty: "",
     origin: "mine",
     from: "",
@@ -304,6 +335,7 @@ export function parseLibraryFilters(
     classId: pick("classId"),
     subjectId: pick("subjectId"),
     lessonId: pick("lessonId"),
+    sourceType: pick("sourceType").slice(0, 80),
     difficulty,
     origin,
     from: pick("from"),

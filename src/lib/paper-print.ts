@@ -1,7 +1,14 @@
 import type { PaperStatus, PaperType } from "@prisma/client";
 import { db } from "@/lib/db";
+import { groupPaperItems } from "@/lib/paper-groups";
 import { toBuilderItems } from "@/lib/paper-queries";
-import { parseVersionSnapshot, type PaperBuilderItem } from "@/lib/paper-types";
+import {
+  parsePaperSectionRows,
+  parseVersionSnapshot,
+  type PaperBuilderItem,
+  type PaperGroupSection,
+} from "@/lib/paper-types";
+import { sectionTypesForClassSubject } from "@/lib/section-types";
 
 export type PaperPrintData = {
   id: string;
@@ -30,6 +37,8 @@ export type PaperPrintData = {
     brandColor: string;
   };
   items: PaperBuilderItem[];
+  /** Undefined for versions finalised before type groups existed. */
+  sections?: PaperGroupSection[];
   version: number | null;
   versionId: string | null;
   versionSavedAt: string | null;
@@ -76,6 +85,10 @@ export async function getPaperPrintData(
       exam: { select: { name: true, nameBn: true } },
       class: { select: { name: true, nameBn: true } },
       subject: { select: { name: true, nameBn: true } },
+      sections: {
+        orderBy: { order: "asc" },
+        select: { title: true, payload: true },
+      },
       items: {
         orderBy: { position: "asc" },
         select: {
@@ -91,6 +104,8 @@ export async function getPaperPrintData(
               payload: true,
               fingerprint: true,
               source: true,
+              sourceType: true,
+              questionTypeKey: true,
               version: true,
               classId: true,
               subjectId: true,
@@ -122,6 +137,30 @@ export async function getPaperPrintData(
       : null;
 
   const snapshot = version ? parseVersionSnapshot(version.snapshot) : null;
+  const items = snapshot ? snapshot.items : toBuilderItems(paper.items);
+
+  let sections: PaperGroupSection[] | undefined;
+  if (snapshot) {
+    // Old finalised versions carry no groups: they print flat, as they did.
+    sections = snapshot.sections;
+  } else {
+    const savedSections = parsePaperSectionRows(paper.sections);
+    const sectionTypes = await sectionTypesForClassSubject(
+      paper.classId,
+      paper.subjectId,
+    );
+    sections = groupPaperItems(items, savedSections, sectionTypes).map(
+      ({ key, title, label, labelBn, choose, instruction, hideTitle }) => ({
+        key,
+        title,
+        label,
+        labelBn,
+        ...(choose != null ? { choose } : {}),
+        ...(instruction ? { instruction } : {}),
+        ...(hideTitle ? { hideTitle } : {}),
+      }),
+    );
+  }
 
   return {
     id: paper.id,
@@ -143,7 +182,8 @@ export async function getPaperPrintData(
       snapshot !== null ? snapshot.paper.examName : (paper.exam?.name ?? null),
     examNameBn: snapshot?.paper.examNameBn || paper.exam?.nameBn || null,
     institution: paper.institution,
-    items: snapshot ? snapshot.items : toBuilderItems(paper.items),
+    items,
+    sections,
     version: version?.version ?? null,
     versionId: version?.id ?? null,
     versionSavedAt: version ? version.createdAt.toISOString() : null,

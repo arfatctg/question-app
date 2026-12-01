@@ -1,22 +1,25 @@
 import { cache } from "react";
 import type { PrimarySectionShape } from "@prisma/client";
 import { db } from "@/lib/db";
-import type { GroupShape, SectionTypeOption } from "@/lib/group-kinds";
+import type { SectionShape, SectionTypeOption } from "@/lib/group-kinds";
+import { curriculumOwnerClassId } from "@/lib/taxonomy-alias";
 
-const SHAPE_FROM_DB: Record<PrimarySectionShape, GroupShape> = {
+const SHAPE_FROM_DB: Record<PrimarySectionShape, SectionShape> = {
   PAIR: "pair",
   TOPIC: "topic",
   MCQ: "mcq",
   MATCHING: "matching",
   TABLE: "table",
+  PARTS: "parts",
 };
 
-export const SHAPE_TO_DB: Record<GroupShape, PrimarySectionShape> = {
+export const SHAPE_TO_DB: Record<SectionShape, PrimarySectionShape> = {
   pair: "PAIR",
   topic: "TOPIC",
   mcq: "MCQ",
   matching: "MATCHING",
   table: "TABLE",
+  parts: "PARTS",
 };
 
 export const sectionTypeSelect = {
@@ -104,6 +107,48 @@ export async function sectionTypesForSubject(level: number, subjectId: string) {
       (target) => target.level === level && target.subjectId === subjectId,
     ),
   );
+}
+
+/**
+ * Active types offered for a class and subject. Targets are stored on the class
+ * that owns the curriculum, so a class sharing another class's curriculum
+ * (10 → 9) sees that class's types.
+ */
+export async function sectionTypesForClassSubject(
+  classId: string,
+  subjectId: string,
+): Promise<SectionTypeOption[]> {
+  const ownerId = await curriculumOwnerClassId(classId);
+  return (await loadActiveSectionTypes()).filter((type) =>
+    type.targets.some(
+      (target) => target.classId === ownerId && target.subjectId === subjectId,
+    ),
+  );
+}
+
+/** Resolves a chosen question type for a class+subject write. */
+export async function questionTypeForClassSubject(
+  keyOrId: string,
+  classId: string,
+  subjectId: string,
+): Promise<SectionTypeOption | null> {
+  const types = await sectionTypesForClassSubject(classId, subjectId);
+  return (
+    types.find((type) => type.id === keyOrId || type.key === keyOrId) ?? null
+  );
+}
+
+/**
+ * The type a question of this shape falls back to when nothing was chosen —
+ * the first of its shape offered for the class+subject.
+ */
+export async function defaultQuestionTypeForShape(
+  classId: string,
+  subjectId: string,
+  shape: SectionShape,
+): Promise<SectionTypeOption | null> {
+  const types = await sectionTypesForClassSubject(classId, subjectId);
+  return types.find((type) => type.shape === shape) ?? null;
 }
 
 /** Resolves a saved section's kind against the DB registry for a class+subject. */

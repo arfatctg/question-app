@@ -17,7 +17,13 @@ import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { examScopeWhere, resolveExamScope } from "@/lib/exam-access";
 import { saveGroupSection } from "@/lib/group-actions";
-import { isPrimaryLevel, type GroupItem } from "@/lib/group-kinds";
+import {
+  isGroupShape,
+  isPrimaryLevel,
+  type GroupItem,
+  type GroupShape,
+  type SectionTypeOption,
+} from "@/lib/group-kinds";
 import { canAccessPaper, resolvePaperScope } from "@/lib/paper-access";
 import {
   appendRowsToPaper,
@@ -214,7 +220,11 @@ export async function createPrimaryScanBatch(input: {
     };
   }
 
-  const types = await sectionTypesForSubject(classroom.level, subject.id);
+  // Scanning files primary items into GROUP sections, so `parts` types are not offered.
+  const types = (await sectionTypesForSubject(classroom.level, subject.id)).filter(
+    (type): type is SectionTypeOption & { shape: GroupShape } =>
+      isGroupShape(type.shape),
+  );
   if (types.length === 0) {
     return {
       ok: false,

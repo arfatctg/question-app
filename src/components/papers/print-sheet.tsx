@@ -21,6 +21,13 @@ import {
   type CqPart,
   type QuestionPayload,
 } from "@/lib/questions";
+import {
+  effectivePaperMarks,
+  groupHeading,
+  groupMetaLine,
+  groupPaperItems,
+  isGroupBlock,
+} from "@/lib/paper-groups";
 import type { PaperBuilderItem } from "@/lib/paper-types";
 import {
   PRINT_LABELS,
@@ -311,12 +318,6 @@ export function PrintSheet({
   const subjectName = bengali
     ? paper.subjectNameBn || paper.subjectName
     : paper.subjectName;
-  const title =
-    paper.paperType === "MCQ"
-      ? labels.mcqTitle
-      : paper.paperType === "MIXED"
-        ? labels.mixedTitle
-        : labels.cqTitle;
   const setLabel = bengali
     ? paper.setNameBn || paper.setName
     : paper.setName || paper.setNameBn;
@@ -344,6 +345,103 @@ export function PrintSheet({
   ]
     .filter(Boolean)
     .join(" ");
+
+  // Saved groups print with the type names captured when they were saved.
+  const printGroups = paper.sections
+    ? groupPaperItems(paper.items, paper.sections).map((group) => {
+        const saved = paper.sections?.find(
+          (section) => section.key === group.key,
+        );
+        return saved
+          ? {
+              ...group,
+              title: saved.title,
+              label: saved.label,
+              labelBn: saved.labelBn,
+            }
+          : group;
+      })
+    : null;
+  const headerMarks = printGroups
+    ? effectivePaperMarks(printGroups)
+    : paper.totalMarks;
+  const numbers = new Map<string, number>();
+  if (printGroups) {
+    let next = 0;
+    for (const group of printGroups) {
+      for (const item of group.items) numbers.set(item.questionId, (next += 1));
+    }
+  }
+
+  const renderQuestion = (item: PaperBuilderItem, number: number) => {
+    const payload = item.snapshot.payload;
+    return (
+      <li key={`${item.questionId}-${number}`} className={styles.question}>
+        <div className={styles.questionHead}>
+          <span className={styles.number}>{format(number)}.</span>
+          <div className={styles.questionBody}>
+            {isGroupPayload(payload) ? (
+              <GroupPrint payload={payload} bengali={bengali} format={format} />
+            ) : (
+              <Rich html={payload.stem} />
+            )}
+
+            {isMcqPayload(payload) ? (
+              <ol className={styles.options}>
+                {payload.options.map((option, optionIndex) => (
+                  <li key={optionIndex} className={styles.option}>
+                    <span className={styles.optionKey}>
+                      {optionKey(optionIndex)}
+                    </span>
+                    <Rich html={option} />
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+
+            {isCqPayload(payload) ? (
+              <div className={styles.parts}>
+                {payload.parts.map((part) => (
+                  <div key={part.key} className={styles.part}>
+                    <span className={styles.partKey}>
+                      ({cqPartLabel(part.key, bengali)})
+                    </span>
+                    <div className={styles.partText}>
+                      <Rich html={part.text} />
+                      {part.options && part.options.length >= 2 ? (
+                        <div className={styles.partOptions}>
+                          {part.options.map((option, optionIndex) => (
+                            <div key={optionIndex} className={styles.partOption}>
+                              <span className={styles.partOptionKey}>
+                                ({romanOptionKey(optionIndex)})
+                              </span>
+                              <Rich html={option} />
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                    <span className={styles.partMarks}>
+                      {format(part.marks)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {options.answers === "inline" ? (
+              <InlineAnswer
+                payload={payload}
+                labels={labels}
+                optionKey={optionKey}
+                bengali={bengali}
+              />
+            ) : null}
+          </div>
+        </div>
+      </li>
+    );
+  };
 
   return (
     <div className={styles.canvas}>
@@ -378,34 +476,32 @@ export function PrintSheet({
                 </div>
               </div>
 
+              {setLabel ? (
+                <p className={styles.setName}>{setLabel}</p>
+              ) : null}
+
               <div className={styles.titleBlock}>
                 {examName ? (
                   <p className={styles.examName}>{examName}</p>
                 ) : null}
-                <h2 className={styles.title}>{title}</h2>
-                {setLabel ? (
-                  <p className={styles.setName}>{setLabel}</p>
-                ) : null}
+                <p className={styles.classLine}>{className}</p>
+                <p className={styles.subjectLine}>{subjectName}</p>
                 <div className={styles.meta}>
-                  <span>
-                    <b>{labels.class}:</b> {className}
-                  </span>
-                  <span>
-                    <b>{labels.subject}:</b> {subjectName}
-                  </span>
-                  <span>
-                    <b>{labels.totalMarks}:</b> {format(paper.totalMarks)}
-                  </span>
                   {paper.durationMin ? (
                     <span>
-                      <b>{labels.time}:</b>{" "}
+                      {labels.time}—{" "}
                       {formatPrintDuration(
                         paper.durationMin,
                         options.labels,
                         options.numerals,
                       )}
                     </span>
-                  ) : null}
+                  ) : (
+                    <span />
+                  )}
+                  <span>
+                    {labels.totalMarks}— {format(headerMarks)}
+                  </span>
                 </div>
                 {showAnswerSheet ? (
                   <div className={styles.answerSheet}>
@@ -429,94 +525,39 @@ export function PrintSheet({
               </section>
             ) : null}
 
-            <ol className={styles.questions}>
-              {paper.items.map((item, index) => {
-                const payload = item.snapshot.payload;
-                return (
-                  <li
-                    key={`${item.questionId}-${index}`}
-                    className={styles.question}
-                  >
-                    <div className={styles.questionHead}>
-                      <span className={styles.number}>{format(index + 1)}.</span>
-                      <div className={styles.questionBody}>
-                        {isGroupPayload(payload) ? (
-                          <GroupPrint
-                            payload={payload}
-                            bengali={bengali}
-                            format={format}
-                          />
-                        ) : (
-                          <Rich html={payload.stem} />
-                        )}
-
-                        {isMcqPayload(payload) ? (
-                          <ol className={styles.options}>
-                            {payload.options.map((option, optionIndex) => (
-                              <li key={optionIndex} className={styles.option}>
-                                <span className={styles.optionKey}>
-                                  {optionKey(optionIndex)}
-                                </span>
-                                <Rich html={option} />
-                              </li>
-                            ))}
-                          </ol>
-                        ) : null}
-
-                        {isCqPayload(payload) ? (
-                          <div className={styles.parts}>
-                            {payload.parts.map((part) => (
-                              <div key={part.key} className={styles.part}>
-                                <span className={styles.partKey}>
-                                  ({cqPartLabel(part.key, bengali)})
-                                </span>
-                                <div className={styles.partText}>
-                                  <Rich html={part.text} />
-                                  {part.options && part.options.length >= 2 ? (
-                                    <div className={styles.partOptions}>
-                                      {part.options.map(
-                                        (option, optionIndex) => (
-                                          <div
-                                            key={optionIndex}
-                                            className={styles.partOption}
-                                          >
-                                            <span
-                                              className={styles.partOptionKey}
-                                            >
-                                              ({romanOptionKey(optionIndex)})
-                                            </span>
-                                            <Rich html={option} />
-                                          </div>
-                                        ),
-                                      )}
-                                    </div>
-                                  ) : null}
-                                </div>
-                                <span className={styles.partMarks}>
-                                  {format(part.marks)}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        ) : null}
-
-                        {options.answers === "inline" ? (
-                          <InlineAnswer
-                            payload={payload}
-                            labels={labels}
-                            optionKey={optionKey}
-                            bengali={bengali}
-                          />
-                        ) : null}
-                      </div>
-                      {isGroupPayload(item.snapshot.payload) ? null : (
-                        <span className={styles.marks}>{format(item.marks)}</span>
+            {printGroups ? (
+              <div className={styles.groups}>
+                {printGroups.map((group) => {
+                  const note = groupMetaLine(group, bengali, format);
+                  return (
+                    <section key={group.key} className={styles.groupBlock}>
+                      {isGroupBlock(group.key) || group.hideTitle ? null : (
+                        <h3 className={styles.groupTitle}>
+                          {groupHeading(group, bengali)}
+                        </h3>
                       )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
+                      {note ? (
+                        <p className={styles.groupNote}>{note}</p>
+                      ) : null}
+                      <ol className={styles.questions}>
+                        {group.items.map((item) =>
+                          renderQuestion(
+                            item,
+                            numbers.get(item.questionId) ?? 0,
+                          ),
+                        )}
+                      </ol>
+                    </section>
+                  );
+                })}
+              </div>
+            ) : (
+              <ol className={styles.questions}>
+                {paper.items.map((item, index) =>
+                  renderQuestion(item, index + 1),
+                )}
+              </ol>
+            )}
 
             {options.answers === "separate" && answerKeyItems.length > 0 ? (
               <section className={styles.answerKey}>

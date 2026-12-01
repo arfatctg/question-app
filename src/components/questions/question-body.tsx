@@ -22,6 +22,8 @@ import {
   MCQ_OPTION_KEYS,
   romanOptionKey,
   sanitizeRichHtml,
+  stripHtml,
+  type CqPart,
   type QuestionLanguageValue,
   type QuestionPayload,
 } from "@/lib/questions";
@@ -241,9 +243,69 @@ export function QuestionBody({
     );
   }
 
+  /** Options and the model answer of a CQ part, shared by both layouts below. */
+  function partBody(part: CqPart) {
+    return (
+      <>
+        {part.options && part.options.length >= 2 ? (
+          <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 pl-7 text-sm">
+            {part.options.map((option, index) => {
+              const correct =
+                showAnswers && index === (part.correctIndex ?? -1);
+              return (
+                <div
+                  key={index}
+                  className={cn(
+                    "flex items-start gap-1.5 rounded-xl px-2 py-0.5",
+                    correct ? "bg-brand-50 font-medium text-brand-800" : "",
+                  )}
+                >
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    ({romanOptionKey(index)})
+                  </span>
+                  <Rich html={option} className="min-w-0" />
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+        {showAnswers && part.answer ? (
+          <div className="mt-2 border-t border-border/60 pt-2 text-sm">
+            <span className="text-xs font-medium tracking-wide text-brand uppercase">
+              {t("Answer")}
+            </span>
+            <Rich html={part.answer} />
+          </div>
+        ) : null}
+      </>
+    );
+  }
+
+  // A CQ with no stem and a single part is one written question (পত্র লিখন,
+  // রচনা …): its part text is the prompt, printed without a (ক) label.
+  const writtenPart =
+    isCqPayload(payload) &&
+    payload.parts.length === 1 &&
+    !stripHtml(payload.stem ?? "") &&
+    stripHtml(payload.parts[0].text ?? "")
+      ? payload.parts[0]
+      : null;
+
   return (
     <div className={cn("flex flex-col gap-4", className)}>
-      <Rich html={payload.stem} className="text-base leading-relaxed" />
+      {stripHtml(payload.stem ?? "") ? (
+        <Rich html={payload.stem} className="text-base leading-relaxed" />
+      ) : null}
+
+      {writtenPart ? (
+        <div className="flex flex-col gap-1">
+          <Rich
+            html={writtenPart.text}
+            className="text-base leading-relaxed"
+          />
+          {partBody(writtenPart)}
+        </div>
+      ) : null}
 
       {isMcqPayload(payload) ? (
         <ol className="flex flex-col gap-2">
@@ -272,7 +334,7 @@ export function QuestionBody({
         </ol>
       ) : null}
 
-      {isCqPayload(payload) ? (
+      {isCqPayload(payload) && !writtenPart ? (
         <div className="flex flex-col gap-3">
           {payload.parts.map((part) => (
             <div key={part.key} className="rounded-2xl bg-surface/70 px-3 py-2">
@@ -288,38 +350,7 @@ export function QuestionBody({
                   })}
                 </span>
               </div>
-              {part.options && part.options.length >= 2 ? (
-                <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 pl-7 text-sm">
-                  {part.options.map((option, index) => {
-                    const correct =
-                      showAnswers && index === (part.correctIndex ?? -1);
-                    return (
-                      <div
-                        key={index}
-                        className={cn(
-                          "flex items-start gap-1.5 rounded-xl px-2 py-0.5",
-                          correct
-                            ? "bg-brand-50 font-medium text-brand-800"
-                            : "",
-                        )}
-                      >
-                        <span className="shrink-0 text-xs text-muted-foreground">
-                          ({romanOptionKey(index)})
-                        </span>
-                        <Rich html={option} className="min-w-0" />
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : null}
-              {showAnswers && part.answer ? (
-                <div className="mt-2 border-t border-border/60 pt-2 text-sm">
-                  <span className="text-xs font-medium tracking-wide text-brand uppercase">
-                    {t("Answer")}
-                  </span>
-                  <Rich html={part.answer} />
-                </div>
-              ) : null}
+              {partBody(part)}
             </div>
           ))}
         </div>

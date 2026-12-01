@@ -21,6 +21,7 @@ import { parseSpreadsheet, type Sheet } from "@/lib/imports/spreadsheet";
 import { PERMISSIONS } from "@/lib/permissions";
 import { buildFingerprint } from "@/lib/question-fingerprint";
 import { validateQuestionDraft, type QuestionDraft } from "@/lib/questions";
+import { defaultQuestionTypeForShape } from "@/lib/section-types";
 import { canMaster } from "@/lib/session";
 import { storeImportFile } from "@/lib/storage";
 
@@ -299,6 +300,20 @@ export async function commitQuestionImport(
 
   let imported = 0;
 
+  const typeKeys = new Map<string, string | null>();
+  async function typeKeyFor(placement: StoredRow["placement"], type: QuestionDraft["type"]) {
+    const cacheKey = `${placement.classSubjectId}:${type}`;
+    if (!typeKeys.has(cacheKey)) {
+      const fallback = await defaultQuestionTypeForShape(
+        placement.classId,
+        placement.subjectId,
+        type === "MCQ" ? "mcq" : "parts",
+      );
+      typeKeys.set(cacheKey, fallback?.key ?? null);
+    }
+    return typeKeys.get(cacheKey) ?? null;
+  }
+
   for (let index = 0; index < pending.length; index += 50) {
     const chunk = pending.slice(index, index + 50);
 
@@ -322,6 +337,7 @@ export async function commitQuestionImport(
               institutionId: null,
               ...stored.placement,
               type: stored.draft.type,
+              questionTypeKey: await typeKeyFor(stored.placement, stored.draft.type),
               language: stored.draft.language,
               status: "DRAFT",
               marks: validation.marks,

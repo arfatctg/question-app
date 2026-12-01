@@ -16,7 +16,7 @@ import {
 import { useLocale, useT } from "@/i18n/client";
 import { formatDateTime } from "@/i18n/format";
 import { copyPaperContent } from "@/lib/paper-actions";
-import type { PaperBuilderItem } from "@/lib/paper-types";
+import type { PaperBuilderItem, PaperSectionTitle } from "@/lib/paper-types";
 import { cn } from "@/lib/utils";
 
 export type CopySource = {
@@ -41,7 +41,10 @@ export function CopyFromSetDialog({
   paperId: string;
   sources: CopySource[];
   currentCount: number;
-  onCopied: (items: PaperBuilderItem[]) => void;
+  onCopied: (
+    items: PaperBuilderItem[],
+    sections: PaperSectionTitle[],
+  ) => void;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -70,7 +73,7 @@ export function CopyFromSetDialog({
         setError(result.error);
         return;
       }
-      onCopied(result.items);
+      onCopied(result.items, result.sections);
       toast.success(
         t.plural(result.items.length, {
           one: "Copied {count} question into this set.",

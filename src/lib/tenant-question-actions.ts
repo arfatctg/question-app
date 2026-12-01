@@ -30,6 +30,7 @@ import { buildFingerprint } from "@/lib/question-fingerprint";
 import {
   formText,
   resolveQuestionTaxonomy,
+  resolveQuestionType,
   syncQuestionMedia,
 } from "@/lib/question-form";
 import {
@@ -37,6 +38,7 @@ import {
   type MediaUploadResult,
   validateQuestionDraft,
 } from "@/lib/questions";
+import { defaultQuestionTypeForShape } from "@/lib/section-types";
 import {
   consumeQuota,
   questionCapacity,
@@ -80,6 +82,16 @@ export async function createInstitutionQuestion(
   if (!taxonomy.ok) return { error: t.text(taxonomy.error) };
 
   const draft = readDraftFromForm(formData);
+  const questionType = await resolveQuestionType(
+    formData,
+    taxonomy.data.classId,
+    taxonomy.data.subjectId,
+    draft.type,
+  );
+  if (!questionType.ok) return { error: t.text(questionType.error) };
+  // The chosen type's shape, not the hidden field, decides how it is stored.
+  draft.type = questionType.type;
+
   const validation = validateQuestionDraft(draft);
   if (!validation.ok) return { error: t.text(validation.error) };
 
@@ -111,6 +123,7 @@ export async function createInstitutionQuestion(
       institutionId: tenant.institution.id,
       ...taxonomy.data,
       type: draft.type,
+      questionTypeKey: questionType.questionTypeKey,
       language: draft.language,
       status: "PUBLISHED",
       marks: validation.marks,
@@ -843,6 +856,11 @@ export async function commitInstitutionExtraction(
       .map((row) => `${row.type}:${row.fingerprint}`),
   );
 
+  const [mcqType, cqType] = await Promise.all([
+    defaultQuestionTypeForShape(link.classId, link.subjectId, "mcq"),
+    defaultQuestionTypeForShape(link.classId, link.subjectId, "parts"),
+  ]);
+
   const created = new Map<string, string>();
   let skipped = 0;
 
@@ -875,6 +893,8 @@ export async function commitInstitutionExtraction(
               chapterId: chapterId || null,
               lessonId: lessonId || null,
               type: item.draft.type,
+              questionTypeKey:
+                (item.draft.type === "MCQ" ? mcqType : cqType)?.key ?? null,
               language: item.draft.language,
               status: "PUBLISHED",
               marks: validation.marks,
@@ -1264,6 +1284,11 @@ export async function addExtractionQuestionsToPapers(
     if (row.fingerprint) byFingerprint.set(`${row.type}:${row.fingerprint}`, row);
   }
 
+  const [mcqType, cqType] = await Promise.all([
+    defaultQuestionTypeForShape(link.classId, link.subjectId, "mcq"),
+    defaultQuestionTypeForShape(link.classId, link.subjectId, "parts"),
+  ]);
+
   const placed: PlaceableQuestion[] = [];
   const resolvedIds = new Map<string, string>();
   let imported = 0;
@@ -1313,6 +1338,8 @@ export async function addExtractionQuestionsToPapers(
               chapterId: null,
               lessonId: null,
               type: item.draft.type,
+              questionTypeKey:
+                (item.draft.type === "MCQ" ? mcqType : cqType)?.key ?? null,
               language: item.draft.language,
               status: "PUBLISHED",
               marks: validation.marks,

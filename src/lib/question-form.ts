@@ -1,4 +1,9 @@
 import { db } from "@/lib/db";
+import { SHAPE_STORAGE_TYPE, type SectionShape } from "@/lib/group-kinds";
+import {
+  defaultQuestionTypeForShape,
+  questionTypeForClassSubject,
+} from "@/lib/section-types";
 import { resolveClassSubjectForWrite } from "@/lib/taxonomy-alias";
 
 export function formText(formData: FormData, key: string) {
@@ -68,6 +73,49 @@ export async function resolveQuestionTaxonomy(formData: FormData) {
       chapterId: chapter,
       lessonId: lesson,
     },
+  };
+}
+
+/**
+ * The question type picked in an authoring form decides how the question is
+ * stored. Older callers send no key: they keep the posted type and, when the
+ * pair offers it, get the default type for that shape.
+ */
+export async function resolveQuestionType(
+  formData: FormData,
+  classId: string,
+  subjectId: string,
+  postedType: "MCQ" | "CQ",
+): Promise<
+  | { ok: true; questionTypeKey: string | null; type: "MCQ" | "CQ" }
+  | { ok: false; error: string }
+> {
+  const key = formText(formData, "questionTypeKey");
+  if (!key) {
+    const fallbackShape: SectionShape = postedType === "MCQ" ? "mcq" : "parts";
+    const fallback = await defaultQuestionTypeForShape(
+      classId,
+      subjectId,
+      fallbackShape,
+    );
+    return {
+      ok: true,
+      questionTypeKey: fallback?.key ?? null,
+      type: fallback ? SHAPE_STORAGE_TYPE[fallback.shape] : postedType,
+    };
+  }
+
+  const chosen = await questionTypeForClassSubject(key, classId, subjectId);
+  if (!chosen) {
+    return {
+      ok: false,
+      error: "That question type is not available for this class and subject.",
+    };
+  }
+  return {
+    ok: true,
+    questionTypeKey: chosen.key,
+    type: SHAPE_STORAGE_TYPE[chosen.shape],
   };
 }
 

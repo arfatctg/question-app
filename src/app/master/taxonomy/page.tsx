@@ -19,7 +19,7 @@ const TABS: { key: string; label: MessageKey }[] = [
   { key: "classes", label: "Classes" },
   { key: "subjects", label: "Subjects" },
   { key: "exam-types", label: "Exam types" },
-  { key: "sections", label: "Primary sections" },
+  { key: "sections", label: "Question types" },
   { key: "curriculum", label: "Chapters & lessons" },
 ];
 

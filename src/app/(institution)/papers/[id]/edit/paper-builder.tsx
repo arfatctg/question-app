@@ -19,6 +19,7 @@ import {
   Plus,
   Printer,
   Save,
+  Settings2,
   Shuffle,
   Trash2,
 } from "lucide-react";
@@ -36,7 +37,6 @@ import {
   isPrimaryLevel,
   sectionInstruction,
   sectionMarks,
-  type GroupKindDef,
   type GroupPayload,
   type SectionTypeOption,
 } from "@/lib/group-kinds";
@@ -49,13 +49,25 @@ import {
   stripHtml,
   validateQuestionDraft,
 } from "@/lib/questions";
+import { PaperGroupHeading } from "@/components/papers/paper-group-heading";
 import { autosavePaper, finalizePaper } from "@/lib/paper-actions";
+import {
+  effectivePaperMarks,
+  flattenGroups,
+  groupEffectiveMarks,
+  groupHeading,
+  groupPaperItems,
+  isGroupBlock,
+  type PaperGroup,
+} from "@/lib/paper-groups";
 import { DeletePaperDialog } from "../../delete-paper-dialog";
 import type {
   PaperBuilderItem,
   PaperItemEdit,
   PaperQuestionSearchItem,
   PaperQuestionSnapshot,
+  PaperSectionSettings,
+  PaperSectionTitle,
   PaperVersionMeta,
 } from "@/lib/paper-types";
 import {
@@ -68,6 +80,7 @@ import type { GroupPool } from "@/lib/group-queries";
 import { BuilderSearch } from "./builder-search";
 import { CopyFromSetDialog, type CopySource } from "./copy-from-set-dialog";
 import { FinalizeDialog } from "./finalize-dialog";
+import { GroupSettingsDialog } from "./group-settings-dialog";
 import { PaperGroupPicker, type GroupPickerSaved } from "./paper-group-picker";
 import { PreviewDialog } from "./preview-dialog";
 import { QuestionModal } from "./question-modal";
@@ -104,6 +117,8 @@ function snapshotFromSearch(item: PaperQuestionSearchItem): PaperQuestionSnapsho
     language: item.language,
     marks: item.marks,
     payload: item.payload,
+    questionTypeKey: item.questionTypeKey,
+    sourceType: item.sourceType,
     fingerprint: item.fingerprint,
     source: item.source,
     version: item.version,
@@ -140,7 +155,7 @@ function defaultSectionMarks(perItemMarks: number, choose: number, bengali: bool
 /** A saved section prints with the labels it was saved with, not today's type row. */
 function payloadLabel(
   payload: GroupPayload,
-  type: GroupKindDef | null | undefined,
+  type: { label: string; labelBn: string } | null | undefined,
 ) {
   const def = type ?? groupKindDef(payload.groupKind);
   const label = payload.label?.trim() || def?.label || payload.groupKind;
@@ -186,6 +201,8 @@ function sectionOptionFor(
 export function PaperBuilder({
   paper,
   initialItems,
+  initialSections,
+  voiceEnabled,
   liveQuestionIds,
   classLevel,
   sectionTypes,
@@ -193,6 +210,7 @@ export function PaperBuilder({
   canGenerate,
   versions,
   chapters,
+  sourceTypes,
   finalizedSets,
   canEdit,
   canFinalize,
@@ -205,6 +223,8 @@ export function PaperBuilder({
 }: {
   paper: BuilderPaper;
   initialItems: PaperBuilderItem[];
+  initialSections: PaperSectionTitle[];
+  voiceEnabled: boolean;
   liveQuestionIds: string[];
   classLevel: number | null;
   sectionTypes: SectionTypeOption[];
@@ -212,6 +232,7 @@ export function PaperBuilder({
   canGenerate: boolean;
   versions: PaperVersionMeta[];
   chapters: { id: string; title: string; titleBn: string | null }[];
+  sourceTypes: string[];
   finalizedSets: CopySource[];
   canEdit: boolean;
   canFinalize: boolean;
@@ -246,6 +267,18 @@ export function PaperBuilder({
     paper.durationMin != null ? String(paper.durationMin) : "",
   );
   const [items, setItems] = React.useState<PaperBuilderItem[]>(initialItems);
+  const [sections, setSections] = React.useState<PaperSectionTitle[]>(() =>
+    flattenGroups(groupPaperItems(initialItems, initialSections, sectionTypes))
+      .sections,
+  );
+  const [settingsKey, setSettingsKey] = React.useState<string | null>(null);
+  const groups = React.useMemo(
+    () => groupPaperItems(items, sections, sectionTypes),
+    [items, sections, sectionTypes],
+  );
+  const settingsGroup = settingsKey
+    ? (groups.find((group) => group.key === settingsKey) ?? null)
+    : null;
   const [liveIds, setLiveIds] = React.useState(() => new Set(liveQuestionIds));
   const [modal, setModal] = React.useState<ModalQuestion | null>(null);
   const [previewOpen, setPreviewOpen] = React.useState(false);
@@ -274,8 +307,18 @@ export function PaperBuilder({
         marks: item.marks,
         ...(item.edit ? { edit: item.edit } : {}),
       })),
+      sections: sections.map(({ key, title, choose, instruction, hideTitle }) => {
+        const trimmed = instruction?.trim();
+        return {
+          key,
+          title: title.trim(),
+          ...(choose != null ? { choose } : {}),
+          ...(trimmed ? { instruction: trimmed } : {}),
+          ...(hideTitle ? { hideTitle: true } : {}),
+        };
+      }),
     };
-  }, [title, setName, setNameBn, instructions, duration, items]);
+  }, [title, setName, setNameBn, instructions, duration, items, sections]);
   const signature = React.useMemo(() => JSON.stringify(payload), [payload]);
 
   const payloadRef = React.useRef(payload);
@@ -369,14 +412,19 @@ export function PaperBuilder({
   }, [dirty, saveState]);
 
   const duplicateIds = React.useMemo(() => findDuplicateQuestionIds(items), [items]);
-  const totalMarks = React.useMemo(
-    () => items.reduce((sum, item) => sum + item.marks, 0),
-    [items],
-  );
+  const totalMarks = React.useMemo(() => effectivePaperMarks(groups), [groups]);
   const addedIds = React.useMemo(
     () => new Set(items.map((item) => item.questionId)),
     [items],
   );
+  const numbering = React.useMemo(() => {
+    const numbers = new Map<string, number>();
+    let next = 0;
+    for (const group of groups) {
+      for (const item of group.items) numbers.set(item.questionId, (next += 1));
+    }
+    return numbers;
+  }, [groups]);
   const limitReached = items.length >= MAX_PAPER_ITEMS;
 
   const bengali = locale === "bn";
@@ -417,21 +465,78 @@ export function PaperBuilder({
     return used;
   }, [items]);
 
+  /** Re-groups the flat list and keeps the saved group order in sync. */
+  function applyLayout(
+    nextItems: PaperBuilderItem[],
+    nextSections: PaperSectionTitle[] = sections,
+  ) {
+    const layout = flattenGroups(
+      groupPaperItems(nextItems, nextSections, sectionTypes),
+    );
+    setItems(layout.items);
+    setSections(layout.sections);
+  }
+
+  function sectionOrder(nextGroups: readonly PaperGroup[]) {
+    return nextGroups.map(
+      ({ key, title, choose, instruction, hideTitle }: PaperGroup) => ({
+        key,
+        title,
+        ...(choose != null ? { choose } : {}),
+        ...(instruction ? { instruction } : {}),
+        ...(hideTitle ? { hideTitle: true } : {}),
+      }),
+    );
+  }
+
+  function moveGroup(key: string, direction: -1 | 1) {
+    const index = groups.findIndex((group) => group.key === key);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= groups.length) return;
+    const next = [...groups];
+    const [moved] = next.splice(index, 1);
+    next.splice(target, 0, moved);
+    applyLayout(
+      next.flatMap((group) => group.items),
+      sectionOrder(next),
+    );
+  }
+
+  function renameGroup(key: string, title: string) {
+    const nextTitle = title.slice(0, 120);
+    setSections((prev) =>
+      prev.some((section) => section.key === key)
+        ? prev.map((section) =>
+            section.key === key ? { ...section, title: nextTitle } : section,
+          )
+        : [...prev, { key, title: nextTitle }],
+    );
+  }
+
+  function updateGroupSettings(key: string, settings: PaperSectionSettings) {
+    setSections((prev) =>
+      prev.some((section) => section.key === key)
+        ? prev.map((section) =>
+            section.key === key ? { ...section, ...settings } : section,
+          )
+        : [...prev, { key, title: "", ...settings }],
+    );
+  }
+
   function applyGroupSection(saved: GroupPickerSaved) {
-    setItems((prev) => {
-      const row: PaperBuilderItem = {
-        questionId: saved.questionId,
-        marks: clampItemMarks(saved.marks),
-        snapshot: saved.snapshot,
-      };
-      const base = prev.filter(
-        (item) => item.questionId !== saved.questionId || item.questionId === replaceId,
-      );
-      if (!replaceId) return [...base, row];
-      return base.map((item) =>
-        item.questionId === replaceId ? row : item,
-      );
-    });
+    const row: PaperBuilderItem = {
+      questionId: saved.questionId,
+      marks: clampItemMarks(saved.marks),
+      snapshot: saved.snapshot,
+    };
+    const base = items.filter(
+      (item) => item.questionId !== saved.questionId || item.questionId === replaceId,
+    );
+    applyLayout(
+      replaceId
+        ? base.map((item) => (item.questionId === replaceId ? row : item))
+        : [...base, row],
+    );
     setLiveIds((prev) => new Set(prev).add(saved.questionId));
     setPicker(null);
   }
@@ -453,8 +558,8 @@ export function PaperBuilder({
       toast.info(t("That question is already in this paper."));
       return;
     }
-    setItems((prev) => [
-      ...prev,
+    applyLayout([
+      ...items,
       {
         questionId: snapshot.questionId,
         marks: clampItemMarks(fallbackMarks ?? snapshot.marks),
@@ -464,7 +569,7 @@ export function PaperBuilder({
   }
 
   function removeQuestion(questionId: string) {
-    setItems((prev) => prev.filter((item) => item.questionId !== questionId));
+    applyLayout(items.filter((item) => item.questionId !== questionId));
   }
 
   function updateMarks(questionId: string, value: number) {
@@ -477,31 +582,62 @@ export function PaperBuilder({
     );
   }
 
-  function moveQuestion(index: number, direction: -1 | 1) {
-    setItems((prev) => {
-      const target = index + direction;
-      if (target < 0 || target >= prev.length) return prev;
-      const next = [...prev];
-      const [moved] = next.splice(index, 1);
-      next.splice(target, 0, moved);
-      return next;
-    });
+  function moveQuestion(groupKey: string, index: number, direction: -1 | 1) {
+    const group = groups.find((entry) => entry.key === groupKey);
+    if (!group) return;
+    const target = index + direction;
+    if (target < 0 || target >= group.items.length) return;
+    const reordered = [...group.items];
+    const [moved] = reordered.splice(index, 1);
+    reordered.splice(target, 0, moved);
+    applyLayout(
+      groups.flatMap((entry) =>
+        entry.key === groupKey ? reordered : entry.items,
+      ),
+      sections,
+    );
   }
 
-  const dragFrom = React.useRef<number | null>(null);
+  const dragFrom = React.useRef<{ groupKey: string; index: number } | null>(null);
+  const dragGroupFrom = React.useRef<string | null>(null);
 
-  function handleDragOver(event: React.DragEvent, index: number) {
+  function handleDragOver(
+    event: React.DragEvent,
+    groupKey: string,
+    index: number,
+  ) {
     event.preventDefault();
     const from = dragFrom.current;
-    if (from === null || from === index) return;
-    setItems((prev) => {
-      if (from >= prev.length) return prev;
-      const next = [...prev];
-      const [moved] = next.splice(from, 1);
-      next.splice(index, 0, moved);
-      return next;
-    });
-    dragFrom.current = index;
+    if (!from || from.groupKey !== groupKey || from.index === index) return;
+    const group = groups.find((entry) => entry.key === groupKey);
+    if (!group || from.index >= group.items.length) return;
+    const reordered = [...group.items];
+    const [moved] = reordered.splice(from.index, 1);
+    reordered.splice(index, 0, moved);
+    applyLayout(
+      groups.flatMap((entry) =>
+        entry.key === groupKey ? reordered : entry.items,
+      ),
+      sections,
+    );
+    dragFrom.current = { groupKey, index };
+  }
+
+  function handleGroupDragOver(event: React.DragEvent, groupKey: string) {
+    const from = dragGroupFrom.current;
+    if (!from || from === groupKey) return;
+    event.preventDefault();
+    const fromIndex = groups.findIndex((entry) => entry.key === from);
+    const toIndex = groups.findIndex((entry) => entry.key === groupKey);
+    if (fromIndex < 0 || toIndex < 0) return;
+    const next = [...groups];
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+    applyLayout(
+      next.flatMap((group) => group.items),
+      sectionOrder(next),
+    );
+    dragGroupFrom.current = groupKey;
   }
 
   function handleUpdated(
@@ -593,21 +729,33 @@ export function PaperBuilder({
     );
   }
 
+  function shuffle<T>(list: T[]) {
+    const next = [...list];
+    for (let index = next.length - 1; index > 0; index -= 1) {
+      const swap = Math.floor(Math.random() * (index + 1));
+      [next[index], next[swap]] = [next[swap], next[index]];
+    }
+    return next;
+  }
+
   function randomize() {
     if (!editable || items.length < 2) return;
-    setItems((prev) => {
-      const next = [...prev];
-      for (let index = next.length - 1; index > 0; index -= 1) {
-        const swap = Math.floor(Math.random() * (index + 1));
-        [next[index], next[swap]] = [next[swap], next[index]];
-      }
-      return next;
-    });
+    const shuffled = shuffle(groups).map((group) => ({
+      ...group,
+      items: shuffle(group.items),
+    }));
+    applyLayout(
+      shuffled.flatMap((group) => group.items),
+      sectionOrder(shuffled),
+    );
     toast.success(t("Question order randomized."));
   }
 
-  function applyCopied(next: PaperBuilderItem[]) {
-    setItems(next);
+  function applyCopied(
+    next: PaperBuilderItem[],
+    nextSections: PaperSectionTitle[],
+  ) {
+    applyLayout(next, nextSections);
     setCopyOpen(false);
     for (const item of next) {
       if (!item.snapshot.institutionId) {
@@ -923,7 +1071,7 @@ export function PaperBuilder({
             </h2>
             {editable ? (
               <span className="text-xs text-muted-foreground">
-                {t("Drag to reorder")}
+                {t("Drag questions inside a group")}
               </span>
             ) : null}
           </div>
@@ -954,220 +1102,326 @@ export function PaperBuilder({
               />
             </Card>
           ) : (
-            <ol className="flex flex-col gap-2">
-              {items.map((item, index) => {
-                const duplicate = duplicateIds.includes(item.questionId);
-                const groupPayload = isGroupPayload(item.snapshot.payload)
-                  ? item.snapshot.payload
-                  : null;
-                const groupLabel = groupPayload
-                  ? payloadLabel(
-                      groupPayload,
-                      sectionTypes.find(
-                        (entry) => entry.key === groupPayload.groupKind,
-                      ),
-                    )
-                  : null;
+            <div className="flex flex-col gap-3">
+              {groups.map((group, groupIndex) => {
+                const groupMarks = groupEffectiveMarks(group);
                 return (
-                  <li
-                    key={item.questionId}
-                    onDragOver={(event) => handleDragOver(event, index)}
-                    className={cn(
-                      "rounded-3xl border bg-card p-3 transition",
-                      duplicate ? "border-warning/50" : "border-border/60",
-                    )}
+                  <section
+                    key={group.key}
+                    onDragOver={
+                      editable
+                        ? (event) => handleGroupDragOver(event, group.key)
+                        : undefined
+                    }
+                    className="flex flex-col gap-2 rounded-3xl border border-border/60 bg-surface/40 p-3"
                   >
-                    <div className="flex flex-wrap items-start gap-2.5">
+                    <div className="flex flex-wrap items-center gap-1.5 px-1">
                       {editable ? (
                         <span
                           draggable
-                          aria-label={t("Reorder question {number}", {
-                            number: index + 1,
-                          })}
                           role="button"
                           tabIndex={-1}
+                          aria-label={t("Reorder group")}
                           onDragStart={(event) => {
-                            dragFrom.current = index;
+                            dragGroupFrom.current = group.key;
                             event.dataTransfer.effectAllowed = "move";
-                            event.dataTransfer.setData(
-                              "text/plain",
-                              String(index),
-                            );
+                            event.dataTransfer.setData("text/plain", group.key);
                           }}
                           onDragEnd={() => {
-                            dragFrom.current = null;
+                            dragGroupFrom.current = null;
                           }}
-                          className="mt-1 cursor-grab touch-none text-muted-foreground/70 active:cursor-grabbing"
+                          className="cursor-grab touch-none text-muted-foreground/70 active:cursor-grabbing"
                         >
                           <GripVertical className="size-4" />
                         </span>
                       ) : null}
-                      <span className="mt-0.5 w-6 shrink-0 text-sm font-medium text-muted-foreground tabular-nums">
-                        {index + 1}.
+                      {isGroupBlock(group.key) ? (
+                        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">
+                          {groupHeading(group, bengali)}
+                        </h3>
+                      ) : editable ? (
+                        <PaperGroupHeading
+                          value={group.title}
+                          placeholder={bengali ? group.labelBn : group.label}
+                          ariaLabel={t("Group title")}
+                          language={bengali ? "BN" : "EN"}
+                          voiceFallbackEnabled={voiceEnabled}
+                          onChange={(value) => renameGroup(group.key, value)}
+                        />
+                      ) : (
+                        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">
+                          {groupHeading(group, bengali)}
+                        </h3>
+                      )}
+                      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                        {t.plural(group.items.length, {
+                          one: "{count} question",
+                          other: "{count} questions",
+                        })}
+                        {" · "}
+                        {groupMarks} {t("marks")}
                       </span>
-                      <div className="min-w-0 flex-1 basis-40">
-                        {groupPayload && groupLabel ? (
-                          <>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <Badge variant="brand">
-                                {bengali ? groupLabel.labelBn : groupLabel.label}
-                              </Badge>
-                              <span className="rounded-full bg-surface px-2 py-0.5 text-xs tabular-nums text-muted-foreground">
-                                {sectionFormula(groupPayload, bengali)}
-                              </span>
-                              {duplicate ? (
-                                <Badge variant="warning">{t("Duplicate")}</Badge>
-                              ) : null}
-                            </div>
-                            <p className="mt-1.5 line-clamp-1 text-sm text-muted-foreground">
-                              {sectionInstruction(groupPayload, bengali)}
-                            </p>
-                            <div className="mt-1.5 flex flex-wrap gap-1">
-                              {groupPayload.items.slice(0, 6).map((entry, chip) => (
-                                <span
-                                  key={chip}
-                                  className="max-w-40 truncate rounded-full border border-border/60 bg-surface/60 px-2 py-0.5 text-xs"
-                                >
-                                  {stripHtml(entry.prompt)}
-                                </span>
-                              ))}
-                              {groupPayload.items.length > 6 ? (
-                                <span className="rounded-full bg-surface px-2 py-0.5 text-xs tabular-nums text-muted-foreground">
-                                  +{groupPayload.items.length - 6}
-                                </span>
-                              ) : null}
-                            </div>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setModal({
-                                  snapshot: item.snapshot,
-                                  inPaper: true,
-                                  marks: item.marks,
-                                })
-                              }
-                              className="block w-full text-left"
+                      {editable ? (
+                        <>
+                          {isGroupBlock(group.key) ? null : (
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t("Group settings")}
+                              onClick={() => setSettingsKey(group.key)}
                             >
-                              <p className="line-clamp-2 text-sm leading-relaxed">
-                                {payloadExcerpt(item.snapshot.payload, 180) ||
-                                  t("Untitled question")}
-                              </p>
-                            </button>
-                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                              <Badge variant="outline">
-                                {item.snapshot.type === "GROUP"
-                                  ? item.snapshot.type
-                                  : t(item.snapshot.type)}
-                              </Badge>
-                              <span className="text-xs text-muted-foreground">
-                                {languageLabel(item.snapshot.language)}
-                              </span>
-                              {item.snapshot.institutionId === null ? (
-                                <Badge variant="brand">{t("Global")}</Badge>
-                              ) : null}
-                              {duplicate ? (
-                                <Badge variant="warning">{t("Duplicate")}</Badge>
-                              ) : null}
-                            </div>
-                          </>
-                        )}
-                      </div>
-                      <div className="ml-auto flex shrink-0 items-center gap-1">
-                        {groupPayload ? (
-                          <span
-                            className="w-16 text-center text-sm font-medium tabular-nums"
-                            title={t("Marks come from the section")}
+                              <Settings2 />
+                            </Button>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t("Move group up")}
+                            disabled={groupIndex === 0}
+                            onClick={() => moveGroup(group.key, -1)}
                           >
-                            {item.marks}
-                          </span>
-                        ) : (
-                          <Input
-                            aria-label={t("Marks for question {number}", {
-                              number: index + 1,
-                            })}
-                            type="number"
-                            inputMode="decimal"
-                            min={0.5}
-                            max={100}
-                            step={0.5}
-                            value={item.marks}
-                            disabled={!editable}
-                            onChange={(event) =>
-                              updateMarks(
-                                item.questionId,
-                                Number.parseFloat(event.target.value),
-                              )
-                            }
-                            className="h-9 w-16 px-2 text-center tabular-nums"
-                          />
-                        )}
-                        {editable ? (
-                          <>
-                            {groupPayload ? (
-                              <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={t("Edit section {number}", {
-                                  number: index + 1,
-                                })}
-                                onClick={() => {
-                                  const option = sectionOptionFor(
-                                    groupPayload,
-                                    sectionTypes,
-                                  );
-                                  if (!option) return;
-                                  setPicker({
-                                    kind: option,
-                                    replaceQuestionId: item.questionId,
-                                  });
-                                }}
-                              >
-                                <Pencil />
-                              </Button>
-                            ) : null}
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={t("Move question {number} up", {
-                                number: index + 1,
-                              })}
-                              disabled={index === 0}
-                              onClick={() => moveQuestion(index, -1)}
-                            >
-                              <ChevronUp />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={t("Move question {number} down", {
-                                number: index + 1,
-                              })}
-                              disabled={index === items.length - 1}
-                              onClick={() => moveQuestion(index, 1)}
-                            >
-                              <ChevronDown />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={t("Remove question {number}", {
-                                number: index + 1,
-                              })}
-                              onClick={() => removeQuestion(item.questionId)}
-                            >
-                              <Trash2 />
-                            </Button>
-                          </>
-                        ) : null}
-                      </div>
+                            <ChevronUp />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t("Move group down")}
+                            disabled={groupIndex === groups.length - 1}
+                            onClick={() => moveGroup(group.key, 1)}
+                          >
+                            <ChevronDown />
+                          </Button>
+                        </>
+                      ) : null}
                     </div>
-                  </li>
+                    <ol className="flex flex-col gap-2">
+                      {group.items.map((item, position) => {
+                        const duplicate = duplicateIds.includes(item.questionId);
+                        const number = numbering.get(item.questionId) ?? 0;
+                        const groupPayload = isGroupPayload(item.snapshot.payload)
+                          ? item.snapshot.payload
+                          : null;
+                        const groupLabel = groupPayload
+                          ? payloadLabel(
+                              groupPayload,
+                              sectionTypes.find(
+                                (entry) => entry.key === groupPayload.groupKind,
+                              ),
+                            )
+                          : null;
+                        return (
+                          <li
+                            key={item.questionId}
+                            onDragOver={(event) =>
+                              handleDragOver(event, group.key, position)
+                            }
+                            className={cn(
+                              "rounded-3xl border bg-card p-3 transition",
+                              duplicate ? "border-warning/50" : "border-border/60",
+                            )}
+                          >
+                            <div className="flex flex-wrap items-start gap-2.5">
+                              {editable ? (
+                                <span
+                                  draggable
+                                  aria-label={t("Reorder question {number}", {
+                                    number,
+                                  })}
+                                  role="button"
+                                  tabIndex={-1}
+                                  onDragStart={(event) => {
+                                    dragFrom.current = {
+                                      groupKey: group.key,
+                                      index: position,
+                                    };
+                                    event.dataTransfer.effectAllowed = "move";
+                                    event.dataTransfer.setData(
+                                      "text/plain",
+                                      String(number),
+                                    );
+                                  }}
+                                  onDragEnd={() => {
+                                    dragFrom.current = null;
+                                  }}
+                                  className="mt-1 cursor-grab touch-none text-muted-foreground/70 active:cursor-grabbing"
+                                >
+                                  <GripVertical className="size-4" />
+                                </span>
+                              ) : null}
+                              <span className="mt-0.5 w-6 shrink-0 text-sm font-medium text-muted-foreground tabular-nums">
+                                {number}.
+                              </span>
+                              <div className="min-w-0 flex-1 basis-40">
+                                {groupPayload && groupLabel ? (
+                                  <>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <Badge variant="brand">
+                                        {bengali ? groupLabel.labelBn : groupLabel.label}
+                                      </Badge>
+                                      <span className="rounded-full bg-surface px-2 py-0.5 text-xs tabular-nums text-muted-foreground">
+                                        {sectionFormula(groupPayload, bengali)}
+                                      </span>
+                                      {duplicate ? (
+                                        <Badge variant="warning">{t("Duplicate")}</Badge>
+                                      ) : null}
+                                    </div>
+                                    <p className="mt-1.5 line-clamp-1 text-sm text-muted-foreground">
+                                      {sectionInstruction(groupPayload, bengali)}
+                                    </p>
+                                    <div className="mt-1.5 flex flex-wrap gap-1">
+                                      {groupPayload.items.slice(0, 6).map((entry, chip) => (
+                                        <span
+                                          key={chip}
+                                          className="max-w-40 truncate rounded-full border border-border/60 bg-surface/60 px-2 py-0.5 text-xs"
+                                        >
+                                          {stripHtml(entry.prompt)}
+                                        </span>
+                                      ))}
+                                      {groupPayload.items.length > 6 ? (
+                                        <span className="rounded-full bg-surface px-2 py-0.5 text-xs tabular-nums text-muted-foreground">
+                                          +{groupPayload.items.length - 6}
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                  </>
+                                ) : (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setModal({
+                                          snapshot: item.snapshot,
+                                          inPaper: true,
+                                          marks: item.marks,
+                                        })
+                                      }
+                                      className="block w-full text-left"
+                                    >
+                                      <p className="line-clamp-2 text-sm leading-relaxed">
+                                        {payloadExcerpt(item.snapshot.payload, 180) ||
+                                          t("Untitled question")}
+                                      </p>
+                                    </button>
+                                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                      <Badge variant="outline">
+                                        {item.snapshot.type === "GROUP"
+                                          ? item.snapshot.type
+                                          : t(item.snapshot.type)}
+                                      </Badge>
+                                      <span className="text-xs text-muted-foreground">
+                                        {languageLabel(item.snapshot.language)}
+                                      </span>
+                                      {item.snapshot.institutionId === null ? (
+                                        <Badge variant="brand">{t("Global")}</Badge>
+                                      ) : null}
+                                      {duplicate ? (
+                                        <Badge variant="warning">{t("Duplicate")}</Badge>
+                                      ) : null}
+                                    </div>
+                                  </>
+                                )}
+                              </div>
+                              <div className="ml-auto flex shrink-0 items-center gap-1">
+                                {groupPayload ? (
+                                  <span
+                                    className="w-16 text-center text-sm font-medium tabular-nums"
+                                    title={t("Marks come from the section")}
+                                  >
+                                    {item.marks}
+                                  </span>
+                                ) : (
+                                  <Input
+                                    aria-label={t("Marks for question {number}", {
+                                      number,
+                                    })}
+                                    type="number"
+                                    inputMode="decimal"
+                                    min={0.5}
+                                    max={100}
+                                    step={0.5}
+                                    value={item.marks}
+                                    disabled={!editable}
+                                    onChange={(event) =>
+                                      updateMarks(
+                                        item.questionId,
+                                        Number.parseFloat(event.target.value),
+                                      )
+                                    }
+                                    className="h-9 w-16 px-2 text-center tabular-nums"
+                                  />
+                                )}
+                                {editable ? (
+                                  <>
+                                    {groupPayload ? (
+                                      <Button
+                                        variant="ghost"
+                                        size="icon-sm"
+                                        aria-label={t("Edit section {number}", {
+                                          number,
+                                        })}
+                                        onClick={() => {
+                                          const option = sectionOptionFor(
+                                            groupPayload,
+                                            sectionTypes,
+                                          );
+                                          if (!option) return;
+                                          setPicker({
+                                            kind: option,
+                                            replaceQuestionId: item.questionId,
+                                          });
+                                        }}
+                                      >
+                                        <Pencil />
+                                      </Button>
+                                    ) : null}
+                                    <Button
+                                      variant="ghost"
+                                      size="icon-sm"
+                                      aria-label={t("Move question {number} up", {
+                                        number,
+                                      })}
+                                      disabled={position === 0}
+                                      onClick={() =>
+                                        moveQuestion(group.key, position, -1)
+                                      }
+                                    >
+                                      <ChevronUp />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon-sm"
+                                      aria-label={t("Move question {number} down", {
+                                        number,
+                                      })}
+                                      disabled={position === group.items.length - 1}
+                                      onClick={() =>
+                                        moveQuestion(group.key, position, 1)
+                                      }
+                                    >
+                                      <ChevronDown />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon-sm"
+                                      aria-label={t("Remove question {number}", {
+                                        number,
+                                      })}
+                                      onClick={() => removeQuestion(item.questionId)}
+                                    >
+                                      <Trash2 />
+                                    </Button>
+                                  </>
+                                ) : null}
+                              </div>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </section>
                 );
               })}
-            </ol>
+            </div>
           )}
         </div>
 
@@ -1222,6 +1476,7 @@ export function PaperBuilder({
             <BuilderSearch
               paperId={paper.id}
               chapters={chapters}
+              sourceTypes={sourceTypes}
               addedIds={addedIds}
               limitReached={limitReached}
               onAdd={(item) =>
@@ -1309,7 +1564,20 @@ export function PaperBuilder({
           instructions: payload.instructions || null,
         }}
         items={items}
+        groups={groups}
       />
+
+      {settingsGroup ? (
+        <GroupSettingsDialog
+          key={settingsGroup.key}
+          open
+          onOpenChange={(next) => {
+            if (!next) setSettingsKey(null);
+          }}
+          group={settingsGroup}
+          onSave={(settings) => updateGroupSettings(settingsGroup.key, settings)}
+        />
+      ) : null}
 
       <CopyFromSetDialog
         open={copyOpen}

@@ -78,13 +78,14 @@ enum PaperType {
   MIXED
 }
 
-/** How a primary-class section prints its items. */
+/** How a question type is authored and prints its items. */
 enum PrimarySectionShape {
   PAIR
   TOPIC
   MCQ
   MATCHING
   TABLE
+  PARTS
 }
 
 enum PaperStatus {
@@ -588,9 +589,13 @@ model Question {
   payload          Json
   /** For type GROUP: which primary section this set belongs to (word_meaning, matching, …). */
   groupKind        String?
+  /** For MCQ/CQ rows: the question type from the taxonomy registry (primary_section_types.key). */
+  questionTypeKey  String?
   searchText       String?
   fingerprint      String?
   source           String?
+  /** Original taxonomy label from the source bank (e.g. medhabi "পত্র লিখন"); null for authored rows. */
+  sourceType       String?
   originQuestionId String?
   createdById      String?
   version          Int                 @default(1)
@@ -617,6 +622,8 @@ model Question {
   @@index([classSubjectId, type, status])
   @@index([classSubjectId, type, fingerprint])
   @@index([classSubjectId, groupKind])
+  @@index([classSubjectId, questionTypeKey])
+  @@index([sourceType])
   @@index([lessonId])
   @@index([createdById])
   @@map("questions")

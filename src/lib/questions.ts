@@ -337,7 +337,16 @@ export function payloadExcerpt(payload: QuestionPayload, length = 120) {
       length,
     );
   }
-  return questionExcerpt(payload.stem, length);
+  const stem = questionExcerpt(payload.stem ?? "", length);
+  if (stem) return stem;
+  // Imported essays and letter prompts store the prompt in the first part.
+  if (isCqPayload(payload)) {
+    for (const part of payload.parts) {
+      const text = questionExcerpt(part.text ?? "", length);
+      if (text) return text;
+    }
+  }
+  return "";
 }
 
 export const MAX_GROUP_ITEMS = 100;
@@ -564,7 +573,15 @@ function cleanText(value: string, label: string, max = 8000) {
 }
 
 export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation {
-  const stem = cleanText(draft.stem, "Question text", 20000);
+  // A single written question stores its prompt as part (a), so the stem may be
+  // empty when at least one part carries text.
+  const stemIsOptional =
+    draft.type === "CQ" &&
+    !stripHtml(sanitizeRichHtml(draft.stem ?? "")) &&
+    draft.parts.some((part) => stripHtml(sanitizeRichHtml(part.text ?? "")));
+  const stem = stemIsOptional
+    ? { ok: true as const, html: "" }
+    : cleanText(draft.stem, "Question text", 20000);
   if (!stem.ok) return stem;
 
   if (draft.type === "MCQ") {
