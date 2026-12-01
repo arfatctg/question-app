@@ -252,7 +252,7 @@ export function QuestionComposer({
                         : "text-muted-foreground hover:text-foreground",
                     )}
                   >
-                    {option.value === "MCQ" ? "MCQ" : "CQ"}
+                    {t(option.value)}
                   </button>
                 ))}
               </div>

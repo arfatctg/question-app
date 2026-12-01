@@ -198,7 +198,11 @@ export default async function HomePage({
               (question.payload as QuestionPayload),
               30,
             ),
-            value: `${question.class.name} · ${question.type}`,
+            value: `${question.class.name} · ${
+              question.type === "MCQ" || question.type === "CQ"
+                ? t(question.type)
+                : question.type
+            }`,
           }))}
           emptyLabel={t("No questions in your library yet.")}
         />

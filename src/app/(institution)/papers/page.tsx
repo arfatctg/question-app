@@ -375,8 +375,8 @@ export default async function PapersPage({
 
       <Tabs defaultValue="cq" className="flex flex-col gap-4">
         <TabsList className="w-full max-w-md">
-          <TabsTrigger value="cq">CQ · {cq.length}</TabsTrigger>
-          <TabsTrigger value="mcq">MCQ · {mcq.length}</TabsTrigger>
+          <TabsTrigger value="cq">{t("CQ")} · {cq.length}</TabsTrigger>
+          <TabsTrigger value="mcq">{t("MCQ")} · {mcq.length}</TabsTrigger>
           <TabsTrigger value="mixed">
             {t("Primary")} · {mixed.length}
           </TabsTrigger>

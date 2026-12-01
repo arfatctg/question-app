@@ -72,7 +72,7 @@ export const library = {
 
   // Question preview and editor
   "CQ question": "সৃজনশীল প্রশ্ন",
-  "MCQ question": "বহুনির্বাচনি প্রশ্ন",
+  "MCQ question": "বহুনির্বাচনী প্রশ্ন",
   "Published": "প্রকাশিত",
   "Archived": "সংরক্ষণাগারভুক্ত",
   "Draft": "খসড়া",

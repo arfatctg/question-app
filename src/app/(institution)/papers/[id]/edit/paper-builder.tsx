@@ -1057,7 +1057,11 @@ export function PaperBuilder({
                               </p>
                             </button>
                             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                              <Badge variant="outline">{item.snapshot.type}</Badge>
+                              <Badge variant="outline">
+                                {item.snapshot.type === "GROUP"
+                                  ? item.snapshot.type
+                                  : t(item.snapshot.type)}
+                              </Badge>
                               <span className="text-xs text-muted-foreground">
                                 {languageLabel(item.snapshot.language)}
                               </span>

@@ -224,8 +224,8 @@ export default async function GlobalQuestionsPage({
               className={SELECT_CLASS}
             >
               <option value="">{t("All types")}</option>
-              <option value="MCQ">MCQ</option>
-              <option value="CQ">CQ</option>
+              <option value="MCQ">{t("MCQ")}</option>
+              <option value="CQ">{t("CQ")}</option>
             </select>
             <select
               name="status"

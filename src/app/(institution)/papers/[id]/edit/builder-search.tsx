@@ -219,7 +219,9 @@ export function BuilderSearch({
                   </div>
                   <div className="mt-1.5 flex items-center justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                      <Badge variant="outline">{item.type}</Badge>
+                      <Badge variant="outline">
+                        {item.type === "GROUP" ? item.type : t(item.type)}
+                      </Badge>
                       <span className="truncate">
                         {item.lessonTitle ?? item.chapterTitle ?? t("Unassigned")}
                       </span>

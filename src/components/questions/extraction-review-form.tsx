@@ -875,7 +875,7 @@ function QuestionCard({
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <Badge variant={question.draft.type === "MCQ" ? "brand" : "outline"}>
-            {question.draft.type}
+            {t(question.draft.type)}
           </Badge>
           <span>{t.text(LANGUAGE_LABEL[question.draft.language])}</span>
           {questionDifficultyLabel(question.draft.difficulty) ? (

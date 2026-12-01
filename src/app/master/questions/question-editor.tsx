@@ -344,8 +344,8 @@ export function QuestionEditor({
       >
         {(
           [
-            { value: "MCQ" as const, label: "MCQ" },
-            { value: "CQ" as const, label: "CQ" },
+            { value: "MCQ" as const, label: t("MCQ") },
+            { value: "CQ" as const, label: t("CQ") },
             { value: "primary" as const, label: t("Primary") },
           ] satisfies { value: EditorTab; label: string }[]
         ).map((option) => (

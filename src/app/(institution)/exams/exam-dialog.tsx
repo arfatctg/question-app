@@ -414,7 +414,7 @@ function ExamForm({
                       togglePaperType(type, checked === true)
                     }
                   />
-                  {t("{type} paper", { type })}
+                  {t("{type} paper", { type: t(type) })}
                 </label>
               ))}
               {hasPrimaryCell ? (

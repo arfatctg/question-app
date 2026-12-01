@@ -333,7 +333,7 @@ export function LibraryWorkspace({
                       : "hover:text-foreground",
                   )}
                 >
-                  {type}
+                  {t(type)}
                 </button>
               ))}
             </div>
@@ -467,7 +467,9 @@ export function LibraryWorkspace({
 
                       <div className="flex min-w-0 flex-1 flex-col gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge variant="outline">{item.type}</Badge>
+                          <Badge variant="outline">
+                            {item.type === "GROUP" ? item.type : t(item.type)}
+                          </Badge>
                           <Badge variant={status.variant}>
                             {t.text(status.label)}
                           </Badge>

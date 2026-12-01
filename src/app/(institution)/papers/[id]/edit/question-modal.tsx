@@ -231,7 +231,11 @@ export function QuestionModal({
         <DialogHeader>
           <DialogTitle className="flex flex-wrap items-center gap-2">
             {t("Question")}
-            <Badge variant="outline">{snapshot.type}</Badge>
+            <Badge variant="outline">
+              {snapshot.type === "GROUP"
+                ? snapshot.type
+                : t(snapshot.type)}
+            </Badge>
             {snapshot.institutionId === null ? (
               <Badge variant="brand">{t("Global")}</Badge>
             ) : (

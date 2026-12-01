@@ -287,7 +287,9 @@ export function QuestionTable({
                 </TableCell>
                 <TableCell>
                   <Badge variant={row.type === "MCQ" ? "brand" : "outline"}>
-                    {row.type}
+                    {row.type === "MCQ" || row.type === "CQ"
+                      ? t(row.type)
+                      : row.type}
                   </Badge>
                 </TableCell>
                 <TableCell className="text-sm">

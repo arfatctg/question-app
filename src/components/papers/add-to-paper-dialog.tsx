@@ -403,7 +403,9 @@ export function AddToPaperDialog({
                     <span className="text-sm font-medium">
                       {group.className} · {group.subjectName}
                     </span>
-                    <Badge variant="outline">{group.type}</Badge>
+                    <Badge variant="outline">
+                      {group.type === "GROUP" ? group.type : t(group.type)}
+                    </Badge>
                     <span className="text-xs text-muted-foreground">
                       {t.plural(group.questions.length, {
                         one: "{count} question",
@@ -435,7 +437,10 @@ export function AddToPaperDialog({
                       {t(
                         "This exam has no {type} slot for {subject} — these questions will be skipped.",
                         {
-                          type: group.type,
+                          type:
+                            group.type === "GROUP"
+                              ? group.type
+                              : t(group.type),
                           subject: group.subjectName,
                         },
                       )}
@@ -605,7 +610,8 @@ export function AddToPaperDialog({
                 <ul className="mt-1 flex flex-col gap-0.5">
                   {result.skippedGroups.map((group) => (
                     <li key={`${group.className}:${group.subjectName}:${group.type}`}>
-                      {group.className} · {group.subjectName} {group.type} —{" "}
+                      {group.className} · {group.subjectName}{" "}
+                      {t(group.type)} —{" "}
                       {t.plural(group.count, {
                         one: "{count} question",
                         other: "{count} questions",

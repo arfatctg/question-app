@@ -613,7 +613,7 @@ export function GeneratePanel({
                           : "text-muted-foreground hover:text-foreground",
                       )}
                     >
-                      {option.label}
+                      {t(option.value)}
                     </button>
                   ))}
                 </div>
@@ -839,7 +839,7 @@ export function GeneratePanel({
                   : t("Reading the chapters and writing questions…")
                 : t("Generate {amount} {type} {questions}", {
                     amount: amountValid ? effectiveAmount : "",
-                    type,
+                    type: t(type),
                     questions: t.plural(
                       effectiveAmount === 1 ? 1 : 2,
                       { one: "question", other: "questions" },
@@ -887,7 +887,7 @@ export function GeneratePanel({
                         {run.source === "curriculum"
                           ? t("Curriculum")
                           : t("Textbook")}{" "}
-                        · {run.type} · {run.questions || "—"}
+                        · {t(run.type)} · {run.questions || "—"}
                         {run.webSearch ? t(" · web") : ""}
                       </span>
                       <span>{run.when}</span>
