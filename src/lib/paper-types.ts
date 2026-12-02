@@ -50,6 +50,13 @@ export type PaperSectionSettings = {
   instruction?: string;
   /** Hide the group heading on preview and print. */
   hideTitle?: boolean;
+  /** Hide the mark printed beside each question of the group. */
+  hideMarks?: boolean;
+  /**
+   * "grouped" prints the group as one numbered question with (a), (b) … sub
+   * questions and a single marks formula; absent means "list".
+   */
+  display?: "list" | "grouped";
 };
 
 export type PaperSectionTitle = { key: string; title: string } &
@@ -277,6 +284,8 @@ export function parseSectionSettings(value: unknown): PaperSectionSettings {
   const instruction = asString(record.instruction)?.trim();
   if (instruction) settings.instruction = instruction.slice(0, 400);
   if (record.hideTitle === true) settings.hideTitle = true;
+  if (record.hideMarks === true) settings.hideMarks = true;
+  if (record.display === "grouped") settings.display = "grouped";
   return settings;
 }
 

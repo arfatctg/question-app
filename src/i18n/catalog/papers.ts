@@ -84,10 +84,18 @@ export const papers = {
   "Leave empty to answer all questions.": "সব প্রশ্নের উত্তর দিতে খালি রাখুন।",
   "Hide group title on preview and print":
     "প্রিভিউ ও প্রিন্টে গ্রুপের শিরোনাম লুকান",
+  "Hide the marks on individual questions": "প্রতিটি প্রশ্নের নম্বর লুকান",
   "Prints under the group title.": "গ্রুপের শিরোনামের নিচে ছাপা হবে।",
   "Save settings": "সেটিংস সংরক্ষণ করুন",
   "Title hidden": "শিরোনাম লুকানো হয়েছে",
   "Group title and marks": "গ্রুপের শিরোনাম ও নম্বর",
+  "How the group is numbered": "গ্রুপের নম্বরকরণের ধরন",
+  "Number each question separately": "প্রতিটি প্রশ্নের আলাদা নম্বর",
+  "The group title prints above the questions.":
+    "গ্রুপের শিরোনাম প্রশ্নগুলোর উপরে ছাপা হবে।",
+  "One number for the whole group": "পুরো গ্রুপের জন্য একটি নম্বর",
+  "The title becomes the main question; questions print as (a), (b) … with one marks total.":
+    "শিরোনামটিই মূল প্রশ্ন হবে; প্রশ্নগুলো (ক), (খ) … হিসেবে ছাপা হবে এবং একসাথে মোট নম্বর থাকবে।",
   "Duplicate": "পুনরাবৃত্ত",
   "In this paper": "এই প্রশ্নপত্রে",
   "No questions yet": "এখনো কোনো প্রশ্ন নেই",

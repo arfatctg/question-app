@@ -150,7 +150,17 @@ export async function getPaperPrintData(
       paper.subjectId,
     );
     sections = groupPaperItems(items, savedSections, sectionTypes).map(
-      ({ key, title, label, labelBn, choose, instruction, hideTitle }) => ({
+      ({
+        key,
+        title,
+        label,
+        labelBn,
+        choose,
+        instruction,
+        hideTitle,
+        hideMarks,
+        display,
+      }) => ({
         key,
         title,
         label,
@@ -158,6 +168,8 @@ export async function getPaperPrintData(
         ...(choose != null ? { choose } : {}),
         ...(instruction ? { instruction } : {}),
         ...(hideTitle ? { hideTitle } : {}),
+        ...(hideMarks ? { hideMarks } : {}),
+        ...(display === "grouped" ? { display } : {}),
       }),
     );
   }

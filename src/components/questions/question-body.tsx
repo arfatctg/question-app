@@ -220,12 +220,15 @@ export function QuestionBody({
   payload,
   showAnswers = false,
   language = "EN",
+  showMarks = true,
   className,
 }: {
   payload: QuestionPayload;
   showAnswers?: boolean;
   /** Bengali and mixed questions number their CQ parts (ক), (খ), (গ) … */
   language?: QuestionLanguageValue;
+  /** Print the mark beside each CQ part; the paper can hide them per group. */
+  showMarks?: boolean;
   className?: string;
 }) {
   const t = useT();
@@ -343,12 +346,14 @@ export function QuestionBody({
                   ({cqPartLabel(part.key, bengali)})
                 </span>
                 <Rich html={part.text} className="min-w-0 flex-1" />
-                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                  {t.plural(part.marks, {
-                    one: "{count} mark",
-                    other: "{count} marks",
-                  })}
-                </span>
+                {showMarks ? (
+                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                    {t.plural(part.marks, {
+                      one: "{count} mark",
+                      other: "{count} marks",
+                    })}
+                  </span>
+                ) : null}
               </div>
               {partBody(part)}
             </div>

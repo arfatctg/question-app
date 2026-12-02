@@ -56,8 +56,11 @@ import {
   flattenGroups,
   groupEffectiveMarks,
   groupHeading,
+  groupMarksFormula,
+  groupNumbering,
   groupPaperItems,
   isGroupBlock,
+  isGroupedGroup,
   typeLabelFor,
   type PaperGroup,
 } from "@/lib/paper-groups";
@@ -308,16 +311,20 @@ export function PaperBuilder({
         marks: item.marks,
         ...(item.edit ? { edit: item.edit } : {}),
       })),
-      sections: sections.map(({ key, title, choose, instruction, hideTitle }) => {
-        const trimmed = instruction?.trim();
-        return {
-          key,
-          title: title.trim(),
-          ...(choose != null ? { choose } : {}),
-          ...(trimmed ? { instruction: trimmed } : {}),
-          ...(hideTitle ? { hideTitle: true } : {}),
-        };
-      }),
+      sections: sections.map(
+        ({ key, title, choose, instruction, hideTitle, hideMarks, display }) => {
+          const trimmed = instruction?.trim();
+          return {
+            key,
+            title: title.trim(),
+            ...(choose != null ? { choose } : {}),
+            ...(trimmed ? { instruction: trimmed } : {}),
+            ...(hideTitle ? { hideTitle: true } : {}),
+            ...(hideMarks ? { hideMarks: true } : {}),
+            ...(display === "grouped" ? { display } : {}),
+          };
+        },
+      ),
     };
   }, [title, setName, setNameBn, instructions, duration, items, sections]);
   const signature = React.useMemo(() => JSON.stringify(payload), [payload]);
@@ -418,17 +425,12 @@ export function PaperBuilder({
     () => new Set(items.map((item) => item.questionId)),
     [items],
   );
-  const numbering = React.useMemo(() => {
-    const numbers = new Map<string, number>();
-    let next = 0;
-    for (const group of groups) {
-      for (const item of group.items) numbers.set(item.questionId, (next += 1));
-    }
-    return numbers;
-  }, [groups]);
-  const limitReached = items.length >= MAX_PAPER_ITEMS;
-
   const bengali = locale === "bn";
+  const numbering = React.useMemo(
+    () => groupNumbering(groups, bengali),
+    [groups, bengali],
+  );
+  const limitReached = items.length >= MAX_PAPER_ITEMS;
   const isPrimaryPaper =
     paper.paperType === "MIXED" && isPrimaryLevel(classLevel);
   const [picker, setPicker] = React.useState<{
@@ -480,12 +482,14 @@ export function PaperBuilder({
 
   function sectionOrder(nextGroups: readonly PaperGroup[]) {
     return nextGroups.map(
-      ({ key, title, choose, instruction, hideTitle }: PaperGroup) => ({
+      ({ key, title, choose, instruction, hideTitle, hideMarks, display }: PaperGroup) => ({
         key,
         title,
         ...(choose != null ? { choose } : {}),
         ...(instruction ? { instruction } : {}),
         ...(hideTitle ? { hideTitle: true } : {}),
+        ...(hideMarks ? { hideMarks: true } : {}),
+        ...(display === "grouped" ? { display } : {}),
       }),
     );
   }
@@ -1136,6 +1140,11 @@ export function PaperBuilder({
                           <GripVertical className="size-4" />
                         </span>
                       ) : null}
+                      {isGroupedGroup(group) ? (
+                        <span className="shrink-0 text-sm font-semibold tabular-nums text-muted-foreground">
+                          {numbering.group.get(group.key) ?? 0}.
+                        </span>
+                      ) : null}
                       {isGroupBlock(group.key) ? (
                         <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">
                           {groupHeading(group, bengali)}
@@ -1155,12 +1164,18 @@ export function PaperBuilder({
                         </h3>
                       )}
                       <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                        {t.plural(group.items.length, {
-                          one: "{count} question",
-                          other: "{count} questions",
-                        })}
-                        {" · "}
-                        {groupMarks} {t("marks")}
+                        {isGroupedGroup(group) ? (
+                          groupMarksFormula(group)
+                        ) : (
+                          <>
+                            {t.plural(group.items.length, {
+                              one: "{count} question",
+                              other: "{count} questions",
+                            })}
+                            {" · "}
+                            {groupMarks} {t("marks")}
+                          </>
+                        )}
                       </span>
                       {editable ? (
                         <>
@@ -1198,7 +1213,8 @@ export function PaperBuilder({
                     <ol className="flex flex-col gap-2">
                       {group.items.map((item, position) => {
                         const duplicate = duplicateIds.includes(item.questionId);
-                        const number = numbering.get(item.questionId) ?? 0;
+                        const number = numbering.question.get(item.questionId) ?? 0;
+                        const subLabel = numbering.sub.get(item.questionId);
                         const groupPayload = isGroupPayload(item.snapshot.payload)
                           ? item.snapshot.payload
                           : null;
@@ -1250,7 +1266,7 @@ export function PaperBuilder({
                                 </span>
                               ) : null}
                               <span className="mt-0.5 w-6 shrink-0 text-sm font-medium text-muted-foreground tabular-nums">
-                                {number}.
+                                {subLabel ? `(${subLabel})` : `${number}.`}
                               </span>
                               <div className="min-w-0 flex-1 basis-40">
                                 {groupPayload && groupLabel ? (

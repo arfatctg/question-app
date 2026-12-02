@@ -18,6 +18,7 @@ import { toBengaliDigits } from "@/lib/pdf/print-options";
 import {
   groupEffectiveMarks,
   groupHeading,
+  groupMarksFormula,
   groupMetaLine,
   type PaperGroup,
 } from "@/lib/paper-groups";
@@ -45,6 +46,10 @@ export function GroupSettingsDialog({
   );
   const [instruction, setInstruction] = React.useState(group.instruction);
   const [hideTitle, setHideTitle] = React.useState(group.hideTitle);
+  const [hideMarks, setHideMarks] = React.useState(group.hideMarks);
+  const [display, setDisplay] = React.useState<"list" | "grouped">(
+    group.display,
+  );
 
   const parsed = Number.parseInt(choose, 10);
   const nextChoose =
@@ -55,15 +60,20 @@ export function GroupSettingsDialog({
     choose: nextChoose,
     instruction: instruction.trim(),
     hideTitle,
+    hideMarks,
+    display,
   };
   const note = groupMetaLine(preview, bengali, format);
   const marks = groupEffectiveMarks(preview);
+  const formula = groupMarksFormula(preview, format);
 
   function save() {
     onSave({
       choose: nextChoose,
       instruction: instruction.trim().slice(0, 400),
       hideTitle,
+      hideMarks,
+      display,
     });
     onOpenChange(false);
   }
@@ -119,14 +129,65 @@ export function GroupSettingsDialog({
             </span>
           </label>
 
+          <label className="flex cursor-pointer items-center gap-2.5">
+            <Checkbox
+              checked={hideMarks}
+              onCheckedChange={(checked) => setHideMarks(checked === true)}
+            />
+            <span className="text-sm">
+              {t("Hide the marks on individual questions")}
+            </span>
+          </label>
+
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 text-sm font-medium">
+              {t("How the group is numbered")}
+            </legend>
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <input
+                type="radio"
+                name="group-display"
+                className="mt-1 accent-brand"
+                checked={display === "list"}
+                onChange={() => setDisplay("list")}
+              />
+              <span className="text-sm">
+                {t("Number each question separately")}
+                <span className="block text-xs text-muted-foreground">
+                  {t("The group title prints above the questions.")}
+                </span>
+              </span>
+            </label>
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <input
+                type="radio"
+                name="group-display"
+                className="mt-1 accent-brand"
+                checked={display === "grouped"}
+                onChange={() => setDisplay("grouped")}
+              />
+              <span className="text-sm">
+                {t("One number for the whole group")}
+                <span className="block text-xs text-muted-foreground">
+                  {t("The title becomes the main question; questions print as (a), (b) … with one marks total.")}
+                </span>
+              </span>
+            </label>
+          </fieldset>
+
           <div className="rounded-2xl border border-border/60 bg-surface/40 p-3">
             <p className="text-xs font-medium text-muted-foreground">
               {t("Group title and marks")}
             </p>
-            <p className="mt-1 text-sm font-semibold">
-              {hideTitle ? t("Title hidden") : groupHeading(group, bengali)}
-              <span className="ml-2 font-normal text-muted-foreground tabular-nums">
-                {format(marks)} {t("marks")}
+            <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm font-semibold">
+              {display === "grouped" ? (
+                <span className="tabular-nums">1.</span>
+              ) : null}
+              <span>
+                {hideTitle ? t("Title hidden") : groupHeading(group, bengali)}
+              </span>
+              <span className="ml-auto font-normal text-muted-foreground tabular-nums">
+                {display === "grouped" ? formula : `${format(marks)} ${t("marks")}`}
               </span>
             </p>
             {note ? (

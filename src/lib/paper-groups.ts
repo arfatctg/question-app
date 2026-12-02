@@ -6,7 +6,7 @@ import type {
   PaperQuestionSnapshot,
   PaperSectionTitle,
 } from "@/lib/paper-types";
-import { isGroupPayload } from "@/lib/questions";
+import { CQ_PART_LABELS_BN, isGroupPayload } from "@/lib/questions";
 
 /** A run of questions of one type, in the order the paper shows them. */
 export type PaperGroup = {
@@ -19,6 +19,10 @@ export type PaperGroup = {
   choose: number | null;
   instruction: string;
   hideTitle: boolean;
+  /** Hide the mark printed beside each question of the group. */
+  hideMarks: boolean;
+  /** "grouped" numbers the whole group as one question with (a), (b) … */
+  display: "list" | "grouped";
   items: PaperBuilderItem[];
 };
 
@@ -109,7 +113,14 @@ export function groupPaperItems(
 
   const saved = new Map<
     string,
-    { title: string; choose: number | null; instruction: string; hideTitle: boolean }
+    {
+      title: string;
+      choose: number | null;
+      instruction: string;
+      hideTitle: boolean;
+      hideMarks: boolean;
+      display: "list" | "grouped";
+    }
   >();
   const order: string[] = [];
   for (const section of sections) {
@@ -123,6 +134,8 @@ export function groupPaperItems(
           : null,
       instruction: section.instruction?.trim() ?? "",
       hideTitle: section.hideTitle === true,
+      hideMarks: section.hideMarks === true,
+      display: section.display === "grouped" ? "grouped" : "list",
     });
     order.push(key);
   }
@@ -133,6 +146,8 @@ export function groupPaperItems(
         choose: null,
         instruction: "",
         hideTitle: false,
+        hideMarks: false,
+        display: "list",
       });
       order.push(key);
     }
@@ -150,6 +165,8 @@ export function groupPaperItems(
       choose: meta.choose,
       instruction: meta.instruction,
       hideTitle: meta.hideTitle,
+      hideMarks: meta.hideMarks,
+      display: meta.display,
       items: groupItems,
     };
   });
@@ -163,7 +180,17 @@ export function flattenGroups(groups: readonly PaperGroup[]): {
   return {
     items: groups.flatMap((group) => group.items),
     sections: groups.map(
-      ({ key, title, label, labelBn, choose, instruction, hideTitle }) => ({
+      ({
+        key,
+        title,
+        label,
+        labelBn,
+        choose,
+        instruction,
+        hideTitle,
+        hideMarks,
+        display,
+      }) => ({
         key,
         title,
         label,
@@ -171,6 +198,8 @@ export function flattenGroups(groups: readonly PaperGroup[]): {
         ...(choose != null ? { choose } : {}),
         ...(instruction ? { instruction } : {}),
         ...(hideTitle ? { hideTitle } : {}),
+        ...(hideMarks ? { hideMarks } : {}),
+        ...(display === "grouped" ? { display } : {}),
       }),
     ),
   };
@@ -221,4 +250,73 @@ export function groupMetaLine(
     return instruction ? `${instruction} (${pick})` : `(${pick})`;
   }
   return instruction;
+}
+
+/** True when the group prints as one numbered question with sub-questions. */
+export function isGroupedGroup(
+  group: Pick<PaperGroup, "key" | "display">,
+) {
+  return group.display === "grouped" && !isGroupBlock(group.key);
+}
+
+/** (a), (b) … in English and (ক), (খ) … in Bengali. */
+export function groupedSubLabel(index: number, bengali: boolean) {
+  if (bengali) return CQ_PART_LABELS_BN[index] ?? String(index + 1);
+  return index < 26 ? String.fromCharCode(97 + index) : String(index + 1);
+}
+
+export type PaperGroupNumbering = {
+  /** Flat groups: questionId → 1, 2 … */
+  question: Map<string, number>;
+  /** Grouped groups: group key → the one main number. */
+  group: Map<string, number>;
+  /** Grouped groups: questionId → a, b … (without brackets). */
+  sub: Map<string, string>;
+};
+
+/**
+ * Numbers a paper's groups: every question of a list group takes the next
+ * number; a grouped group takes one number and its questions become sub-items.
+ */
+export function groupNumbering(
+  groups: readonly PaperGroup[],
+  bengali: boolean,
+): PaperGroupNumbering {
+  const question = new Map<string, number>();
+  const group = new Map<string, number>();
+  const sub = new Map<string, string>();
+  let next = 0;
+  for (const entry of groups) {
+    if (isGroupedGroup(entry)) {
+      next += 1;
+      group.set(entry.key, next);
+      entry.items.forEach((item, index) =>
+        sub.set(item.questionId, groupedSubLabel(index, bengali)),
+      );
+    } else {
+      for (const item of entry.items) {
+        next += 1;
+        question.set(item.questionId, next);
+      }
+    }
+  }
+  return { question, group, sub };
+}
+
+/** The marks formula a grouped section prints, e.g. 1×10=10. */
+export function groupMarksFormula(
+  group: MarksGroup,
+  format: (value: number) => string = (value) => String(value),
+) {
+  const count =
+    group.choose != null && group.choose >= 1
+      ? Math.min(group.choose, group.items.length)
+      : group.items.length;
+  if (count === 0) return "";
+  const judged = group.items.slice(0, count);
+  const perItem = judged[0].marks;
+  if (!judged.every((item) => item.marks === perItem)) {
+    return format(groupEffectiveMarks(group));
+  }
+  return `${format(perItem)}×${format(count)}=${format(perItem * count)}`;
 }

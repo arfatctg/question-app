@@ -4,9 +4,13 @@ import {
   flattenGroups,
   groupEffectiveMarks,
   groupHeading,
+  groupMarksFormula,
   groupMetaLine,
+  groupNumbering,
   groupPaperItems,
+  groupedSubLabel,
   isGroupBlock,
+  isGroupedGroup,
   paperGroupKey,
   resolveTypeLabel,
 } from "@/lib/paper-groups";
@@ -226,12 +230,14 @@ describe("group settings", () => {
           choose: 1,
           instruction: "যেকোনো একটি",
           hideTitle: true,
+          hideMarks: true,
         },
       ],
     );
     expect(groups[0].choose).toBe(1);
     expect(groups[0].instruction).toBe("যেকোনো একটি");
     expect(groups[0].hideTitle).toBe(true);
+    expect(groups[0].hideMarks).toBe(true);
   });
 
   it("defaults a group without saved settings", () => {
@@ -239,6 +245,7 @@ describe("group settings", () => {
     expect(groups[0].choose).toBeNull();
     expect(groups[0].instruction).toBe("");
     expect(groups[0].hideTitle).toBe(false);
+    expect(groups[0].hideMarks).toBe(false);
   });
 
   it("round-trips the settings through flattenGroups", () => {
@@ -301,6 +308,77 @@ describe("group settings", () => {
   });
 });
 
+describe("group display", () => {
+  it("marks only saved grouped groups as grouped, never a group block", () => {
+    const [group] = groupPaperItems(
+      [item("a", { questionTypeKey: "srijonshil" })],
+      [{ key: "srijonshil", title: "", display: "grouped" }],
+    );
+    expect(group.display).toBe("grouped");
+    expect(isGroupedGroup(group)).toBe(true);
+    expect(isGroupedGroup({ ...group, display: "list" })).toBe(false);
+    expect(isGroupedGroup({ key: "group:x", display: "grouped" })).toBe(false);
+  });
+
+  it("round-trips the display through flattenGroups", () => {
+    const groups = groupPaperItems(
+      [item("a", { questionTypeKey: "srijonshil" })],
+      [{ key: "srijonshil", title: "", display: "grouped" }],
+    );
+    expect(flattenGroups(groups).sections[0].display).toBe("grouped");
+    expect(
+      flattenGroups(groupPaperItems([item("a")])).sections[0].display,
+    ).toBeUndefined();
+  });
+
+  it("round-trips the hidden-marks setting only when it is on", () => {
+    const groups = groupPaperItems(
+      [item("a", { questionTypeKey: "srijonshil" })],
+      [{ key: "srijonshil", title: "", hideMarks: true }],
+    );
+    expect(flattenGroups(groups).sections[0].hideMarks).toBe(true);
+    expect(
+      flattenGroups(groupPaperItems([item("a")])).sections[0].hideMarks,
+    ).toBeUndefined();
+  });
+
+  it("numbers grouped items as sub questions and keeps the flat numbering", () => {
+    const groups = groupPaperItems(
+      [
+        item("a", { questionTypeKey: "srijonshil" }),
+        item("b", { questionTypeKey: "srijonshil" }),
+        item("c", { questionTypeKey: "bohunirbachoni" }),
+        item("d", { questionTypeKey: "bohunirbachoni" }),
+      ],
+      [
+        { key: "srijonshil", title: "", display: "grouped" },
+        { key: "bohunirbachoni", title: "" },
+      ],
+    );
+    const numbering = groupNumbering(groups, true);
+    expect(numbering.group.get("srijonshil")).toBe(1);
+    expect(numbering.sub.get("a")).toBe("ক");
+    expect(numbering.sub.get("b")).toBe("খ");
+    expect(numbering.question.get("c")).toBe(2);
+    expect(numbering.question.get("d")).toBe(3);
+    expect(groupedSubLabel(3, false)).toBe("d");
+  });
+
+  it("writes a marks formula only when the counted items share a mark", () => {
+    const uniform = {
+      items: [{ marks: 10 }, { marks: 10 }, { marks: 10 }],
+      choose: 1,
+    };
+    expect(groupMarksFormula(uniform)).toBe("10×1=10");
+    expect(groupMarksFormula({ ...uniform, choose: null })).toBe("10×3=30");
+    expect(groupMarksFormula(uniform, toBengaliDigits)).toBe("১০×১=১০");
+    expect(
+      groupMarksFormula({ items: [{ marks: 10 }, { marks: 5 }], choose: null }),
+    ).toBe("15");
+    expect(groupMarksFormula({ items: [], choose: null })).toBe("");
+  });
+});
+
 describe("section settings parsers", () => {
   it("reads settings from PaperSection rows and skips keys it cannot use", () => {
     expect(
@@ -312,13 +390,23 @@ describe("section settings parsers", () => {
             choose: 2.7,
             instruction: "  নোট  ",
             hideTitle: true,
+            hideMarks: true,
+            display: "grouped",
           },
         },
         { title: "খ", payload: {} },
         { title: "গ", payload: null },
       ]),
     ).toEqual([
-      { key: "srijonshil", title: "ক", choose: 2, instruction: "নোট", hideTitle: true },
+      {
+        key: "srijonshil",
+        title: "ক",
+        choose: 2,
+        instruction: "নোট",
+        hideTitle: true,
+        hideMarks: true,
+        display: "grouped",
+      },
     ]);
   });
 
@@ -326,7 +414,16 @@ describe("section settings parsers", () => {
     expect(
       parsePaperSectionRows([
         { title: "", payload: { typeKey: "x", choose: 0, instruction: "   " } },
-        { title: "", payload: { typeKey: "y", choose: -3, hideTitle: "yes" } },
+        {
+          title: "",
+          payload: {
+            typeKey: "y",
+            choose: -3,
+            hideTitle: "yes",
+            hideMarks: "yes",
+            display: "columns",
+          },
+        },
       ]),
     ).toEqual([
       { key: "x", title: "" },

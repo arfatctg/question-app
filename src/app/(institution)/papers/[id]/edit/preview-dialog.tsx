@@ -14,7 +14,10 @@ import { useLocale, useT } from "@/i18n/client";
 import { toBengaliDigits } from "@/lib/pdf/print-options";
 import {
   groupHeading,
+  groupMarksFormula,
   groupMetaLine,
+  groupNumbering,
+  isGroupedGroup,
   type PaperGroup,
 } from "@/lib/paper-groups";
 import type { PaperBuilderItem } from "@/lib/paper-types";
@@ -46,14 +49,12 @@ export function PreviewDialog({
   const locale = useLocale();
   const bengali = locale === "bn";
   const [showAnswers, setShowAnswers] = React.useState(false);
-  const numbering = React.useMemo(() => {
-    const numbers = new Map<string, number>();
-    let next = 0;
-    for (const group of groups) {
-      for (const item of group.items) numbers.set(item.questionId, (next += 1));
-    }
-    return numbers;
-  }, [groups]);
+  const numbering = React.useMemo(
+    () => groupNumbering(groups, bengali),
+    [groups, bengali],
+  );
+  const format = (value: number) =>
+    bengali ? toBengaliDigits(value) : String(value);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -108,30 +109,74 @@ export function PreviewDialog({
         ) : (
           <div className="flex flex-col gap-5">
             {groups.map((group) => {
-              const note = groupMetaLine(group, bengali, (value) =>
-                bengali ? toBengaliDigits(value) : String(value),
-              );
+              const note = groupMetaLine(group, bengali, format);
+              const heading = groupHeading(group, bengali);
+
+              if (isGroupedGroup(group)) {
+                const number = numbering.group.get(group.key);
+                return (
+                  <section key={group.key} className="flex flex-col gap-2">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                      <span className="shrink-0 text-sm font-semibold tabular-nums text-muted-foreground">
+                        {number != null ? `${format(number)}.` : ""}
+                      </span>
+                      {group.hideTitle ? null : (
+                        <h3 className="text-sm font-semibold">{heading}</h3>
+                      )}
+                      {note ? (
+                        <span className="text-xs text-muted-foreground">{note}</span>
+                      ) : null}
+                      <span className="ml-auto shrink-0 text-xs font-medium">
+                        {groupMarksFormula(group, format)}
+                      </span>
+                    </div>
+                    <ol className="flex flex-col gap-5 pl-6">
+                      {group.items.map((item) => (
+                        <li key={item.questionId} className="flex gap-3">
+                          <span className="w-8 shrink-0 text-sm font-medium text-muted-foreground">
+                            ({numbering.sub.get(item.questionId) ?? ""})
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <QuestionBody
+                              payload={item.snapshot.payload}
+                              showAnswers={showAnswers}
+                              language={item.snapshot.language}
+                              showMarks={!group.hideMarks}
+                            />
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  </section>
+                );
+              }
+
               return (
                 <section key={group.key} className="flex flex-col gap-2">
-                  {group.hideTitle ? null : (
-                    <h3 className="text-sm font-semibold">
-                      {groupHeading(group, bengali)}
-                    </h3>
-                  )}
-                  {note ? (
-                    <p className="text-xs text-muted-foreground">{note}</p>
+                  {!group.hideTitle || note ? (
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                      {group.hideTitle ? null : (
+                        <h3 className="text-sm font-semibold">{heading}</h3>
+                      )}
+                      {note ? (
+                        <span className="text-xs text-muted-foreground">
+                          {note}
+                        </span>
+                      ) : null}
+                    </div>
                   ) : null}
                   <ol className="flex flex-col gap-5">
                     {group.items.map((item) => (
                       <li key={item.questionId} className="flex gap-3">
                         <span className="w-6 shrink-0 text-sm font-medium text-muted-foreground tabular-nums">
-                          {numbering.get(item.questionId) ?? 1}.
+                          {format(numbering.question.get(item.questionId) ?? 1)}.
                         </span>
                         <div className="min-w-0 flex-1">
                           <QuestionBody
                             payload={item.snapshot.payload}
                             showAnswers={showAnswers}
                             language={item.snapshot.language}
+                            showMarks={!group.hideMarks}
                           />
                         </div>
                       </li>

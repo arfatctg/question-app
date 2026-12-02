@@ -355,6 +355,8 @@ export async function autosavePaper(
       choose: number | null;
       instruction: string;
       hideTitle: boolean;
+      hideMarks: boolean;
+      display: "list" | "grouped";
     }
   >();
   const sectionOrder: string[] = [];
@@ -377,6 +379,8 @@ export async function autosavePaper(
       choose,
       instruction,
       hideTitle: section.hideTitle === true,
+      hideMarks: section.hideMarks === true,
+      display: section.display === "grouped" ? "grouped" : "list",
     });
     sectionOrder.push(key);
   }
@@ -405,6 +409,8 @@ export async function autosavePaper(
       ...(meta?.choose != null ? { choose: meta.choose } : {}),
       ...(meta?.instruction ? { instruction: meta.instruction } : {}),
       ...(meta?.hideTitle ? { hideTitle: true } : {}),
+      ...(meta?.hideMarks ? { hideMarks: true } : {}),
+      ...(meta?.display === "grouped" ? { display: "grouped" as const } : {}),
     };
   });
 
@@ -468,6 +474,8 @@ export async function autosavePaper(
             ...(meta?.choose != null ? { choose: meta.choose } : {}),
             ...(meta?.instruction ? { instruction: meta.instruction } : {}),
             ...(meta?.hideTitle ? { hideTitle: true } : {}),
+            ...(meta?.hideMarks ? { hideMarks: true } : {}),
+            ...(meta?.display === "grouped" ? { display: "grouped" } : {}),
           } as Prisma.InputJsonValue,
         },
         select: { id: true },
@@ -621,15 +629,29 @@ export async function finalizePaper(input: {
       instructions: paper.instructions,
     },
     items: builderItems,
-    sections: groups.map(({ key, title, label, labelBn, choose, instruction, hideTitle }) => ({
-      key,
-      title,
-      label,
-      labelBn,
-      ...(choose != null ? { choose } : {}),
-      ...(instruction ? { instruction } : {}),
-      ...(hideTitle ? { hideTitle } : {}),
-    })),
+    sections: groups.map(
+      ({
+        key,
+        title,
+        label,
+        labelBn,
+        choose,
+        instruction,
+        hideTitle,
+        hideMarks,
+        display,
+      }) => ({
+        key,
+        title,
+        label,
+        labelBn,
+        ...(choose != null ? { choose } : {}),
+        ...(instruction ? { instruction } : {}),
+        ...(hideTitle ? { hideTitle } : {}),
+        ...(hideMarks ? { hideMarks } : {}),
+        ...(display === "grouped" ? { display } : {}),
+      }),
+    ),
     savedAt: new Date().toISOString(),
   };
   const duplicates = findDuplicateQuestionIds(builderItems).length;
@@ -1139,7 +1161,17 @@ export async function copyPaperContent(input: {
       source.subjectId,
     );
     sections = groupPaperItems(items, savedSections, sectionTypes).map(
-      ({ key, title, label, labelBn, choose, instruction, hideTitle }) => ({
+      ({
+        key,
+        title,
+        label,
+        labelBn,
+        choose,
+        instruction,
+        hideTitle,
+        hideMarks,
+        display,
+      }) => ({
         key,
         title,
         label,
@@ -1147,6 +1179,8 @@ export async function copyPaperContent(input: {
         ...(choose != null ? { choose } : {}),
         ...(instruction ? { instruction } : {}),
         ...(hideTitle ? { hideTitle } : {}),
+        ...(hideMarks ? { hideMarks } : {}),
+        ...(display === "grouped" ? { display } : {}),
       }),
     );
   }
@@ -1173,6 +1207,8 @@ export async function copyPaperContent(input: {
             ...(section.choose != null ? { choose: section.choose } : {}),
             ...(section.instruction ? { instruction: section.instruction } : {}),
             ...(section.hideTitle ? { hideTitle: true } : {}),
+            ...(section.hideMarks ? { hideMarks: true } : {}),
+            ...(section.display === "grouped" ? { display: "grouped" } : {}),
           } as Prisma.InputJsonValue,
         },
         select: { id: true },
@@ -1218,12 +1254,14 @@ export async function copyPaperContent(input: {
     ok: true,
     items,
     sections: (sections ?? []).map(
-      ({ key, title, choose, instruction, hideTitle }) => ({
+      ({ key, title, choose, instruction, hideTitle, hideMarks, display }) => ({
         key,
         title,
         ...(choose != null ? { choose } : {}),
         ...(instruction ? { instruction } : {}),
         ...(hideTitle ? { hideTitle } : {}),
+        ...(hideMarks ? { hideMarks } : {}),
+        ...(display === "grouped" ? { display } : {}),
       }),
     ),
     totalMarks,
