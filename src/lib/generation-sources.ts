@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { publishedBookWhere } from "@/lib/books/visibility";
 import type { CurriculumQuestionType } from "@/lib/generation-request";
+import { isPrimaryLevel } from "@/lib/group-kinds";
 import { sectionTypesForClassSubject } from "@/lib/section-types";
 import { curriculumOwnerClassId } from "@/lib/taxonomy-alias";
 
@@ -181,12 +182,23 @@ export async function listCurriculumQuestionTypes(
 ): Promise<CurriculumQuestionType[]> {
   const link = await db.classSubject.findFirst({
     where: { id: classSubjectId, isActive: true, subject: { isActive: true } },
-    select: { classId: true, subjectId: true },
+    select: {
+      classId: true,
+      subjectId: true,
+      class: { select: { level: true } },
+    },
   });
   if (!link) return [];
 
   const types = await sectionTypesForClassSubject(link.classId, link.subjectId);
-  return types.map((type) => ({
+  // Primary subjects carry the whole generic seed set as targets; once a class
+  // and subject has its own selected types, offer only those, as 6–12 do.
+  const offered =
+    isPrimaryLevel(link.class.level) &&
+    types.some((type) => type.defaultSelected)
+      ? types.filter((type) => type.defaultSelected)
+      : types;
+  return offered.map((type) => ({
     key: type.key,
     label: type.label,
     labelBn: type.labelBn,
