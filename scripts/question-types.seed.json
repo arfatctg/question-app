@@ -132,7 +132,7 @@
       "key": "true_false",
       "label": "True/False",
       "labelBn": "সত্য/মিথ্যা",
-      "shape": "MCQ",
+      "shape": "PAIR",
       "perItemMarks": 1,
       "order": 18,
       "sourceLabels": [

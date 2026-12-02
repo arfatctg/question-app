@@ -58,6 +58,7 @@ import {
   groupHeading,
   groupPaperItems,
   isGroupBlock,
+  typeLabelFor,
   type PaperGroup,
 } from "@/lib/paper-groups";
 import { DeletePaperDialog } from "../../delete-paper-dialog";
@@ -1306,7 +1307,11 @@ export function PaperBuilder({
                                       <Badge variant="outline">
                                         {item.snapshot.type === "GROUP"
                                           ? item.snapshot.type
-                                          : t(item.snapshot.type)}
+                                          : bengali
+                                            ? typeLabelFor(item.snapshot, sectionTypes)
+                                                .labelBn
+                                            : typeLabelFor(item.snapshot, sectionTypes)
+                                                .label}
                                       </Badge>
                                       <span className="text-xs text-muted-foreground">
                                         {languageLabel(item.snapshot.language)}
@@ -1477,6 +1482,8 @@ export function PaperBuilder({
               paperId={paper.id}
               chapters={chapters}
               sourceTypes={sourceTypes}
+              sectionTypes={sectionTypes}
+              bengali={bengali}
               addedIds={addedIds}
               limitReached={limitReached}
               onAdd={(item) =>

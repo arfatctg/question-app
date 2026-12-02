@@ -123,6 +123,7 @@ async function main() {
         data: {
           label: type.label,
           labelBn: type.labelBn,
+          shape: type.shape as PrimarySectionShape,
           perItemMarks: type.perItemMarks,
           order: type.order,
         },

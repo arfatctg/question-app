@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n/client";
+import { typeLabelFor, type PaperGroupTypeLabel } from "@/lib/paper-groups";
 import { QUESTION_LANGUAGES } from "@/lib/questions";
 import type {
   PaperQuestionSearchItem,
@@ -19,6 +20,8 @@ export function BuilderSearch({
   paperId,
   chapters,
   sourceTypes,
+  sectionTypes,
+  bengali,
   addedIds,
   limitReached,
   onAdd,
@@ -27,6 +30,8 @@ export function BuilderSearch({
   paperId: string;
   chapters: { id: string; title: string; titleBn: string | null }[];
   sourceTypes: string[];
+  sectionTypes: readonly PaperGroupTypeLabel[];
+  bengali: boolean;
   addedIds: Set<string>;
   limitReached: boolean;
   onAdd: (item: PaperQuestionSearchItem) => void;
@@ -238,8 +243,11 @@ export function BuilderSearch({
                   <div className="mt-1.5 flex items-center justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                       <Badge variant="outline">
-                        {item.sourceType ??
-                          (item.type === "GROUP" ? item.type : t(item.type))}
+                        {item.type === "GROUP"
+                          ? item.type
+                          : bengali
+                            ? typeLabelFor(item, sectionTypes).labelBn
+                            : typeLabelFor(item, sectionTypes).label}
                       </Badge>
                       <span className="truncate">
                         {item.lessonTitle ?? item.chapterTitle ?? t("Unassigned")}

@@ -39,5 +39,5 @@ export const common = {
   "English": "English",
   "Bengali": "বাংলা",
   "MCQ": "বহুনির্বাচনী",
-  "CQ": "সৃজনশীল",
+  "CQ": "সৃজনশীল প্রশ্ন",
 };

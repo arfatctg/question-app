@@ -44,6 +44,32 @@ export function isGroupBlock(key: string) {
 }
 
 /** The type's names, preferring the registry, then the imported name. */
+export function typeLabelFor(
+  question: {
+    type: PaperQuestionSnapshot["type"];
+    questionTypeKey?: string | null;
+    sourceType?: string | null;
+  },
+  sectionTypes: readonly PaperGroupTypeLabel[] = [],
+): { label: string; labelBn: string } {
+  const key = question.questionTypeKey?.trim();
+  if (key) {
+    const match = sectionTypes.find((type) => type.key === key);
+    if (match) return { label: match.label, labelBn: match.labelBn };
+  }
+
+  const imported = question.sourceType?.trim();
+  if (imported && imported !== "CQ" && imported !== "MCQ" && imported !== "GROUP") {
+    return { label: imported, labelBn: imported };
+  }
+
+  if (question.type === "MCQ")
+    return { label: "Multiple choice", labelBn: "বহুনির্বাচনি প্রশ্ন" };
+  if (question.type === "CQ")
+    return { label: "Creative questions", labelBn: "সৃজনশীল প্রশ্ন" };
+  return { label: question.type, labelBn: question.type };
+}
+
 export function resolveTypeLabel(
   snapshot: PaperQuestionSnapshot,
   sectionTypes: readonly PaperGroupTypeLabel[] = [],
@@ -60,18 +86,7 @@ export function resolveTypeLabel(
     return { label, labelBn };
   }
 
-  const key = snapshot.questionTypeKey?.trim();
-  if (key) {
-    const match = sectionTypes.find((type) => type.key === key);
-    if (match) return { label: match.label, labelBn: match.labelBn };
-  }
-
-  const imported = snapshot.sourceType?.trim();
-  if (imported) return { label: imported, labelBn: imported };
-
-  if (snapshot.type === "MCQ") return { label: "MCQ", labelBn: "বহুনির্বাচনী" };
-  if (snapshot.type === "CQ") return { label: "CQ", labelBn: "সৃজনশীল" };
-  return { label: snapshot.type, labelBn: snapshot.type };
+  return typeLabelFor(snapshot, sectionTypes);
 }
 
 /**

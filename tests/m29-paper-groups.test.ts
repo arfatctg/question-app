@@ -116,8 +116,19 @@ describe("resolveTypeLabel", () => {
       resolveTypeLabel(snapshot("q1", { sourceType: "সংক্ষিপ্ত প্রশ্ন" }), types),
     ).toEqual({ label: "সংক্ষিপ্ত প্রশ্ন", labelBn: "সংক্ষিপ্ত প্রশ্ন" });
     expect(resolveTypeLabel(snapshot("q1"))).toEqual({
-      label: "CQ",
-      labelBn: "সৃজনশীল",
+      label: "Creative questions",
+      labelBn: "সৃজনশীল প্রশ্ন",
+    });
+  });
+
+  it("does not show the storage type as a label", () => {
+    expect(resolveTypeLabel(snapshot("q1", { sourceType: "CQ" }))).toEqual({
+      label: "Creative questions",
+      labelBn: "সৃজনশীল প্রশ্ন",
+    });
+    expect(resolveTypeLabel(snapshot("q1", { type: "MCQ", sourceType: "MCQ" }))).toEqual({
+      label: "Multiple choice",
+      labelBn: "বহুনির্বাচনি প্রশ্ন",
     });
   });
 });
@@ -134,7 +145,7 @@ describe("groupPaperItems", () => {
       "bohunirbachoni",
     ]);
     expect(groups[0].items.map((entry) => entry.questionId)).toEqual(["a", "c"]);
-    expect(groups[0].labelBn).toBe("সৃজনশীল");
+    expect(groups[0].labelBn).toBe("সৃজনশীল প্রশ্ন");
   });
 
   it("lets saved sections set order and titles and drops empty ones", () => {
@@ -239,8 +250,8 @@ describe("group settings", () => {
     expect(sections[0]).toEqual({
       key: "srijonshil",
       title: "",
-      label: "CQ",
-      labelBn: "সৃজনশীল",
+      label: "Creative questions",
+      labelBn: "সৃজনশীল প্রশ্ন",
       choose: 1,
       instruction: "নোট",
     });
@@ -248,8 +259,8 @@ describe("group settings", () => {
     expect(plain[0]).toEqual({
       key: "CQ",
       title: "",
-      label: "CQ",
-      labelBn: "সৃজনশীল",
+      label: "Creative questions",
+      labelBn: "সৃজনশীল প্রশ্ন",
     });
   });
 
