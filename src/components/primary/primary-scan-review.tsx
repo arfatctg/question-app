@@ -24,6 +24,7 @@ import type {
 } from "@/lib/ai/primary-scan";
 import {
   commitPrimaryScan,
+  type PrimaryScanCommitResult,
   type PrimaryScanPaperResult,
   type PrimaryScanSectionInput,
   type PrimaryScanSectionResult,
@@ -98,6 +99,12 @@ export function PrimaryScanReview({
   chapters,
   committedSections,
   alreadyCommitted,
+  commit = commitPrimaryScan,
+  showPaper = true,
+  savedHref = "/add?tab=primary",
+  savedLabel,
+  anotherHref = "/add?tab=scan&mode=primary",
+  anotherLabel,
 }: {
   jobId: string;
   sections: PrimaryScanSectionDraft[];
@@ -105,6 +112,17 @@ export function PrimaryScanReview({
   chapters: Chapter[];
   committedSections: string[];
   alreadyCommitted: boolean;
+  /** Where the reviewed items are saved; a scan or a curriculum run. */
+  commit?: (input: {
+    jobId: string;
+    sections: PrimaryScanSectionInput[];
+  }) => Promise<PrimaryScanCommitResult>;
+  /** A generated run has no paper to add to. */
+  showPaper?: boolean;
+  savedHref?: string;
+  savedLabel?: string;
+  anotherHref?: string;
+  anotherLabel?: string;
 }) {
   const t = useT();
   const router = useRouter();
@@ -412,7 +430,7 @@ export function PrimaryScanReview({
 
     setSaving(true);
     try {
-      const result = await commitPrimaryScan({ jobId, sections: payload });
+      const result = await commit({ jobId, sections: payload });
       setResults(result.sections);
 
       const savedKinds = result.sections
@@ -457,28 +475,34 @@ export function PrimaryScanReview({
         </div>
         <div className="flex flex-wrap gap-3">
           <Button asChild variant="brand">
-            <Link href="/add?tab=primary">
-              {t("Open Primary sections")}
+            <Link href={savedHref}>
+              {savedLabel ?? t("Open Primary sections")}
             </Link>
           </Button>
-          <Button type="button" variant="outline" onClick={openPaper}>
-            <FilePlus2 />
-            {t("Add to paper")}
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/add?tab=scan&mode=primary">
-              {t("Scan another primary paper")}
-            </Link>
-          </Button>
+          {showPaper ? (
+            <Button type="button" variant="outline" onClick={openPaper}>
+              <FilePlus2 />
+              {t("Add to paper")}
+            </Button>
+          ) : null}
+          {anotherHref ? (
+            <Button asChild variant="outline">
+              <Link href={anotherHref}>
+                {anotherLabel ?? t("Scan another primary paper")}
+              </Link>
+            </Button>
+          ) : null}
         </div>
 
-        <PrimaryPaperDialog
-          open={paperOpen}
-          jobId={jobId}
-          sections={paperSections}
-          onClose={() => setPaperOpen(false)}
-          onDone={paperDone}
-        />
+        {showPaper ? (
+          <PrimaryPaperDialog
+            open={paperOpen}
+            jobId={jobId}
+            sections={paperSections}
+            onClose={() => setPaperOpen(false)}
+            onDone={paperDone}
+          />
+        ) : null}
       </div>
     );
   }
@@ -769,15 +793,17 @@ export function PrimaryScanReview({
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={saving || totalItems === 0}
-            onClick={openPaper}
-          >
-            <FilePlus2 />
-            {t("Add to paper")}
-          </Button>
+          {showPaper ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving || totalItems === 0}
+              onClick={openPaper}
+            >
+              <FilePlus2 />
+              {t("Add to paper")}
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant="brand"

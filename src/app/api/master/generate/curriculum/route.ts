@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import {
+  listCurriculumQuestionTypes,
   listTaxonomyChapters,
   listTaxonomyClasses,
   listTaxonomySubjects,
@@ -19,9 +20,11 @@ export async function GET(request: Request) {
   const classSubjectId = url.searchParams.get("classSubjectId")?.trim();
 
   if (classSubjectId) {
-    return NextResponse.json({
-      chapters: await listTaxonomyChapters(classSubjectId),
-    });
+    const [chapters, questionTypes] = await Promise.all([
+      listTaxonomyChapters(classSubjectId),
+      listCurriculumQuestionTypes(classSubjectId),
+    ]);
+    return NextResponse.json({ chapters, questionTypes });
   }
 
   if (classId) {

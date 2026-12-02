@@ -164,7 +164,7 @@ describe("buildCurriculumPrompt", () => {
     expect(prompt).toContain("Chapter One");
     expect(prompt).toContain("Chapter Two");
     expect(prompt).toContain("lessons: Roots; Leaves");
-    expect(prompt).toContain("Write exactly 4 creative (CQ) questions");
+    expect(prompt).toContain("Write exactly 4 questions of the type creative (CQ)");
     expect(prompt).toContain("Write every question in Bangla");
   });
 
@@ -410,8 +410,8 @@ describe("parseCurriculumGenerationRequest", () => {
       data: {
         chapterIds: ["c1", "c2"],
         lessonIds: [],
-        type: "CQ",
-        amount: 5,
+        types: [{ key: "", amount: 5 }],
+        fallbackType: "CQ",
         amountMode: "total",
         language: "BN",
         webSearch: true,
@@ -438,7 +438,7 @@ describe("parseCurriculumGenerationRequest", () => {
 
     expect(
       parseCurriculumGenerationRequest({ ...base, type: "short" }),
-    ).toMatchObject({ ok: false, error: "Choose CQ or MCQ." });
+    ).toMatchObject({ ok: false, error: "Choose at least one question type." });
 
     for (const amount of [0, 31, 2.5, "many"]) {
       expect(

@@ -4,7 +4,16 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { Prisma } from "@prisma/client";
 import { auth } from "@/auth";
-import { generateCurriculumQuestions, generateQuestions } from "@/lib/ai/generate";
+import {
+  generateCurriculumQuestions,
+  generateGroupItems,
+  generateQuestions,
+  type GeneratedDraft,
+} from "@/lib/ai/generate";
+import type {
+  PrimaryScanKind,
+  PrimaryScanSectionDraft,
+} from "@/lib/ai/primary-scan";
 import { generationDenial } from "@/lib/ai/generation-grant";
 import { webCapability } from "@/lib/ai/provider";
 import {
@@ -27,18 +36,31 @@ import {
   type SourceChapter,
 } from "@/lib/generation-sources";
 import {
-  effectiveGenerationAmount,
   parseCurriculumGenerationRequest,
   parseGenerationRequest,
+  totalGenerationAmount,
   type AmountMode,
+  type CurriculumQuestionType,
   type DifficultyChoice,
   type GenerationType,
 } from "@/lib/generation-request";
 import { lessonForChapter } from "@/lib/generation-placement";
+import {
+  isGroupShape,
+  isPrimaryLevel,
+  SHAPE_STORAGE_TYPE,
+  type GroupItem,
+  type GroupKindDef,
+  type SectionShape,
+  type SectionTypeOption,
+} from "@/lib/group-kinds";
 import { PERMISSIONS } from "@/lib/permissions";
 import { getBooksEnabled } from "@/lib/platform-settings";
 import { buildFingerprint } from "@/lib/question-fingerprint";
-import { defaultQuestionTypeForShape } from "@/lib/section-types";
+import {
+  defaultQuestionTypeForShape,
+  sectionTypesForClassSubject,
+} from "@/lib/section-types";
 import {
   validateQuestionDraft,
   type QuestionDraft,
@@ -79,6 +101,20 @@ type GenerationMeta = {
   notice?: string;
   /** How many of the committed questions were published rather than drafted. */
   published?: number;
+  /** The registry types a curriculum run wrote, in the order they were asked for. */
+  types?: {
+    key: string;
+    label: string;
+    labelBn: string;
+    shape: SectionShape;
+    amount: number;
+  }[];
+  /** Set on a curriculum run for a primary class: it writes group sections. */
+  primary?: boolean;
+  sections?: PrimaryScanSectionDraft[];
+  allowedKinds?: PrimaryScanKind[];
+  /** Section types already appended to the bank by this run. */
+  committedSections?: string[];
 };
 
 type GenerationOutput = ExtractionOutput & GenerationMeta;
@@ -302,6 +338,17 @@ async function runGeneration(
   redirect(`${context.reviewBase}/${job.id}`);
 }
 
+type GenerationPlan = {
+  key: string;
+  amount: number;
+  label: string;
+  labelBn: string;
+  shape: SectionShape;
+  storage: GenerationType;
+  questionType: CurriculumQuestionType | null;
+  type: SectionTypeOption | null;
+};
+
 async function runCurriculumGeneration(
   context: StartContext,
   formData: FormData,
@@ -319,13 +366,18 @@ async function runCurriculumGeneration(
     },
     select: {
       classId: true,
-      class: { select: { name: true, nameBn: true } },
+      subjectId: true,
+      class: { select: { name: true, nameBn: true, level: true } },
       subject: { select: { name: true, nameBn: true } },
     },
   });
   if (!link) return { error: t("That class and subject pairing is not available.") };
 
-  const chapters = await listTaxonomyChapters(classSubjectId);
+  const primaryClass = isPrimaryLevel(link.class.level);
+  const [chapters, registeredTypes] = await Promise.all([
+    listTaxonomyChapters(classSubjectId),
+    sectionTypesForClassSubject(link.classId, link.subjectId),
+  ]);
   if (chapters.length === 0) {
     return {
       error: t(
@@ -333,6 +385,16 @@ async function runCurriculumGeneration(
       ),
     };
   }
+
+  // A primary class writes GROUP sections, so only group-shaped types apply.
+  const allowedTypes = primaryClass
+    ? registeredTypes.filter((type) => isGroupShape(type.shape))
+    : registeredTypes;
+  const typesByKey = new Map(allowedTypes.map((type) => [type.key, type]));
+
+  const selectedKeys = formData
+    .getAll("typeKey")
+    .filter((value): value is string => typeof value === "string");
 
   const parsed = parseCurriculumGenerationRequest({
     chapterIds: formData.getAll("chapterIds"),
@@ -344,6 +406,11 @@ async function runCurriculumGeneration(
         chapterId: chapter.id,
       })),
     ),
+    availableTypes: allowedTypes.map((type) => type.key),
+    selections: selectedKeys.map((key) => ({
+      key,
+      amount: formData.get(`amount.${key}`),
+    })),
     type: formData.get("type"),
     amount: formData.get("amount"),
     amountMode: formData.get("amountMode"),
@@ -354,8 +421,44 @@ async function runCurriculumGeneration(
   if (!parsed.ok) return { error: t.text(parsed.error) };
 
   const request = parsed.data;
-  const effective = effectiveGenerationAmount(
-    request.amount,
+  const plans: GenerationPlan[] = request.types.map((selection) => {
+    if (!selection.key) {
+      const fallback = request.fallbackType ?? "CQ";
+      return {
+        key: "",
+        amount: selection.amount,
+        label: fallback,
+        labelBn: fallback,
+        shape: fallback === "MCQ" ? "mcq" : "parts",
+        storage: fallback,
+        questionType: null,
+        type: null,
+      };
+    }
+    const type = typesByKey.get(selection.key)!;
+    return {
+      key: type.key,
+      amount: selection.amount,
+      label: type.label,
+      labelBn: type.labelBn,
+      shape: type.shape,
+      storage: SHAPE_STORAGE_TYPE[type.shape],
+      questionType: {
+        key: type.key,
+        label: type.label,
+        labelBn: type.labelBn,
+        instruction: type.instruction,
+        instructionBn: type.instructionBn,
+        shape: type.shape,
+        perItemMarks: type.perItemMarks,
+        defaultChoose: type.defaultChoose,
+      },
+      type,
+    };
+  });
+  const primary = primaryClass && allowedTypes.length > 0;
+  const effective = totalGenerationAmount(
+    request.types,
     request.amountMode,
     request.chapterIds.length,
   );
@@ -406,12 +509,28 @@ async function runCurriculumGeneration(
   // The browsed class is what the review page shows; questions are still
   // stored against the curriculum owner (link.classId).
   const browsedClassId = text(formData, "classId") || link.classId;
+  const allowedKinds: PrimaryScanKind[] = allowedTypes.flatMap((type) =>
+    isGroupShape(type.shape)
+      ? [
+          {
+            key: type.key,
+            label: type.label,
+            labelBn: type.labelBn,
+            instruction: type.instruction,
+            instructionBn: type.instructionBn,
+            shape: type.shape,
+            perItemMarks: type.perItemMarks,
+            defaultChoose: type.defaultChoose,
+          },
+        ]
+      : [],
+  );
   const meta: GenerationMeta = {
     classId: browsedClassId,
     classSubjectId,
     chapterIds: request.chapterIds,
     bookId: null,
-    type: request.type,
+    type: plans[0].storage,
     amount: effective,
     language: request.language,
     label,
@@ -422,6 +541,21 @@ async function runCurriculumGeneration(
     difficulty: request.difficulty,
     webSearchRequested: request.webSearch,
     webSearchUsed: false,
+    types: plans.map((plan) => ({
+      key: plan.key,
+      label: plan.label,
+      labelBn: plan.labelBn,
+      shape: plan.shape,
+      amount: plan.amount,
+    })),
+    ...(primary
+      ? {
+          primary: true,
+          sections: [],
+          allowedKinds,
+          committedSections: [],
+        }
+      : {}),
   };
 
   const job = await db.aiJob.create({
@@ -439,21 +573,116 @@ async function runCurriculumGeneration(
     select: { id: true },
   });
 
-  const result = await generateCurriculumQuestions({
+  const classNames = {
     className: link.class.name,
     classNameBn: link.class.nameBn,
     subjectName: link.subject.name,
     subjectNameBn: link.subject.nameBn,
-    chapters: promptChapters,
-    type: request.type,
-    amount: request.amount,
-    language: request.language,
-    webSearch,
-    difficulty: request.difficulty,
-    perChapter: request.amountMode === "perChapter" ? request.amount : null,
-  });
+  };
 
-  if (!result.ok) {
+  let provider: string | null = null;
+  let model: string | null = null;
+  let tokensUsed: number | null = null;
+  let webSearchUsed = false;
+  let notice: string | undefined;
+  let firstError: string | null = null;
+  const drafts: GeneratedDraft[] = [];
+  const sections = new Map<string, GroupItem[]>();
+
+  const addTokens = (next: number | null) => {
+    if (next !== null) tokensUsed = (tokensUsed ?? 0) + next;
+  };
+  const addNotice = (next: string | undefined) => {
+    if (next) notice = notice ? `${notice} ${next}` : next;
+  };
+
+  for (const plan of plans) {
+    if (primary) {
+      if (!plan.type || !isGroupShape(plan.shape)) continue;
+      const def: GroupKindDef = {
+        key: plan.type.key,
+        label: plan.type.label,
+        labelBn: plan.type.labelBn,
+        instruction: plan.type.instruction,
+        instructionBn: plan.type.instructionBn,
+        shape: plan.shape,
+        perItemMarks: plan.type.perItemMarks,
+        defaultChoose: plan.type.defaultChoose,
+      };
+      const chapterSets =
+        request.amountMode === "perChapter"
+          ? promptChapters.map((chapter) => [chapter])
+          : [promptChapters];
+      for (const chapterSet of chapterSets) {
+        const result = await generateGroupItems({
+          groupKind: plan.key,
+          def,
+          ...classNames,
+          count: plan.amount,
+          language: request.language,
+          chapters: chapterSet,
+          withAnswers: true,
+        });
+        if (!result.ok) {
+          firstError ??= result.error;
+          continue;
+        }
+        provider ??= result.provider;
+        model ??= result.model;
+        addTokens(result.tokensUsed);
+        const onlyChapter =
+          chapterSet.length === 1 ? chapterSet[0].id : null;
+        const target = sections.get(plan.key) ?? [];
+        target.push(
+          ...result.items.map((item) => ({
+            ...item,
+            chapterId: item.chapterId ?? onlyChapter ?? undefined,
+          })),
+        );
+        sections.set(plan.key, target);
+      }
+      continue;
+    }
+
+    const result = await generateCurriculumQuestions({
+      ...classNames,
+      chapters: promptChapters,
+      type: plan.storage,
+      amount: plan.amount,
+      language: request.language,
+      webSearch,
+      difficulty: request.difficulty,
+      perChapter: request.amountMode === "perChapter" ? plan.amount : null,
+      questionType: plan.questionType,
+    });
+    if (!result.ok) {
+      firstError ??= result.error;
+      continue;
+    }
+    provider ??= result.provider;
+    model ??= result.model;
+    addTokens(result.tokensUsed);
+    webSearchUsed = webSearchUsed || result.webSearchUsed === true;
+    addNotice(result.notice);
+    drafts.push(
+      ...result.drafts.map((draft) => ({
+        ...draft,
+        questionTypeKey: plan.key || null,
+      })),
+    );
+  }
+
+  const sectionDrafts: PrimaryScanSectionDraft[] = primary
+    ? plans.flatMap((plan) => {
+        const items = sections.get(plan.key) ?? [];
+        return items.length > 0 ? [{ groupKind: plan.key, items }] : [];
+      })
+    : [];
+  const produced = primary
+    ? sectionDrafts.reduce((sum, section) => sum + section.items.length, 0)
+    : drafts.length;
+
+  if (produced === 0) {
     if (context.institutionId) {
       await releaseQuota(context.institutionId, QUOTA.generationRun, 1);
       await releaseQuota(
@@ -462,13 +691,18 @@ async function runCurriculumGeneration(
         effective,
       );
     }
+    const error =
+      firstError ??
+      (primary
+        ? t("The AI did not return any primary items. Try again.")
+        : t("The AI did not return any questions. Try again."));
     await db.aiJob.update({
       where: { id: job.id },
       data: {
         status: "FAILED",
-        provider: result.provider ?? null,
-        model: result.model ?? null,
-        error: result.error.slice(0, 1000),
+        provider,
+        model,
+        error: error.slice(0, 1000),
         output: {
           ...meta,
           fileName: label,
@@ -477,46 +711,50 @@ async function runCurriculumGeneration(
       },
     });
     revalidatePath(context.listPath);
-    return { error: t.text(result.error) };
+    return { error: t.text(error) };
   }
 
-  const questions: ExtractedQuestion[] = result.drafts.map((draft, index) => {
-    const chapterId = draft.chapterId ?? null;
-    const chapter = chapterId ? lessonsByChapter.get(chapterId) : undefined;
-    return toExtractedQuestion({
-      id: `q${index + 1}`,
-      draft,
-      chapterId,
-      lessonId: chapter ? lessonForChapter(chapter, chosenLessonIds) : null,
-    });
-  });
+  const questions: ExtractedQuestion[] = primary
+    ? []
+    : drafts.map((draft, index) => {
+        const chapterId = draft.chapterId ?? null;
+        const chapter = chapterId ? lessonsByChapter.get(chapterId) : undefined;
+        return toExtractedQuestion({
+          id: `q${index + 1}`,
+          draft,
+          chapterId,
+          lessonId: chapter ? lessonForChapter(chapter, chosenLessonIds) : null,
+        });
+      });
 
-  if (context.institutionId && questions.length < effective) {
+  if (context.institutionId && produced < effective) {
     await releaseQuota(
       context.institutionId,
       QUOTA.generationCurriculum,
-      effective - questions.length,
+      effective - produced,
     );
   }
 
-  const notice = result.notice ?? (request.webSearch && !web.supported ? web.reason : undefined);
+  const finalNotice =
+    notice ?? (request.webSearch && !web.supported ? web.reason : undefined);
   const succeeded: GenerationMeta = {
     ...meta,
-    webSearchUsed: result.webSearchUsed === true,
-    ...(notice ? { notice } : {}),
+    webSearchUsed,
+    ...(finalNotice ? { notice: finalNotice } : {}),
   };
 
   await db.aiJob.update({
     where: { id: job.id },
     data: {
       status: "SUCCEEDED",
-      provider: result.provider,
-      model: result.model,
-      tokensUsed: result.tokensUsed,
+      provider,
+      model,
+      tokensUsed,
       output: {
         ...succeeded,
         fileName: label,
         questions,
+        ...(primary ? { sections: sectionDrafts } : {}),
       } as unknown as Prisma.InputJsonValue,
     },
   });
@@ -528,17 +766,19 @@ async function runCurriculumGeneration(
     institutionId: context.institutionId,
     actorId: context.actorId,
     metadata: {
-      type: request.type,
+      type: meta.type,
+      types: plans.map((plan) => plan.key || plan.label),
       amount: effective,
       amountMode: request.amountMode,
-      produced: questions.length,
+      produced,
+      primary,
       chapters: request.chapterIds.length,
       lessons: request.lessonIds.length,
       difficulty: request.difficulty,
       label,
-      model: result.model,
+      model,
       source: "curriculum",
-      webSearchUsed: succeeded.webSearchUsed === true,
+      webSearchUsed,
     },
   });
 
@@ -786,10 +1026,23 @@ async function commitGeneratedQuestions(
       .map((row) => `${row.type}:${row.fingerprint}`),
   );
 
-  const [mcqType, cqType] = await Promise.all([
+  const [mcqType, cqType, registeredTypes] = await Promise.all([
     defaultQuestionTypeForShape(link.classId, link.subjectId, "mcq"),
     defaultQuestionTypeForShape(link.classId, link.subjectId, "parts"),
+    sectionTypesForClassSubject(link.classId, link.subjectId),
   ]);
+  const typeByKey = new Map(registeredTypes.map((type) => [type.key, type]));
+  // A curriculum draft names the type it was written as; anything else (an
+  // import, an older job) gets the registry's default for its storage shape.
+  const questionTypeKeyFor = (draft: QuestionDraft) => {
+    const typed = draft.questionTypeKey
+      ? typeByKey.get(draft.questionTypeKey)
+      : undefined;
+    if (typed && SHAPE_STORAGE_TYPE[typed.shape] === draft.type) {
+      return typed.key;
+    }
+    return (draft.type === "MCQ" ? mcqType : cqType)?.key ?? null;
+  };
 
   const created = new Map<string, string>();
   let skipped = 0;
@@ -824,8 +1077,7 @@ async function commitGeneratedQuestions(
               chapterId: placement?.chapterId ?? null,
               lessonId: placement?.lessonId ?? null,
               type: item.draft.type,
-              questionTypeKey:
-                (item.draft.type === "MCQ" ? mcqType : cqType)?.key ?? null,
+              questionTypeKey: questionTypeKeyFor(item.draft),
               language: item.draft.language,
               difficulty: item.draft.difficulty ?? null,
               status:
@@ -1062,7 +1314,11 @@ async function saveGeneratedEdit(
   if (target.questionId) return { error: t("That question has already been added.") };
 
   const normalized = normalizeExtractionEdit(edit);
-  if (!normalized.stem) return { error: t("The question text is required.") };
+  // A registry written type keeps its prompt in part "a" and leaves the stem blank.
+  const keepsParts = target.draft.type === "CQ" && normalized.parts.length > 0;
+  if (!normalized.stem && !keepsParts) {
+    return { error: t("The question text is required.") };
+  }
 
   const draft: QuestionDraft = {
     ...target.draft,

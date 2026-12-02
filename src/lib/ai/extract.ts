@@ -1,6 +1,10 @@
 import { buildFingerprint } from "@/lib/question-fingerprint";
 import type { GroupItem, GroupKindDef } from "@/lib/group-kinds";
 import {
+    resolveChapterRef,
+    type ChapterLike,
+} from "@/lib/generation-placement";
+import {
     CQ_PART_ALPHABET,
     MAX_GROUP_ITEMS,
     cqPartKey,
@@ -285,8 +289,14 @@ export function toExtractedQuestion({
     lessonId?: string | null;
 }): ExtractedQuestion {
     const validation = validateQuestionDraft(draft);
+    const firstPart = draft.parts.find((part) => stripHtml(part.text).trim());
     const preview =
-        stripHtml(draft.stem).slice(0, 240) || draft.stem.slice(0, 240);
+        stripHtml(draft.stem).slice(0, 240) ||
+        draft.stem.slice(0, 240) ||
+        (firstPart
+            ? stripHtml(firstPart.text).slice(0, 240) ||
+              firstPart.text.slice(0, 240)
+            : "");
 
     return {
         id,
@@ -439,7 +449,6 @@ function coerceDraft(
     const record = raw as Record<string, unknown>;
 
     const stem = asText(record.stem ?? record.question ?? record.text);
-    if (!stem) return null;
 
     const chapterRef =
         asText(record.chapter ?? record.chapterNumber ?? record.chapterTitle) ||
@@ -470,6 +479,7 @@ function coerceDraft(
             : null;
 
     if (type === "MCQ") {
+        if (!stem) return null;
         const options = [0, 1, 2, 3].map((index) => rawOptions[index] ?? "");
 
         let correctIndex = -1;
@@ -568,6 +578,9 @@ function coerceDraft(
         ];
     });
 
+    // A registry "written" type has no stem; its prompt lives in part "a".
+    if (!stem && parts.length === 0) return null;
+
     return {
         type,
         language,
@@ -597,7 +610,10 @@ export function readGroupItems(
     value: unknown,
     kind: GroupKindDef,
     count: number,
-    { keepUnmarked = false }: { keepUnmarked?: boolean } = {},
+    {
+        keepUnmarked = false,
+        chapters,
+    }: { keepUnmarked?: boolean; chapters?: ChapterLike[] } = {},
 ): GroupItem[] {
     const list = Array.isArray(value)
         ? value
@@ -629,6 +645,14 @@ export function readGroupItems(
         );
         const item: GroupItem = { prompt };
         if (answer) item.answer = answer;
+        const chapterId = chapters
+            ? resolveChapterRef(
+                  chapters,
+                  asText(record.chapter ?? record.chapterNumber ?? record.chapterTitle) ||
+                      null,
+              )
+            : null;
+        if (chapterId) item.chapterId = chapterId;
 
         if (kind.shape === "mcq") {
             const options = Array.isArray(record.options)

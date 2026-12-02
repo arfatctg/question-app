@@ -27,7 +27,10 @@ import { emptyActionState, type ActionState } from "@/lib/form-state";
 import {
   effectiveGenerationAmount,
   MAX_GENERATION_AMOUNT,
+  MAX_GENERATION_TOTAL,
+  MAX_GENERATION_TYPES,
   MIN_GENERATION_AMOUNT,
+  totalGenerationAmount,
   type AmountMode,
   type DifficultyChoice,
   type GenerationType,
@@ -56,6 +59,17 @@ type SourceChapter = {
 
 type SourceLesson = { id: string; title: string; titleBn: string | null };
 
+type SourceQuestionType = {
+  key: string;
+  label: string;
+  labelBn: string;
+  instruction: string;
+  instructionBn: string;
+  shape: "pair" | "topic" | "mcq" | "matching" | "table" | "parts";
+  perItemMarks: number;
+  defaultChoose: number;
+};
+
 type GenerationLanguage = "BN" | "EN" | "MIXED";
 
 export type GenerationQuotaSummary = {
@@ -68,6 +82,8 @@ export type GenerationRunSummary = {
   id: string;
   label: string;
   type: GenerationType;
+  /** The registry types a curriculum run wrote; absent on older jobs. */
+  types?: { key: string; label: string; labelBn: string }[];
   questions: number;
   status: "SUCCEEDED" | "FAILED" | "PROCESSING";
   when: string;
@@ -165,6 +181,9 @@ export function GeneratePanel({
   const [classes, setClasses] = React.useState<SourceClass[]>([]);
   const [subjects, setSubjects] = React.useState<SourceSubject[]>([]);
   const [chapters, setChapters] = React.useState<SourceChapter[]>([]);
+  const [questionTypes, setQuestionTypes] = React.useState<SourceQuestionType[]>(
+    [],
+  );
   const [classId, setClassId] = React.useState("");
   const [classSubjectId, setClassSubjectId] = React.useState("");
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
@@ -173,6 +192,12 @@ export function GeneratePanel({
   );
   const [type, setType] = React.useState<GenerationType>("CQ");
   const [amount, setAmount] = React.useState("10");
+  const [selectedTypes, setSelectedTypes] = React.useState<Set<string>>(
+    new Set(),
+  );
+  const [typeAmounts, setTypeAmounts] = React.useState<Record<string, string>>(
+    {},
+  );
   const [amountMode, setAmountMode] = React.useState<AmountMode>("total");
   const [loadingCouncils, setLoadingCouncils] = React.useState(false);
   const [loadingChapters, setLoadingChapters] = React.useState(false);
@@ -221,17 +246,49 @@ export function GeneratePanel({
   React.useEffect(() => {
     if (!classSubjectId) {
       setChapters([]);
+      setQuestionTypes([]);
+      setSelectedTypes(new Set());
+      setTypeAmounts({});
       return;
     }
     let cancelled = false;
     setLoadingChapters(true);
     fetch(`${sourcesUrl}?classSubjectId=${encodeURIComponent(classSubjectId)}`)
       .then((response) => (response.ok ? response.json() : Promise.reject()))
-      .then((data: { chapters?: SourceChapter[] }) => {
-        if (!cancelled) setChapters(data.chapters ?? []);
-      })
+      .then(
+        (data: {
+          chapters?: SourceChapter[];
+          questionTypes?: SourceQuestionType[];
+        }) => {
+          if (cancelled) return;
+          setChapters(data.chapters ?? []);
+          const types = curriculum ? (data.questionTypes ?? []) : [];
+          setQuestionTypes(types);
+          setSelectedTypes(
+            new Set(
+              types.slice(0, MAX_GENERATION_TYPES).map((item) => item.key),
+            ),
+          );
+          setTypeAmounts(
+            Object.fromEntries(
+              types.map((item) => [
+                item.key,
+                String(
+                  Math.min(
+                    MAX_GENERATION_AMOUNT,
+                    Math.max(MIN_GENERATION_AMOUNT, item.defaultChoose || 5),
+                  ),
+                ),
+              ]),
+            ),
+          );
+        },
+      )
       .catch(() => {
-        if (!cancelled) setChapters([]);
+        if (!cancelled) {
+          setChapters([]);
+          setQuestionTypes([]);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoadingChapters(false);
@@ -239,7 +296,7 @@ export function GeneratePanel({
     return () => {
       cancelled = true;
     };
-  }, [classSubjectId, sourcesUrl]);
+  }, [classSubjectId, curriculum, sourcesUrl]);
 
   const enabled = curriculum
     ? chapters
@@ -267,10 +324,44 @@ export function GeneratePanel({
         perChapter ? "perChapter" : "total",
         selectedEnabled.length,
       );
+
+  // Curriculum runs with a configured registry pick types and a count each.
+  const typedMode = curriculum && questionTypes.length > 0;
+  const chosenTypes = questionTypes.filter((item) =>
+    selectedTypes.has(item.key),
+  );
+  const typeSelections = chosenTypes.map((item) => ({
+    key: item.key,
+    amount: Number(typeAmounts[item.key]),
+  }));
+  const typedAmountValid =
+    typeSelections.length > 0 &&
+    typeSelections.every(
+      (selection) =>
+        Number.isInteger(selection.amount) &&
+        selection.amount >= MIN_GENERATION_AMOUNT &&
+        selection.amount <= MAX_GENERATION_AMOUNT,
+    );
+  const typedBase = typedAmountValid
+    ? typeSelections.reduce((sum, selection) => sum + selection.amount, 0)
+    : 0;
+  const typedTotal =
+    typedMode && typedAmountValid
+      ? totalGenerationAmount(
+          typeSelections,
+          perChapter ? "perChapter" : "total",
+          selectedEnabled.length,
+        )
+      : 0;
+  const typedOverCap = typedTotal > MAX_GENERATION_TOTAL;
+  const typedTooMany = chosenTypes.length > MAX_GENERATION_TYPES;
+
   const canGenerate =
     classSubjectId !== "" &&
     selectedEnabled.length > 0 &&
-    amountValid;
+    (typedMode
+      ? typedAmountValid && !typedOverCap && !typedTooMany
+      : amountValid);
 
   function lessonsOf(chapter: SourceChapter) {
     return curriculum ? (chapter.lessons ?? []) : [];
@@ -359,6 +450,19 @@ export function GeneratePanel({
     setSelectedLessons(
       new Set(enabledLessons.map((lesson) => lesson.id)),
     );
+  }
+
+  function toggleType(key: string) {
+    setSelectedTypes((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  function setTypeAmount(key: string, value: string) {
+    setTypeAmounts((current) => ({ ...current, [key]: value }));
   }
 
   return (
@@ -593,61 +697,155 @@ export function GeneratePanel({
               ) : null}
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-foreground">
-                  {t("Question type")}
-                </span>
-                <div className="inline-flex w-fit rounded-full bg-surface p-1">
-                  {TYPE_OPTIONS.map((option) => (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => setType(option.value)}
-                      disabled={pending}
-                      aria-pressed={type === option.value}
-                      className={cn(
-                        "rounded-full px-5 py-1.5 text-sm transition",
-                        type === option.value
-                          ? "bg-white font-medium text-foreground shadow-sm"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {t(option.value)}
-                    </button>
-                  ))}
+            {typedMode ? (
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-foreground">
+                    {t("Question type")}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {t.plural(chosenTypes.length, {
+                      one: "{count} type",
+                      other: "{count} types",
+                    })}
+                  </span>
                 </div>
+                <ul className="divide-y divide-border rounded-2xl border border-border">
+                  {questionTypes.map((item) => {
+                    const checked = selectedTypes.has(item.key);
+                    return (
+                      <li
+                        key={item.key}
+                        className={cn(
+                          "flex items-center gap-3 px-4 py-2.5",
+                          checked ? "" : "opacity-60",
+                        )}
+                      >
+                        <Checkbox
+                          checked={checked}
+                          disabled={pending}
+                          onCheckedChange={() => toggleType(item.key)}
+                          aria-label={labelFor(item.label, item.labelBn)}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => toggleType(item.key)}
+                          disabled={pending}
+                          className="flex min-w-0 flex-1 flex-col items-start text-left"
+                        >
+                          <span className="text-sm font-medium">
+                            {labelFor(item.label, item.labelBn)}
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            {t.plural(item.perItemMarks, {
+                              one: "{count} mark each",
+                              other: "{count} marks each",
+                            })}
+                          </span>
+                        </button>
+                        <Input
+                          type="number"
+                          inputMode="numeric"
+                          min={MIN_GENERATION_AMOUNT}
+                          max={MAX_GENERATION_AMOUNT}
+                          value={typeAmounts[item.key] ?? ""}
+                          onChange={(event) =>
+                            setTypeAmount(item.key, event.target.value)
+                          }
+                          disabled={pending || !checked}
+                          aria-label={labelFor(item.label, item.labelBn)}
+                          className="w-20"
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+                {chosenTypes.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t("Choose at least one question type.")}
+                  </p>
+                ) : null}
+                {typedTooMany ? (
+                  <p className="text-xs text-[#8a1f1f]">
+                    {t("Choose up to {max} question types.", {
+                      max: MAX_GENERATION_TYPES,
+                    })}
+                  </p>
+                ) : null}
+                {typedOverCap ? (
+                  <p className="text-xs text-[#8a1f1f]">
+                    {t("Keep the run at {max} questions or fewer.", {
+                      max: MAX_GENERATION_TOTAL,
+                    })}
+                  </p>
+                ) : null}
               </div>
+            ) : null}
+
+            <div
+              className={cn(
+                "grid gap-4",
+                typedMode ? "" : "sm:grid-cols-2",
+              )}
+            >
+              {typedMode ? null : (
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-medium text-foreground">
+                    {t("Question type")}
+                  </span>
+                  <div className="inline-flex w-fit rounded-full bg-surface p-1">
+                    {TYPE_OPTIONS.map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => setType(option.value)}
+                        disabled={pending}
+                        aria-pressed={type === option.value}
+                        className={cn(
+                          "rounded-full px-5 py-1.5 text-sm transition",
+                          type === option.value
+                            ? "bg-white font-medium text-foreground shadow-sm"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {t(option.value)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium text-foreground">
                   {t("How many questions")}
                 </span>
-                <div className="flex items-center gap-2">
-                  <Input
-                    type="number"
-                    inputMode="numeric"
-                    min={MIN_GENERATION_AMOUNT}
-                    max={MAX_GENERATION_AMOUNT}
-                    value={amount}
-                    onChange={(event) => setAmount(event.target.value)}
-                    disabled={pending}
-                    aria-label={t("How many questions")}
-                    className="w-24"
-                  />
-                  {[5, 10, 15].map((count) => (
-                    <Button
-                      key={count}
-                      type="button"
-                      variant={amountNumber === count ? "brand" : "outline"}
-                      size="sm"
-                      onClick={() => setAmount(String(count))}
+                {typedMode ? null : (
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="number"
+                      inputMode="numeric"
+                      min={MIN_GENERATION_AMOUNT}
+                      max={MAX_GENERATION_AMOUNT}
+                      value={amount}
+                      onChange={(event) => setAmount(event.target.value)}
                       disabled={pending}
-                    >
-                      {count}
-                    </Button>
-                  ))}
-                </div>
+                      aria-label={t("How many questions")}
+                      className="w-24"
+                    />
+                    {[5, 10, 15].map((count) => (
+                      <Button
+                        key={count}
+                        type="button"
+                        variant={amountNumber === count ? "brand" : "outline"}
+                        size="sm"
+                        onClick={() => setAmount(String(count))}
+                        disabled={pending}
+                      >
+                        {count}
+                      </Button>
+                    ))}
+                  </div>
+                )}
                 {curriculum ? (
                   <>
                     <div className="mt-1 inline-flex w-fit rounded-full bg-surface p-1">
@@ -670,24 +868,46 @@ export function GeneratePanel({
                       ))}
                     </div>
                     <span className="text-xs text-muted-foreground">
-                      {perChapter
-                        ? t("{amount} × {chapters} = {questions} in this run.", {
-                            amount: amountNumber,
-                            chapters: t.plural(selectedEnabled.length, {
-                              one: "{count} chapter",
-                              other: "{count} chapters",
-                            }),
-                            questions: t.plural(
-                              amountValid ? effectiveAmount : 0,
+                      {typedMode
+                        ? perChapter
+                          ? t(
+                              "{amount} × {chapters} = {questions} in this run.",
                               {
-                                one: "{count} question",
-                                other: "{count} questions",
+                                amount: typedBase,
+                                chapters: t.plural(selectedEnabled.length, {
+                                  one: "{count} chapter",
+                                  other: "{count} chapters",
+                                }),
+                                questions: t.plural(typedTotal, {
+                                  one: "{count} question",
+                                  other: "{count} questions",
+                                }),
                               },
-                            ),
-                          })
-                        : t(
-                            "The count is shared out across the chosen chapters.",
-                          )}
+                            )
+                          : t("{count} questions in this run.", {
+                              count: typedTotal,
+                            })
+                        : perChapter
+                          ? t(
+                              "{amount} × {chapters} = {questions} in this run.",
+                              {
+                                amount: amountNumber,
+                                chapters: t.plural(selectedEnabled.length, {
+                                  one: "{count} chapter",
+                                  other: "{count} chapters",
+                                }),
+                                questions: t.plural(
+                                  amountValid ? effectiveAmount : 0,
+                                  {
+                                    one: "{count} question",
+                                    other: "{count} questions",
+                                  },
+                                ),
+                              },
+                            )
+                          : t(
+                              "The count is shared out across the chosen chapters.",
+                            )}
                     </span>
                   </>
                 ) : null}
@@ -787,8 +1007,23 @@ export function GeneratePanel({
 
             <input type="hidden" name="classId" value={classId} />
             <input type="hidden" name="classSubjectId" value={classSubjectId} />
-            <input type="hidden" name="type" value={type} />
-            <input type="hidden" name="amount" value={amount} />
+            {typedMode ? (
+              chosenTypes.map((item) => (
+                <React.Fragment key={item.key}>
+                  <input type="hidden" name="typeKey" value={item.key} />
+                  <input
+                    type="hidden"
+                    name={`amount.${item.key}`}
+                    value={typeAmounts[item.key] ?? ""}
+                  />
+                </React.Fragment>
+              ))
+            ) : (
+              <>
+                <input type="hidden" name="type" value={type} />
+                <input type="hidden" name="amount" value={amount} />
+              </>
+            )}
             {curriculum ? (
               <>
                 <input type="hidden" name="language" value={language} />
@@ -837,14 +1072,16 @@ export function GeneratePanel({
                 ? curriculum
                   ? t("Writing questions…")
                   : t("Reading the chapters and writing questions…")
-                : t("Generate {amount} {type} {questions}", {
-                    amount: amountValid ? effectiveAmount : "",
-                    type: t(type),
-                    questions: t.plural(
-                      effectiveAmount === 1 ? 1 : 2,
-                      { one: "question", other: "questions" },
-                    ),
-                  })}
+                : typedMode
+                  ? t("Generate {count} questions", { count: typedTotal })
+                  : t("Generate {amount} {type} {questions}", {
+                      amount: amountValid ? effectiveAmount : "",
+                      type: t(type),
+                      questions: t.plural(
+                        effectiveAmount === 1 ? 1 : 2,
+                        { one: "question", other: "questions" },
+                      ),
+                    })}
             </Button>
 
             {pending ? (
@@ -887,7 +1124,13 @@ export function GeneratePanel({
                         {run.source === "curriculum"
                           ? t("Curriculum")
                           : t("Textbook")}{" "}
-                        · {t(run.type)} · {run.questions || "—"}
+                        ·{" "}
+                        {run.types?.length
+                          ? run.types
+                              .map((item) => item.labelBn || item.label)
+                              .join(", ")
+                          : t(run.type)}{" "}
+                        · {run.questions || "—"}
                         {run.webSearch ? t(" · web") : ""}
                       </span>
                       <span>{run.when}</span>

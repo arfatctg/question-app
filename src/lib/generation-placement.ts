@@ -1,4 +1,4 @@
-type ChapterLike = {
+export type ChapterLike = {
     id: string;
     title: string;
     titleBn?: string | null;

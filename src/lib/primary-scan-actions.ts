@@ -33,16 +33,13 @@ import {
 } from "@/lib/paper-targets";
 import { PERMISSIONS } from "@/lib/permissions";
 import {
-  listPrimarySections,
-  savePrimarySection,
-} from "@/lib/primary-section-actions";
-import {
-  MAX_GROUP_ITEMS,
-  normalizeForCompare,
-  stripHtml,
-} from "@/lib/questions";
+  appendSectionsToBank,
+  cleanItem,
+  itemKey,
+} from "@/lib/primary-bank";
+import { MAX_GROUP_ITEMS } from "@/lib/questions";
 import { consumeQuota, paperCapacity, QUOTA, releaseQuota } from "@/lib/quota";
-import { sectionTypeForTarget, sectionTypesForSubject } from "@/lib/section-types";
+import { sectionTypesForSubject } from "@/lib/section-types";
 import { storeUpload } from "@/lib/storage";
 import { requireWriteAccess } from "@/lib/subscription-access";
 import { chaptersBelongTo, resolveClassSubjectForWrite } from "@/lib/taxonomy-alias";
@@ -88,42 +85,6 @@ export type PrimaryScanCommitResult = {
   error?: string;
   sections: PrimaryScanSectionResult[];
 };
-
-function itemKey(item: GroupItem) {
-  return `${normalizeForCompare(item.prompt)}|${normalizeForCompare(item.answer ?? "")}`;
-}
-
-function cleanItem(item: GroupItem, shape: string): GroupItem | null {
-  const prompt = stripHtml(item.prompt).trim().slice(0, 300);
-  if (!prompt) return null;
-
-  const cleaned: GroupItem = { prompt };
-  const answer = stripHtml(item.answer ?? "").trim().slice(0, 300);
-  if (answer) cleaned.answer = answer;
-  const chapterId =
-    typeof item.chapterId === "string" ? item.chapterId.trim() : "";
-  if (chapterId && chapterId.length <= 64) cleaned.chapterId = chapterId;
-
-  if (shape === "mcq") {
-    const options = (item.options ?? [])
-      .map((option) => stripHtml(option).trim().slice(0, 300))
-      .filter(Boolean)
-      .slice(0, 6);
-    if (options.length >= 2) {
-      cleaned.options = options;
-      if (
-        typeof item.correctIndex === "number" &&
-        Number.isInteger(item.correctIndex) &&
-        item.correctIndex >= 0 &&
-        item.correctIndex < options.length
-      ) {
-        cleaned.correctIndex = item.correctIndex;
-      }
-    }
-  }
-
-  return cleaned;
-}
 
 async function loadPrimaryScanJob(institutionId: string, jobId: string) {
   return db.aiJob.findFirst({
@@ -471,126 +432,6 @@ export async function readPrimaryScanPage(
   return { ok: true, items: itemsFound };
 }
 
-/** Appends reviewed sections to the bank, one saved section per type. */
-async function appendSectionsToBank(input: {
-  classId: string;
-  link: { id: string; subjectId: string };
-  level: number;
-  requested: PrimaryScanSectionInput[];
-  allowed: Map<string, PrimaryScanKind>;
-  alreadyCommitted: Set<string>;
-}): Promise<{
-  results: PrimaryScanSectionResult[];
-  savedKinds: string[];
-  added: number;
-}> {
-  const t = await getT();
-  const existing = await listPrimarySections({
-    scope: "institution",
-    classId: input.classId,
-    subjectId: input.link.subjectId,
-  });
-  const bankKeys = new Map<string, Set<string>>();
-  if (existing.ok) {
-    for (const section of existing.sections) {
-      bankKeys.set(
-        section.payload.groupKind,
-        new Set(section.payload.items.map(itemKey)),
-      );
-    }
-  }
-
-  const results: PrimaryScanSectionResult[] = [];
-  const savedKinds: string[] = [];
-
-  for (const section of input.requested) {
-    const kind = typeof section.groupKind === "string" ? section.groupKind : "";
-    const rawItems = Array.isArray(section.items) ? section.items : [];
-
-    if (input.alreadyCommitted.has(kind)) {
-      results.push({ groupKind: kind, added: 0, skipped: rawItems.length });
-      continue;
-    }
-    const kindDef = input.allowed.get(kind);
-    if (!kindDef) {
-      results.push({
-        groupKind: kind,
-        added: 0,
-        skipped: rawItems.length,
-        error: t("That section type is not offered for this class and subject."),
-      });
-      continue;
-    }
-    const type = await sectionTypeForTarget(
-      kind,
-      input.level,
-      input.link.subjectId,
-    );
-    if (!type) {
-      results.push({
-        groupKind: kind,
-        added: 0,
-        skipped: rawItems.length,
-        error: t("That section type is not offered for this class and subject."),
-      });
-      continue;
-    }
-
-    const known = bankKeys.get(kind) ?? new Set<string>();
-    const fresh: GroupItem[] = [];
-    let skipped = 0;
-    for (const raw of rawItems) {
-      const item = cleanItem(raw, kindDef.shape);
-      if (!item) {
-        skipped += 1;
-        continue;
-      }
-      const key = itemKey(item);
-      if (known.has(key)) {
-        skipped += 1;
-        continue;
-      }
-      known.add(key);
-      fresh.push(item);
-    }
-
-    if (fresh.length === 0) {
-      results.push({ groupKind: kind, added: 0, skipped });
-      savedKinds.push(kind);
-      continue;
-    }
-
-    const saved = await savePrimarySection({
-      scope: "institution",
-      classId: input.classId,
-      classSubjectId: input.link.id,
-      sectionTypeId: type.id,
-      items: fresh,
-      append: true,
-      status: null,
-    });
-    if (!saved.ok) {
-      results.push({
-        groupKind: kind,
-        added: 0,
-        skipped,
-        error: saved.error,
-      });
-      continue;
-    }
-
-    bankKeys.set(kind, known);
-    savedKinds.push(kind);
-    results.push({ groupKind: kind, added: fresh.length, skipped });
-  }
-
-  return {
-    results,
-    savedKinds,
-    added: results.reduce((sum, result) => sum + result.added, 0),
-  };
-}
-
 /** Appends the reviewed sections to the primary bank, one saved section per type. */
 export async function commitPrimaryScan(input: {
   jobId: string;
@@ -685,6 +526,7 @@ export async function commitPrimaryScan(input: {
   }
 
   const { results, savedKinds, added } = await appendSectionsToBank({
+    scope: "institution",
     classId: link.link.classId,
     link: link.link,
     level: classroom.level,
@@ -1160,6 +1002,7 @@ export async function addPrimaryScanToPaper(input: {
   let bankError: string | undefined;
   if (input.saveToBank) {
     const bank = await appendSectionsToBank({
+      scope: "institution",
       classId: klass.id,
       link,
       level: klass.level,

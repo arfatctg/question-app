@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Sparkles } from "lucide-react";
+import { PrimaryScanReview } from "@/components/primary/primary-scan-review";
 import { ExtractionReviewForm } from "@/components/questions/extraction-review-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,12 +12,18 @@ import { formatDateTime } from "@/i18n/format";
 import { getLocale, getT } from "@/i18n/server";
 import type { ExtractedQuestion, ExtractionOutput } from "@/lib/ai/extract";
 import { generationDenial } from "@/lib/ai/generation-grant";
+import type {
+  PrimaryScanKind,
+  PrimaryScanSectionDraft,
+} from "@/lib/ai/primary-scan";
 import { db } from "@/lib/db";
 import {
   commitInstitutionGeneration,
   setInstitutionGenerationAnswer,
   setInstitutionGenerationQuestion,
 } from "@/lib/generation-actions";
+import { listTaxonomyChapters } from "@/lib/generation-sources";
+import { commitInstitutionPrimaryGeneration } from "@/lib/primary-generation-actions";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requirePermission, requireTenant } from "@/lib/tenant";
 import { uploadInstitutionReviewImage } from "@/lib/tenant-question-actions";
@@ -45,6 +52,16 @@ type GenerationOutput = ExtractionOutput & {
   source?: string;
   webSearchUsed?: boolean;
   notice?: string;
+  types?: {
+    key: string;
+    label: string;
+    labelBn: string;
+    amount: number;
+  }[];
+  primary?: boolean;
+  sections?: PrimaryScanSectionDraft[];
+  allowedKinds?: PrimaryScanKind[];
+  committedSections?: string[];
 };
 
 function first(value: string | string[] | undefined) {
@@ -102,6 +119,18 @@ export default async function TenantGenerationReviewPage({
   const meta = STATUS_META[job.status];
   const createdAt = formatDateTime(locale, job.createdAt);
 
+  const sections = Array.isArray(output.sections) ? output.sections : [];
+  const primary = output.primary === true;
+  const produced = primary
+    ? sections.reduce((sum, section) => sum + section.items.length, 0)
+    : questions.length;
+  const typeLabels: Record<string, string> = Object.fromEntries(
+    (output.types ?? []).map((item) => [item.key, item.labelBn || item.label]),
+  );
+  const typeLine = output.types?.length
+    ? output.types.map((item) => item.labelBn || item.label).join(", ")
+    : (output.type ?? null);
+
   const classes =
     job.status === "SUCCEEDED" && questions.length > 0
       ? await db.class.findMany({
@@ -109,6 +138,10 @@ export default async function TenantGenerationReviewPage({
           orderBy: { level: "asc" },
           select: { id: true, name: true, nameBn: true },
         })
+      : [];
+  const primaryChapters =
+    primary && output.classSubjectId
+      ? await listTaxonomyChapters(output.classSubjectId)
       : [];
 
   return (
@@ -119,8 +152,8 @@ export default async function TenantGenerationReviewPage({
           t("AI generated"),
           output.source === "curriculum" ? t("curriculum") : null,
           output.webSearchUsed ? t("web search") : null,
-          output.type ?? null,
-          t.plural(questions.length, {
+          typeLine,
+          t.plural(produced, {
             one: "{count} question",
             other: "{count} questions",
           }),
@@ -198,13 +231,13 @@ export default async function TenantGenerationReviewPage({
         <Badge variant={meta.variant}>{t.text(meta.label)}</Badge>
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           {job.provider ? <span>{job.provider}</span> : null}
-          {ready > 0 ? (
+          {!primary && ready > 0 ? (
             <span>{t("{count} ready to add", { count: ready })}</span>
           ) : null}
-          {needsWork > 0 ? (
+          {!primary && needsWork > 0 ? (
             <span>{t("{count} incomplete", { count: needsWork })}</span>
           ) : null}
-          {added > 0 ? (
+          {!primary && added > 0 ? (
             <span>{t("{count} in your library", { count: added })}</span>
           ) : null}
           {job.tokensUsed ? (
@@ -213,7 +246,32 @@ export default async function TenantGenerationReviewPage({
         </div>
       </div>
 
-      {questions.length === 0 ? (
+      {primary ? (
+        job.status === "SUCCEEDED" && sections.length > 0 ? (
+          <PrimaryScanReview
+            jobId={job.id}
+            sections={sections}
+            allowedKinds={output.allowedKinds ?? []}
+            chapters={primaryChapters}
+            committedSections={output.committedSections ?? []}
+            alreadyCommitted={committed}
+            commit={commitInstitutionPrimaryGeneration}
+            showPaper={false}
+            savedHref="/add?tab=primary"
+            savedLabel={t("Open Primary sections")}
+            anotherHref="/add?tab=generate"
+            anotherLabel={t("Generate again")}
+          />
+        ) : (
+          <EmptyState
+            icon={Sparkles}
+            title={t("No questions were generated")}
+            description={t(
+              "Try fewer chapters or a lower amount, then run it again.",
+            )}
+          />
+        )
+      ) : questions.length === 0 ? (
         <EmptyState
           icon={Sparkles}
           title={t("No questions were generated")}
@@ -258,6 +316,7 @@ export default async function TenantGenerationReviewPage({
           }
           perQuestionPlacement={output.source === "curriculum"}
           editableTypes={["CQ", "MCQ"]}
+          typeLabels={typeLabels}
         />
       )}
     </div>

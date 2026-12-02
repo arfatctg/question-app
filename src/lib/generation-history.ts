@@ -6,10 +6,23 @@ import { db } from "@/lib/db";
 type StoredGeneration = {
   label?: string;
   type?: "CQ" | "MCQ";
+  types?: { key: string; label: string; labelBn: string }[];
   questions?: unknown[];
+  /** A primary curriculum run keeps its items here instead of in questions. */
+  sections?: { items?: unknown[] }[];
   source?: string;
   webSearchUsed?: boolean;
 };
+
+function producedCount(output: StoredGeneration) {
+  const questions = Array.isArray(output.questions) ? output.questions.length : 0;
+  if (questions > 0) return questions;
+  return (output.sections ?? []).reduce(
+    (sum, section) =>
+      sum + (Array.isArray(section.items) ? section.items.length : 0),
+    0,
+  );
+}
 
 /** The picker's "Recent runs" list, already formatted for the client. */
 export async function listRecentGenerations(
@@ -30,7 +43,10 @@ export async function listRecentGenerations(
       id: job.id,
       label: output.label ?? "Questions",
       type: output.type ?? "CQ",
-      questions: Array.isArray(output.questions) ? output.questions.length : 0,
+      ...(Array.isArray(output.types) && output.types.length > 0
+        ? { types: output.types }
+        : {}),
+      questions: producedCount(output),
       status:
         job.status === "SUCCEEDED" || job.status === "FAILED"
           ? job.status

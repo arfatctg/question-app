@@ -28,7 +28,9 @@ export const institution = {
   "{count} lessons": "{count}টি পাঠ",
   "{count} lessons selected": "{count}টি পাঠ নির্বাচিত",
   "{count} mark": "{count} নম্বর",
+  "{count} mark each": "প্রতিটির {count} নম্বর",
   "{count} marks": "{count} নম্বর",
+  "{count} marks each": "প্রতিটির {count} নম্বর",
   "{count} marks in total": "মোট {count} নম্বর",
   "{count} people": "{count} জন",
   "{count} person": "{count} জন",
@@ -39,6 +41,7 @@ export const institution = {
     "আপনার লাইব্রেরিতে {count}টি প্রশ্ন যোগ হয়েছে{skipped}। সেগুলো এখনই প্রশ্নপত্রে ব্যবহার করা যাবে।",
   "{count} questions have no marked answer. You can mark them on their cards, or add them unmarked and fill them in later.":
     "{count}টি প্রশ্নে কোনো উত্তর চিহ্নিত নেই। কার্ডে চিহ্নিত করতে পারেন, অথবা না চিহ্নিত করেই যোগ করে পরে পূরণ করতে পারেন।",
+  "{count} questions in this run.": "এই রানে {count}টি প্রশ্ন।",
   "{count} ready to add": "{count}টি যোগ করার জন্য প্রস্তুত",
   "{count} scan left.": "আর {count}টি স্ক্যান বাকি।",
   "{count} scans left.": "আর {count}টি স্ক্যান বাকি।",
@@ -52,6 +55,8 @@ export const institution = {
   "{count} subjects": "{count}টি বিষয়",
   "{count} to build": "তৈরি করতে হবে {count}টি",
   "{count} tokens": "{count} টোকেন",
+  "{count} type": "{count}টি ধরন",
+  "{count} types": "{count}টি ধরন",
   "{days}-day yearly package · plan {plan}":
     "{days} দিনের বার্ষিক প্যাকেজ · প্ল্যান {plan}",
   "{done} of {total} steps · {percent}%": "{total}টি ধাপের {done}টি · {percent}%",
@@ -140,6 +145,10 @@ export const institution = {
     "DeepSeek-এ ওয়েব সার্চ নেই, তাই প্রশ্নগুলো মডেলের নিজস্ব জ্ঞান থেকে আসে।",
   "Enter an exam name.": "পরীক্ষার নাম লিখুন।",
   "Choose at least one paper type.": "কমপক্ষে একটি প্রশ্নপত্রের ধরন বেছে নিন।",
+  "Choose at least one question type.":
+    "কমপক্ষে একটি প্রশ্নের ধরন বেছে নিন।",
+  "Choose up to {max} question types.":
+    "সর্বোচ্চ {max}টি প্রশ্নের ধরন বেছে নিন।",
   "Primary papers are only for classes 1 to 5. Select a primary class or another paper type.":
     "প্রাথমিক প্রশ্নপত্র কেবল ১ম থেকে ৫ম শ্রেণির জন্য। একটি প্রাথমিক শ্রেণি অথবা অন্য প্রশ্নপত্রের ধরন বেছে নিন।",
   "Primary (class 1–5)": "প্রাথমিক (১ম–৫ম শ্রেণি)",
@@ -345,6 +354,7 @@ export const institution = {
   "From:": "যা থেকে:",
   "Generate {amount} {type} {questions}":
     "{amount} {type} {questions} তৈরি করুন",
+  "Generate {count} questions": "{count}টি প্রশ্ন তৈরি করুন",
   "Generate from a textbook": "পাঠ্যবই থেকে তৈরি করুন",
   "Generate from the curriculum": "কারিকুলাম থেকে তৈরি করুন",
   "Generate with AI": "এআই দিয়ে তৈরি করুন",
@@ -386,6 +396,8 @@ export const institution = {
   "Invoices & payments": "ইনভয়েস ও পেমেন্ট",
   "Issued": "ইস্যু হয়েছে",
   "its renewal date": "এর নবায়নের তারিখ",
+  "Keep the run at {max} questions or fewer.":
+    "রানটি সর্বোচ্চ {max}টি প্রশ্নে রাখুন।",
   "Last sign-in": "সর্বশেষ সাইন-ইন",
   "Lesson for this question": "এই প্রশ্নের পাঠ",
   "Library": "লাইব্রেরি",
@@ -691,6 +703,8 @@ export const institution = {
   "Textbook": "পাঠ্যবই",
   "That file is too large for the server to accept.":
     "ফাইলটি সার্ভারের গ্রহণ করার সীমার চেয়ে বড়।",
+  "That generation could not be read.":
+    "ওই জেনারেশনটি পড়া যায়নি।",
   "That paper slot is unavailable": "ওই প্রশ্নপত্র স্লটটি উপলভ্য নয়",
   "That staff member is unavailable.": "ওই স্টাফ সদস্য উপলভ্য নন।",
   "The {plan} {term} ended on {date} and the grace period is over. Existing papers can still be viewed, printed and exported; contact the platform team to renew.":
@@ -709,6 +723,10 @@ export const institution = {
     "{plan} প্ল্যান {date}-এ বাতিল হয়েছে, তাই ওয়ার্কস্পেস রিড-অনলি। বিদ্যমান প্রশ্নপত্রগুলো এখনো দেখা, প্রিন্ট ও এক্সপোর্ট করা যাবে।",
   "The AI checks current facts online before writing. Slower, and uses a little more of the provider's quota.":
     "এআই লেখার আগে অনলাইনে সাম্প্রতিক তথ্য যাচাই করে। কিছুটা ধীর, এবং প্রোভাইডারের কোটা একটু বেশি ব্যবহার করে।",
+  "The AI did not return any primary items. Try again.":
+    "এআই কোনো প্রাথমিক আইটেম ফেরত দেয়নি। আবার চেষ্টা করুন।",
+  "The AI did not return any questions. Try again.":
+    "এআই কোনো প্রশ্ন ফেরত দেয়নি। আবার চেষ্টা করুন।",
   "The AI reads the text you already extracted from the chosen chapters and writes new questions. Nothing outside that text is used.":
     "এআই আপনার নির্বাচিত অধ্যায় থেকে আগেই নিষ্কাশিত লেখা পড়ে নতুন প্রশ্ন লেখে। ওই লেখার বাইরের কিছু ব্যবহার হয় না।",
   "The brand colour repaints the dashboard for {institution} — buttons, highlights and focus rings. Logo appears in the sidebar and on printed papers.":

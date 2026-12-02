@@ -10,6 +10,7 @@ import { spreadCorrectOptions } from "@/lib/ai/answer-position";
 import { resolveChapterRef } from "@/lib/generation-placement";
 import {
     clampGenerationAmount,
+    type CurriculumQuestionType,
     type DifficultyChoice,
     type GenerationType,
 } from "@/lib/generation-request";
@@ -52,6 +53,9 @@ const LANGUAGE_RULE: Record<QuestionLanguageValue, string> = {
 };
 
 const CQ_SAMPLE = `{"type":"CQ","language":"BN","difficulty":"MEDIUM","stem":"the passage, data, picture reference or instruction for the question","options":[],"correctIndex":0,"parts":[{"key":"a","text":"first part","marks":1,"answer":"","options":[],"correctIndex":-1},{"key":"b","text":"second part","marks":2,"answer":"","options":[],"correctIndex":-1}],"marks":10}`;
+
+/** Curriculum creative questions carry a model answer on every part. */
+const CQ_ANSWER_SAMPLE = `{"type":"CQ","language":"BN","difficulty":"MEDIUM","stem":"the passage, data, picture reference or instruction for the question","options":[],"correctIndex":-1,"parts":[{"key":"a","text":"first part","marks":1,"answer":"the short model answer a marker looks for","options":[],"correctIndex":-1},{"key":"b","text":"second part","marks":2,"answer":"the short model answer a marker looks for","options":[],"correctIndex":-1}],"marks":10}`;
 
 const MCQ_SAMPLE = `{"type":"MCQ","language":"BN","difficulty":"EASY","stem":"the question","options":["first option","second option","third option","fourth option"],"correctIndex":2,"explanation":"","parts":[],"marks":1}`;
 
@@ -136,7 +140,60 @@ export type CurriculumGenerationInput = {
     difficulty?: DifficultyChoice;
     /** When set, each chapter gets its own call for this many questions. */
     perChapter?: number | null;
+    /** The registry type to write; omitted for the legacy CQ/MCQ pill. */
+    questionType?: CurriculumQuestionType | null;
 };
+
+/** The type's label as the prompt and the review screen show it. */
+export function curriculumTypeName(type: CurriculumQuestionType) {
+    const bengali = type.labelBn.trim();
+    return bengali && bengali !== type.label
+        ? `${bengali} (${type.label})`
+        : type.label;
+}
+
+function curriculumTypeRules(
+    questionType: CurriculumQuestionType | null | undefined,
+    type: GenerationType,
+) {
+    if (!questionType) {
+        return type === "MCQ"
+            ? typeRules("MCQ")
+            : `- Each question has a stem (the passage, table, picture reference or instruction) and 1 to 4 lettered parts a, b, c, d.
+- The marks of all parts must add up to 10. Give the easier parts 1 or 2 marks and the hardest part 3 or 4.
+- Write a short model answer for every part in "answer": the fact or idea that earns the marks, not a full essay. Leave "options" empty and set "correctIndex" to -1.`;
+    }
+
+    switch (questionType.shape) {
+        case "mcq":
+            return typeRules("MCQ");
+        case "parts":
+            return `- Each question has a stem (the passage, table, picture reference or instruction) and 1 to 4 lettered parts a, b, c, d.
+- The marks of all parts must add up to 10. Give the easier parts 1 or 2 marks and the hardest part 3 or 4.
+- Write a short model answer for every part in "answer": the fact or idea that earns the marks, not a full essay. Leave "options" empty and set "correctIndex" to -1.`;
+        default:
+            return `- This is a "${questionType.label}" question: set "stem" to "" and put the whole item in exactly one part with key "a".
+- Set "marks" and the part's "marks" to ${questionType.perItemMarks}.
+- The part's "text" is the item exactly as it will print, including any word list, pair or form heading it needs. Do not add a letter, number or bullet; the paper adds those.
+- The part's "answer" is the model answer or the marking points a teacher checks. Leave "options" empty and set "correctIndex" to -1.`;
+    }
+}
+
+function curriculumSample(
+    questionType: CurriculumQuestionType | null | undefined,
+    type: GenerationType,
+) {
+    if (!questionType) return type === "MCQ" ? MCQ_SAMPLE : CQ_ANSWER_SAMPLE;
+
+    switch (questionType.shape) {
+        case "mcq":
+            return MCQ_SAMPLE;
+        case "parts":
+            return CQ_ANSWER_SAMPLE;
+        default:
+            return `{"type":"CQ","language":"BN","difficulty":"MEDIUM","stem":"","options":[],"correctIndex":-1,"parts":[{"key":"a","text":"the item exactly as it will print","marks":${questionType.perItemMarks},"answer":"the model answer or the marking points","options":[],"correctIndex":-1}],"marks":${questionType.perItemMarks}}`;
+    }
+}
 
 function bothNames(name: string, nameBn?: string | null) {
     const secondary = nameBn?.trim();
@@ -149,7 +206,17 @@ export function buildCurriculumPrompt(
 ) {
     const type = input.type;
     const amount = clampGenerationAmount(input.amount);
-    const rules = typeRules(type);
+    const questionType = input.questionType ?? null;
+    const rules = curriculumTypeRules(questionType, type);
+    const sample = curriculumSample(questionType, type);
+    const typeNames = questionType
+        ? curriculumTypeName(questionType)
+        : type === "MCQ"
+          ? "multiple-choice (MCQ)"
+          : "creative (CQ)";
+    const typeInstruction = questionType?.instructionBn?.trim() ||
+        questionType?.instruction?.trim() ||
+        "";
 
     const chapterList = input.chapters
         .map((chapter, index) => {
@@ -164,10 +231,11 @@ export function buildCurriculumPrompt(
     return `You write practice questions for a Bangladeshi school question bank. The questions are for ${bothNames(`Class ${input.className}`, input.classNameBn && `Class ${input.classNameBn}`)}, subject ${bothNames(input.subjectName, input.subjectNameBn)}, following the National Curriculum and Textbook Board (NCTB) syllabus of Bangladesh.
 
 Return one JSON object and nothing else:
-{"questions":[${sampleWithChapter(type === "MCQ" ? MCQ_SAMPLE : CQ_SAMPLE)}]}
+{"questions":[${sampleWithChapter(sample)}]}
 
-Write exactly ${amount} ${type === "MCQ" ? "multiple-choice (MCQ)" : "creative (CQ)"} question${amount === 1 ? "" : "s"} covering only these chapters:
+Write exactly ${amount} question${amount === 1 ? "" : "s"} of the type ${typeNames} covering only these chapters:
 ${chapterList}
+${typeInstruction ? `\nThe question type's instruction is: ${typeInstruction}\n` : ""}
 ${avoid.length > 0 ? `\nQuestions already written for this same class, subject and chapters — write ${amount} more that test different facts and repeat none of them:\n${avoid.map((stem, index) => `${index + 1}. ${stem.replace(/\s+/g, " ").slice(0, 200)}`).join("\n")}\n` : ""}
 Rules:
 - The "questions" array must hold exactly ${amount} question object${amount === 1 ? "" : "s"}. Count them before you reply and do not stop early.
@@ -184,10 +252,14 @@ ${rules}
 }
 
 function draftKey(draft: QuestionDraft) {
-    return draft.stem.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
+    const normalize = (value: string) =>
+        value.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
+    const stem = normalize(draft.stem);
+    // Written registry types keep the prompt in part "a" and leave the stem blank.
+    return stem || draft.parts.map((part) => normalize(part.text)).filter(Boolean).join(" | ");
 }
 
-function uniqueDrafts<T extends QuestionDraft>(drafts: T[]) {
+export function uniqueDrafts<T extends QuestionDraft>(drafts: T[]) {
     const seen = new Set<string>();
     return drafts.filter((draft) => {
         const key = draftKey(draft);
@@ -499,6 +571,12 @@ export type GroupGenerationInput = {
     language: QuestionLanguageValue;
     /** Prompts the paper already uses; the model must not repeat them. */
     avoid?: string[];
+    /** The registry definition; resolved from groupKind when omitted. */
+    def?: GroupKindDef | null;
+    /** Curriculum chapters the items must come from, and be filed under. */
+    chapters?: CurriculumChapterPrompt[];
+    /** Write a model answer for every item, even a written one. */
+    withAnswers?: boolean;
 };
 
 export type GroupGenerateResult =
@@ -511,7 +589,7 @@ export type GroupGenerateResult =
       }
     | { ok: false; error: string; provider?: string; model?: string };
 
-export function groupSample(def: GroupKindDef) {
+export function groupSample(def: GroupKindDef, withAnswers = false) {
     switch (def.shape) {
         case "mcq":
             return '[{"prompt":"the question","options":["first option","second option","third option","fourth option"],"correctIndex":1}]';
@@ -520,13 +598,15 @@ export function groupSample(def: GroupKindDef) {
         case "table":
             return '[{"prompt":"the field printed on the form","answer":"what the pupil should write there"}]';
         case "topic":
-            return '[{"prompt":"the title or topic to write about","answer":""}]';
+            return withAnswers
+                ? '[{"prompt":"the title or topic to write about","answer":"what a good answer must cover, as a few marking points"}]'
+                : '[{"prompt":"the title or topic to write about","answer":""}]';
         default:
             return '[{"prompt":"the word, letter group or sentence exactly as it should print","answer":"the expected answer"}]';
     }
 }
 
-function groupShapeRules(def: GroupKindDef) {
+function groupShapeRules(def: GroupKindDef, withAnswers = false) {
     switch (def.shape) {
         case "mcq":
             return `- Each item has exactly four options, all four filled in, and exactly one correct answer. Set "correctIndex" to 0, 1, 2 or 3.
@@ -540,7 +620,11 @@ function groupShapeRules(def: GroupKindDef) {
             return `- Each item's "prompt" is one field or heading of the form and "answer" is what the pupil writes there.
 - Keep every answer to a few words.`;
         case "topic":
-            return `- Each item's "prompt" is the title or topic the pupil writes about.
+            return withAnswers
+                ? `- Each item's "prompt" is the title or topic the pupil writes about.
+- Fill "answer" with the points a marker looks for: what a good answer must mention, in a few short lines.
+- Give ${def.key === "poem" ? "poem titles that suit the class" : "topics that suit the class and the subject"}.`
+                : `- Each item's "prompt" is the title or topic the pupil writes about.
 - Leave "answer" empty: the teacher marks a written piece, so there is no single correct answer.
 - Give ${def.key === "poem" ? "poem titles that suit the class" : "topics that suit the class and the subject"}.`;
         default:
@@ -551,13 +635,24 @@ function groupShapeRules(def: GroupKindDef) {
 }
 
 export function buildGroupPrompt(input: GroupGenerationInput) {
-    const def = groupKindDef(input.groupKind);
+    const def = input.def ?? groupKindDef(input.groupKind);
     if (!def) return "";
     const amount = clampGenerationAmount(input.count);
+    const withAnswers = input.withAnswers === true;
     const avoid = (input.avoid ?? [])
         .map((prompt) => prompt.replace(/\s+/g, " ").trim().slice(0, 160))
         .filter(Boolean)
         .slice(0, 120);
+    const chapters = input.chapters ?? [];
+    const chapterList = chapters
+        .map((chapter, index) => {
+            const title = bothNames(chapter.title, chapter.titleBn);
+            const lessons = (chapter.lessons ?? [])
+                .map((lesson) => lesson.trim())
+                .filter(Boolean);
+            return `${index + 1}. ${title}${lessons.length ? ` — lessons: ${lessons.join("; ")}` : ""}`;
+        })
+        .join("\n");
 
     return `You write the items of one section of a Bangladeshi primary school exam paper, for ${bothNames(
         `Class ${input.className}`,
@@ -565,25 +660,25 @@ export function buildGroupPrompt(input: GroupGenerationInput) {
     )}, subject ${bothNames(input.subjectName, input.subjectNameBn)}.
 
 The section is "${def.labelBn}" (${def.label}): ${def.instructionBn}
-
+${chapters.length > 0 ? `\nCover only these chapters:\n${chapterList}\n` : ""}
 Return one JSON object and nothing else:
-{"items":${groupSample(def)}}
+{"items":${groupSample(def, withAnswers)}}
 
-Write exactly ${amount} item${amount === 1 ? "" : "s"} that fit a class ${input.className} pupil following the NCTB primary syllabus, and nothing else.
+Write exactly ${amount} item${amount === 1 ? "" : "s"} that fit a class ${input.className} pupil${chapters.length > 0 ? " and come only from the chapters listed above" : " following the NCTB primary syllabus"}, and nothing else.
 ${avoid.length > 0 ? `\nThe section already holds these items — write ${amount} new ones and repeat none of them:\n${avoid.map((prompt, index) => `${index + 1}. ${prompt}`).join("\n")}\n` : ""}
 Rules:
 - The "items" array must hold exactly ${amount} item object${amount === 1 ? "" : "s"}. Count them before you reply and do not stop early.
 - No two items may ask the same thing.
 - ${CURRICULUM_LANGUAGE_RULE[input.language]}
 - Match the class: use words and concepts a class ${input.className} pupil knows from the textbook.
-- Use plain text, no HTML except <sub>...</sub> and <sup>...</sup>.
-${groupShapeRules(def)}`;
+${chapters.length > 0 ? `- Spread the items across the chapters and set "chapter" to the number of the chapter each item comes from.\n` : ""}- Use plain text, no HTML except <sub>...</sub> and <sup>...</sup>.
+${groupShapeRules(def, withAnswers)}`;
 }
 
 export async function generateGroupItems(
     input: GroupGenerationInput,
 ): Promise<GroupGenerateResult> {
-    const def = groupKindDef(input.groupKind);
+    const def = input.def ?? groupKindDef(input.groupKind);
     if (!def) return { ok: false, error: "That section type is not available." };
 
     const loaded = await loadAiConfig();
@@ -617,7 +712,9 @@ export async function generateGroupItems(
         };
     }
 
-    const items = readGroupItems(readJson(text), def, amount);
+    const items = readGroupItems(readJson(text), def, amount, {
+        chapters: input.chapters,
+    });
     if (items.length === 0) {
         return {
             ok: false,

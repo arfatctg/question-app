@@ -130,6 +130,7 @@ export function ExtractionReviewForm({
   perQuestionPlacement = false,
   paperPlacement = false,
   uploadImage,
+  typeLabels = {},
 }: {
   jobId: string;
   questions: ExtractedQuestion[];
@@ -157,6 +158,8 @@ export function ExtractionReviewForm({
   paperPlacement?: boolean;
   /** Enables the Insert image button inside the edit dialog. */
   uploadImage?: ReviewImageUpload;
+  /** Shows each question's registry type instead of the bare CQ/MCQ badge. */
+  typeLabels?: Record<string, string>;
 }) {
   const t = useT();
   const imageUpload = React.useMemo(
@@ -464,6 +467,7 @@ export function ExtractionReviewForm({
               onChoose={(index) => chooseAnswer(question, index)}
               onSaveEdit={(edit) => updateQuestion(jobId, question.id, edit)}
               imageUpload={imageUpload}
+              typeLabels={typeLabels}
               onSaved={() =>
                 setSelected((current) => new Set(current).add(question.id))
               }
@@ -749,6 +753,7 @@ function QuestionCard({
   onSaveEdit,
   onSaved,
   imageUpload,
+  typeLabels,
 }: {
   question: ExtractedQuestion;
   checked: boolean;
@@ -769,6 +774,7 @@ function QuestionCard({
   onSaveEdit: (edit: ExtractionQuestionEdit) => Promise<ActionState>;
   onSaved: () => void;
   imageUpload?: (file: File) => Promise<string>;
+  typeLabels?: Record<string, string>;
 }) {
   const t = useT();
   const partsMarks = question.draft.parts.reduce((sum, part) => sum + part.marks, 0);
@@ -875,7 +881,8 @@ function QuestionCard({
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <Badge variant={question.draft.type === "MCQ" ? "brand" : "outline"}>
-            {t(question.draft.type)}
+            {typeLabels?.[question.draft.questionTypeKey ?? ""] ??
+              t(question.draft.type)}
           </Badge>
           <span>{t.text(LANGUAGE_LABEL[question.draft.language])}</span>
           {questionDifficultyLabel(question.draft.difficulty) ? (

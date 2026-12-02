@@ -1,11 +1,18 @@
 import { db } from "@/lib/db";
 import { publishedBookWhere } from "@/lib/books/visibility";
+import type { CurriculumQuestionType } from "@/lib/generation-request";
+import { sectionTypesForClassSubject } from "@/lib/section-types";
 import { curriculumOwnerClassId } from "@/lib/taxonomy-alias";
 
 /** How much book text one generation run may send to the provider. */
 export const MAX_SOURCE_CHARS = 90_000;
 
-export type SourceClass = { id: string; name: string; nameBn: string };
+export type SourceClass = {
+  id: string;
+  name: string;
+  nameBn: string;
+  level: number;
+};
 
 export type SourceSubject = {
   classSubjectId: string;
@@ -35,6 +42,7 @@ export async function listSourceClasses(): Promise<SourceClass[]> {
     orderBy: { level: "asc" },
     select: {
       id: true,
+      level: true,
       name: true,
       nameBn: true,
       curriculumClassId: true,
@@ -57,7 +65,12 @@ export async function listSourceClasses(): Promise<SourceClass[]> {
         row.subjects.length > 0 ||
         (row.curriculumClassId ? eligible.has(row.curriculumClassId) : false),
     )
-    .map((row) => ({ id: row.id, name: row.name, nameBn: row.nameBn }));
+    .map((row) => ({
+      id: row.id,
+      name: row.name,
+      nameBn: row.nameBn,
+      level: row.level,
+    }));
 }
 
 export async function listSourceSubjects(
@@ -130,6 +143,7 @@ export async function listTaxonomyClasses(): Promise<SourceClass[]> {
     orderBy: { level: "asc" },
     select: {
       id: true,
+      level: true,
       name: true,
       nameBn: true,
       curriculumClassId: true,
@@ -149,7 +163,39 @@ export async function listTaxonomyClasses(): Promise<SourceClass[]> {
         row.subjects.length > 0 ||
         (row.curriculumClassId ? eligible.has(row.curriculumClassId) : false),
     )
-    .map((row) => ({ id: row.id, name: row.name, nameBn: row.nameBn }));
+    .map((row) => ({
+      id: row.id,
+      name: row.name,
+      nameBn: row.nameBn,
+      level: row.level,
+    }));
+}
+
+/**
+ * The active question types the registry offers for a class and subject. The
+ * generate picker lists these as checkboxes; each one also decides the JSON
+ * shape the AI is asked to write.
+ */
+export async function listCurriculumQuestionTypes(
+  classSubjectId: string,
+): Promise<CurriculumQuestionType[]> {
+  const link = await db.classSubject.findFirst({
+    where: { id: classSubjectId, isActive: true, subject: { isActive: true } },
+    select: { classId: true, subjectId: true },
+  });
+  if (!link) return [];
+
+  const types = await sectionTypesForClassSubject(link.classId, link.subjectId);
+  return types.map((type) => ({
+    key: type.key,
+    label: type.label,
+    labelBn: type.labelBn,
+    instruction: type.instruction,
+    instructionBn: type.instructionBn,
+    shape: type.shape,
+    perItemMarks: type.perItemMarks,
+    defaultChoose: type.defaultChoose,
+  }));
 }
 
 export async function listTaxonomySubjects(

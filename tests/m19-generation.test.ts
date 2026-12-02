@@ -1,14 +1,29 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { normalizeExtractionEdit } from "@/lib/ai/extract";
+import {
+  normalizeExtractionEdit,
+  readDrafts,
+  toExtractedQuestion,
+} from "@/lib/ai/extract";
+import {
+  buildCurriculumPrompt,
+  buildGroupPrompt,
+  uniqueDrafts,
+} from "@/lib/ai/generate";
 import { generationDenial } from "@/lib/ai/generation-grant";
 import { db } from "@/lib/db";
-import { parseGenerationRequest } from "@/lib/generation-request";
+import {
+  parseCurriculumGenerationRequest,
+  parseGenerationRequest,
+  totalGenerationAmount,
+  type CurriculumQuestionType,
+} from "@/lib/generation-request";
 import {
   allocateChars,
   loadChapterText,
 } from "@/lib/generation-sources";
+import { groupKindDef } from "@/lib/group-kinds";
 import { consumeQuota, QUOTA, quotaLimit } from "@/lib/quota";
-import { stripHtml } from "@/lib/questions";
+import { stripHtml, type QuestionDraft } from "@/lib/questions";
 import type { TenantContext } from "@/lib/tenant";
 
 const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -599,5 +614,292 @@ describe("normalizeExtractionEdit for MCQ drafts", () => {
 
     expect(result.options).toBeUndefined();
     expect(result.correctIndex).toBeUndefined();
+  });
+});
+
+describe("parseCurriculumGenerationRequest", () => {
+  const base = {
+    chapterIds: ["chapter-a"],
+    availableChapterIds: ["chapter-a", "chapter-b"],
+    availableTypes: ["mcq", "letter", "fill_blank", "poem", "word_meaning"],
+    language: "BN",
+    webSearch: false,
+  };
+
+  it("keeps each chosen type once, with its own count", () => {
+    const result = parseCurriculumGenerationRequest({
+      ...base,
+      selections: [
+        { key: "mcq", amount: "5" },
+        { key: "letter", amount: 2 },
+        { key: "mcq", amount: 9 },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.types).toEqual([
+      { key: "mcq", amount: 5 },
+      { key: "letter", amount: 2 },
+    ]);
+    expect(result.data.fallbackType).toBeNull();
+    expect(totalGenerationAmount(result.data.types, "total", 1)).toBe(7);
+  });
+
+  it("rejects a type the class and subject do not offer", () => {
+    const result = parseCurriculumGenerationRequest({
+      ...base,
+      selections: [{ key: "essay", amount: 5 }],
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/not offered/);
+  });
+
+  it("rejects more than eight types", () => {
+    const keys = Array.from({ length: 9 }, (_, index) => `type-${index}`);
+    const result = parseCurriculumGenerationRequest({
+      ...base,
+      availableTypes: keys,
+      selections: keys.map((key) => ({ key, amount: 1 })),
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/up to 8/);
+  });
+
+  it("rejects a per-type count outside 1 to 30", () => {
+    for (const amount of [0, 31, "abc", 1.5]) {
+      const result = parseCurriculumGenerationRequest({
+        ...base,
+        selections: [{ key: "mcq", amount }],
+      });
+      expect(result.ok).toBe(false);
+    }
+  });
+
+  it("caps a whole run at 120 questions", () => {
+    const types = ["mcq", "letter", "fill_blank", "poem", "word_meaning"];
+    const over = parseCurriculumGenerationRequest({
+      ...base,
+      selections: types.map((key) => ({ key, amount: 25 })),
+    });
+    expect(over.ok).toBe(false);
+    if (!over.ok) expect(over.error).toMatch(/up to 120/);
+
+    const atCap = parseCurriculumGenerationRequest({
+      ...base,
+      selections: types.slice(0, 4).map((key) => ({ key, amount: 30 })),
+    });
+    expect(atCap.ok).toBe(true);
+  });
+
+  it("multiplies the per-type counts in per-chapter mode", () => {
+    const result = parseCurriculumGenerationRequest({
+      ...base,
+      chapterIds: ["chapter-a", "chapter-b"],
+      amountMode: "perChapter",
+      selections: [
+        { key: "mcq", amount: 10 },
+        { key: "letter", amount: 5 },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.amountMode).toBe("perChapter");
+    expect(
+      totalGenerationAmount(result.data.types, result.data.amountMode, 2),
+    ).toBe(30);
+
+    const over = parseCurriculumGenerationRequest({
+      ...base,
+      chapterIds: ["chapter-a", "chapter-b"],
+      amountMode: "perChapter",
+      selections: [
+        { key: "mcq", amount: 30 },
+        { key: "letter", amount: 30 },
+        { key: "poem", amount: 30 },
+      ],
+    });
+    expect(over.ok).toBe(false);
+  });
+
+  it("falls back to the CQ/MCQ pill when the subject has no types", () => {
+    const result = parseCurriculumGenerationRequest({
+      ...base,
+      availableTypes: [],
+      type: "MCQ",
+      amount: "7",
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.types).toEqual([{ key: "", amount: 7 }]);
+    expect(result.data.fallbackType).toBe("MCQ");
+  });
+
+  it("rejects a run with neither a type nor a fallback", () => {
+    const result = parseCurriculumGenerationRequest({
+      ...base,
+      availableTypes: [],
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/at least one question type/);
+  });
+});
+
+describe("curriculum prompt and draft handling", () => {
+  const chapter = { id: "chapter-1", title: "Chapter one", titleBn: "প্রথম অধ্যায়" };
+  const curriculumInput = {
+    className: "6",
+    subjectName: "Bangla",
+    chapters: [chapter],
+    type: "CQ" as const,
+    amount: 3,
+    language: "BN" as const,
+    webSearch: false,
+  };
+  const writtenType: CurriculumQuestionType = {
+    key: "letter",
+    label: "Letter",
+    labelBn: "পত্র",
+    instruction: "Write a letter.",
+    instructionBn: "একটি পত্র লেখো।",
+    shape: "topic",
+    perItemMarks: 10,
+    defaultChoose: 5,
+  };
+  const mcqType: CurriculumQuestionType = {
+    key: "mcq",
+    label: "Multiple choice",
+    labelBn: "বহুনির্বাচনী",
+    instruction: "Choose the correct option.",
+    instructionBn: "সঠিক উত্তর বেছে নাও।",
+    shape: "mcq",
+    perItemMarks: 1,
+    defaultChoose: 10,
+  };
+
+  function writtenDraft(text: string): QuestionDraft {
+    return {
+      type: "CQ",
+      language: "BN",
+      stem: "",
+      options: [],
+      correctIndex: -1,
+      explanation: "",
+      parts: [
+        {
+          key: "a",
+          text,
+          marks: 10,
+          answer: "",
+          kind: "text",
+          options: ["", "", "", ""],
+          correctIndex: -1,
+        },
+      ],
+      marks: 10,
+      source: "",
+    };
+  }
+
+  it("names the written type and asks for an answer", () => {
+    const prompt = buildCurriculumPrompt({
+      ...curriculumInput,
+      questionType: writtenType,
+    });
+
+    expect(prompt).toContain("পত্র (Letter)");
+    expect(prompt).toContain("একটি পত্র লেখো।");
+    expect(prompt).toContain('set "stem" to ""');
+    expect(prompt).toContain('"answer":"the model answer or the marking points"');
+  });
+
+  it("keeps the MCQ sample with its correct answer", () => {
+    const prompt = buildCurriculumPrompt({
+      ...curriculumInput,
+      type: "MCQ",
+      questionType: mcqType,
+    });
+
+    expect(prompt).toContain("বহুনির্বাচনী (Multiple choice)");
+    expect(prompt).toContain('"correctIndex":2');
+    expect(prompt).toContain("four");
+  });
+
+  it("asks a legacy CQ for a short answer on every part", () => {
+    const prompt = buildCurriculumPrompt(curriculumInput);
+    expect(prompt).toContain("the short model answer a marker looks for");
+  });
+
+  it("keeps a written draft that has no stem", () => {
+    const drafts = readDrafts(
+      JSON.stringify({
+        questions: [
+          {
+            type: "CQ",
+            language: "BN",
+            stem: "",
+            marks: 10,
+            parts: [
+              {
+                key: "a",
+                text: "Write a letter to your friend.",
+                marks: 10,
+                answer: "Greeting, body and closing.",
+              },
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(drafts).toHaveLength(1);
+    expect(drafts?.[0].stem).toBe("");
+    expect(drafts?.[0].parts[0]).toMatchObject({
+      key: "a",
+      text: "Write a letter to your friend.",
+      answer: "Greeting, body and closing.",
+    });
+  });
+
+  it("dedupes written drafts by their part text", () => {
+    const drafts = uniqueDrafts([
+      writtenDraft("Write a letter to your friend."),
+      writtenDraft("Write a letter to your friend."),
+      writtenDraft("Write a letter to your head teacher."),
+    ]);
+    expect(drafts).toHaveLength(2);
+  });
+
+  it("uses the part text as the preview of a written question", () => {
+    const extracted = toExtractedQuestion({
+      id: "draft-1",
+      draft: writtenDraft("Write a letter to your friend about your school."),
+    });
+    expect(extracted.preview).toBe(
+      "Write a letter to your friend about your school.",
+    );
+  });
+
+  it("lists the chapters in a primary section prompt", () => {
+    const def = groupKindDef("poem");
+    expect(def).not.toBeNull();
+    const prompt = buildGroupPrompt({
+      groupKind: "poem",
+      className: "3",
+      subjectName: "Bangla",
+      count: 2,
+      language: "BN",
+      def,
+      chapters: [chapter],
+      withAnswers: true,
+    });
+
+    expect(prompt).toContain("Chapter one (প্রথম অধ্যায়)");
+    expect(prompt).toContain('set "chapter" to the number');
+    expect(prompt).toContain("marking points");
   });
 });

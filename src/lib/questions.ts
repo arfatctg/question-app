@@ -138,6 +138,8 @@ export type QuestionDraft = {
   parts: QuestionDraftPart[];
   marks: number | null;
   source: string;
+  /** The registry type the generator was told to write; absent on imports. */
+  questionTypeKey?: string | null;
 };
 
 const ALLOWED_TAGS = new Set([

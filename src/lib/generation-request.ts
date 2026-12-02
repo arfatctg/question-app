@@ -1,3 +1,4 @@
+import type { SectionShape } from "@/lib/group-kinds";
 import type {
     QuestionDifficultyValue,
     QuestionLanguageValue,
@@ -5,6 +6,22 @@ import type {
 
 export const MIN_GENERATION_AMOUNT = 1;
 export const MAX_GENERATION_AMOUNT = 30;
+/** One curriculum run may span this many question types. */
+export const MAX_GENERATION_TYPES = 8;
+/** A run never asks the provider for more questions than this in total. */
+export const MAX_GENERATION_TOTAL = 120;
+
+/** The registry data the curriculum prompt needs for one question type. */
+export type CurriculumQuestionType = {
+    key: string;
+    label: string;
+    labelBn: string;
+    instruction: string;
+    instructionBn: string;
+    shape: SectionShape;
+    perItemMarks: number;
+    defaultChoose: number;
+};
 
 export type GenerationType = "CQ" | "MCQ";
 
@@ -25,6 +42,16 @@ export function clampGenerationAmount(value: number) {
         MAX_GENERATION_AMOUNT,
         Math.max(MIN_GENERATION_AMOUNT, Math.floor(value)),
     );
+}
+
+function readAmount(value: unknown) {
+    const amount =
+        typeof value === "number"
+            ? value
+            : typeof value === "string"
+              ? Number(value.trim())
+              : Number.NaN;
+    return Number.isInteger(amount) ? amount : null;
 }
 
 export type GenerationRequest = {
@@ -98,17 +125,34 @@ export function parseGenerationRequest(
 /** "AUTO" lets the model mix levels; the other three force one level. */
 export type DifficultyChoice = "AUTO" | QuestionDifficultyValue;
 
+export type GenerationSelection = { key: string; amount: number };
+
 export type CurriculumGenerationRequest = {
     chapterIds: string[];
     /** Empty means the whole of each chosen chapter. */
     lessonIds: string[];
-    type: GenerationType;
-    amount: number;
+    /** One entry per checked question type, each with its own count. */
+    types: GenerationSelection[];
+    /**
+     * Set only when the class+subject has no configured types and the legacy
+     * CQ/MCQ pill was used. Such runs keep the old prompt and default type.
+     */
+    fallbackType: GenerationType | null;
     amountMode: AmountMode;
     language: QuestionLanguageValue;
     webSearch: boolean;
     difficulty: DifficultyChoice;
 };
+
+/** The number of questions one run writes across every selected type. */
+export function totalGenerationAmount(
+    types: GenerationSelection[],
+    mode: AmountMode,
+    chapterCount: number,
+) {
+    const perType = types.reduce((sum, selection) => sum + selection.amount, 0);
+    return mode === "perChapter" ? perType * Math.max(0, chapterCount) : perType;
+}
 
 export type CurriculumGenerationRequestInput = {
     chapterIds: unknown[];
@@ -117,9 +161,13 @@ export type CurriculumGenerationRequestInput = {
     lessonIds?: unknown[];
     /** Every lesson of the subject and the chapter it sits in. */
     availableLessons?: { lessonId: string; chapterId: string }[];
-    type: unknown;
-    amount: unknown;
-    /** "perChapter" multiplies the amount by the chosen chapter count. */
+    /** Keys of the question types the registry offers for this class+subject. */
+    availableTypes?: string[];
+    /** One entry per checked type; the legacy fields are used when this is empty. */
+    selections?: { key: unknown; amount: unknown }[];
+    type?: unknown;
+    amount?: unknown;
+    /** "perChapter" multiplies every type's amount by the chosen chapter count. */
     amountMode?: unknown;
     language: unknown;
     webSearch: unknown;
@@ -179,28 +227,6 @@ export function parseCurriculumGenerationRequest(
         }
     }
 
-    const type = typeof input.type === "string" ? input.type.trim().toUpperCase() : "";
-    if (type !== "CQ" && type !== "MCQ") {
-        return { ok: false, error: "Choose CQ or MCQ." };
-    }
-
-    const rawAmount =
-        typeof input.amount === "number"
-            ? input.amount
-            : typeof input.amount === "string"
-              ? Number(input.amount.trim())
-              : Number.NaN;
-    if (
-        !Number.isInteger(rawAmount) ||
-        rawAmount < MIN_GENERATION_AMOUNT ||
-        rawAmount > MAX_GENERATION_AMOUNT
-    ) {
-        return {
-            ok: false,
-            error: `Choose between ${MIN_GENERATION_AMOUNT} and ${MAX_GENERATION_AMOUNT} questions.`,
-        };
-    }
-
     const rawMode =
         typeof input.amountMode === "string"
             ? input.amountMode.trim().toLowerCase()
@@ -209,6 +235,80 @@ export function parseCurriculumGenerationRequest(
         rawMode === "perchapter" || rawMode === "per-chapter" || rawMode === "chapter"
             ? "perChapter"
             : "total";
+
+    const selections = (input.selections ?? [])
+        .map((entry) => ({
+            key: typeof entry.key === "string" ? entry.key.trim() : "",
+            amount: entry.amount,
+        }))
+        .filter((entry) => entry.key.length > 0);
+
+    let types: GenerationSelection[] = [];
+    let fallbackType: GenerationType | null = null;
+
+    if (selections.length > 0) {
+        const available = new Set(input.availableTypes ?? []);
+        const seen = new Set<string>();
+        for (const selection of selections) {
+            if (seen.has(selection.key)) continue;
+            seen.add(selection.key);
+            if (!available.has(selection.key)) {
+                return {
+                    ok: false,
+                    error:
+                        "One of the chosen question types is not offered for this class and subject.",
+                };
+            }
+            const amount = readAmount(selection.amount);
+            if (
+                amount === null ||
+                amount < MIN_GENERATION_AMOUNT ||
+                amount > MAX_GENERATION_AMOUNT
+            ) {
+                return {
+                    ok: false,
+                    error: `Choose between ${MIN_GENERATION_AMOUNT} and ${MAX_GENERATION_AMOUNT} questions for each question type.`,
+                };
+            }
+            types.push({ key: selection.key, amount });
+        }
+        if (types.length > MAX_GENERATION_TYPES) {
+            return {
+                ok: false,
+                error: `Choose up to ${MAX_GENERATION_TYPES} question types.`,
+            };
+        }
+    } else {
+        // The subject has no configured types: keep the CQ/MCQ pill working.
+        const type =
+            typeof input.type === "string" ? input.type.trim().toUpperCase() : "";
+        if (type !== "CQ" && type !== "MCQ") {
+            return { ok: false, error: "Choose at least one question type." };
+        }
+        const amount = readAmount(input.amount);
+        if (
+            amount === null ||
+            amount < MIN_GENERATION_AMOUNT ||
+            amount > MAX_GENERATION_AMOUNT
+        ) {
+            return {
+                ok: false,
+                error: `Choose between ${MIN_GENERATION_AMOUNT} and ${MAX_GENERATION_AMOUNT} questions.`,
+            };
+        }
+        types = [{ key: "", amount }];
+        fallbackType = type;
+    }
+
+    if (
+        totalGenerationAmount(types, amountMode, chapterIds.length) >
+        MAX_GENERATION_TOTAL
+    ) {
+        return {
+            ok: false,
+            error: `Choose fewer questions: one run can write up to ${MAX_GENERATION_TOTAL}.`,
+        };
+    }
 
     const language =
         typeof input.language === "string"
@@ -240,8 +340,8 @@ export function parseCurriculumGenerationRequest(
         data: {
             chapterIds,
             lessonIds,
-            type,
-            amount: rawAmount,
+            types,
+            fallbackType,
             amountMode,
             language,
             webSearch,
