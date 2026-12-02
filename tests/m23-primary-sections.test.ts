@@ -6,6 +6,7 @@ import { isGroupPayload, parseQuestionPayload } from "@/lib/questions";
 import {
   loadSectionTypes,
   sectionTypeForTarget,
+  sectionTypesForClassSubject,
   sectionTypesForSubject,
 } from "@/lib/section-types";
 
@@ -277,6 +278,7 @@ describe("section type registry", () => {
       classId: state.classId,
       subjectId: state.subjectId,
       level: baseLevel,
+      isDefault: false,
     });
 
     expect(
@@ -291,6 +293,27 @@ describe("section type registry", () => {
     expect(
       await sectionTypeForTarget("word_meaning", baseLevel, state.subjectId),
     ).toBeNull();
+  });
+
+  it("preselects only the targets flagged as default for the class+subject", async () => {
+    await db.primarySectionTypeTarget.updateMany({
+      where: {
+        sectionTypeId: state.sectionTypeId,
+        classId: state.classId,
+        subjectId: state.subjectId,
+      },
+      data: { isDefault: true },
+    });
+
+    const offered = await sectionTypesForClassSubject(
+      state.classId,
+      state.subjectId,
+    );
+    expect(
+      offered
+        .filter((type) => type.defaultSelected)
+        .map((type) => type.id),
+    ).toEqual([state.sectionTypeId]);
   });
 });
 

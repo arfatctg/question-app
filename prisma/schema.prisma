@@ -479,6 +479,8 @@ model PrimarySectionTypeTarget {
   sectionTypeId String
   classId       String
   subjectId     String
+  /** Preselected when this class+subject is chosen in Generate from the curriculum. */
+  isDefault     Boolean @default(false)
 
   sectionType PrimarySectionType @relation(fields: [sectionTypeId], references: [id], onDelete: Cascade)
   class       Class              @relation(fields: [classId], references: [id], onDelete: Cascade)

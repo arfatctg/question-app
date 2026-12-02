@@ -38,6 +38,7 @@ export const sectionTypeSelect = {
     select: {
       classId: true,
       subjectId: true,
+      isDefault: true,
       class: { select: { level: true } },
     },
   },
@@ -58,6 +59,7 @@ type SectionTypeRow = {
   targets: {
     classId: string;
     subjectId: string;
+    isDefault: boolean;
     class: { level: number };
   }[];
 };
@@ -67,6 +69,7 @@ export function toSectionTypeOption(row: SectionTypeRow): SectionTypeOption {
     classId: entry.classId,
     subjectId: entry.subjectId,
     level: entry.class.level,
+    isDefault: entry.isDefault,
   }));
   return {
     id: row.id,
@@ -119,11 +122,21 @@ export async function sectionTypesForClassSubject(
   subjectId: string,
 ): Promise<SectionTypeOption[]> {
   const ownerId = await curriculumOwnerClassId(classId);
-  return (await loadActiveSectionTypes()).filter((type) =>
-    type.targets.some(
-      (target) => target.classId === ownerId && target.subjectId === subjectId,
-    ),
-  );
+  return (await loadActiveSectionTypes())
+    .filter((type) =>
+      type.targets.some(
+        (target) => target.classId === ownerId && target.subjectId === subjectId,
+      ),
+    )
+    .map((type) => ({
+      ...type,
+      defaultSelected: type.targets.some(
+        (target) =>
+          target.classId === ownerId &&
+          target.subjectId === subjectId &&
+          target.isDefault,
+      ),
+    }));
 }
 
 /** Resolves a chosen question type for a class+subject write. */

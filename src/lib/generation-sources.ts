@@ -195,6 +195,7 @@ export async function listCurriculumQuestionTypes(
     shape: type.shape,
     perItemMarks: type.perItemMarks,
     defaultChoose: type.defaultChoose,
+    defaultSelected: type.defaultSelected ?? false,
   }));
 }
 

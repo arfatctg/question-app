@@ -21,6 +21,8 @@ export type CurriculumQuestionType = {
     shape: SectionShape;
     perItemMarks: number;
     defaultChoose: number;
+    /** Whether this class+subject preselected the type in the picker. */
+    defaultSelected?: boolean;
 };
 
 export type GenerationType = "CQ" | "MCQ";

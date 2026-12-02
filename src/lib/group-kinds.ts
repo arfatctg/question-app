@@ -109,6 +109,7 @@ export type SectionTypeTarget = {
   classId: string;
   subjectId: string;
   level: number;
+  isDefault: boolean;
 };
 
 /** A section type as the UI needs it (built-in defs and DB rows share this shape). */
@@ -119,6 +120,8 @@ export type SectionTypeOption = Omit<GroupKindDef, "shape"> & {
   classLevels: number[];
   order: number;
   isActive: boolean;
+  /** Set for one class+subject: checked first in the generation picker. */
+  defaultSelected?: boolean;
 };
 
 /** The part of a question type the authoring forms need. */

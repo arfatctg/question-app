@@ -68,6 +68,7 @@ type SourceQuestionType = {
   shape: "pair" | "topic" | "mcq" | "matching" | "table" | "parts";
   perItemMarks: number;
   defaultChoose: number;
+  defaultSelected?: boolean;
 };
 
 type GenerationLanguage = "BN" | "EN" | "MIXED";
@@ -264,9 +265,12 @@ export function GeneratePanel({
           setChapters(data.chapters ?? []);
           const types = curriculum ? (data.questionTypes ?? []) : [];
           setQuestionTypes(types);
+          const defaults = types.filter((item) => item.defaultSelected);
           setSelectedTypes(
             new Set(
-              types.slice(0, MAX_GENERATION_TYPES).map((item) => item.key),
+              (defaults.length > 0 ? defaults : types)
+                .slice(0, MAX_GENERATION_TYPES)
+                .map((item) => item.key),
             ),
           );
           setTypeAmounts(
