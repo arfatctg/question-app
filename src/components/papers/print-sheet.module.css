@@ -199,6 +199,26 @@
   break-inside: auto;
 }
 
+/* A Seen/Unseen passage: reading matter, not a numbered question. */
+.passageBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.passage {
+  break-inside: avoid;
+  page-break-inside: avoid;
+  text-align: justify;
+}
+
+.passageInstruction {
+  margin: 0 0 4px;
+  font-size: 11pt;
+  font-weight: 700;
+  text-align: left;
+}
+
 .groupHead {
   display: flex;
   flex-wrap: wrap;

@@ -61,6 +61,7 @@ import {
   groupPaperItems,
   isGroupBlock,
   isGroupedGroup,
+  isPassageGroup,
   typeLabelFor,
   type PaperGroup,
 } from "@/lib/paper-groups";
@@ -1266,7 +1267,11 @@ export function PaperBuilder({
                                 </span>
                               ) : null}
                               <span className="mt-0.5 w-6 shrink-0 text-sm font-medium text-muted-foreground tabular-nums">
-                                {subLabel ? `(${subLabel})` : `${number}.`}
+                                {isPassageGroup(group.key)
+                                  ? null
+                                  : subLabel
+                                    ? `(${subLabel})`
+                                    : `${number}.`}
                               </span>
                               <div className="min-w-0 flex-1 basis-40">
                                 {groupPayload && groupLabel ? (

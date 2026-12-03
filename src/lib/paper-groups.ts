@@ -47,6 +47,22 @@ export function isGroupBlock(key: string) {
   return key.startsWith("group:");
 }
 
+const PASSAGE_GROUP_KEYS = new Set(["seen_passage", "unseen_passage"]);
+
+/** The bold line printed above a Seen/Unseen comprehension passage. */
+export const PASSAGE_INSTRUCTION =
+  "Read the passage. Than answer the question below.";
+
+/**
+ * Seen and Unseen passages are reading material, not questions: they print
+ * without a number or a mark and add nothing to the paper's total.
+ */
+export function isPassageGroup(key: string) {
+  return PASSAGE_GROUP_KEYS.has(
+    key.trim().toLowerCase().replace(/[\s-]+/g, "_"),
+  );
+}
+
 /** The type's names, preferring the registry, then the imported name. */
 export function typeLabelFor(
   question: {
@@ -213,12 +229,14 @@ export function groupHeading(
 }
 
 type MarksGroup = {
+  key?: string;
   items: readonly { marks: number }[];
   choose: number | null;
 };
 
 /** Marks a group contributes: only the required answers count. */
 export function groupEffectiveMarks(group: MarksGroup) {
+  if (group.key && isPassageGroup(group.key)) return 0;
   const count =
     group.choose != null && group.choose >= 1
       ? Math.min(group.choose, group.items.length)
@@ -287,6 +305,7 @@ export function groupNumbering(
   const sub = new Map<string, string>();
   let next = 0;
   for (const entry of groups) {
+    if (isPassageGroup(entry.key)) continue;
     if (isGroupedGroup(entry)) {
       next += 1;
       group.set(entry.key, next);
@@ -308,6 +327,7 @@ export function groupMarksFormula(
   group: MarksGroup,
   format: (value: number) => string = (value) => String(value),
 ) {
+  if (group.key && isPassageGroup(group.key)) return "";
   const count =
     group.choose != null && group.choose >= 1
       ? Math.min(group.choose, group.items.length)

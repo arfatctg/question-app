@@ -31,6 +31,8 @@ import {
   groupPaperItems,
   isGroupBlock,
   isGroupedGroup,
+  isPassageGroup,
+  PASSAGE_INSTRUCTION,
 } from "@/lib/paper-groups";
 import type { PaperBuilderItem } from "@/lib/paper-types";
 import {
@@ -467,6 +469,35 @@ export function PrintSheet({
     );
   };
 
+  // A Seen/Unseen passage prints as a reading block: bold instruction, the
+  // passage text, and no number or mark.
+  const renderPassage = (item: PaperBuilderItem, instruction: string) => {
+    const payload = item.snapshot.payload;
+    const stem = isCqPayload(payload) ? (payload.stem ?? "") : "";
+    const body = stripHtml(stem)
+      ? stem
+      : isCqPayload(payload)
+        ? payload.parts
+            .map((part) => part.text)
+            .filter((text) => stripHtml(text))
+            .join("<br/>")
+        : "";
+    return (
+      <div key={item.questionId} className={styles.passage}>
+        <p className={styles.passageInstruction}>{instruction}</p>
+        {body ? <Rich html={body} /> : null}
+        {options.answers === "inline" ? (
+          <InlineAnswer
+            payload={payload}
+            labels={labels}
+            optionKey={optionKey}
+            bengali={bengali}
+          />
+        ) : null}
+      </div>
+    );
+  };
+
   return (
     <div className={styles.canvas}>
       <article
@@ -555,6 +586,18 @@ export function PrintSheet({
                   const note = groupMetaLine(group, bengali, format);
                   const heading = groupHeading(group, bengali);
                   const showHeading = !isGroupBlock(group.key) && !group.hideTitle;
+
+                  if (isPassageGroup(group.key)) {
+                    const instruction =
+                      group.instruction.trim() || PASSAGE_INSTRUCTION;
+                    return (
+                      <section key={group.key} className={styles.passageBlock}>
+                        {group.items.map((item) =>
+                          renderPassage(item, instruction),
+                        )}
+                      </section>
+                    );
+                  }
 
                   if (isGroupedGroup(group)) {
                     const number = numbering.group.get(group.key) ?? 0;

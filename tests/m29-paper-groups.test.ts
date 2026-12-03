@@ -11,6 +11,7 @@ import {
   groupedSubLabel,
   isGroupBlock,
   isGroupedGroup,
+  isPassageGroup,
   paperGroupKey,
   resolveTypeLabel,
 } from "@/lib/paper-groups";
@@ -376,6 +377,37 @@ describe("group display", () => {
       groupMarksFormula({ items: [{ marks: 10 }, { marks: 5 }], choose: null }),
     ).toBe("15");
     expect(groupMarksFormula({ items: [], choose: null })).toBe("");
+  });
+});
+
+describe("passage groups", () => {
+  it("recognises Seen and Unseen passage type keys", () => {
+    expect(isPassageGroup("seen_passage")).toBe(true);
+    expect(isPassageGroup("unseen_passage")).toBe(true);
+    expect(isPassageGroup(" Seen Passage ")).toBe(true);
+    expect(isPassageGroup("srijonshil")).toBe(false);
+  });
+
+  it("prints no number, no formula and adds no marks", () => {
+    const groups = groupPaperItems(
+      [
+        item("p", { questionTypeKey: "seen_passage", payload: cq("") }),
+        item("a", { questionTypeKey: "srijonshil" }),
+        item("b", { questionTypeKey: "srijonshil" }),
+      ],
+      [
+        { key: "seen_passage", title: "" },
+        { key: "srijonshil", title: "", display: "grouped" },
+      ],
+    );
+    expect(groupEffectiveMarks(groups[0])).toBe(0);
+    expect(groupMarksFormula(groups[0])).toBe("");
+    expect(effectivePaperMarks(groups)).toBe(20);
+
+    const numbering = groupNumbering(groups, true);
+    expect(numbering.question.has("p")).toBe(false);
+    expect(numbering.group.get("srijonshil")).toBe(1);
+    expect(numbering.sub.get("a")).toBe("ক");
   });
 });
 
