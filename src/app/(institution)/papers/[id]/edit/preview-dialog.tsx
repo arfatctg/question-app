@@ -17,6 +17,7 @@ import {
   groupMarksFormula,
   groupMetaLine,
   groupNumbering,
+  isGapFillGroup,
   isGroupedGroup,
   type PaperGroup,
 } from "@/lib/paper-groups";
@@ -111,6 +112,9 @@ export function PreviewDialog({
             {groups.map((group) => {
               const note = groupMetaLine(group, bengali, format);
               const heading = groupHeading(group, bengali);
+              const showHeading =
+                !group.hideTitle &&
+                (!isGapFillGroup(group.key) || Boolean(group.title.trim()));
 
               if (isGroupedGroup(group)) {
                 const number = numbering.group.get(group.key);
@@ -120,9 +124,9 @@ export function PreviewDialog({
                       <span className="shrink-0 text-sm font-semibold tabular-nums text-muted-foreground">
                         {number != null ? `${format(number)}.` : ""}
                       </span>
-                      {group.hideTitle ? null : (
+                      {showHeading ? (
                         <h3 className="text-sm font-semibold">{heading}</h3>
-                      )}
+                      ) : null}
                       {note ? (
                         <span className="text-xs text-muted-foreground">{note}</span>
                       ) : null}
@@ -142,6 +146,7 @@ export function PreviewDialog({
                               showAnswers={showAnswers}
                               language={item.snapshot.language}
                               showMarks={!group.hideMarks}
+                              marks={item.marks}
                             />
                           </div>
                         </li>
@@ -153,11 +158,11 @@ export function PreviewDialog({
 
               return (
                 <section key={group.key} className="flex flex-col gap-2">
-                  {!group.hideTitle || note ? (
+                  {showHeading || note ? (
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                      {group.hideTitle ? null : (
+                      {showHeading ? (
                         <h3 className="text-sm font-semibold">{heading}</h3>
-                      )}
+                      ) : null}
                       {note ? (
                         <span className="text-xs text-muted-foreground">
                           {note}
@@ -177,6 +182,7 @@ export function PreviewDialog({
                             showAnswers={showAnswers}
                             language={item.snapshot.language}
                             showMarks={!group.hideMarks}
+                            marks={item.marks}
                           />
                         </div>
                       </li>

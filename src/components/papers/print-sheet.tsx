@@ -24,11 +24,15 @@ import {
 } from "@/lib/questions";
 import {
   effectivePaperMarks,
+  gapFillMarksFormula,
+  GAP_FILL_INSTRUCTION,
+  GAP_FILL_INSTRUCTION_BN,
   groupHeading,
   groupMarksFormula,
   groupMetaLine,
   groupNumbering,
   groupPaperItems,
+  isGapFillGroup,
   isGroupBlock,
   isGroupedGroup,
   isPassageGroup,
@@ -388,6 +392,10 @@ export function PrintSheet({
     showMarks = true,
   ) => {
     const payload = item.snapshot.payload;
+    const gapFillPassage =
+      isCqPayload(payload) && stripHtml(payload.passage ?? "")
+        ? (payload.passage ?? "")
+        : "";
     // A written question (Letter, Fill in the blanks …) is one short part:
     // print it without a key and with the mark the teacher gave the item.
     const writtenPart =
@@ -409,10 +417,30 @@ export function PrintSheet({
               <GroupPrint payload={payload} bengali={bengali} format={format} />
             ) : (
               <>
-                {isCqPayload(payload) && stripHtml(payload.passage ?? "") ? (
-                  <div className={styles.boxedPassage}>
-                    <Rich html={payload.passage ?? ""} />
-                  </div>
+                {gapFillPassage ? (
+                  <>
+                    <div className={styles.gapFillHead}>
+                      <p className={styles.gapFillInstruction}>
+                        {bengali
+                          ? GAP_FILL_INSTRUCTION_BN
+                          : GAP_FILL_INSTRUCTION}
+                      </p>
+                      {showMarks ? (
+                        <span className={styles.gapFillFormula}>
+                          {gapFillMarksFormula(
+                            item.marks,
+                            isCqPayload(payload)
+                              ? (payload.gapAnswers?.length ?? 0)
+                              : 0,
+                            format,
+                          )}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className={styles.boxedPassage}>
+                      <Rich html={gapFillPassage} />
+                    </div>
+                  </>
                 ) : null}
                 <Rich html={payload.stem} />
               </>
@@ -598,7 +626,10 @@ export function PrintSheet({
                 {printGroups.map((group) => {
                   const note = groupMetaLine(group, bengali, format);
                   const heading = groupHeading(group, bengali);
-                  const showHeading = !isGroupBlock(group.key) && !group.hideTitle;
+                  const showHeading =
+                    !isGroupBlock(group.key) &&
+                    !group.hideTitle &&
+                    (!isGapFillGroup(group.key) || Boolean(group.title.trim()));
 
                   if (isPassageGroup(group.key)) {
                     const instruction =

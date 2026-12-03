@@ -14,6 +14,11 @@ import {
 } from "@/lib/group-kinds";
 import { toBengaliDigits } from "@/lib/pdf/print-options";
 import {
+  gapFillMarksFormula,
+  GAP_FILL_INSTRUCTION,
+  GAP_FILL_INSTRUCTION_BN,
+} from "@/lib/paper-groups";
+import {
   cqPartLabel,
   groupRichImages,
   isCqPayload,
@@ -221,6 +226,7 @@ export function QuestionBody({
   showAnswers = false,
   language = "EN",
   showMarks = true,
+  marks,
   className,
 }: {
   payload: QuestionPayload;
@@ -229,10 +235,15 @@ export function QuestionBody({
   language?: QuestionLanguageValue;
   /** Print the mark beside each CQ part; the paper can hide them per group. */
   showMarks?: boolean;
+  /** The question's total mark, for a gap-fill mark line (1×5=5). */
+  marks?: number;
   className?: string;
 }) {
   const t = useT();
   const bengali = language !== "EN";
+  const gapMarkLine = isCqPayload(payload)
+    ? gapFillMarksFormula(marks, payload.gapAnswers?.length ?? 0)
+    : "";
 
   if (isGroupPayload(payload)) {
     return (
@@ -297,8 +308,23 @@ export function QuestionBody({
   return (
     <div className={cn("flex flex-col gap-4", className)}>
       {isCqPayload(payload) && stripHtml(payload.passage ?? "") ? (
-        <div className="rounded-2xl border border-border bg-surface/60 px-4 py-3">
-          <Rich html={payload.passage ?? ""} className="text-base leading-relaxed" />
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+            <p className="min-w-0 flex-1 text-sm font-medium">
+              {bengali ? GAP_FILL_INSTRUCTION_BN : GAP_FILL_INSTRUCTION}
+            </p>
+            {showMarks && gapMarkLine ? (
+              <span className="shrink-0 rounded-full bg-surface px-2.5 py-0.5 text-xs tabular-nums text-muted-foreground">
+                {gapMarkLine}
+              </span>
+            ) : null}
+          </div>
+          <div className="rounded-2xl border border-border bg-surface/60 px-4 py-3">
+            <Rich
+              html={payload.passage ?? ""}
+              className="text-base leading-relaxed"
+            />
+          </div>
         </div>
       ) : null}
 

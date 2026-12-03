@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   effectivePaperMarks,
   flattenGroups,
+  gapFillMarksFormula,
   groupEffectiveMarks,
   groupHeading,
   groupMarksFormula,
@@ -9,6 +10,7 @@ import {
   groupNumbering,
   groupPaperItems,
   groupedSubLabel,
+  isGapFillGroup,
   isGroupBlock,
   isGroupedGroup,
   isPassageGroup,
@@ -405,6 +407,24 @@ describe("group display", () => {
       groupMarksFormula({ items: [{ marks: 10 }, { marks: 5 }], choose: null }),
     ).toBe("15");
     expect(groupMarksFormula({ items: [], choose: null })).toBe("");
+  });
+});
+
+describe("gap fill groups", () => {
+  it("recognises the boxed gap-fill type key", () => {
+    expect(isGapFillGroup("gap_fill_passage")).toBe(true);
+    expect(isGapFillGroup(" Gap_Fill_Passage ")).toBe(true);
+    expect(isGapFillGroup("srijonshil")).toBe(false);
+    expect(isGapFillGroup("seen_passage")).toBe(false);
+  });
+
+  it("prints the per-gap mark formula", () => {
+    expect(gapFillMarksFormula(5, 5)).toBe("1×5=5");
+    expect(gapFillMarksFormula(5, 0)).toBe("1×5=5");
+    expect(gapFillMarksFormula(5, 5, toBengaliDigits)).toBe("১×৫=৫");
+    expect(gapFillMarksFormula(6, 5)).toBe("6");
+    expect(gapFillMarksFormula(null, 5)).toBe("");
+    expect(gapFillMarksFormula(0, 5)).toBe("");
   });
 });
 

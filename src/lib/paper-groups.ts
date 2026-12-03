@@ -53,6 +53,34 @@ const PASSAGE_GROUP_KEYS = new Set(["seen_passage", "unseen_passage"]);
 export const PASSAGE_INSTRUCTION =
   "Read the passage. Than answer the question below.";
 
+/** The instruction printed with each boxed gap-fill passage. */
+export const GAP_FILL_GROUP_KEY = "gap_fill_passage";
+export const GAP_FILL_INSTRUCTION =
+  "Read the following text and fill in each gap with a suitable word based on the information of the text.";
+export const GAP_FILL_INSTRUCTION_BN =
+  "উদ্দীপকটি পড়ে তথ্য অনুসারে প্রতিটি শূন্যস্থানে উপযুক্ত শব্দ বসাও।";
+
+/**
+ * A gap-fill question carries its own instruction, so the group prints no
+ * separate section heading.
+ */
+export function isGapFillGroup(key: string) {
+  return key.trim().toLowerCase() === GAP_FILL_GROUP_KEY;
+}
+
+/** The mark line of a gap-fill question, e.g. 1×5=5. */
+export function gapFillMarksFormula(
+  marks: number | null | undefined,
+  gaps: number,
+  format: (value: number) => string = (value) => String(value),
+) {
+  const count = gaps >= 1 ? gaps : 5;
+  if (marks == null || marks <= 0) return "";
+  const perGap = marks / count;
+  if (!Number.isInteger(perGap)) return format(marks);
+  return `${format(perGap)}×${format(count)}=${format(marks)}`;
+}
+
 /**
  * Seen and Unseen passages are reading material, not questions: they print
  * without a number or a mark and add nothing to the paper's total.

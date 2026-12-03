@@ -219,6 +219,29 @@
   text-align: left;
 }
 
+/* The instruction and mark line above a gap-fill question's ruled box. */
+.gapFillHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.gapFillInstruction {
+  flex: 1 1 auto;
+  margin: 0;
+  text-align: justify;
+}
+
+.gapFillFormula {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 /* A gap-fill question prints its reference text inside a ruled box. */
 .boxedPassage {
   border: 1px solid #000;

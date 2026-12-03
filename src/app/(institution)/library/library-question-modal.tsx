@@ -272,6 +272,7 @@ export function LibraryQuestionModal({
               payload={payload}
               showAnswers={showAnswers}
               language={current.language}
+              marks={current.marks ?? undefined}
             />
 
             {current.media.length > 0 ? (

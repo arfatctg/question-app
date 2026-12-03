@@ -267,6 +267,7 @@ export function QuestionModal({
               payload={payload}
               showAnswers={showAnswers}
               language={snapshot.language}
+              marks={snapshot.marks ?? undefined}
             />
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
               <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
