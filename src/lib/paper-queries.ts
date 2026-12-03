@@ -171,6 +171,7 @@ export async function searchPaperQuestions(input: {
   paperType: PaperType;
   q?: string;
   chapterId?: string | null;
+  questionTypeKey?: string | null;
   sourceType?: string | null;
   cursor?: string | null;
 }): Promise<PaperQuestionSearchResponse> {
@@ -205,6 +206,7 @@ export async function searchPaperQuestions(input: {
       classId: { in: classIds },
       subjectId: input.paperSubjectId,
       ...(input.chapterId ? { chapterId: input.chapterId } : {}),
+      ...(input.questionTypeKey ? { questionTypeKey: input.questionTypeKey } : {}),
       ...(input.sourceType ? { sourceType: input.sourceType } : {}),
       ...(needle ? { searchText: { contains: needle, mode: "insensitive" } } : {}),
       AND: filters,

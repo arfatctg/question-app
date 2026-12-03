@@ -216,6 +216,7 @@ export function PaperBuilder({
   versions,
   chapters,
   sourceTypes,
+  questionTypeKeys,
   finalizedSets,
   canEdit,
   canFinalize,
@@ -238,6 +239,7 @@ export function PaperBuilder({
   versions: PaperVersionMeta[];
   chapters: { id: string; title: string; titleBn: string | null }[];
   sourceTypes: string[];
+  questionTypeKeys: string[];
   finalizedSets: CopySource[];
   canEdit: boolean;
   canFinalize: boolean;
@@ -1503,6 +1505,7 @@ export function PaperBuilder({
               paperId={paper.id}
               chapters={chapters}
               sourceTypes={sourceTypes}
+              questionTypeKeys={questionTypeKeys}
               sectionTypes={sectionTypes}
               bengali={bengali}
               addedIds={addedIds}

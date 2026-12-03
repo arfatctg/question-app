@@ -30,8 +30,14 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { typeLabelFor } from "@/lib/paper-groups";
 import { QUESTION_STATUS_META, isCqPayload } from "@/lib/questions";
 import { restoreLibraryQuestion } from "@/lib/library-actions";
+import {
+  buildQuestionTypeFilterOptions,
+  parseQuestionTypeFilter,
+  questionTypeFilterValue,
+} from "@/lib/question-type-filter";
 import { useLocale, useT } from "@/i18n/client";
 import { formatDate } from "@/i18n/format";
 import type { MessageKey, Translate } from "@/i18n/translate";
@@ -78,7 +84,8 @@ function buildQuery(filters: LibraryFilters) {
   if (filters.classId) params.set("classId", filters.classId);
   if (filters.subjectId) params.set("subjectId", filters.subjectId);
   if (filters.lessonId) params.set("lessonId", filters.lessonId);
-  if (filters.sourceType) params.set("sourceType", filters.sourceType);
+  const typeValue = questionTypeFilterValue(filters);
+  if (typeValue) params.set("questionType", typeValue);
   if (filters.difficulty) params.set("difficulty", filters.difficulty);
   if (filters.from) params.set("from", filters.from);
   if (filters.to) params.set("to", filters.to);
@@ -129,10 +136,14 @@ export function LibraryWorkspace({
   const [addOpen, setAddOpen] = React.useState(false);
   const [chapters, setChapters] = React.useState<ChapterNode[]>([]);
   const [sourceTypes, setSourceTypes] = React.useState<string[]>([]);
+  const [questionTypes, setQuestionTypes] = React.useState<
+    { key: string; label: string; labelBn: string }[]
+  >([]);
   const [showFilters, setShowFilters] = React.useState(false);
 
   const t = useT();
   const locale = useLocale();
+  const bengali = locale === "bn";
 
   const firstRender = React.useRef(true);
   const sentinelRef = React.useRef<HTMLDivElement>(null);
@@ -173,9 +184,18 @@ export function LibraryWorkspace({
     let cancelled = false;
     fetch(`/api/library/source-types?${params}`)
       .then((response) => (response.ok ? response.json() : null))
-      .then((data: { sourceTypes?: string[] } | null) => {
-        if (!cancelled) setSourceTypes(data?.sourceTypes ?? []);
-      })
+      .then(
+        (
+          data: {
+            sourceTypes?: string[];
+            questionTypes?: { key: string; label: string; labelBn: string }[];
+          } | null,
+        ) => {
+          if (cancelled) return;
+          setSourceTypes(data?.sourceTypes ?? []);
+          setQuestionTypes(data?.questionTypes ?? []);
+        },
+      )
       .catch(() => undefined);
     return () => {
       cancelled = true;
@@ -263,13 +283,27 @@ export function LibraryWorkspace({
     [chapters],
   );
 
+  const typeOptions = React.useMemo(
+    () =>
+      buildQuestionTypeFilterOptions({
+        keys: questionTypes.map((type) => type.key),
+        sourceTypes,
+        types: questionTypes,
+        bengali,
+      }),
+    [questionTypes, sourceTypes, bengali],
+  );
+
   function patch(update: Partial<LibraryFilters>) {
     setFilters((current) => {
       const next = { ...current, ...update };
       if (update.type || update.trash !== undefined) {
         setSelected(new Set());
       }
-      if (update.type) next.sourceType = "";
+      if (update.type) {
+        next.questionTypeKey = "";
+        next.sourceType = "";
+      }
       if (update.trash) next.origin = "mine";
       return next;
     });
@@ -288,7 +322,7 @@ export function LibraryWorkspace({
     filters.classId,
     filters.subjectId,
     filters.lessonId,
-    filters.sourceType,
+    filters.questionTypeKey || filters.sourceType,
     filters.difficulty,
     filters.from,
     filters.to,
@@ -300,6 +334,7 @@ export function LibraryWorkspace({
       classId: "",
       subjectId: "",
       lessonId: "",
+      questionTypeKey: "",
       sourceType: "",
       difficulty: "",
       origin: "mine",
@@ -492,8 +527,9 @@ export function LibraryWorkspace({
                       <div className="flex min-w-0 flex-1 flex-col gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Badge variant="outline">
-                            {item.sourceType ??
-                              (item.type === "GROUP" ? item.type : t(item.type))}
+                            {bengali
+                              ? typeLabelFor(item, questionTypes).labelBn
+                              : typeLabelFor(item, questionTypes).label}
                           </Badge>
                           <Badge variant={status.variant}>
                             {t.text(status.label)}
@@ -645,7 +681,13 @@ export function LibraryWorkspace({
               label={t("Class")}
               value={filters.classId}
               onChange={(value) =>
-                patch({ classId: value, subjectId: "", lessonId: "", sourceType: "" })
+                patch({
+                  classId: value,
+                  subjectId: "",
+                  lessonId: "",
+                  questionTypeKey: "",
+                  sourceType: "",
+                })
               }
               options={classes.map((entry) => ({
                 value: entry.id,
@@ -658,7 +700,12 @@ export function LibraryWorkspace({
               label={t("Subject")}
               value={filters.subjectId}
               onChange={(value) =>
-                patch({ subjectId: value, lessonId: "", sourceType: "" })
+                patch({
+                  subjectId: value,
+                  lessonId: "",
+                  questionTypeKey: "",
+                  sourceType: "",
+                })
               }
               options={subjectOptions}
               placeholder={t("All subjects")}
@@ -676,11 +723,17 @@ export function LibraryWorkspace({
 
             <FilterSelect
               label={t("Question type")}
-              value={filters.sourceType}
-              onChange={(value) => patch({ sourceType: value })}
-              options={sourceTypes.map((label) => ({ value: label, label }))}
+              value={questionTypeFilterValue(filters)}
+              onChange={(value) => {
+                const picked = parseQuestionTypeFilter(value);
+                patch({
+                  questionTypeKey: picked.questionTypeKey,
+                  sourceType: picked.sourceType,
+                });
+              }}
+              options={typeOptions}
               placeholder={t("Any type")}
-              disabled={sourceTypes.length === 0}
+              disabled={typeOptions.length === 0}
             />
 
             <FilterSelect

@@ -7,6 +7,7 @@ import {
 } from "@/lib/paper-access";
 import { searchPaperQuestions } from "@/lib/paper-queries";
 import { PERMISSIONS } from "@/lib/permissions";
+import { parseQuestionTypeFilter } from "@/lib/question-type-filter";
 import { chapterInClassCurriculum } from "@/lib/taxonomy-alias";
 import { can, getTenantContext, tenantViewer } from "@/lib/tenant";
 
@@ -52,7 +53,15 @@ export async function GET(request: Request, context: RouteContext) {
   const q = url.searchParams.get("q") ?? "";
   const cursor = url.searchParams.get("cursor");
   const chapterId = url.searchParams.get("chapterId") || null;
-  const sourceType = (url.searchParams.get("sourceType") || "").trim().slice(0, 80) || null;
+  const questionType = url.searchParams.get("questionType") ?? "";
+  const pickedType = questionType
+    ? parseQuestionTypeFilter(questionType)
+    : {
+        questionTypeKey: "",
+        sourceType: (url.searchParams.get("sourceType") || "").trim().slice(0, 80),
+      };
+  const questionTypeKey = pickedType.questionTypeKey || null;
+  const sourceType = pickedType.sourceType || null;
 
   if (
     chapterId &&
@@ -70,6 +79,7 @@ export async function GET(request: Request, context: RouteContext) {
     paperType: paper.paperType,
     q,
     chapterId,
+    questionTypeKey,
     sourceType,
     cursor,
   });

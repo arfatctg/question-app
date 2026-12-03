@@ -6,13 +6,19 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
-import { getT } from "@/i18n/server";
+import { getLocale, getT } from "@/i18n/server";
 import { db } from "@/lib/db";
+import { typeLabelFor } from "@/lib/paper-groups";
 import { PERMISSIONS } from "@/lib/permissions";
 import {
   buildGlobalQuestionWhere,
   readGlobalQuestionFilters,
 } from "@/lib/question-bank-query";
+import {
+  buildQuestionTypeFilterOptions,
+  questionTypeFilterValue,
+} from "@/lib/question-type-filter";
+import { loadActiveSectionTypes } from "@/lib/section-types";
 import { parseQuestionPayload, payloadExcerpt } from "@/lib/questions";
 import { canMaster, requireMasterAccess } from "@/lib/session";
 import { resolveClassSubject } from "@/lib/taxonomy-alias";
@@ -46,8 +52,20 @@ export default async function GlobalQuestionsPage({
   const params = await searchParams;
 
   const filters = readGlobalQuestionFilters(params);
-  const { q, type, status, classId, subjectId, chapterId, sourceType } = filters;
+  const {
+    q,
+    type,
+    status,
+    classId,
+    subjectId,
+    chapterId,
+    questionTypeKey,
+    sourceType,
+  } = filters;
   const where = await buildGlobalQuestionWhere(filters);
+  const locale = await getLocale();
+  const bengali = locale === "bn";
+  const sectionTypes = await loadActiveSectionTypes();
 
   const requestedPage = Number.parseInt(first(params.page), 10);
   const page =
@@ -87,18 +105,32 @@ export default async function GlobalQuestionsPage({
       })
     : [];
 
-  const sourceTypeWhere = await buildGlobalQuestionWhere({
+  const typeWhere = await buildGlobalQuestionWhere({
     ...filters,
+    questionTypeKey: "",
     sourceType: "",
   });
-  const sourceTypeGroups = await db.question.groupBy({
-    by: ["sourceType"],
-    where: { ...sourceTypeWhere, sourceType: { not: null } },
-    orderBy: { sourceType: "asc" },
+  const [typeKeyGroups, sourceTypeGroups] = await Promise.all([
+    db.question.groupBy({
+      by: ["questionTypeKey"],
+      where: { ...typeWhere, questionTypeKey: { not: null } },
+    }),
+    db.question.groupBy({
+      by: ["sourceType"],
+      where: { ...typeWhere, sourceType: { not: null } },
+      orderBy: { sourceType: "asc" },
+    }),
+  ]);
+  const typeOptions = buildQuestionTypeFilterOptions({
+    keys: typeKeyGroups
+      .map((group) => group.questionTypeKey)
+      .filter((key): key is string => Boolean(key)),
+    sourceTypes: sourceTypeGroups
+      .map((group) => group.sourceType)
+      .filter((label): label is string => Boolean(label)),
+    types: sectionTypes,
+    bengali,
   });
-  const sourceTypes = sourceTypeGroups
-    .map((group) => group.sourceType)
-    .filter((label): label is string => Boolean(label));
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -117,6 +149,7 @@ export default async function GlobalQuestionsPage({
       language: true,
       marks: true,
       payload: true,
+      questionTypeKey: true,
       sourceType: true,
       updatedAt: true,
       class: { select: { name: true, nameBn: true } },
@@ -127,11 +160,26 @@ export default async function GlobalQuestionsPage({
     },
   });
   const filtered = Boolean(
-    q || type || status || classId || subjectId || chapterId || sourceType,
+    q ||
+      type ||
+      status ||
+      classId ||
+      subjectId ||
+      chapterId ||
+      questionTypeKey ||
+      sourceType,
   );
 
   const tableRows: QuestionTableRow[] = questions.map((item) => {
     const payload = parseQuestionPayload(item.payload);
+    const questionTypeLabel = typeLabelFor(
+      {
+        type: item.type,
+        questionTypeKey: item.questionTypeKey,
+        sourceType: item.sourceType,
+      },
+      sectionTypes,
+    );
     const scope: string[] = [];
     if (item.chapter)
       scope.push(labelFor(item.chapter.title, item.chapter.titleBn));
@@ -147,19 +195,22 @@ export default async function GlobalQuestionsPage({
         : t("(unreadable question)"),
       classLabel: labelFor(item.class.name, item.class.nameBn),
       subjectLabel: labelFor(item.subject.name, item.subject.nameBn),
-      sourceType: item.sourceType,
+      questionTypeLabel: bengali
+        ? questionTypeLabel.labelBn
+        : questionTypeLabel.label,
       scope,
       hasImage: item.media.length > 0,
       marks: item.marks,
     };
   });
 
+  const typeFilterValue = questionTypeFilterValue(filters);
   const tableFilters: Record<string, string> = {
     q,
     classId,
     subjectId,
     chapterId,
-    sourceType,
+    ...(typeFilterValue ? { questionType: typeFilterValue } : {}),
     ...(type ? { type } : {}),
     ...(status ? { status } : {}),
   };
@@ -172,7 +223,7 @@ export default async function GlobalQuestionsPage({
     if (classId) query.set("classId", classId);
     if (subjectId) query.set("subjectId", subjectId);
     if (chapterId) query.set("chapterId", chapterId);
-    if (sourceType) query.set("sourceType", sourceType);
+    if (typeFilterValue) query.set("questionType", typeFilterValue);
     if (targetPage > 1) query.set("page", String(targetPage));
     const suffix = query.toString();
     return suffix ? `/master/questions?${suffix}` : "/master/questions";
@@ -245,16 +296,16 @@ export default async function GlobalQuestionsPage({
               <option value="CQ">{t("CQ")}</option>
             </select>
             <select
-              name="sourceType"
-              defaultValue={sourceType}
+              name="questionType"
+              defaultValue={typeFilterValue}
               aria-label={t("Filter by question type")}
               className={SELECT_CLASS}
-              disabled={sourceTypes.length === 0}
+              disabled={typeOptions.length === 0}
             >
               <option value="">{t("All question types")}</option>
-              {sourceTypes.map((label) => (
-                <option key={label} value={label}>
-                  {label}
+              {typeOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
                 </option>
               ))}
             </select>

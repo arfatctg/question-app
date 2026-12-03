@@ -1,5 +1,6 @@
 import type { Prisma, QuestionStatus, QuestionType } from "@prisma/client";
 import { db } from "@/lib/db";
+import { parseQuestionTypeFilter } from "@/lib/question-type-filter";
 import { curriculumClassIds } from "@/lib/taxonomy-alias";
 
 const TYPE_VALUES: QuestionType[] = ["MCQ", "CQ"];
@@ -12,6 +13,7 @@ export type GlobalQuestionFilters = {
   classId: string;
   subjectId: string;
   chapterId: string;
+  questionTypeKey: string;
   sourceType: string;
 };
 
@@ -24,6 +26,10 @@ export function readGlobalQuestionFilters(
 ): GlobalQuestionFilters {
   const typeParam = first(params.type) as QuestionType;
   const statusParam = first(params.status) as QuestionStatus;
+  const questionType = first(params.questionType);
+  const pickedType = questionType
+    ? parseQuestionTypeFilter(questionType)
+    : { questionTypeKey: "", sourceType: first(params.sourceType).slice(0, 80) };
   return {
     q: first(params.q),
     type: TYPE_VALUES.includes(typeParam) ? typeParam : undefined,
@@ -31,7 +37,8 @@ export function readGlobalQuestionFilters(
     classId: first(params.classId),
     subjectId: first(params.subjectId),
     chapterId: first(params.chapterId),
-    sourceType: first(params.sourceType).slice(0, 80),
+    questionTypeKey: pickedType.questionTypeKey,
+    sourceType: pickedType.sourceType,
   };
 }
 
@@ -71,6 +78,9 @@ export async function buildGlobalQuestionWhere(
     ...(classGroup.length > 0 ? { classId: { in: classGroup } } : {}),
     ...(filters.subjectId ? { subjectId: filters.subjectId } : {}),
     ...(chapterId ? { chapterId } : {}),
+    ...(filters.questionTypeKey
+      ? { questionTypeKey: filters.questionTypeKey }
+      : {}),
     ...(filters.sourceType ? { sourceType: filters.sourceType } : {}),
     ...(filters.q
       ? { searchText: { contains: filters.q, mode: "insensitive" as const } }

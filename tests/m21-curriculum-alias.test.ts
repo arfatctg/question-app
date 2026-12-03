@@ -205,6 +205,7 @@ describe("shared curriculum resolution", () => {
         classId: state.aliasId,
         subjectId: state.subjectId,
         lessonId: "",
+        questionTypeKey: "",
         sourceType: "",
         difficulty: "",
         origin: "mine",

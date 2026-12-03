@@ -209,25 +209,34 @@ export default async function PaperBuilderPage({
     Boolean(deleteScope) && canAccessPaper(viewer, deleteScope, paper);
   const questionScope = resolveQuestionScope(viewer, permissions);
 
-  const sourceTypeGroups = await db.question.groupBy({
-    by: ["sourceType"],
-    where: {
-      deletedAt: null,
-      unlisted: false,
-      type:
-        paper.paperType === "MCQ"
-          ? "MCQ"
-          : { in: ["MCQ" as const, "CQ" as const] },
-      classId: { in: await curriculumClassIds(paper.classId) },
-      subjectId: paper.subjectId,
-      sourceType: { not: null },
-      AND: [questionVisibilityWhere(viewer, questionScope, tenant.institution.id)],
-    },
-    orderBy: { sourceType: "asc" },
-  });
+  const searchTypeWhere = {
+    deletedAt: null,
+    unlisted: false,
+    type:
+      paper.paperType === "MCQ"
+        ? ("MCQ" as const)
+        : { in: ["MCQ" as const, "CQ" as const] },
+    classId: { in: await curriculumClassIds(paper.classId) },
+    subjectId: paper.subjectId,
+    AND: [questionVisibilityWhere(viewer, questionScope, tenant.institution.id)],
+  };
+  const [sourceTypeGroups, typeKeyGroups] = await Promise.all([
+    db.question.groupBy({
+      by: ["sourceType"],
+      where: { ...searchTypeWhere, sourceType: { not: null } },
+      orderBy: { sourceType: "asc" },
+    }),
+    db.question.groupBy({
+      by: ["questionTypeKey"],
+      where: { ...searchTypeWhere, questionTypeKey: { not: null } },
+    }),
+  ]);
   const sourceTypes = sourceTypeGroups
     .map((group) => group.sourceType)
     .filter((label): label is string => Boolean(label));
+  const questionTypeKeys = typeKeyGroups
+    .map((group) => group.questionTypeKey)
+    .filter((key): key is string => Boolean(key));
 
   const items = toBuilderItems(paper.items);
   const initialSections = parsePaperSectionRows(paper.sections);
@@ -285,6 +294,7 @@ export default async function PaperBuilderPage({
       versions={versions}
       chapters={chapters}
       sourceTypes={sourceTypes}
+      questionTypeKeys={questionTypeKeys}
       finalizedSets={finalizedSets.map((set) => ({
         id: set.id,
         label: set.setName || set.setNameBn || set.title,

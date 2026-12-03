@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import {
-  listLibrarySourceTypes,
+  listLibraryQuestionTypes,
   parseLibraryFilters,
 } from "@/lib/library-queries";
 import { resolveQuestionScope } from "@/lib/paper-access";
 import { PERMISSIONS } from "@/lib/permissions";
+import { loadSectionTypes } from "@/lib/section-types";
 import { can, getTenantContext, tenantViewer } from "@/lib/tenant";
 
 export async function GET(request: Request) {
@@ -26,12 +27,20 @@ export async function GET(request: Request) {
   });
   const viewer = tenantViewer(tenant);
 
-  const sourceTypes = await listLibrarySourceTypes({
-    institutionId: tenant.institution.id,
-    userId: tenant.user.id,
-    questionScope: resolveQuestionScope(viewer, tenant.membership?.permissions),
-    filters: parseLibraryFilters(search),
+  const [{ keys, sourceTypes }, types] = await Promise.all([
+    listLibraryQuestionTypes({
+      institutionId: tenant.institution.id,
+      userId: tenant.user.id,
+      questionScope: resolveQuestionScope(viewer, tenant.membership?.permissions),
+      filters: parseLibraryFilters(search),
+    }),
+    loadSectionTypes(),
+  ]);
+
+  const questionTypes = keys.map((key) => {
+    const type = types.find((entry) => entry.key === key);
+    return { key, label: type?.label ?? key, labelBn: type?.labelBn ?? key };
   });
 
-  return NextResponse.json({ sourceTypes });
+  return NextResponse.json({ sourceTypes, questionTypes });
 }

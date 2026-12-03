@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n/client";
 import { typeLabelFor, type PaperGroupTypeLabel } from "@/lib/paper-groups";
+import { buildQuestionTypeFilterOptions } from "@/lib/question-type-filter";
 import { QUESTION_LANGUAGES } from "@/lib/questions";
 import type {
   PaperQuestionSearchItem,
@@ -20,6 +21,7 @@ export function BuilderSearch({
   paperId,
   chapters,
   sourceTypes,
+  questionTypeKeys,
   sectionTypes,
   bengali,
   addedIds,
@@ -30,6 +32,7 @@ export function BuilderSearch({
   paperId: string;
   chapters: { id: string; title: string; titleBn: string | null }[];
   sourceTypes: string[];
+  questionTypeKeys: string[];
   sectionTypes: readonly PaperGroupTypeLabel[];
   bengali: boolean;
   addedIds: Set<string>;
@@ -40,7 +43,7 @@ export function BuilderSearch({
   const t = useT();
   const [query, setQuery] = React.useState("");
   const [chapterId, setChapterId] = React.useState("");
-  const [sourceType, setSourceType] = React.useState("");
+  const [typeFilter, setTypeFilter] = React.useState("");
   const [items, setItems] = React.useState<PaperQuestionSearchItem[]>([]);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -59,7 +62,7 @@ export function BuilderSearch({
       const params = new URLSearchParams();
       if (query.trim()) params.set("q", query.trim());
       if (chapterId) params.set("chapterId", chapterId);
-      if (sourceType) params.set("sourceType", sourceType);
+      if (typeFilter) params.set("questionType", typeFilter);
       if (cursor) params.set("cursor", cursor);
       try {
         const response = await fetch(
@@ -95,7 +98,18 @@ export function BuilderSearch({
         }
       }
     },
-    [chapterId, paperId, query, sourceType, t],
+    [chapterId, paperId, query, typeFilter, t],
+  );
+
+  const typeOptions = React.useMemo(
+    () =>
+      buildQuestionTypeFilterOptions({
+        keys: questionTypeKeys,
+        sourceTypes,
+        types: sectionTypes,
+        bengali,
+      }),
+    [bengali, questionTypeKeys, sectionTypes, sourceTypes],
   );
 
   React.useEffect(() => {
@@ -161,15 +175,15 @@ export function BuilderSearch({
         </select>
         <select
           aria-label={t("Filter by question type")}
-          value={sourceType}
-          onChange={(event) => setSourceType(event.target.value)}
+          value={typeFilter}
+          onChange={(event) => setTypeFilter(event.target.value)}
           className="w-full rounded-xl border border-border bg-surface px-2.5 py-1.5 text-xs"
-          disabled={sourceTypes.length === 0}
+          disabled={typeOptions.length === 0}
         >
           <option value="">{t("All question types")}</option>
-          {sourceTypes.map((label) => (
-            <option key={label} value={label}>
-              {label}
+          {typeOptions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
             </option>
           ))}
         </select>

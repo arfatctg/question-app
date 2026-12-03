@@ -7,6 +7,7 @@ import type {
 } from "@prisma/client";
 import { db } from "@/lib/db";
 import { decodeQuestionCursor, encodeQuestionCursor } from "@/lib/paper-queries";
+import { parseQuestionTypeFilter } from "@/lib/question-type-filter";
 import { curriculumClassIds } from "@/lib/taxonomy-alias";
 import {
   parseQuestionPayload,
@@ -23,6 +24,7 @@ export type LibraryFilters = {
   classId: string;
   subjectId: string;
   lessonId: string;
+  questionTypeKey: string;
   sourceType: string;
   difficulty: QuestionDifficulty | "";
   origin: LibraryOrigin;
@@ -44,6 +46,8 @@ export type LibraryQuestionItem = {
   payload: QuestionPayload;
   excerpt: string;
   source: string | null;
+  /** The registry type key (e.g. gap_fill_passage), when the row has one. */
+  questionTypeKey: string | null;
   /** The imported Bengali type name (মেডহাবি), when the row came from there. */
   sourceType: string | null;
   version: number;
@@ -86,6 +90,7 @@ const librarySelect = {
   marks: true,
   payload: true,
   source: true,
+  questionTypeKey: true,
   sourceType: true,
   originQuestionId: true,
   version: true,
@@ -119,6 +124,7 @@ function toItem(row: LibraryRow): LibraryQuestionItem | null {
     payload,
     excerpt: payloadExcerpt(payload, 220),
     source: row.source,
+    questionTypeKey: row.questionTypeKey,
     sourceType: row.sourceType,
     version: row.version,
     originQuestionId: row.originQuestionId,
@@ -184,6 +190,7 @@ export function libraryWhere(
   if (filters.classId) where.classId = filters.classId;
   if (filters.subjectId) where.subjectId = filters.subjectId;
   if (filters.lessonId) where.lessonId = filters.lessonId;
+  if (filters.questionTypeKey) where.questionTypeKey = filters.questionTypeKey;
   if (filters.sourceType) where.sourceType = filters.sourceType;
   if (filters.difficulty) where.difficulty = filters.difficulty;
   if (filters.q) {
@@ -274,27 +281,38 @@ export async function listLibraryQuestions(input: {
 }
 
 /**
- * Distinct original source labels available under the current filters, so the
- * question-type filter only offers values that can return something.
+ * Distinct question types available under the current filters, so the
+ * type filter only offers values that can return something.
  */
-export async function listLibrarySourceTypes(input: {
+export async function listLibraryQuestionTypes(input: {
   institutionId: string;
   userId: string;
   questionScope: PermissionScope | null;
   filters: LibraryFilters;
-}): Promise<string[]> {
+}): Promise<{ keys: string[]; sourceTypes: string[] }> {
   const where = await resolveLibraryWhere({
     ...input,
-    filters: { ...input.filters, sourceType: "" },
+    filters: { ...input.filters, questionTypeKey: "", sourceType: "" },
   });
-  const groups = await db.question.groupBy({
-    by: ["sourceType"],
-    where: { ...where, sourceType: { not: null } },
-    orderBy: { sourceType: "asc" },
-  });
-  return groups
-    .map((group) => group.sourceType)
-    .filter((label): label is string => Boolean(label));
+  const [keyGroups, sourceGroups] = await Promise.all([
+    db.question.groupBy({
+      by: ["questionTypeKey"],
+      where: { ...where, questionTypeKey: { not: null } },
+    }),
+    db.question.groupBy({
+      by: ["sourceType"],
+      where: { ...where, sourceType: { not: null } },
+      orderBy: { sourceType: "asc" },
+    }),
+  ]);
+  return {
+    keys: keyGroups
+      .map((group) => group.questionTypeKey)
+      .filter((key): key is string => Boolean(key)),
+    sourceTypes: sourceGroups
+      .map((group) => group.sourceType)
+      .filter((label): label is string => Boolean(label)),
+  };
 }
 
 export function emptyLibraryFilters(type: QuestionType = "MCQ"): LibraryFilters {
@@ -303,6 +321,7 @@ export function emptyLibraryFilters(type: QuestionType = "MCQ"): LibraryFilters 
     classId: "",
     subjectId: "",
     lessonId: "",
+    questionTypeKey: "",
     sourceType: "",
     difficulty: "",
     origin: "mine",
@@ -329,13 +348,18 @@ export function parseLibraryFilters(
     difficultyRaw === "EASY" || difficultyRaw === "MEDIUM" || difficultyRaw === "HARD"
       ? (difficultyRaw as QuestionDifficulty)
       : "";
+  const questionType = pick("questionType");
+  const pickedType = questionType
+    ? parseQuestionTypeFilter(questionType)
+    : { questionTypeKey: "", sourceType: pick("sourceType").slice(0, 80) };
 
   return {
     type,
     classId: pick("classId"),
     subjectId: pick("subjectId"),
     lessonId: pick("lessonId"),
-    sourceType: pick("sourceType").slice(0, 80),
+    questionTypeKey: pickedType.questionTypeKey,
+    sourceType: pickedType.sourceType,
     difficulty,
     origin,
     from: pick("from"),

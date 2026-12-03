@@ -30,8 +30,8 @@ export type QuestionTableRow = {
   type: QuestionType;
   status: QuestionStatus;
   excerpt: string;
-  /** The imported Bengali type name (মেডহাবি), when the row came from there. */
-  sourceType: string | null;
+  /** The registry type's name, or the imported (মেডহাবি) name when there is none. */
+  questionTypeLabel: string;
   classLabel: string;
   subjectLabel: string;
   scope: string[];
@@ -289,10 +289,7 @@ export function QuestionTable({
                 </TableCell>
                 <TableCell>
                   <Badge variant={row.type === "MCQ" ? "brand" : "outline"}>
-                    {row.sourceType ??
-                      (row.type === "MCQ" || row.type === "CQ"
-                        ? t(row.type)
-                        : row.type)}
+                    {row.questionTypeLabel}
                   </Badge>
                 </TableCell>
                 <TableCell className="text-sm">
