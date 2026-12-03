@@ -29,6 +29,10 @@ export function buildFingerprint(
 
   const pieces = [normalizeForCompare(payload.stem)];
 
+  if (type === "CQ" && isCqPayload(payload) && payload.passage) {
+    pieces.push(normalizeForCompare(payload.passage));
+  }
+
   if (type === "MCQ" && isMcqPayload(payload)) {
     pieces.push(...payload.options.map((option) => normalizeForCompare(option)));
   } else if (type === "CQ" && isCqPayload(payload)) {

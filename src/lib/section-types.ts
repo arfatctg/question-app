@@ -4,22 +4,30 @@ import { db } from "@/lib/db";
 import type { SectionShape, SectionTypeOption } from "@/lib/group-kinds";
 import { curriculumOwnerClassId } from "@/lib/taxonomy-alias";
 
-const SHAPE_FROM_DB: Record<PrimarySectionShape, SectionShape> = {
+/**
+ * The stored enum plus values whose migration has run but whose generated
+ * client has not been rebuilt yet (the dev server holds the old client).
+ */
+export type DbSectionShape = PrimarySectionShape | "GAP_FILL";
+
+const SHAPE_FROM_DB: Record<DbSectionShape, SectionShape> = {
   PAIR: "pair",
   TOPIC: "topic",
   MCQ: "mcq",
   MATCHING: "matching",
   TABLE: "table",
   PARTS: "parts",
+  GAP_FILL: "gap_fill",
 };
 
-export const SHAPE_TO_DB: Record<SectionShape, PrimarySectionShape> = {
+export const SHAPE_TO_DB: Record<SectionShape, DbSectionShape> = {
   pair: "PAIR",
   topic: "TOPIC",
   mcq: "MCQ",
   matching: "MATCHING",
   table: "TABLE",
   parts: "PARTS",
+  gap_fill: "GAP_FILL",
 };
 
 export const sectionTypeSelect = {
@@ -51,7 +59,7 @@ type SectionTypeRow = {
   labelBn: string;
   instruction: string;
   instructionBn: string;
-  shape: PrimarySectionShape;
+  shape: DbSectionShape;
   perItemMarks: number;
   defaultChoose: number;
   order: number;

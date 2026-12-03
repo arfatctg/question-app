@@ -86,6 +86,7 @@ enum PrimarySectionShape {
   MATCHING
   TABLE
   PARTS
+  GAP_FILL
 }
 
 enum PaperStatus {

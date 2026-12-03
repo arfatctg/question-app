@@ -1,4 +1,5 @@
 import {
+  GAP_FILL_COUNT,
   GROUP_KINDS,
   groupKindDef,
   isGroupLayout,
@@ -122,6 +123,10 @@ export type QuestionDraftPart = {
 export type CqPayload = {
   stem: string;
   parts: CqPart[];
+  /** Gap-fill questions print this reference text inside a box above the gaps. */
+  passage?: string;
+  /** One answer per gap in (a)–(e) order; the author may leave them out. */
+  gapAnswers?: string[];
 };
 
 export type QuestionPayload = McqPayload | CqPayload | GroupPayload;
@@ -140,6 +145,10 @@ export type QuestionDraft = {
   source: string;
   /** The registry type the generator was told to write; absent on imports. */
   questionTypeKey?: string | null;
+  /** Boxed reference text of a gap-fill question. */
+  passage?: string;
+  /** Gap-fill answers in (a)–(e) order; blank entries are allowed. */
+  gapAnswers?: string[];
 };
 
 const ALLOWED_TAGS = new Set([
@@ -482,6 +491,15 @@ export function parseQuestionPayload(value: unknown): QuestionPayload | null {
   }
 
   if (Array.isArray(record.parts)) {
+    const passage =
+      typeof record.passage === "string" && record.passage.trim()
+        ? record.passage
+        : undefined;
+    const gapAnswers = Array.isArray(record.gapAnswers)
+      ? record.gapAnswers
+          .filter((answer): answer is string => typeof answer === "string")
+          .slice(0, 10)
+      : [];
     const parts = record.parts.flatMap((part) => {
       if (!part || typeof part !== "object") return [];
       const entry = part as Record<string, unknown>;
@@ -511,7 +529,12 @@ export function parseQuestionPayload(value: unknown): QuestionPayload | null {
       }
       return [parsed];
     });
-    return { stem, parts };
+    return {
+      stem,
+      parts,
+      ...(passage ? { passage } : {}),
+      ...(gapAnswers.length ? { gapAnswers } : {}),
+    };
   }
 
   return null;
@@ -545,11 +568,15 @@ export function buildSearchText(
     pieces.push(...payload.options.map((option) => stripHtml(option)));
     if (payload.explanation) pieces.push(stripHtml(payload.explanation));
   } else if (type === "CQ" && isCqPayload(payload)) {
+    if (payload.passage) pieces.push(stripHtml(payload.passage));
     for (const part of payload.parts) {
       pieces.push(stripHtml(part.text));
       if (part.options) {
         pieces.push(...part.options.map((option) => stripHtml(option)));
       }
+    }
+    if (payload.gapAnswers) {
+      pieces.push(...payload.gapAnswers.map((answer) => stripHtml(answer)));
     }
   }
 
@@ -632,6 +659,18 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation 
     };
   }
 
+  let passage: string | undefined;
+  if ((draft.passage ?? "").trim()) {
+    const parsed = cleanText(draft.passage ?? "", "Text in the box", 20000);
+    if (!parsed.ok) return parsed;
+    passage = parsed.html;
+  }
+
+  const gapAnswers = (draft.gapAnswers ?? [])
+    .slice(0, 10)
+    .map((answer) => sanitizeRichHtml(answer ?? "").trim())
+    .filter(Boolean);
+
   const parts: CqPart[] = [];
   let totalMarks = 0;
 
@@ -688,7 +727,12 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation 
       draft.marks !== null && Number.isFinite(draft.marks) && draft.marks > 0
         ? Math.min(draft.marks, 100)
         : 1;
-    const emptyPayload: CqPayload = { stem: stem.html, parts: [] };
+    const emptyPayload: CqPayload = {
+      stem: stem.html,
+      parts: [],
+      ...(passage ? { passage } : {}),
+      ...(gapAnswers.length ? { gapAnswers } : {}),
+    };
     return {
       ok: true,
       payload: emptyPayload,
@@ -697,7 +741,12 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation 
     };
   }
 
-  const payload: CqPayload = { stem: stem.html, parts };
+  const payload: CqPayload = {
+    stem: stem.html,
+    parts,
+    ...(passage ? { passage } : {}),
+    ...(gapAnswers.length ? { gapAnswers } : {}),
+  };
   return {
     ok: true,
     payload,
@@ -751,6 +800,10 @@ export function readDraftFromForm(formData: FormData): QuestionDraft {
       })),
     marks: Number.isFinite(marks) ? marks : null,
     source: text("source").slice(0, 200),
+    passage: text("passage"),
+    gapAnswers: Array.from({ length: GAP_FILL_COUNT }, (_, gapIndex) =>
+      text(`gap_answer_${gapIndex}`),
+    ),
   };
 }
 

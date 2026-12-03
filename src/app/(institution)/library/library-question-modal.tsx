@@ -32,6 +32,7 @@ import {
   deleteLibraryQuestion,
   saveLibraryQuestion,
 } from "@/lib/library-actions";
+import { GAP_FILL_COUNT } from "@/lib/group-kinds";
 import { uploadInstitutionMedia } from "@/lib/tenant-question-actions";
 import { instituteQuestionSource } from "@/lib/question-source";
 import { useT } from "@/i18n/client";
@@ -106,6 +107,9 @@ export function LibraryQuestionModal({
   const mcq = isMcqPayload(payload) ? payload : null;
   const cq = isCqPayload(payload) ? payload : null;
   const isMcq = current.type === "MCQ";
+  const isGapFill =
+    cq !== null &&
+    (Boolean(cq.passage?.trim()) || (cq.gapAnswers?.some(Boolean) ?? false));
   const status = QUESTION_STATUS_META[current.status];
   const diffKey = difficultyKey(current.difficulty);
   const canEditThis = canEdit && (current.isGlobal ? canCreate : true);
@@ -155,6 +159,8 @@ export function LibraryQuestionModal({
         marks: draft.marks,
         source: submittedSource,
         difficulty,
+        passage: draft.passage,
+        gapAnswers: draft.gapAnswers,
       });
       if (!result.ok) {
         setError(result.error);
@@ -496,6 +502,47 @@ export function LibraryQuestionModal({
               </>
             ) : (
               <div className="flex flex-col gap-3">
+                {isGapFill ? (
+                  <div className="flex flex-col gap-3 rounded-2xl border border-border/60 p-3">
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-xs font-medium">
+                        {t("Text in the box")}
+                      </span>
+                      <RichTextEditor
+                        name="passage"
+                        defaultValue={cq?.passage ?? ""}
+                        placeholder={t("Write the reference text…")}
+                        ariaLabel={t("Text in the box")}
+                        minHeight={110}
+                        voiceLanguage={current.language}
+                        imageUpload={uploadInlineImage}
+                      />
+                    </div>
+                    <details open={cq?.gapAnswers?.some(Boolean) ?? false}>
+                      <summary className="cursor-pointer text-xs font-medium text-brand">
+                        {t("Answers (optional)")}
+                      </summary>
+                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        {Array.from({ length: GAP_FILL_COUNT }, (_, index) => {
+                          const key = String.fromCharCode(97 + index);
+                          return (
+                            <label key={key} className="flex items-center gap-2">
+                              <span className="w-6 shrink-0 text-sm font-medium text-muted-foreground">
+                                ({key})
+                              </span>
+                              <Input
+                                name={`gap_answer_${index}`}
+                                defaultValue={cq?.gapAnswers?.[index] ?? ""}
+                                placeholder={t("Answer for gap ({key})", { key })}
+                                aria-label={t("Answer for gap ({key})", { key })}
+                              />
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </details>
+                  </div>
+                ) : null}
                 <span className="text-xs font-medium">{t("Parts")}</span>
                 {(cq?.parts ?? []).map((part) => {
                   const partIsMcq =

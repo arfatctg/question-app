@@ -28,12 +28,14 @@ import {
   newCqPart,
   type CqPartRow,
 } from "@/components/questions/cq-parts-editor";
+import { GapFillQuestionFields } from "@/components/questions/gap-fill-question-fields";
 import { QuestionBody } from "@/components/questions/question-body";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
 import { WrittenQuestionFields } from "@/components/questions/written-question-fields";
 import { useT } from "@/i18n/client";
 import { emptyActionState } from "@/lib/form-state";
 import {
+  GAP_FILL_COUNT,
   isPrimaryLevel,
   SHAPE_STORAGE_TYPE,
   type QuestionTypeOption,
@@ -203,7 +205,9 @@ export function QuestionComposer({
     questionTypes.find((item) => item.key === questionTypeKey) ?? null;
   const shape = selectedType?.shape ?? null;
   const type: QuestionTypeValue = shape ? SHAPE_STORAGE_TYPE[shape] : "MCQ";
-  const isWritten = shape !== null && shape !== "mcq" && shape !== "parts";
+  const isGapFill = shape === "gap_fill";
+  const isWritten =
+    shape !== null && shape !== "mcq" && shape !== "parts" && !isGapFill;
 
   const activeChapter = chapters.find((chapter) => chapter.id === chapterId);
   const totalMarks = parts.reduce((sum, part) => sum + (part.marks || 0), 0);
@@ -275,7 +279,17 @@ export function QuestionComposer({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {isWritten ? (
+            {isGapFill ? (
+              <GapFillQuestionFields
+                key={questionTypeKey}
+                marksDefault={
+                  (selectedType?.perItemMarks ?? 1) * GAP_FILL_COUNT
+                }
+                voiceLanguage={language}
+                voiceFallbackEnabled={voiceEnabled}
+                imageUpload={uploadInlineImage}
+              />
+            ) : isWritten ? (
               <WrittenQuestionFields
                 key={questionTypeKey}
                 marksDefault={selectedType?.perItemMarks ?? 1}
@@ -304,7 +318,7 @@ export function QuestionComposer({
           </CardContent>
         </Card>
 
-        {isWritten ? null : (
+        {isWritten || isGapFill ? null : (
           <Card>
             <CardHeader>
               <CardTitle>

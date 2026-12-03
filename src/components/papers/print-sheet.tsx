@@ -72,9 +72,15 @@ function partAnswer(part: CqPart, bengali: boolean) {
 
 function cqAnswers(payload: QuestionPayload, bengali: boolean) {
   if (!isCqPayload(payload)) return [];
-  return payload.parts.flatMap((part) => {
+  const partAnswers = payload.parts.flatMap((part) => {
     const answer = partAnswer(part, bengali);
     return answer ? [{ key: part.key, ...answer }] : [];
+  });
+  if (partAnswers.length > 0) return partAnswers;
+  // A gap-fill question keeps its answers one per (a)–(e) gap, not as parts.
+  return (payload.gapAnswers ?? []).map((html, index) => {
+    const key = String.fromCharCode(97 + index);
+    return { key, label: `(${key})`, html };
   });
 }
 
@@ -402,7 +408,14 @@ export function PrintSheet({
             {isGroupPayload(payload) ? (
               <GroupPrint payload={payload} bengali={bengali} format={format} />
             ) : (
-              <Rich html={payload.stem} />
+              <>
+                {isCqPayload(payload) && stripHtml(payload.passage ?? "") ? (
+                  <div className={styles.boxedPassage}>
+                    <Rich html={payload.passage ?? ""} />
+                  </div>
+                ) : null}
+                <Rich html={payload.stem} />
+              </>
             )}
 
             {isMcqPayload(payload) ? (

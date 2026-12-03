@@ -171,6 +171,12 @@ function curriculumTypeRules(
             return `- Each question has a stem (the passage, table, picture reference or instruction) and 1 to 4 lettered parts a, b, c, d.
 - The marks of all parts must add up to 10. Give the easier parts 1 or 2 marks and the hardest part 3 or 4.
 - Write a short model answer for every part in "answer": the fact or idea that earns the marks, not a full essay. Leave "options" empty and set "correctIndex" to -1.`;
+        case "gap_fill":
+            return `- Put the reference text in "passage". It is printed alone inside a box above the paragraph, so it must read as a complete short text.
+- Set "stem" to a paragraph on the same topic with exactly five gaps, each written in place as "(a) ______", "(b) ______" up to "(e) ______". The paragraph must make sense as continuous prose.
+- Set "parts" to empty. Fill "gapAnswers" with exactly five answers in (a) to (e) order, one suitable word or short phrase per gap.
+- Every answer must be recoverable from the reference text in "passage"; do not leave a gap that needs outside knowledge.
+- Set "marks" to 5 (one mark per gap). Leave "options" empty and set "correctIndex" to -1.`;
         default:
             return `- This is a "${questionType.label}" question: set "stem" to "" and put the whole item in exactly one part with key "a".
 - Set "marks" and the part's "marks" to ${questionType.perItemMarks}.
@@ -190,6 +196,8 @@ function curriculumSample(
             return MCQ_SAMPLE;
         case "parts":
             return CQ_ANSWER_SAMPLE;
+        case "gap_fill":
+            return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"A short paragraph on the topic with (a) ______, (b) ______, (c) ______, (d) ______ and (e) ______ in place.","passage":"The reference text printed in the box above the paragraph.","gapAnswers":["first answer","second answer","third answer","fourth answer","fifth answer"],"options":[],"correctIndex":-1,"parts":[],"marks":5}`;
         default:
             return `{"type":"CQ","language":"BN","difficulty":"MEDIUM","stem":"","options":[],"correctIndex":-1,"parts":[{"key":"a","text":"the item exactly as it will print","marks":${questionType.perItemMarks},"answer":"the model answer or the marking points","options":[],"correctIndex":-1}],"marks":${questionType.perItemMarks}}`;
     }

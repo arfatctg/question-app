@@ -10,9 +10,10 @@ export type GroupShape = "pair" | "topic" | "mcq" | "matching" | "table";
 
 /**
  * How a question type is authored and printed. Group shapes collect small items
- * into one section; `parts` is one stem with lettered sub-questions (সৃজনশীল).
+ * into one section; `parts` is one stem with lettered sub-questions (সৃজনশীল);
+ * `gap_fill` is a boxed reference text above a paragraph with (a)–(e) gaps.
  */
-export type SectionShape = GroupShape | "parts";
+export type SectionShape = GroupShape | "parts" | "gap_fill";
 
 export type GroupLayout = "block" | "inline";
 
@@ -41,6 +42,7 @@ export const SECTION_SHAPES: { value: SectionShape; label: string }[] = [
   { value: "matching", label: "Matching columns" },
   { value: "table", label: "Form rows" },
   { value: "parts", label: "Stem with lettered parts" },
+  { value: "gap_fill", label: "Boxed text with lettered gaps" },
 ];
 
 export const SECTION_SHAPE_VALUES = SECTION_SHAPES.map((shape) => shape.value);
@@ -60,7 +62,11 @@ export const SHAPE_STORAGE_TYPE: Record<SectionShape, "MCQ" | "CQ"> = {
   matching: "CQ",
   table: "CQ",
   parts: "CQ",
+  gap_fill: "CQ",
 };
+
+/** Gaps a gap-fill question prints: (a) … (e). */
+export const GAP_FILL_COUNT = 5;
 
 export type GroupItem = {
   prompt: string;

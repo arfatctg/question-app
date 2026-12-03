@@ -158,7 +158,7 @@ export async function createSectionType(
     return { error: t("Pick a subject that is linked to its class.") };
   }
 
-  const shape: PrimarySectionShape = SHAPE_TO_DB[shapeKey];
+  const shape = SHAPE_TO_DB[shapeKey] as PrimarySectionShape;
   const created = await db.primarySectionType.create({
     data: {
       key,
@@ -213,7 +213,7 @@ export async function updateSectionType(
     return { error: t("Pick a subject that is linked to its class.") };
   }
 
-  const shape: PrimarySectionShape = SHAPE_TO_DB[shapeKey];
+  const shape = SHAPE_TO_DB[shapeKey] as PrimarySectionShape;
   await db.$transaction([
     db.primarySectionType.update({
       where: { id: current.id },

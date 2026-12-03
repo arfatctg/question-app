@@ -173,6 +173,15 @@
       ]
     },
     {
+      "key": "gap_fill_passage",
+      "label": "Fill in the gaps (passage)",
+      "labelBn": "অনুচ্ছেদের শূন্যস্থান পূরণ",
+      "shape": "GAP_FILL",
+      "perItemMarks": 1,
+      "order": 47,
+      "sourceLabels": []
+    },
+    {
       "key": "seen_passage",
       "label": "Seen Passage",
       "labelBn": "Seen Passage",
@@ -781,6 +790,7 @@
       "dialogue",
       "essay",
       "fill_blank",
+      "gap_fill_passage",
       "information_transfer",
       "letter",
       "matching",

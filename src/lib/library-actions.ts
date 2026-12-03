@@ -77,6 +77,8 @@ export type LibraryQuestionEditInput = {
   marks: number | null;
   source: string;
   difficulty: QuestionDifficulty | "";
+  passage?: string;
+  gapAnswers?: string[];
 };
 
 export type LibrarySaveResult =
@@ -166,6 +168,8 @@ export async function saveLibraryQuestion(
     parts: input.parts,
     marks: input.marks,
     source: input.source,
+    passage: input.passage,
+    gapAnswers: input.gapAnswers,
   };
   const validation = validateQuestionDraft(draft);
   if (!validation.ok) return { ok: false, error: t.text(validation.error) };

@@ -296,8 +296,32 @@ export function QuestionBody({
 
   return (
     <div className={cn("flex flex-col gap-4", className)}>
+      {isCqPayload(payload) && stripHtml(payload.passage ?? "") ? (
+        <div className="rounded-2xl border border-border bg-surface/60 px-4 py-3">
+          <Rich html={payload.passage ?? ""} className="text-base leading-relaxed" />
+        </div>
+      ) : null}
+
       {stripHtml(payload.stem ?? "") ? (
         <Rich html={payload.stem} className="text-base leading-relaxed" />
+      ) : null}
+
+      {showAnswers &&
+      isCqPayload(payload) &&
+      (payload.gapAnswers ?? []).length > 0 ? (
+        <div className="flex flex-col gap-1 text-sm">
+          <span className="text-xs font-medium tracking-wide text-brand uppercase">
+            {t("Answers")}
+          </span>
+          {(payload.gapAnswers ?? []).map((answer, index) => (
+            <div key={index} className="flex items-baseline gap-1.5">
+              <span className="shrink-0 text-muted-foreground">
+                ({String.fromCharCode(97 + index)})
+              </span>
+              <Rich html={answer} />
+            </div>
+          ))}
+        </div>
       ) : null}
 
       {writtenPart ? (

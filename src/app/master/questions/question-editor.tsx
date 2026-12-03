@@ -30,6 +30,7 @@ import {
   type CqPartDefaults,
   type CqPartRow,
 } from "@/components/questions/cq-parts-editor";
+import { GapFillQuestionFields } from "@/components/questions/gap-fill-question-fields";
 import { PrimarySectionWorkspace } from "@/components/primary/primary-section-workspace";
 import { QuestionBody } from "@/components/questions/question-body";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
@@ -37,6 +38,7 @@ import { WrittenQuestionFields } from "@/components/questions/written-question-f
 import { useT } from "@/i18n/client";
 import { emptyActionState } from "@/lib/form-state";
 import {
+  GAP_FILL_COUNT,
   isPrimaryLevel,
   SHAPE_STORAGE_TYPE,
   type QuestionTypeOption,
@@ -260,10 +262,15 @@ export function QuestionEditor({
       ? "mcq"
       : question &&
           isCqPayload(question.payload) &&
-          question.payload.parts.length === 1 &&
-          !question.payload.stem.trim()
-        ? "topic"
-        : "parts";
+          (question.payload.passage ||
+            (question.payload.gapAnswers ?? []).length > 0)
+        ? "gap_fill"
+        : question &&
+            isCqPayload(question.payload) &&
+            question.payload.parts.length === 1 &&
+            !question.payload.stem.trim()
+          ? "topic"
+          : "parts";
 
   React.useEffect(() => {
     if (questionTypes.length === 0) return;
@@ -280,7 +287,8 @@ export function QuestionEditor({
     questionTypes.find((item) => item.key === questionTypeKey) ?? null;
   const shape: SectionShape = selectedType?.shape ?? fallbackShape;
   const type: QuestionTypeValue = SHAPE_STORAGE_TYPE[shape];
-  const isWritten = shape !== "mcq" && shape !== "parts";
+  const isGapFill = shape === "gap_fill";
+  const isWritten = shape !== "mcq" && shape !== "parts" && !isGapFill;
   const writtenPart =
     question && isCqPayload(question.payload) && question.payload.parts.length === 1
       ? question.payload.parts[0]
@@ -318,6 +326,14 @@ export function QuestionEditor({
     question && isMcqPayload(question.payload) ? question.payload.options : [];
   const stemDefault =
     question && !isGroupPayload(question.payload) ? question.payload.stem : "";
+  const passageDefault =
+    question && isCqPayload(question.payload)
+      ? (question.payload.passage ?? "")
+      : "";
+  const gapAnswersDefault =
+    question && isCqPayload(question.payload)
+      ? (question.payload.gapAnswers ?? [])
+      : [];
 
   function changeClass(next: string) {
     setClassId(next);
@@ -451,7 +467,21 @@ export function QuestionEditor({
             </div>
           </CardHeader>
           <CardContent>
-            {isWritten ? (
+            {isGapFill ? (
+              <GapFillQuestionFields
+                key={questionTypeKey}
+                passageDefault={passageDefault}
+                stemDefault={stemDefault}
+                marksDefault={
+                  question?.marks ??
+                  (selectedType?.perItemMarks ?? 1) * GAP_FILL_COUNT
+                }
+                answerDefaults={gapAnswersDefault}
+                voiceLanguage={language}
+                voiceFallbackEnabled
+                imageUpload={uploadInlineImage}
+              />
+            ) : isWritten ? (
               <WrittenQuestionFields
                 key={questionTypeKey}
                 promptDefault={writtenPart?.text ?? ""}
@@ -480,7 +510,7 @@ export function QuestionEditor({
           </CardContent>
         </Card>
 
-        {isWritten ? null : (
+        {isWritten || isGapFill ? null : (
         <Card>
           <CardHeader>
             <CardTitle>

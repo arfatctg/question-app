@@ -114,6 +114,17 @@ export const library = {
     "{part} অংশের বিকল্প {letter} সঠিক হিসেবে চিহ্নিত করুন",
   "Optional answer": "ঐচ্ছিক উত্তর",
   "Answer for part {part}": "{part} অংশের উত্তর",
+  "Text in the box": "বাক্সের লেখা",
+  "The reference text printed in a box above the paragraph.":
+    "অনুচ্ছেদের উপরে বাক্সে যে মূল লেখাটি ছাপা হয়।",
+  "Write the reference text…": "মূল লেখাটি লিখুন…",
+  "Write the paragraph and mark each gap as (a), (b), …":
+    "অনুচ্ছেদটি লিখুন এবং প্রতিটি শূন্যস্থান (a), (b), … দিয়ে চিহ্নিত করুন।",
+  "Write the paragraph with (a)–(e) gaps…":
+    "(a)–(e) শূন্যস্থানসহ অনুচ্ছেদটি লিখুন…",
+  "This question carries its own marks.": "এই প্রশ্নের নিজস্ব নম্বর রয়েছে।",
+  "Answers (optional)": "উত্তর (ঐচ্ছিক)",
+  "Answer for gap ({key})": "({key}) শূন্যস্থানের উত্তর",
   "Save changes": "পরিবর্তন সংরক্ষণ করুন",
   "Custom copy — saved to My Library.":
     "কাস্টম কপি — আমার লাইব্রেরিতে সংরক্ষিত হয়েছে।",

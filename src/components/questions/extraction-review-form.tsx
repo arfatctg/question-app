@@ -902,6 +902,12 @@ function QuestionCard({
           ) : null}
         </div>
 
+        {plain(question.draft.passage ?? "") ? (
+          <p className="rounded-lg border border-border/70 bg-surface/50 px-2.5 py-1.5 text-xs text-muted-foreground">
+            {plain(question.draft.passage ?? "")}
+          </p>
+        ) : null}
+
         <p className="text-sm font-medium">
           {plain(question.draft.stem) || question.preview}
         </p>

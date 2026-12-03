@@ -1,5 +1,9 @@
 import { buildFingerprint } from "@/lib/question-fingerprint";
-import type { GroupItem, GroupKindDef } from "@/lib/group-kinds";
+import {
+    GAP_FILL_COUNT,
+    type GroupItem,
+    type GroupKindDef,
+} from "@/lib/group-kinds";
 import {
     resolveChapterRef,
     type ChapterLike,
@@ -581,6 +585,17 @@ function coerceDraft(
     // A registry "written" type has no stem; its prompt lives in part "a".
     if (!stem && parts.length === 0) return null;
 
+    const rawGapAnswers = Array.isArray(record.gapAnswers)
+        ? record.gapAnswers
+        : Array.isArray(record.answers)
+          ? record.answers
+          : [];
+    const gapAnswers = rawGapAnswers
+        .map(asText)
+        .filter(Boolean)
+        .slice(0, GAP_FILL_COUNT);
+    const passage = asText(record.passage);
+
     return {
         type,
         language,
@@ -593,6 +608,8 @@ function coerceDraft(
         marks: rawMarks,
         source: "",
         chapterRef,
+        ...(passage ? { passage } : {}),
+        ...(gapAnswers.length ? { gapAnswers } : {}),
         ...(images.length ? { images } : {}),
     };
 }

@@ -1,0 +1,102 @@
+"use client";
+
+import * as React from "react";
+import { Field } from "@/components/master/form-fields";
+import { RichTextEditor } from "@/components/questions/rich-text-editor";
+import { Input } from "@/components/ui/input";
+import { useT } from "@/i18n/client";
+import { GAP_FILL_COUNT } from "@/lib/group-kinds";
+import { sanitizeRichHtml } from "@/lib/questions";
+
+/**
+ * The English 1st paper gap question: a boxed reference text, a paragraph with
+ * (a)–(e) gaps, and one optional answer per gap.
+ */
+export function GapFillQuestionFields({
+  passageDefault = "",
+  stemDefault = "",
+  marksDefault = 5,
+  answerDefaults = [],
+  voiceLanguage,
+  voiceFallbackEnabled,
+  imageUpload,
+}: {
+  passageDefault?: string;
+  stemDefault?: string;
+  marksDefault?: number;
+  answerDefaults?: string[];
+  voiceLanguage?: "BN" | "EN" | "MIXED";
+  voiceFallbackEnabled?: boolean;
+  imageUpload?: (file: File) => Promise<string>;
+}) {
+  const t = useT();
+  return (
+    <div className="flex flex-col gap-4">
+      <Field
+        label={t("Text in the box")}
+        hint={t("The reference text printed in a box above the paragraph.")}
+      >
+        <RichTextEditor
+          name="passage"
+          defaultValue={sanitizeRichHtml(passageDefault)}
+          placeholder={t("Write the reference text…")}
+          ariaLabel={t("Text in the box")}
+          minHeight={110}
+          voiceLanguage={voiceLanguage}
+          voiceFallbackEnabled={voiceFallbackEnabled}
+          imageUpload={imageUpload}
+        />
+      </Field>
+      <Field
+        label={t("Question text")}
+        hint={t("Write the paragraph and mark each gap as (a), (b), …")}
+      >
+        <RichTextEditor
+          name="stem"
+          defaultValue={sanitizeRichHtml(stemDefault)}
+          placeholder={t("Write the paragraph with (a)–(e) gaps…")}
+          ariaLabel={t("Question text")}
+          minHeight={150}
+          voiceLanguage={voiceLanguage}
+          voiceFallbackEnabled={voiceFallbackEnabled}
+          imageUpload={imageUpload}
+        />
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={t("Marks")} hint={t("This question carries its own marks.")}>
+          <Input
+            type="number"
+            name="marks"
+            min={0.5}
+            max={100}
+            step={0.5}
+            defaultValue={marksDefault}
+          />
+        </Field>
+      </div>
+      <details open={answerDefaults.some(Boolean)}>
+        <summary className="cursor-pointer text-xs font-medium text-brand">
+          {t("Answers (optional)")}
+        </summary>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          {Array.from({ length: GAP_FILL_COUNT }, (_, index) => {
+            const key = String.fromCharCode(97 + index);
+            return (
+              <label key={key} className="flex items-center gap-2">
+                <span className="w-6 shrink-0 text-sm font-medium text-muted-foreground">
+                  ({key})
+                </span>
+                <Input
+                  name={`gap_answer_${index}`}
+                  defaultValue={answerDefaults[index] ?? ""}
+                  placeholder={t("Answer for gap ({key})", { key })}
+                  aria-label={t("Answer for gap ({key})", { key })}
+                />
+              </label>
+            );
+          })}
+        </div>
+      </details>
+    </div>
+  );
+}
