@@ -214,9 +214,10 @@ export default async function PaperBuilderPage({
     where: {
       deletedAt: null,
       unlisted: false,
-      type: isPrimaryPaper
-        ? { in: ["MCQ" as const, "CQ" as const] }
-        : (paper.paperType as "MCQ" | "CQ"),
+      type:
+        paper.paperType === "MCQ"
+          ? "MCQ"
+          : { in: ["MCQ" as const, "CQ" as const] },
       classId: { in: await curriculumClassIds(paper.classId) },
       subjectId: paper.subjectId,
       sourceType: { not: null },

@@ -63,6 +63,13 @@ export function isPassageGroup(key: string) {
   );
 }
 
+/**
+ * The shared multiple-choice type, named bilingually on every paper, including
+ * a CQ paper that carries an MCQ section.
+ */
+export const MCQ_TYPE_KEY = "bohunirbachoni";
+export const MCQ_TYPE_LABEL = "MCQ/বহুনির্বাচনি প্রশ্ন";
+
 /** The type's names, preferring the registry, then the imported name. */
 export function typeLabelFor(
   question: {
@@ -73,6 +80,9 @@ export function typeLabelFor(
   sectionTypes: readonly PaperGroupTypeLabel[] = [],
 ): { label: string; labelBn: string } {
   const key = question.questionTypeKey?.trim();
+  if (key?.toLowerCase() === MCQ_TYPE_KEY) {
+    return { label: MCQ_TYPE_LABEL, labelBn: MCQ_TYPE_LABEL };
+  }
   if (key) {
     const match = sectionTypes.find((type) => type.key === key);
     if (match) return { label: match.label, labelBn: match.labelBn };

@@ -12,6 +12,7 @@ import {
   isGroupBlock,
   isGroupedGroup,
   isPassageGroup,
+  MCQ_TYPE_LABEL,
   paperGroupKey,
   resolveTypeLabel,
 } from "@/lib/paper-groups";
@@ -116,7 +117,7 @@ describe("resolveTypeLabel", () => {
   it("uses the registry, then the imported name, then the type", () => {
     expect(
       resolveTypeLabel(snapshot("q1", { questionTypeKey: "bohunirbachoni" }), types),
-    ).toEqual({ label: "MCQ", labelBn: "বহুনির্বাচনী" });
+    ).toEqual({ label: MCQ_TYPE_LABEL, labelBn: MCQ_TYPE_LABEL });
     expect(
       resolveTypeLabel(snapshot("q1", { sourceType: "সংক্ষিপ্ত প্রশ্ন" }), types),
     ).toEqual({ label: "সংক্ষিপ্ত প্রশ্ন", labelBn: "সংক্ষিপ্ত প্রশ্ন" });
@@ -124,6 +125,33 @@ describe("resolveTypeLabel", () => {
       label: "Creative questions",
       labelBn: "সৃজনশীল প্রশ্ন",
     });
+  });
+
+  it("names the shared MCQ type bilingually in every paper", () => {
+    expect(MCQ_TYPE_LABEL).toBe("MCQ/বহুনির্বাচনি প্রশ্ন");
+    expect(
+      resolveTypeLabel(snapshot("q1", { questionTypeKey: "bohunirbachoni" })),
+    ).toEqual({ label: MCQ_TYPE_LABEL, labelBn: MCQ_TYPE_LABEL });
+    expect(
+      resolveTypeLabel(
+        snapshot("q1", { questionTypeKey: "bohunirbachoni" }),
+        [
+          {
+            key: "bohunirbachoni",
+            label: "Multiple choice",
+            labelBn: "বহুনির্বাচনি প্রশ্ন",
+          },
+        ],
+      ),
+    ).toEqual({ label: MCQ_TYPE_LABEL, labelBn: MCQ_TYPE_LABEL });
+  });
+
+  it("leaves other MCQ-shaped types with their own names", () => {
+    expect(
+      resolveTypeLabel(snapshot("q1", { type: "MCQ", questionTypeKey: "tick_smaller" }), [
+        { key: "tick_smaller", label: "Tick the smaller", labelBn: "ছোটটি টিক দাও" },
+      ]),
+    ).toEqual({ label: "Tick the smaller", labelBn: "ছোটটি টিক দাও" });
   });
 
   it("does not show the storage type as a label", () => {

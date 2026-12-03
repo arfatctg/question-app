@@ -192,9 +192,10 @@ export async function searchPaperQuestions(input: {
     });
   }
 
-  // Primary papers are MIXED, but ordinary MCQ/CQ questions may still be added.
+  // MIXED and CQ papers accept both storage types — a CQ paper prints its MCQs
+  // as their own section. An MCQ paper stays MCQ-only.
   const typeFilter: Prisma.EnumQuestionTypeFilter<"Question"> | QuestionType =
-    input.paperType === "MIXED" ? { in: ["MCQ", "CQ"] } : input.paperType;
+    input.paperType === "MCQ" ? "MCQ" : { in: ["MCQ", "CQ"] };
 
   const rows = await db.question.findMany({
     where: {
