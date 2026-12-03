@@ -176,6 +176,7 @@ describe("SHAPE_STORAGE_TYPE", () => {
       table: "CQ",
       parts: "CQ",
       gap_fill: "CQ",
+      table_completion: "CQ",
     });
   });
 });

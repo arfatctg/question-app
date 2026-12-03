@@ -6,7 +6,11 @@ import type {
   PaperQuestionSnapshot,
   PaperSectionTitle,
 } from "@/lib/paper-types";
-import { CQ_PART_LABELS_BN, isGroupPayload } from "@/lib/questions";
+import {
+  CQ_PART_LABELS_BN,
+  isCqPayload,
+  isGroupPayload,
+} from "@/lib/questions";
 
 /** A run of questions of one type, in the order the paper shows them. */
 export type PaperGroup = {
@@ -66,6 +70,38 @@ export const GAP_FILL_INSTRUCTION_BN =
  */
 export function isGapFillGroup(key: string) {
   return key.trim().toLowerCase() === GAP_FILL_GROUP_KEY;
+}
+
+/** The instruction printed above a table-completion passage. */
+export const TABLE_COMPLETION_INSTRUCTION =
+  "Read the passage. Complete the table below with information from the passage.";
+export const TABLE_COMPLETION_INSTRUCTION_BN =
+  "অনুচ্ছেদটি পড়ে নিচের সারণিটি তথ্য দিয়ে পূরণ করো।";
+
+export function tableCompletionInstruction(
+  caption: string | undefined,
+  bengali: boolean,
+) {
+  const name = (caption ?? "").trim();
+  if (!name) {
+    return bengali
+      ? TABLE_COMPLETION_INSTRUCTION_BN
+      : TABLE_COMPLETION_INSTRUCTION;
+  }
+  return bengali
+    ? `${name} সম্পর্কিত অনুচ্ছেদটি পড়ে নিচের সারণিটি তথ্য দিয়ে পূরণ করো।`
+    : `Read the passage on ${name}. Complete the table below with information from the passage.`;
+}
+
+/** A group whose questions all print the table-completion layout. */
+export function isTableCompletionGroup(items: PaperBuilderItem[]) {
+  return (
+    items.length > 0 &&
+    items.every((item) => {
+      const payload = item.snapshot.payload;
+      return isCqPayload(payload) && Boolean(payload.tableCompletion);
+    })
+  );
 }
 
 /** The mark line of a gap-fill question, e.g. 1×5=5. */

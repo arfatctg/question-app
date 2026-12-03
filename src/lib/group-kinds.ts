@@ -11,9 +11,15 @@ export type GroupShape = "pair" | "topic" | "mcq" | "matching" | "table";
 /**
  * How a question type is authored and printed. Group shapes collect small items
  * into one section; `parts` is one stem with lettered sub-questions (সৃজনশীল);
- * `gap_fill` is a boxed reference text above a paragraph with (a)–(e) gaps.
+ * `gap_fill` is a boxed reference text above a paragraph with (a)–(e) gaps;
+ * `table_completion` is a boxed reference text above a ruled table whose cells
+ * carry the gaps (i)–(v).
  */
-export type SectionShape = GroupShape | "parts" | "gap_fill";
+export type SectionShape =
+  | GroupShape
+  | "parts"
+  | "gap_fill"
+  | "table_completion";
 
 export type GroupLayout = "block" | "inline";
 
@@ -43,6 +49,7 @@ export const SECTION_SHAPES: { value: SectionShape; label: string }[] = [
   { value: "table", label: "Form rows" },
   { value: "parts", label: "Stem with lettered parts" },
   { value: "gap_fill", label: "Boxed text with lettered gaps" },
+  { value: "table_completion", label: "Boxed text with a table to complete" },
 ];
 
 export const SECTION_SHAPE_VALUES = SECTION_SHAPES.map((shape) => shape.value);
@@ -63,10 +70,29 @@ export const SHAPE_STORAGE_TYPE: Record<SectionShape, "MCQ" | "CQ"> = {
   table: "CQ",
   parts: "CQ",
   gap_fill: "CQ",
+  table_completion: "CQ",
 };
 
 /** Gaps a gap-fill question prints: (a) … (e). */
 export const GAP_FILL_COUNT = 5;
+
+/** The common table-completion paper asks for five answers: (i) … (v). */
+export const TABLE_COMPLETION_DEFAULT_GAPS = 5;
+
+/**
+ * The Information Transfer type is stored as TOPIC until the registry row is
+ * repointed, so its key decides the authoring layout as well as the shape.
+ */
+export function isTableCompletionType(
+  type: { key: string; shape: SectionShape } | null | undefined,
+) {
+  if (!type) return false;
+  return (
+    type.shape === "table_completion" ||
+    (type.shape === "topic" &&
+      type.key.trim().toLowerCase() === "information_transfer")
+  );
+}
 
 export type GroupItem = {
   prompt: string;

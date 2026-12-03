@@ -1,5 +1,4 @@
 import {
-  GAP_FILL_COUNT,
   GROUP_KINDS,
   groupKindDef,
   isGroupLayout,
@@ -127,7 +126,33 @@ export type CqPayload = {
   passage?: string;
   /** One answer per gap in (a)–(e) order; the author may leave them out. */
   gapAnswers?: string[];
+  /** Table-completion questions print this table below the boxed passage. */
+  tableCompletion?: TableCompletion;
 };
+
+/** One cell of a table-completion question; a gap cell takes an answer. */
+export type TableCell = {
+  text: string;
+  gap?: boolean;
+};
+
+export type TableCompletion = {
+  /** The passage's subject, used in the printed instruction ("Read the passage on …"). */
+  caption?: string;
+  columns: string[];
+  rows: TableCell[][];
+};
+
+export const TABLE_COMPLETION_MAX_COLUMNS = 8;
+export const TABLE_COMPLETION_MAX_ROWS = 20;
+/** Gap answers kept on any CQ payload; both layouts use the same field. */
+export const MAX_GAP_ANSWERS = 10;
+
+/** Drops the unused slots the composer posts after the last gap's answer. */
+function trimTrailingBlankAnswers(answers: string[]) {
+  while (answers.length > 0 && !answers[answers.length - 1]) answers.pop();
+  return answers;
+}
 
 export type QuestionPayload = McqPayload | CqPayload | GroupPayload;
 
@@ -149,6 +174,8 @@ export type QuestionDraft = {
   passage?: string;
   /** Gap-fill answers in (a)–(e) order; blank entries are allowed. */
   gapAnswers?: string[];
+  /** The ruled table of a table-completion question. */
+  tableCompletion?: TableCompletion;
 };
 
 const ALLOWED_TAGS = new Set([
@@ -356,6 +383,16 @@ export function payloadExcerpt(payload: QuestionPayload, length = 120) {
       const text = questionExcerpt(part.text ?? "", length);
       if (text) return text;
     }
+    const table = payload.tableCompletion;
+    if (table) {
+      const label =
+        table.caption?.trim() ||
+        table.columns.map((column) => column.trim()).filter(Boolean).join(" · ");
+      const text = questionExcerpt(label, length);
+      if (text) return text;
+    }
+    const passage = questionExcerpt(payload.passage ?? "", length);
+    if (passage) return passage;
   }
   return "";
 }
@@ -498,8 +535,45 @@ export function parseQuestionPayload(value: unknown): QuestionPayload | null {
     const gapAnswers = Array.isArray(record.gapAnswers)
       ? record.gapAnswers
           .filter((answer): answer is string => typeof answer === "string")
-          .slice(0, 10)
+          .slice(0, MAX_GAP_ANSWERS)
       : [];
+    let tableCompletion: TableCompletion | undefined;
+    if (record.tableCompletion && typeof record.tableCompletion === "object") {
+      const entry = record.tableCompletion as Record<string, unknown>;
+      const columns = Array.isArray(entry.columns)
+        ? entry.columns.filter(
+            (column): column is string => typeof column === "string",
+          )
+        : [];
+      const rows = Array.isArray(entry.rows)
+        ? entry.rows
+            .filter((row): row is unknown[] => Array.isArray(row))
+            .map((row) =>
+              columns.map((_, index): TableCell => {
+                const cell = row[index];
+                const cellRecord =
+                  cell && typeof cell === "object"
+                    ? (cell as Record<string, unknown>)
+                    : null;
+                const text =
+                  typeof cellRecord?.text === "string"
+                    ? cellRecord.text
+                    : typeof cell === "string"
+                      ? cell
+                      : "";
+                return cellRecord?.gap === true ? { text, gap: true } : { text };
+              }),
+            )
+        : [];
+      if (columns.length >= 2 && rows.length > 0) {
+        const caption =
+          typeof entry.caption === "string" && entry.caption.trim()
+            ? entry.caption
+            : undefined;
+        tableCompletion = { columns, rows, ...(caption ? { caption } : {}) };
+        trimTrailingBlankAnswers(gapAnswers);
+      }
+    }
     const parts = record.parts.flatMap((part) => {
       if (!part || typeof part !== "object") return [];
       const entry = part as Record<string, unknown>;
@@ -534,6 +608,7 @@ export function parseQuestionPayload(value: unknown): QuestionPayload | null {
       parts,
       ...(passage ? { passage } : {}),
       ...(gapAnswers.length ? { gapAnswers } : {}),
+      ...(tableCompletion ? { tableCompletion } : {}),
     };
   }
 
@@ -578,6 +653,14 @@ export function buildSearchText(
     if (payload.gapAnswers) {
       pieces.push(...payload.gapAnswers.map((answer) => stripHtml(answer)));
     }
+    if (payload.tableCompletion) {
+      const table = payload.tableCompletion;
+      if (table.caption) pieces.push(table.caption);
+      pieces.push(...table.columns.map((column) => stripHtml(column)));
+      for (const row of table.rows) {
+        pieces.push(...row.map((cell) => stripHtml(cell.text)));
+      }
+    }
   }
 
   return pieces
@@ -601,13 +684,48 @@ function cleanText(value: string, label: string, max = 8000) {
   return { ok: true as const, html };
 }
 
+function cleanTableCompletion(
+  raw: TableCompletion,
+):
+  | { ok: true; value: TableCompletion }
+  | { ok: false; error: string } {
+  const columns = (raw.columns ?? [])
+    .map((column) => sanitizeRichHtml(column ?? "").trim())
+    .filter((column) => stripHtml(column).length > 0)
+    .slice(0, TABLE_COMPLETION_MAX_COLUMNS);
+  if (columns.length < 2)
+    return { ok: false, error: "The table needs at least two columns." };
+
+  const rows = (raw.rows ?? [])
+    .slice(0, TABLE_COMPLETION_MAX_ROWS)
+    .map((row) =>
+      columns.map((_, index) => {
+        const cell = row?.[index];
+        const text = sanitizeRichHtml(cell?.text ?? "").trim();
+        return cell?.gap ? { text, gap: true } : { text };
+      }),
+    )
+    .filter((row) => row.some((cell) => cell.gap || stripHtml(cell.text)));
+  if (rows.length === 0)
+    return { ok: false, error: "Add at least one row to the table." };
+  if (!rows.some((row) => row.some((cell) => cell.gap)))
+    return { ok: false, error: "Mark at least one table cell as a gap." };
+
+  const caption = stripHtml(sanitizeRichHtml(raw.caption ?? "")).slice(0, 200);
+  return {
+    ok: true,
+    value: { columns, rows, ...(caption ? { caption } : {}) },
+  };
+}
+
 export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation {
-  // A single written question stores its prompt as part (a), so the stem may be
-  // empty when at least one part carries text.
+  // A single written question stores its prompt as part (a), and a table-completion
+  // question stores it in the table, so the stem may be empty in both cases.
   const stemIsOptional =
     draft.type === "CQ" &&
     !stripHtml(sanitizeRichHtml(draft.stem ?? "")) &&
-    draft.parts.some((part) => stripHtml(sanitizeRichHtml(part.text ?? "")));
+    (draft.parts.some((part) => stripHtml(sanitizeRichHtml(part.text ?? ""))) ||
+      Boolean(draft.tableCompletion));
   const stem = stemIsOptional
     ? { ok: true as const, html: "" }
     : cleanText(draft.stem, "Question text", 20000);
@@ -666,10 +784,21 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation 
     passage = parsed.html;
   }
 
-  const gapAnswers = (draft.gapAnswers ?? [])
-    .slice(0, 10)
-    .map((answer) => sanitizeRichHtml(answer ?? "").trim())
-    .filter(Boolean);
+  let tableCompletion: TableCompletion | undefined;
+  if (draft.tableCompletion) {
+    const parsed = cleanTableCompletion(draft.tableCompletion);
+    if (!parsed.ok) return parsed;
+    tableCompletion = parsed.value;
+  }
+
+  const rawGapAnswers = (draft.gapAnswers ?? [])
+    .slice(0, MAX_GAP_ANSWERS)
+    .map((answer) => sanitizeRichHtml(answer ?? "").trim());
+  // A table keeps one answer slot per gap, so a blank middle answer does not
+  // shift the rest; a gap-fill paragraph only stores the answers it has.
+  const gapAnswers = tableCompletion
+    ? trimTrailingBlankAnswers(rawGapAnswers)
+    : rawGapAnswers.filter(Boolean);
 
   const parts: CqPart[] = [];
   let totalMarks = 0;
@@ -731,7 +860,8 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation 
       stem: stem.html,
       parts: [],
       ...(passage ? { passage } : {}),
-      ...(gapAnswers.length ? { gapAnswers } : {}),
+      ...(tableCompletion ? { tableCompletion } : {}),
+      ...(gapAnswers.some(Boolean) ? { gapAnswers } : {}),
     };
     return {
       ok: true,
@@ -745,7 +875,8 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation 
     stem: stem.html,
     parts,
     ...(passage ? { passage } : {}),
-    ...(gapAnswers.length ? { gapAnswers } : {}),
+    ...(tableCompletion ? { tableCompletion } : {}),
+    ...(gapAnswers.some(Boolean) ? { gapAnswers } : {}),
   };
   return {
     ok: true,
@@ -801,9 +932,31 @@ export function readDraftFromForm(formData: FormData): QuestionDraft {
     marks: Number.isFinite(marks) ? marks : null,
     source: text("source").slice(0, 200),
     passage: text("passage"),
-    gapAnswers: Array.from({ length: GAP_FILL_COUNT }, (_, gapIndex) =>
+    gapAnswers: Array.from({ length: MAX_GAP_ANSWERS }, (_, gapIndex) =>
       text(`gap_answer_${gapIndex}`),
     ),
+    ...(readTableFromForm(text) ?? {}),
+  };
+}
+
+function readTableFromForm(text: (key: string) => string) {
+  const colCount = Number.parseInt(text("tc_col_count"), 10);
+  if (!Number.isInteger(colCount) || colCount < 2) return null;
+  const rowCount = Number.parseInt(text("tc_row_count"), 10);
+  const columns = Array.from({ length: colCount }, (_, columnIndex) =>
+    text(`tc_col_${columnIndex}`),
+  );
+  const rows =
+    Number.isInteger(rowCount) && rowCount > 0
+      ? Array.from({ length: rowCount }, (_, rowIndex) =>
+          columns.map((_, columnIndex) => ({
+            text: text(`tc_cell_${rowIndex}_${columnIndex}`),
+            gap: text(`tc_gap_${rowIndex}_${columnIndex}`) === "on",
+          })),
+        )
+      : [];
+  return {
+    tableCompletion: { caption: text("tc_caption"), columns, rows },
   };
 }
 

@@ -91,7 +91,11 @@ describe("gap-fill questions", () => {
     });
     const parsed = readDraftFromForm(form);
     expect(parsed.passage).toBe(draft.passage);
-    expect(parsed.gapAnswers).toEqual(draft.gapAnswers);
+    // The form always posts ten answer slots; the blanks are dropped in validation.
+    expect(parsed.gapAnswers?.slice(0, 5)).toEqual(draft.gapAnswers);
+    expect(parsed.gapAnswers?.slice(5).every((answer) => answer === "")).toBe(
+      true,
+    );
   });
 
   it("asks the model for a passage and five answers", () => {

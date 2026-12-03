@@ -36,7 +36,9 @@ import {
   isGroupBlock,
   isGroupedGroup,
   isPassageGroup,
+  isTableCompletionGroup,
   PASSAGE_INSTRUCTION,
+  tableCompletionInstruction,
 } from "@/lib/paper-groups";
 import type { PaperBuilderItem } from "@/lib/paper-types";
 import {
@@ -396,6 +398,26 @@ export function PrintSheet({
       isCqPayload(payload) && stripHtml(payload.passage ?? "")
         ? (payload.passage ?? "")
         : "";
+    const tableCompletion = isCqPayload(payload)
+      ? payload.tableCompletion
+      : undefined;
+    let tableGapNumber = 0;
+    const tableRows = tableCompletion?.rows.map((row) =>
+      row.map((cell) =>
+        cell.gap
+          ? { text: cell.text, gap: true, label: romanOptionKey(tableGapNumber++) }
+          : { text: cell.text, gap: false, label: "" },
+      ),
+    );
+    const tableGapCount = (tableRows ?? []).reduce(
+      (sum, row) => sum + row.filter((cell) => cell.gap).length,
+      0,
+    );
+    const gapCount = tableCompletion
+      ? tableGapCount
+      : isCqPayload(payload)
+        ? (payload.gapAnswers?.length ?? 0)
+        : 0;
     // A written question (Letter, Fill in the blanks …) is one short part:
     // print it without a key and with the mark the teacher gave the item.
     const writtenPart =
@@ -417,30 +439,65 @@ export function PrintSheet({
               <GroupPrint payload={payload} bengali={bengali} format={format} />
             ) : (
               <>
-                {gapFillPassage ? (
+                {gapFillPassage || tableCompletion ? (
                   <>
                     <div className={styles.gapFillHead}>
                       <p className={styles.gapFillInstruction}>
-                        {bengali
-                          ? GAP_FILL_INSTRUCTION_BN
-                          : GAP_FILL_INSTRUCTION}
+                        {tableCompletion
+                          ? tableCompletionInstruction(
+                              tableCompletion.caption,
+                              item.snapshot.language !== "EN",
+                            )
+                          : bengali
+                            ? GAP_FILL_INSTRUCTION_BN
+                            : GAP_FILL_INSTRUCTION}
                       </p>
                       {showMarks ? (
                         <span className={styles.gapFillFormula}>
                           {gapFillMarksFormula(
                             item.marks,
-                            isCqPayload(payload)
-                              ? (payload.gapAnswers?.length ?? 0)
-                              : 0,
+                            gapCount,
                             format,
                           )}
                         </span>
                       ) : null}
                     </div>
-                    <div className={styles.boxedPassage}>
-                      <Rich html={gapFillPassage} />
-                    </div>
+                    {gapFillPassage ? (
+                      <div className={styles.boxedPassage}>
+                        <Rich html={gapFillPassage} />
+                      </div>
+                    ) : null}
                   </>
+                ) : null}
+                {tableCompletion && tableRows ? (
+                  <table className={styles.completionTable}>
+                    <thead>
+                      <tr>
+                        {tableCompletion.columns.map((column, index) => (
+                          <th key={index}>
+                            <Rich html={column} />
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {tableRows.map((row, rowIndex) => (
+                        <tr key={rowIndex}>
+                          {row.map((cell, cellIndex) => (
+                            <td key={cellIndex}>
+                              {cell.gap ? (
+                                <span className={styles.completionGap}>
+                                  ({cell.label})
+                                </span>
+                              ) : (
+                                <Rich html={cell.text} />
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 ) : null}
                 <Rich html={payload.stem} />
               </>
@@ -629,7 +686,9 @@ export function PrintSheet({
                   const showHeading =
                     !isGroupBlock(group.key) &&
                     !group.hideTitle &&
-                    (!isGapFillGroup(group.key) || Boolean(group.title.trim()));
+                    ((!isGapFillGroup(group.key) &&
+                      !isTableCompletionGroup(group.items)) ||
+                      Boolean(group.title.trim()));
 
                   if (isPassageGroup(group.key)) {
                     const instruction =

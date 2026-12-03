@@ -30,6 +30,7 @@ import {
 } from "@/components/questions/cq-parts-editor";
 import { GapFillQuestionFields } from "@/components/questions/gap-fill-question-fields";
 import { QuestionBody } from "@/components/questions/question-body";
+import { TableCompletionFields } from "@/components/questions/table-completion-fields";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
 import { WrittenQuestionFields } from "@/components/questions/written-question-fields";
 import { useT } from "@/i18n/client";
@@ -37,7 +38,9 @@ import { emptyActionState } from "@/lib/form-state";
 import {
   GAP_FILL_COUNT,
   isPrimaryLevel,
+  isTableCompletionType,
   SHAPE_STORAGE_TYPE,
+  TABLE_COMPLETION_DEFAULT_GAPS,
   type QuestionTypeOption,
 } from "@/lib/group-kinds";
 import {
@@ -206,8 +209,13 @@ export function QuestionComposer({
   const shape = selectedType?.shape ?? null;
   const type: QuestionTypeValue = shape ? SHAPE_STORAGE_TYPE[shape] : "MCQ";
   const isGapFill = shape === "gap_fill";
+  const isTableCompletion = isTableCompletionType(selectedType);
   const isWritten =
-    shape !== null && shape !== "mcq" && shape !== "parts" && !isGapFill;
+    shape !== null &&
+    shape !== "mcq" &&
+    shape !== "parts" &&
+    !isGapFill &&
+    !isTableCompletion;
 
   const activeChapter = chapters.find((chapter) => chapter.id === chapterId);
   const totalMarks = parts.reduce((sum, part) => sum + (part.marks || 0), 0);
@@ -279,7 +287,18 @@ export function QuestionComposer({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {isGapFill ? (
+            {isTableCompletion ? (
+              <TableCompletionFields
+                key={questionTypeKey}
+                marksDefault={
+                  (selectedType?.perItemMarks ?? 1) *
+                  TABLE_COMPLETION_DEFAULT_GAPS
+                }
+                voiceLanguage={language}
+                voiceFallbackEnabled={voiceEnabled}
+                imageUpload={uploadInlineImage}
+              />
+            ) : isGapFill ? (
               <GapFillQuestionFields
                 key={questionTypeKey}
                 marksDefault={
@@ -318,7 +337,7 @@ export function QuestionComposer({
           </CardContent>
         </Card>
 
-        {isWritten || isGapFill ? null : (
+        {isWritten || isGapFill || isTableCompletion ? null : (
           <Card>
             <CardHeader>
               <CardTitle>

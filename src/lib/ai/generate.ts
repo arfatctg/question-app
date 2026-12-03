@@ -177,6 +177,14 @@ function curriculumTypeRules(
 - Set "parts" to empty. Fill "gapAnswers" with exactly five answers in (a) to (e) order, one suitable word or short phrase per gap.
 - Every answer must be recoverable from the reference text in "passage"; do not leave a gap that needs outside knowledge.
 - Set "marks" to 5 (one mark per gap). Leave "options" empty and set "correctIndex" to -1.`;
+        case "table_completion":
+            return `- Put the reference text in "passage": a complete short text about one person, place, event or topic, printed alone inside a box.
+- Add a "tableCompletion" object: "caption" is the passage's subject (read as "Read the passage on …"), "columns" is 3 to 5 short headers (for example Event, Year/Time, Place, Achievement), and "rows" is 4 to 6 rows.
+- Each row is an array of one cell per column, in column order. A cell is an object {"text":"…","gap":false} or, for a gap, {"text":"","gap":true}.
+- Mark exactly five cells as gaps with "gap": true, spread over the rows. The other cells hold the facts that remain visible, so the table reads as a real information-transfer exercise.
+- Set "stem" to "" and "parts" to []. Fill "gapAnswers" with exactly five answers in reading order (left to right, top to bottom), one per gap.
+- Every answer must be recoverable from "passage"; do not leave a gap that needs outside knowledge.
+- Set "marks" to 5 (one mark per gap). Leave "options" empty and set "correctIndex" to -1.`;
         default:
             return `- This is a "${questionType.label}" question: set "stem" to "" and put the whole item in exactly one part with key "a".
 - Set "marks" and the part's "marks" to ${questionType.perItemMarks}.
@@ -198,6 +206,8 @@ function curriculumSample(
             return CQ_ANSWER_SAMPLE;
         case "gap_fill":
             return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"A short paragraph on the topic with (a) ______, (b) ______, (c) ______, (d) ______ and (e) ______ in place.","passage":"The reference text printed in the box above the paragraph.","gapAnswers":["first answer","second answer","third answer","fourth answer","fifth answer"],"options":[],"correctIndex":-1,"parts":[],"marks":5}`;
+        case "table_completion":
+            return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"","passage":"The reference text printed in the box above the table.","tableCompletion":{"caption":"the passage's subject","columns":["Event","Year/Time","Place","Achievement"],"rows":[[{"text":"Was born","gap":false},{"text":"","gap":true},{"text":"Ohio","gap":false},{"text":"","gap":true}],[{"text":"","gap":true},{"text":"1969","gap":false},{"text":"the Moon","gap":false},{"text":"first person to walk on the Moon","gap":false}]]},"gapAnswers":["1930","joined NASA","served as a pilot","Apollo 11","returned to Earth"],"options":[],"correctIndex":-1,"parts":[],"marks":5}`;
         default:
             return `{"type":"CQ","language":"BN","difficulty":"MEDIUM","stem":"","options":[],"correctIndex":-1,"parts":[{"key":"a","text":"the item exactly as it will print","marks":${questionType.perItemMarks},"answer":"the model answer or the marking points","options":[],"correctIndex":-1}],"marks":${questionType.perItemMarks}}`;
     }
@@ -263,8 +273,25 @@ function draftKey(draft: QuestionDraft) {
     const normalize = (value: string) =>
         value.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
     const stem = normalize(draft.stem);
-    // Written registry types keep the prompt in part "a" and leave the stem blank.
-    return stem || draft.parts.map((part) => normalize(part.text)).filter(Boolean).join(" | ");
+    // Written registry types keep the prompt in part "a" and leave the stem blank;
+    // a table-completion draft carries everything in its table.
+    const table = draft.tableCompletion
+        ? [
+              draft.tableCompletion.caption ?? "",
+              ...draft.tableCompletion.columns,
+              ...draft.tableCompletion.rows.flatMap((row) =>
+                  row.map((cell) => cell.text),
+              ),
+          ]
+              .map(normalize)
+              .filter(Boolean)
+              .join(" | ")
+        : "";
+    return (
+        stem ||
+        table ||
+        draft.parts.map((part) => normalize(part.text)).filter(Boolean).join(" | ")
+    );
 }
 
 export function uniqueDrafts<T extends QuestionDraft>(drafts: T[]) {

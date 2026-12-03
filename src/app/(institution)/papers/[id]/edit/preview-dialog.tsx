@@ -19,6 +19,7 @@ import {
   groupNumbering,
   isGapFillGroup,
   isGroupedGroup,
+  isTableCompletionGroup,
   type PaperGroup,
 } from "@/lib/paper-groups";
 import type { PaperBuilderItem } from "@/lib/paper-types";
@@ -114,7 +115,9 @@ export function PreviewDialog({
               const heading = groupHeading(group, bengali);
               const showHeading =
                 !group.hideTitle &&
-                (!isGapFillGroup(group.key) || Boolean(group.title.trim()));
+                ((!isGapFillGroup(group.key) &&
+                  !isTableCompletionGroup(group.items)) ||
+                  Boolean(group.title.trim()));
 
               if (isGroupedGroup(group)) {
                 const number = numbering.group.get(group.key);

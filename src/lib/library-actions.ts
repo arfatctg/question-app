@@ -16,6 +16,7 @@ import {
   validateQuestionDraft,
   type QuestionDraft,
   type QuestionDraftPart,
+  type TableCompletion,
 } from "@/lib/questions";
 import { buildFingerprint } from "@/lib/question-fingerprint";
 import { requireWriteAccess } from "@/lib/subscription-access";
@@ -79,6 +80,7 @@ export type LibraryQuestionEditInput = {
   difficulty: QuestionDifficulty | "";
   passage?: string;
   gapAnswers?: string[];
+  tableCompletion?: TableCompletion;
 };
 
 export type LibrarySaveResult =
@@ -170,6 +172,7 @@ export async function saveLibraryQuestion(
     source: input.source,
     passage: input.passage,
     gapAnswers: input.gapAnswers,
+    tableCompletion: input.tableCompletion,
   };
   const validation = validateQuestionDraft(draft);
   if (!validation.ok) return { ok: false, error: t.text(validation.error) };

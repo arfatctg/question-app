@@ -48,6 +48,7 @@ import { lessonForChapter } from "@/lib/generation-placement";
 import {
   isGroupShape,
   isPrimaryLevel,
+  isTableCompletionType,
   SHAPE_STORAGE_TYPE,
   type GroupItem,
   type GroupKindDef,
@@ -436,20 +437,25 @@ async function runCurriculumGeneration(
       };
     }
     const type = typesByKey.get(selection.key)!;
+    // A registry row still stored as TOPIC keeps generating tables until the
+    // TABLE_COMPLETION enum migration reaches that database.
+    const shape: SectionShape = isTableCompletionType(type)
+      ? "table_completion"
+      : type.shape;
     return {
       key: type.key,
       amount: selection.amount,
       label: type.label,
       labelBn: type.labelBn,
-      shape: type.shape,
-      storage: SHAPE_STORAGE_TYPE[type.shape],
+      shape,
+      storage: SHAPE_STORAGE_TYPE[shape],
       questionType: {
         key: type.key,
         label: type.label,
         labelBn: type.labelBn,
         instruction: type.instruction,
         instructionBn: type.instructionBn,
-        shape: type.shape,
+        shape,
         perItemMarks: type.perItemMarks,
         defaultChoose: type.defaultChoose,
       },
@@ -1314,9 +1320,12 @@ async function saveGeneratedEdit(
   if (target.questionId) return { error: t("That question has already been added.") };
 
   const normalized = normalizeExtractionEdit(edit);
-  // A registry written type keeps its prompt in part "a" and leaves the stem blank.
+  // A registry written type keeps its prompt in part "a" and leaves the stem blank;
+  // a table-completion draft keeps everything in its table.
   const keepsParts = target.draft.type === "CQ" && normalized.parts.length > 0;
-  if (!normalized.stem && !keepsParts) {
+  const keepsTable =
+    target.draft.type === "CQ" && Boolean(target.draft.tableCompletion);
+  if (!normalized.stem && !keepsParts && !keepsTable) {
     return { error: t("The question text is required.") };
   }
 

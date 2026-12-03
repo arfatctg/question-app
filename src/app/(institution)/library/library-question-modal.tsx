@@ -17,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { QuestionBody } from "@/components/questions/question-body";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
+import { TableCompletionFields } from "@/components/questions/table-completion-fields";
 import {
   MCQ_OPTION_KEYS,
   QUESTION_LANGUAGES,
@@ -107,7 +108,10 @@ export function LibraryQuestionModal({
   const mcq = isMcqPayload(payload) ? payload : null;
   const cq = isCqPayload(payload) ? payload : null;
   const isMcq = current.type === "MCQ";
+  const tableCompletion = cq?.tableCompletion ?? null;
+  const isTableCompletion = tableCompletion !== null;
   const isGapFill =
+    !isTableCompletion &&
     cq !== null &&
     (Boolean(cq.passage?.trim()) || (cq.gapAnswers?.some(Boolean) ?? false));
   const status = QUESTION_STATUS_META[current.status];
@@ -161,6 +165,7 @@ export function LibraryQuestionModal({
         difficulty,
         passage: draft.passage,
         gapAnswers: draft.gapAnswers,
+        tableCompletion: draft.tableCompletion,
       });
       if (!result.ok) {
         setError(result.error);
@@ -345,11 +350,13 @@ export function LibraryQuestionModal({
             className="flex flex-col gap-4"
           >
             <input type="hidden" name="type" value={current.type} />
-            <input
-              type="hidden"
-              name="marks"
-              value={current.marks ?? ""}
-            />
+            {isTableCompletion ? null : (
+              <input
+                type="hidden"
+                name="marks"
+                value={current.marks ?? ""}
+              />
+            )}
 
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="flex flex-col gap-1.5">
@@ -424,20 +431,33 @@ export function LibraryQuestionModal({
               </p>
             ) : null}
 
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium">
-                {isMcq ? t("Question") : t("Stem")}
-              </span>
-              <RichTextEditor
-                name="stem"
-                defaultValue={isGroupPayload(payload) ? "" : payload.stem}
-                placeholder={t("Write the question…")}
-                minHeight={110}
-                ariaLabel={t("Question text")}
+            {isTableCompletion ? (
+              <TableCompletionFields
+                key={current.id}
+                passageDefault={cq?.passage ?? ""}
+                captionDefault={tableCompletion?.caption ?? ""}
+                tableDefault={tableCompletion ?? undefined}
+                marksDefault={current.marks ?? 5}
+                answerDefaults={cq?.gapAnswers ?? []}
                 voiceLanguage={current.language}
                 imageUpload={uploadInlineImage}
               />
-            </div>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium">
+                  {isMcq ? t("Question") : t("Stem")}
+                </span>
+                <RichTextEditor
+                  name="stem"
+                  defaultValue={isGroupPayload(payload) ? "" : payload.stem}
+                  placeholder={t("Write the question…")}
+                  minHeight={110}
+                  ariaLabel={t("Question text")}
+                  voiceLanguage={current.language}
+                  imageUpload={uploadInlineImage}
+                />
+              </div>
+            )}
 
             {isMcq ? (
               <>
@@ -501,7 +521,7 @@ export function LibraryQuestionModal({
                   />
                 </div>
               </>
-            ) : (
+            ) : isTableCompletion ? null : (
               <div className="flex flex-col gap-3">
                 {isGapFill ? (
                   <div className="flex flex-col gap-3 rounded-2xl border border-border/60 p-3">

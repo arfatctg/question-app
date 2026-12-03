@@ -17,6 +17,7 @@ import {
   gapFillMarksFormula,
   GAP_FILL_INSTRUCTION,
   GAP_FILL_INSTRUCTION_BN,
+  tableCompletionInstruction,
 } from "@/lib/paper-groups";
 import {
   cqPartLabel,
@@ -241,8 +242,27 @@ export function QuestionBody({
 }) {
   const t = useT();
   const bengali = language !== "EN";
+  const tableCompletion = isCqPayload(payload)
+    ? payload.tableCompletion
+    : undefined;
+  let gapNumber = 0;
+  const tableRows = tableCompletion?.rows.map((row) =>
+    row.map((cell) =>
+      cell.gap
+        ? { text: cell.text, gap: true, label: romanOptionKey(gapNumber++) }
+        : { text: cell.text, gap: false, label: "" },
+    ),
+  );
+  const gapCount = tableCompletion
+    ? (tableRows ?? []).reduce(
+        (sum, row) => sum + row.filter((cell) => cell.gap).length,
+        0,
+      )
+    : isCqPayload(payload)
+      ? (payload.gapAnswers?.length ?? 0)
+      : 0;
   const gapMarkLine = isCqPayload(payload)
-    ? gapFillMarksFormula(marks, payload.gapAnswers?.length ?? 0)
+    ? gapFillMarksFormula(marks, gapCount)
     : "";
 
   if (isGroupPayload(payload)) {
@@ -311,7 +331,11 @@ export function QuestionBody({
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
             <p className="min-w-0 flex-1 text-sm font-medium">
-              {bengali ? GAP_FILL_INSTRUCTION_BN : GAP_FILL_INSTRUCTION}
+              {tableCompletion
+                ? tableCompletionInstruction(tableCompletion.caption, bengali)
+                : bengali
+                  ? GAP_FILL_INSTRUCTION_BN
+                  : GAP_FILL_INSTRUCTION}
             </p>
             {showMarks && gapMarkLine ? (
               <span className="shrink-0 rounded-full bg-surface px-2.5 py-0.5 text-xs tabular-nums text-muted-foreground">
@@ -325,6 +349,45 @@ export function QuestionBody({
               className="text-base leading-relaxed"
             />
           </div>
+        </div>
+      ) : null}
+
+      {tableCompletion && tableRows ? (
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr>
+                {tableCompletion.columns.map((column, index) => (
+                  <th
+                    key={index}
+                    className="border border-foreground/40 px-2 py-1 text-left font-semibold"
+                  >
+                    <Rich html={column} inline />
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {tableRows.map((row, rowIndex) => (
+                <tr key={rowIndex}>
+                  {row.map((cell, cellIndex) => (
+                    <td
+                      key={cellIndex}
+                      className="border border-foreground/40 px-2 py-1 align-top"
+                    >
+                      {cell.gap ? (
+                        <span className="text-muted-foreground">
+                          ({cell.label}) ________
+                        </span>
+                      ) : (
+                        <Rich html={cell.text} />
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       ) : null}
 
@@ -342,7 +405,11 @@ export function QuestionBody({
           {(payload.gapAnswers ?? []).map((answer, index) => (
             <div key={index} className="flex items-baseline gap-1.5">
               <span className="shrink-0 text-muted-foreground">
-                ({String.fromCharCode(97 + index)})
+                (
+                {tableCompletion
+                  ? romanOptionKey(index)
+                  : String.fromCharCode(97 + index)}
+                )
               </span>
               <Rich html={answer} />
             </div>

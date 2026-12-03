@@ -252,6 +252,31 @@
   text-align: justify;
 }
 
+/* The ruled table of a table-completion question. */
+.completionTable {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.completionTable th,
+.completionTable td {
+  border: 1px solid #000;
+  padding: 4px 6px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.completionTable th {
+  font-weight: 700;
+}
+
+.completionGap {
+  white-space: nowrap;
+}
+
 .groupHead {
   display: flex;
   flex-wrap: wrap;

@@ -8,7 +8,10 @@ import { curriculumOwnerClassId } from "@/lib/taxonomy-alias";
  * The stored enum plus values whose migration has run but whose generated
  * client has not been rebuilt yet (the dev server holds the old client).
  */
-export type DbSectionShape = PrimarySectionShape | "GAP_FILL";
+export type DbSectionShape =
+  | PrimarySectionShape
+  | "GAP_FILL"
+  | "TABLE_COMPLETION";
 
 const SHAPE_FROM_DB: Record<DbSectionShape, SectionShape> = {
   PAIR: "pair",
@@ -18,6 +21,7 @@ const SHAPE_FROM_DB: Record<DbSectionShape, SectionShape> = {
   TABLE: "table",
   PARTS: "parts",
   GAP_FILL: "gap_fill",
+  TABLE_COMPLETION: "table_completion",
 };
 
 export const SHAPE_TO_DB: Record<SectionShape, DbSectionShape> = {
@@ -28,6 +32,7 @@ export const SHAPE_TO_DB: Record<SectionShape, DbSectionShape> = {
   table: "TABLE",
   parts: "PARTS",
   gap_fill: "GAP_FILL",
+  table_completion: "TABLE_COMPLETION",
 };
 
 export const sectionTypeSelect = {

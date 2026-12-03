@@ -230,7 +230,7 @@
       "key": "information_transfer",
       "label": "Information Transfer",
       "labelBn": "Information Transfer",
-      "shape": "TOPIC",
+      "shape": "TABLE_COMPLETION",
       "perItemMarks": 1,
       "order": 26,
       "sourceLabels": [

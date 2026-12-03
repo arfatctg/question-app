@@ -1,16 +1,15 @@
 import { buildFingerprint } from "@/lib/question-fingerprint";
-import {
-    GAP_FILL_COUNT,
-    type GroupItem,
-    type GroupKindDef,
-} from "@/lib/group-kinds";
+import { type GroupItem, type GroupKindDef } from "@/lib/group-kinds";
 import {
     resolveChapterRef,
     type ChapterLike,
 } from "@/lib/generation-placement";
 import {
     CQ_PART_ALPHABET,
+    MAX_GAP_ANSWERS,
     MAX_GROUP_ITEMS,
+    TABLE_COMPLETION_MAX_COLUMNS,
+    TABLE_COMPLETION_MAX_ROWS,
     cqPartKey,
     normalizeForCompare,
     sanitizeRichHtml,
@@ -21,6 +20,8 @@ import {
     type QuestionDifficultyValue,
     type QuestionLanguageValue,
     type QuestionTypeValue,
+    type TableCell,
+    type TableCompletion,
 } from "@/lib/questions";
 import {
     callProvider,
@@ -294,13 +295,20 @@ export function toExtractedQuestion({
 }): ExtractedQuestion {
     const validation = validateQuestionDraft(draft);
     const firstPart = draft.parts.find((part) => stripHtml(part.text).trim());
+    const tableCompletion = draft.tableCompletion;
+    const tableLabel = tableCompletion
+        ? tableCompletion.caption?.trim() ||
+          tableCompletion.columns.filter(Boolean).join(" · ")
+        : "";
     const preview =
         stripHtml(draft.stem).slice(0, 240) ||
         draft.stem.slice(0, 240) ||
         (firstPart
             ? stripHtml(firstPart.text).slice(0, 240) ||
               firstPart.text.slice(0, 240)
-            : "");
+            : "") ||
+        tableLabel.slice(0, 240) ||
+        stripHtml(draft.passage ?? "").slice(0, 240);
 
     return {
         id,
@@ -445,6 +453,76 @@ function parseDifficulty(value: unknown): QuestionDifficultyValue | null {
     return null;
 }
 
+/** A blank cell: an object with `gap`, or a string of only underscores/dashes. */
+function asTableGap(value: unknown): boolean {
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+        const record = value as Record<string, unknown>;
+        return record.gap === true || record.blank === true || record.empty === true;
+    }
+    const text = asText(value);
+    if (!stripHtml(text)) return true;
+    return /^[_—–\-\s.]+$/.test(stripHtml(text));
+}
+
+function asTableCell(value: unknown): TableCell {
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+        const record = value as Record<string, unknown>;
+        if (asTableGap(record)) return { text: "", gap: true };
+        return {
+            text: sanitizeRichHtml(asText(record.text ?? record.value)),
+            gap: false,
+        };
+    }
+    if (asTableGap(value)) return { text: "", gap: true };
+    return { text: sanitizeRichHtml(asText(value)), gap: false };
+}
+
+/**
+ * Reads the `tableCompletion` object a model returns: `{ caption, columns, rows }`
+ * where a cell is `{ text, gap }` or a plain string. Returns undefined when there
+ * is no usable table, so a malformed table falls back to the draft's text.
+ */
+function coerceTableCompletion(raw: unknown): TableCompletion | undefined {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+    const record = raw as Record<string, unknown>;
+
+    const rawColumns = Array.isArray(record.columns)
+        ? record.columns
+        : Array.isArray(record.headers)
+          ? record.headers
+          : [];
+    const columns = rawColumns
+        .map((column) => sanitizeRichHtml(asText(column)))
+        .slice(0, TABLE_COMPLETION_MAX_COLUMNS);
+    const width = columns.length;
+    if (width < 2) return undefined;
+
+    const rawRows = Array.isArray(record.rows) ? record.rows : [];
+    const rows: TableCell[][] = [];
+    for (const rawRow of rawRows.slice(0, TABLE_COMPLETION_MAX_ROWS)) {
+        const cells = Array.isArray(rawRow)
+            ? rawRow
+            : rawRow &&
+                typeof rawRow === "object" &&
+                Array.isArray((rawRow as { cells?: unknown }).cells)
+              ? ((rawRow as { cells: unknown[] }).cells)
+              : [];
+        if (cells.length === 0) continue;
+        const row = Array.from({ length: width }, (_, index) =>
+            cells[index] === undefined
+                ? { text: "", gap: false }
+                : asTableCell(cells[index]),
+        );
+        if (row.every((cell) => !cell.gap && !stripHtml(cell.text))) continue;
+        rows.push(row);
+    }
+    if (rows.length === 0) return undefined;
+    if (!rows.some((row) => row.some((cell) => cell.gap))) return undefined;
+
+    const caption = stripHtml(sanitizeRichHtml(asText(record.caption))).slice(0, 200);
+    return { columns, rows, ...(caption ? { caption } : {}) };
+}
+
 function coerceDraft(
     raw: unknown,
     fallbackLanguage: QuestionLanguageValue = "BN",
@@ -582,18 +660,24 @@ function coerceDraft(
         ];
     });
 
+    const tableCompletion = coerceTableCompletion(
+        record.tableCompletion ?? record.table_completion,
+    );
+
     // A registry "written" type has no stem; its prompt lives in part "a".
-    if (!stem && parts.length === 0) return null;
+    // A table-completion draft carries its whole question in the table.
+    if (!stem && parts.length === 0 && !tableCompletion) return null;
 
     const rawGapAnswers = Array.isArray(record.gapAnswers)
         ? record.gapAnswers
         : Array.isArray(record.answers)
           ? record.answers
           : [];
-    const gapAnswers = rawGapAnswers
-        .map(asText)
-        .filter(Boolean)
-        .slice(0, GAP_FILL_COUNT);
+    // A table's answers stay aligned with its gaps, so a blank answer holds its
+    // slot; a gap-fill paragraph drops blank answers instead.
+    const gapAnswers = tableCompletion
+        ? rawGapAnswers.map(asText).slice(0, MAX_GAP_ANSWERS)
+        : rawGapAnswers.map(asText).filter(Boolean).slice(0, MAX_GAP_ANSWERS);
     const passage = asText(record.passage);
 
     return {
@@ -609,7 +693,8 @@ function coerceDraft(
         source: "",
         chapterRef,
         ...(passage ? { passage } : {}),
-        ...(gapAnswers.length ? { gapAnswers } : {}),
+        ...(gapAnswers.some(Boolean) ? { gapAnswers } : {}),
+        ...(tableCompletion ? { tableCompletion } : {}),
         ...(images.length ? { images } : {}),
     };
 }

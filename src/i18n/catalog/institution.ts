@@ -1138,4 +1138,22 @@ export const institution = {
     "৩. প্রতিটি আইটেমের শব্দ, উত্তর ও সেকশন যাচাই করুন।",
   "4. Add the ticked items to your Primary sections.":
     "৪. টিক দেওয়া আইটেমগুলো আপনার প্রাথমিক সেকশনে যোগ করুন।",
+  "The reference text printed in a box above the table.":
+    "সারণির উপরে বাক্সে ছাপা মূল লেখাটি।",
+  "Table caption": "সারণির শিরোনাম",
+  'Printed as "Read the passage on …". Leave empty to print a general instruction.':
+    '"… সম্পর্কিত অনুচ্ছেদটি পড়ো" হিসেবে ছাপা হয়। খালি রাখলে সাধারণ নির্দেশনা ছাপা হবে।',
+  "e.g. Neil A. Armstrong": "যেমন: নিল আর্মস্ট্রং",
+  "Table": "সারণি",
+  "Tick a cell to make it a gap; gaps are numbered (i), (ii), … in reading order.":
+    "শূন্যস্থান করতে ঘরটিতে টিক দিন; শূন্যস্থানগুলো পড়ার ক্রমে (i), (ii), … হিসেবে নম্বর পায়।",
+  "Column {number}": "{number} নম্বর কলাম",
+  "Remove column {number}": "{number} নম্বর কলাম মুছুন",
+  "Add column": "কলাম যোগ করুন",
+  "Row {row}, column {column}": "{row} নম্বর সারি, {column} নম্বর কলাম",
+  Gap: "শূন্যস্থান",
+  "Remove row {number}": "{number} নম্বর সারি মুছুন",
+  "Add row": "সারি যোগ করুন",
+  "Mark at least one table cell as a gap.": "অন্তত একটি ঘর শূন্যস্থান হিসেবে চিহ্নিত করুন।",
+  "{count} gaps in this table.": "এই সারণিতে {count}টি শূন্যস্থান আছে।",
 };

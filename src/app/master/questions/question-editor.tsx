@@ -31,6 +31,7 @@ import {
   type CqPartRow,
 } from "@/components/questions/cq-parts-editor";
 import { GapFillQuestionFields } from "@/components/questions/gap-fill-question-fields";
+import { TableCompletionFields } from "@/components/questions/table-completion-fields";
 import { PrimarySectionWorkspace } from "@/components/primary/primary-section-workspace";
 import { QuestionBody } from "@/components/questions/question-body";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
@@ -40,7 +41,9 @@ import { emptyActionState } from "@/lib/form-state";
 import {
   GAP_FILL_COUNT,
   isPrimaryLevel,
+  isTableCompletionType,
   SHAPE_STORAGE_TYPE,
+  TABLE_COMPLETION_DEFAULT_GAPS,
   type QuestionTypeOption,
   type SectionShape,
   type SectionTypeOption,
@@ -262,10 +265,14 @@ export function QuestionEditor({
       ? "mcq"
       : question &&
           isCqPayload(question.payload) &&
-          (question.payload.passage ||
-            (question.payload.gapAnswers ?? []).length > 0)
-        ? "gap_fill"
+          question.payload.tableCompletion
+        ? "table_completion"
         : question &&
+            isCqPayload(question.payload) &&
+            (question.payload.passage ||
+              (question.payload.gapAnswers ?? []).length > 0)
+          ? "gap_fill"
+          : question &&
             isCqPayload(question.payload) &&
             question.payload.parts.length === 1 &&
             !question.payload.stem.trim()
@@ -288,7 +295,20 @@ export function QuestionEditor({
   const shape: SectionShape = selectedType?.shape ?? fallbackShape;
   const type: QuestionTypeValue = SHAPE_STORAGE_TYPE[shape];
   const isGapFill = shape === "gap_fill";
-  const isWritten = shape !== "mcq" && shape !== "parts" && !isGapFill;
+  const tableDefault =
+    question && isCqPayload(question.payload)
+      ? question.payload.tableCompletion
+      : undefined;
+  // Imported Information Transfer questions still store their table as text, so
+  // only a stored table payload opens the table editor.
+  const isTableCompletion =
+    (isTableCompletionType(selectedType) || shape === "table_completion") &&
+    (!question || Boolean(tableDefault));
+  const isWritten =
+    shape !== "mcq" &&
+    shape !== "parts" &&
+    !isGapFill &&
+    !isTableCompletion;
   const writtenPart =
     question && isCqPayload(question.payload) && question.payload.parts.length === 1
       ? question.payload.parts[0]
@@ -467,7 +487,23 @@ export function QuestionEditor({
             </div>
           </CardHeader>
           <CardContent>
-            {isGapFill ? (
+            {isTableCompletion ? (
+              <TableCompletionFields
+                key={questionTypeKey}
+                passageDefault={passageDefault}
+                captionDefault={tableDefault?.caption ?? ""}
+                tableDefault={tableDefault}
+                marksDefault={
+                  question?.marks ??
+                  (selectedType?.perItemMarks ?? 1) *
+                    TABLE_COMPLETION_DEFAULT_GAPS
+                }
+                answerDefaults={gapAnswersDefault}
+                voiceLanguage={language}
+                voiceFallbackEnabled
+                imageUpload={uploadInlineImage}
+              />
+            ) : isGapFill ? (
               <GapFillQuestionFields
                 key={questionTypeKey}
                 passageDefault={passageDefault}
