@@ -143,6 +143,7 @@ const shapeToGroup = {
   // never use them.
   PARTS: "topic",
   GAP_FILL: "topic",
+  TABLE_COMPLETION: "topic",
 } as const;
 
 /** Underlined LaTeX marks and the little choice tables become plain HTML/text. */
