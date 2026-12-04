@@ -16,6 +16,7 @@ import {
   groupHeading,
   groupMarksFormula,
   groupMetaLine,
+  groupPickNote,
   groupNumbering,
   isGapFillGroup,
   isGroupedGroup,
@@ -113,7 +114,6 @@ export function PreviewDialog({
         ) : (
           <div className="flex flex-col gap-5">
             {groups.map((group) => {
-              const note = groupMetaLine(group, bengali, format);
               const heading = groupHeading(group, bengali);
               const showHeading =
                 !group.hideTitle &&
@@ -122,6 +122,13 @@ export function PreviewDialog({
                   !isMatchingColumnsGroup(group.items) &&
                   !isSentenceOrderGroup(group.items)) ||
                   Boolean(group.title.trim()));
+              const pick = showHeading
+                ? groupPickNote(group, bengali, format)
+                : "";
+              const headingText = pick ? `${heading} ${pick}` : heading;
+              const note = showHeading
+                ? group.instruction.trim()
+                : groupMetaLine(group, bengali, format);
 
               if (isGroupedGroup(group)) {
                 const number = numbering.group.get(group.key);
@@ -132,7 +139,7 @@ export function PreviewDialog({
                         {number != null ? `${format(number)}.` : ""}
                       </span>
                       {showHeading ? (
-                        <h3 className="text-sm font-semibold">{heading}</h3>
+                        <h3 className="text-sm font-semibold">{headingText}</h3>
                       ) : null}
                       {note ? (
                         <span className="text-xs text-muted-foreground">{note}</span>
@@ -168,7 +175,7 @@ export function PreviewDialog({
                   {showHeading || note ? (
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                       {showHeading ? (
-                        <h3 className="text-sm font-semibold">{heading}</h3>
+                        <h3 className="text-sm font-semibold">{headingText}</h3>
                       ) : null}
                       {note ? (
                         <span className="text-xs text-muted-foreground">

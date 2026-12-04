@@ -506,6 +506,25 @@ export function effectivePaperMarks(groups: readonly MarksGroup[]) {
   return groups.reduce((sum, group) => sum + groupEffectiveMarks(group), 0);
 }
 
+/** The “(answer any N)” note alone, or "" when the group answers every item. */
+export function groupPickNote(
+  group: Pick<PaperGroup, "choose" | "items">,
+  bengali: boolean,
+  format: (value: number) => string = (value) => String(value),
+) {
+  if (
+    group.choose == null ||
+    group.choose < 1 ||
+    group.choose >= group.items.length
+  ) {
+    return "";
+  }
+  const pick = bengali
+    ? `যে কোনো ${format(group.choose)}টি`
+    : `answer any ${format(group.choose)}`;
+  return `(${pick})`;
+}
+
 /** The instruction and “answer any” note printed under a group heading. */
 export function groupMetaLine(
   group: Pick<PaperGroup, "choose" | "instruction" | "items">,
@@ -513,17 +532,9 @@ export function groupMetaLine(
   format: (value: number) => string = (value) => String(value),
 ) {
   const instruction = group.instruction.trim();
-  if (
-    group.choose != null &&
-    group.choose >= 1 &&
-    group.choose < group.items.length
-  ) {
-    const pick = bengali
-      ? `যে কোনো ${format(group.choose)}টি`
-      : `answer any ${format(group.choose)}`;
-    return instruction ? `${instruction} (${pick})` : `(${pick})`;
-  }
-  return instruction;
+  const pick = groupPickNote(group, bengali, format);
+  if (!pick) return instruction;
+  return instruction ? `${instruction} ${pick}` : pick;
 }
 
 /** True when the group prints as one numbered question with sub-questions. */

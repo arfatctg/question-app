@@ -30,6 +30,7 @@ import {
   groupHeading,
   groupMarksFormula,
   groupMetaLine,
+  groupPickNote,
   groupNumbering,
   groupPaperItems,
   isGapFillGroup,
@@ -811,7 +812,6 @@ export function PrintSheet({
             {printGroups && numbering ? (
               <div className={styles.groups}>
                 {printGroups.map((group) => {
-                  const note = groupMetaLine(group, bengali, format);
                   const heading = groupHeading(group, bengali);
                   const showHeading =
                     !isGroupBlock(group.key) &&
@@ -821,6 +821,15 @@ export function PrintSheet({
                       !isMatchingColumnsGroup(group.items) &&
                       !isSentenceOrderGroup(group.items)) ||
                       Boolean(group.title.trim()));
+                  // The "answer any N" pick belongs to the title; when the title
+                  // is hidden it prints beside the instruction instead.
+                  const pick = showHeading
+                    ? groupPickNote(group, bengali, format)
+                    : "";
+                  const headingText = pick ? `${heading} ${pick}` : heading;
+                  const note = showHeading
+                    ? group.instruction.trim()
+                    : groupMetaLine(group, bengali, format);
 
                   if (isPassageGroup(group.key)) {
                     const instruction =
@@ -844,7 +853,7 @@ export function PrintSheet({
                             {format(number)}.
                           </span>
                           {showHeading ? (
-                            <h3 className={styles.groupTitleInline}>{heading}</h3>
+                            <h3 className={styles.groupTitleInline}>{headingText}</h3>
                           ) : null}
                           {note ? (
                             <span className={styles.groupNoteInline}>{note}</span>
@@ -874,7 +883,7 @@ export function PrintSheet({
                       {showHeading || note ? (
                         <div className={styles.groupHead}>
                           {showHeading ? (
-                            <h3 className={styles.groupTitle}>{heading}</h3>
+                            <h3 className={styles.groupTitle}>{headingText}</h3>
                           ) : null}
                           {note ? (
                             <span className={styles.groupNoteInline}>{note}</span>

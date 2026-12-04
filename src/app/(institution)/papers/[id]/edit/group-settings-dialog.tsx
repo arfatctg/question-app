@@ -20,6 +20,7 @@ import {
   groupHeading,
   groupMarksFormula,
   groupMetaLine,
+  groupPickNote,
   type PaperGroup,
 } from "@/lib/paper-groups";
 import type { PaperSectionSettings } from "@/lib/paper-types";
@@ -63,7 +64,12 @@ export function GroupSettingsDialog({
     hideMarks,
     display,
   };
-  const note = groupMetaLine(preview, bengali, format);
+  const heading = groupHeading(group, bengali);
+  const pick = hideTitle ? "" : groupPickNote(preview, bengali, format);
+  const previewHeading = pick ? `${heading} ${pick}` : heading;
+  const note = hideTitle
+    ? groupMetaLine(preview, bengali, format)
+    : instruction.trim();
   const marks = groupEffectiveMarks(preview);
   const formula = groupMarksFormula(preview, format);
 
@@ -184,7 +190,7 @@ export function GroupSettingsDialog({
                 <span className="tabular-nums">1.</span>
               ) : null}
               <span>
-                {hideTitle ? t("Title hidden") : groupHeading(group, bengali)}
+                {hideTitle ? t("Title hidden") : previewHeading}
               </span>
               <span className="ml-auto font-normal text-muted-foreground tabular-nums">
                 {display === "grouped" ? formula : `${format(marks)} ${t("marks")}`}

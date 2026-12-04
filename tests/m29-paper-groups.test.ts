@@ -9,6 +9,7 @@ import {
   groupMetaLine,
   groupNumbering,
   groupPaperItems,
+  groupPickNote,
   groupedSubLabel,
   isGapFillGroup,
   isGroupBlock,
@@ -336,6 +337,14 @@ describe("group settings", () => {
         toBengaliDigits,
       ),
     ).toBe("সব প্রশ্নের উত্তর দাও (যে কোনো ১টি)");
+  });
+
+  it("returns the answer-any note on its own for a shown title", () => {
+    const group = { choose: 1, instruction: "", items: [item("a"), item("b")] };
+    expect(groupPickNote(group, false)).toBe("(answer any 1)");
+    expect(groupPickNote(group, true, toBengaliDigits)).toBe("(যে কোনো ১টি)");
+    expect(groupPickNote({ ...group, choose: null }, false)).toBe("");
+    expect(groupPickNote({ ...group, choose: 2 }, false)).toBe("");
   });
 });
 

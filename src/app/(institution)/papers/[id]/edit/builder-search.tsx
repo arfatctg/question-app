@@ -138,7 +138,7 @@ export function BuilderSearch({
   }, [loadMore, nextCursor]);
 
   return (
-    <Card className="order-first flex flex-col overflow-hidden p-0 lg:order-none lg:sticky lg:top-6">
+    <Card className="order-first flex flex-col overflow-hidden p-0 lg:order-none">
       <div className="flex flex-col gap-2.5 border-b border-border/60 p-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{t("Add questions")}</h2>

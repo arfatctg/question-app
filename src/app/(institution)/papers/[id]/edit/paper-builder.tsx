@@ -1213,7 +1213,12 @@ export function PaperBuilder({
                         </>
                       ) : null}
                     </div>
-                    <ol className="flex flex-col gap-2">
+                    <ol
+                      className={cn(
+                        "flex flex-col",
+                        isGroupedGroup(group) ? "gap-0" : "gap-2",
+                      )}
+                    >
                       {group.items.map((item, position) => {
                         const duplicate = duplicateIds.includes(item.questionId);
                         const number = numbering.question.get(item.questionId) ?? 0;
@@ -1454,7 +1459,7 @@ export function PaperBuilder({
         </div>
 
         {editable && canAddQuestions ? (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 lg:sticky lg:top-6">
             {isPrimaryPaper ? (
               <Card className="flex flex-col gap-2.5 p-4">
                 <div className="flex items-baseline justify-between gap-2">
