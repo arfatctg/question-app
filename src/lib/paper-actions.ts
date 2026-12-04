@@ -18,8 +18,10 @@ import {
   effectivePaperMarks,
   groupPaperItems,
   isGroupBlock,
+  isPartGroup,
   paperGroupKey,
   resolveTypeLabel,
+  sectionRowsFromGroups,
 } from "@/lib/paper-groups";
 import {
   buildQuestionSnapshot,
@@ -357,6 +359,8 @@ export async function autosavePaper(
       hideTitle: boolean;
       hideMarks: boolean;
       display: "list" | "grouped";
+      partBackground?: boolean;
+      partAlign?: "left" | "center" | "right";
     }
   >();
   const sectionOrder: string[] = [];
@@ -364,6 +368,8 @@ export async function autosavePaper(
   for (const section of incomingSections.slice(0, MAX_PAPER_ITEMS)) {
     const key = typeof section?.key === "string" ? section.key.trim() : "";
     if (!key || sectionMeta.has(key)) continue;
+    const part = isPartGroup(key);
+    if (part && !/^part:[A-Za-z0-9_-]{1,64}$/.test(key)) continue;
     const choose =
       typeof section.choose === "number" &&
       Number.isFinite(section.choose) &&
@@ -381,6 +387,15 @@ export async function autosavePaper(
       hideTitle: section.hideTitle === true,
       hideMarks: section.hideMarks === true,
       display: section.display === "grouped" ? "grouped" : "list",
+      partBackground:
+        part && section.partBackground === false ? false : undefined,
+      partAlign:
+        part &&
+        (section.partAlign === "left" ||
+          section.partAlign === "center" ||
+          section.partAlign === "right")
+          ? section.partAlign
+          : undefined,
     });
     sectionOrder.push(key);
   }
@@ -393,7 +408,7 @@ export async function autosavePaper(
     else buckets.set(key, [item]);
   }
   const orderedKeys = [
-    ...sectionOrder.filter((key) => buckets.has(key)),
+    ...sectionOrder.filter((key) => isPartGroup(key) || buckets.has(key)),
     ...[...buckets.keys()].filter((key) => !sectionOrder.includes(key)),
   ];
   const orderedItems = orderedKeys.flatMap((key) => buckets.get(key) ?? []);
@@ -411,6 +426,8 @@ export async function autosavePaper(
       ...(meta?.hideTitle ? { hideTitle: true } : {}),
       ...(meta?.hideMarks ? { hideMarks: true } : {}),
       ...(meta?.display === "grouped" ? { display: "grouped" as const } : {}),
+      ...(meta?.partBackground === false ? { partBackground: false } : {}),
+      ...(meta?.partAlign ? { partAlign: meta.partAlign } : {}),
     };
   });
 
@@ -458,9 +475,12 @@ export async function autosavePaper(
     let order = 0;
     for (const key of orderedKeys) {
       if (isGroupBlock(key)) continue;
+      const part = isPartGroup(key);
       const first = buckets.get(key)?.[0];
-      if (!first) continue;
-      const { label, labelBn } = resolveTypeLabel(first.snapshot, sectionTypes);
+      if (!first && !part) continue;
+      const { label, labelBn } = part
+        ? { label: "Part", labelBn: "অংশ" }
+        : resolveTypeLabel(first!.snapshot, sectionTypes);
       const meta = sectionMeta.get(key);
       const section = await tx.paperSection.create({
         data: {
@@ -476,6 +496,8 @@ export async function autosavePaper(
             ...(meta?.hideTitle ? { hideTitle: true } : {}),
             ...(meta?.hideMarks ? { hideMarks: true } : {}),
             ...(meta?.display === "grouped" ? { display: "grouped" } : {}),
+            ...(meta?.partBackground === false ? { partBackground: false } : {}),
+            ...(meta?.partAlign ? { partAlign: meta.partAlign } : {}),
           } as Prisma.InputJsonValue,
         },
         select: { id: true },
@@ -629,29 +651,7 @@ export async function finalizePaper(input: {
       instructions: paper.instructions,
     },
     items: builderItems,
-    sections: groups.map(
-      ({
-        key,
-        title,
-        label,
-        labelBn,
-        choose,
-        instruction,
-        hideTitle,
-        hideMarks,
-        display,
-      }) => ({
-        key,
-        title,
-        label,
-        labelBn,
-        ...(choose != null ? { choose } : {}),
-        ...(instruction ? { instruction } : {}),
-        ...(hideTitle ? { hideTitle } : {}),
-        ...(hideMarks ? { hideMarks } : {}),
-        ...(display === "grouped" ? { display } : {}),
-      }),
-    ),
+    sections: sectionRowsFromGroups(groups),
     savedAt: new Date().toISOString(),
   };
   const duplicates = findDuplicateQuestionIds(builderItems).length;
@@ -1160,28 +1160,8 @@ export async function copyPaperContent(input: {
       source.classId,
       source.subjectId,
     );
-    sections = groupPaperItems(items, savedSections, sectionTypes).map(
-      ({
-        key,
-        title,
-        label,
-        labelBn,
-        choose,
-        instruction,
-        hideTitle,
-        hideMarks,
-        display,
-      }) => ({
-        key,
-        title,
-        label,
-        labelBn,
-        ...(choose != null ? { choose } : {}),
-        ...(instruction ? { instruction } : {}),
-        ...(hideTitle ? { hideTitle } : {}),
-        ...(hideMarks ? { hideMarks } : {}),
-        ...(display === "grouped" ? { display } : {}),
-      }),
+    sections = sectionRowsFromGroups(
+      groupPaperItems(items, savedSections, sectionTypes),
     );
   }
 
@@ -1209,6 +1189,10 @@ export async function copyPaperContent(input: {
             ...(section.hideTitle ? { hideTitle: true } : {}),
             ...(section.hideMarks ? { hideMarks: true } : {}),
             ...(section.display === "grouped" ? { display: "grouped" } : {}),
+            ...(section.partBackground === false
+              ? { partBackground: false }
+              : {}),
+            ...(section.partAlign ? { partAlign: section.partAlign } : {}),
           } as Prisma.InputJsonValue,
         },
         select: { id: true },

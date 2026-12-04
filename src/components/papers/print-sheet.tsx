@@ -37,6 +37,7 @@ import {
   isGroupBlock,
   isGroupedGroup,
   isMatchingColumnsGroup,
+  isPartGroup,
   isPassageGroup,
   isSentenceOrderGroup,
   isTableCompletionGroup,
@@ -830,6 +831,31 @@ export function PrintSheet({
                   const note = showHeading
                     ? group.instruction.trim()
                     : groupMetaLine(group, bengali, format);
+
+                  if (isPartGroup(group.key)) {
+                    const text = group.title.trim();
+                    if (!text) return null;
+                    return (
+                      <section
+                        key={group.key}
+                        className={[
+                          styles.partBanner,
+                          group.partBackground !== false
+                            ? styles.partBannerFilled
+                            : "",
+                          group.partAlign === "center"
+                            ? styles.partAlignCenter
+                            : group.partAlign === "right"
+                              ? styles.partAlignRight
+                              : styles.partAlignLeft,
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
+                      >
+                        {text}
+                      </section>
+                    );
+                  }
 
                   if (isPassageGroup(group.key)) {
                     const instruction =

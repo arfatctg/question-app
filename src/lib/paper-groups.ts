@@ -31,8 +31,14 @@ export type PaperGroup = {
   hideMarks: boolean;
   /** "grouped" numbers the whole group as one question with (a), (b) … */
   display: "list" | "grouped";
+  /** Part dividers: whether the black banner prints behind the title. */
+  partBackground?: boolean;
+  /** Part dividers: how the title sits inside the banner. */
+  partAlign?: PaperPartAlign;
   items: PaperBuilderItem[];
 };
+
+export type PaperPartAlign = "left" | "center" | "right";
 
 export type PaperGroupTypeLabel = Pick<SectionTypeOption, "key" | "label" | "labelBn">;
 
@@ -53,6 +59,23 @@ export function paperGroupKey(snapshot: PaperQuestionSnapshot): string {
 
 export function isGroupBlock(key: string) {
   return key.startsWith("group:");
+}
+
+/**
+ * A board-style divider such as “Part B : Writing (30 Marks)”. Parts hold no
+ * questions; the key carries their identity, the title is what prints.
+ */
+export const PART_GROUP_PREFIX = "part:";
+
+export function isPartGroup(key: string) {
+  return key.startsWith(PART_GROUP_PREFIX);
+}
+
+/** A client-minted part key, e.g. part:m3kx9a2f. */
+export function newPartGroupKey() {
+  return `${PART_GROUP_PREFIX}${Date.now().toString(36)}${Math.random()
+    .toString(36)
+    .slice(2, 8)}`;
 }
 
 const PASSAGE_GROUP_KEYS = new Set(["seen_passage", "unseen_passage"]);
@@ -392,12 +415,16 @@ export function groupPaperItems(
       hideTitle: boolean;
       hideMarks: boolean;
       display: "list" | "grouped";
+      partBackground?: boolean;
+      partAlign?: PaperPartAlign;
     }
   >();
   const order: string[] = [];
   for (const section of sections) {
     const key = section.key.trim();
-    if (!key || !buckets.has(key) || saved.has(key)) continue;
+    if (!key || saved.has(key)) continue;
+    const part = isPartGroup(key);
+    if (!part && !buckets.has(key)) continue;
     saved.set(key, {
       title: section.title,
       choose:
@@ -408,6 +435,8 @@ export function groupPaperItems(
       hideTitle: section.hideTitle === true,
       hideMarks: section.hideMarks === true,
       display: section.display === "grouped" ? "grouped" : "list",
+      partBackground: section.partBackground,
+      partAlign: section.partAlign,
     });
     order.push(key);
   }
@@ -427,8 +456,24 @@ export function groupPaperItems(
 
   return order.map((key) => {
     const groupItems = buckets.get(key) ?? [];
-    const { label, labelBn } = resolveTypeLabel(groupItems[0].snapshot, sectionTypes);
     const meta = saved.get(key)!;
+    if (isPartGroup(key)) {
+      return {
+        key,
+        title: meta.title.trim(),
+        label: "Part",
+        labelBn: "অংশ",
+        choose: null,
+        instruction: "",
+        hideTitle: false,
+        hideMarks: false,
+        display: "list" as const,
+        partBackground: meta.partBackground,
+        partAlign: meta.partAlign,
+        items: groupItems,
+      };
+    }
+    const { label, labelBn } = resolveTypeLabel(groupItems[0].snapshot, sectionTypes);
     return {
       key,
       title: meta.title.trim(),
@@ -451,30 +496,41 @@ export function flattenGroups(groups: readonly PaperGroup[]): {
 } {
   return {
     items: groups.flatMap((group) => group.items),
-    sections: groups.map(
-      ({
-        key,
-        title,
-        label,
-        labelBn,
-        choose,
-        instruction,
-        hideTitle,
-        hideMarks,
-        display,
-      }) => ({
-        key,
-        title,
-        label,
-        labelBn,
-        ...(choose != null ? { choose } : {}),
-        ...(instruction ? { instruction } : {}),
-        ...(hideTitle ? { hideTitle } : {}),
-        ...(hideMarks ? { hideMarks } : {}),
-        ...(display === "grouped" ? { display } : {}),
-      }),
-    ),
+    sections: sectionRowsFromGroups(groups),
   };
+}
+
+/** The saved-section rows for a group list, part dividers included. */
+export function sectionRowsFromGroups(
+  groups: readonly PaperGroup[],
+): PaperGroupSection[] {
+  return groups.map(
+    ({
+      key,
+      title,
+      label,
+      labelBn,
+      choose,
+      instruction,
+      hideTitle,
+      hideMarks,
+      display,
+      partBackground,
+      partAlign,
+    }) => ({
+      key,
+      title,
+      label,
+      labelBn,
+      ...(choose != null ? { choose } : {}),
+      ...(instruction ? { instruction } : {}),
+      ...(hideTitle ? { hideTitle } : {}),
+      ...(hideMarks ? { hideMarks } : {}),
+      ...(display === "grouped" ? { display } : {}),
+      ...(partBackground === false ? { partBackground: false } : {}),
+      ...(partAlign ? { partAlign } : {}),
+    }),
+  );
 }
 
 export function groupHeading(

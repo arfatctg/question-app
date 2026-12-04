@@ -1,6 +1,6 @@
 import type { PaperStatus, PaperType } from "@prisma/client";
 import { db } from "@/lib/db";
-import { groupPaperItems } from "@/lib/paper-groups";
+import { groupPaperItems, sectionRowsFromGroups } from "@/lib/paper-groups";
 import { toBuilderItems } from "@/lib/paper-queries";
 import {
   parsePaperSectionRows,
@@ -149,28 +149,8 @@ export async function getPaperPrintData(
       paper.classId,
       paper.subjectId,
     );
-    sections = groupPaperItems(items, savedSections, sectionTypes).map(
-      ({
-        key,
-        title,
-        label,
-        labelBn,
-        choose,
-        instruction,
-        hideTitle,
-        hideMarks,
-        display,
-      }) => ({
-        key,
-        title,
-        label,
-        labelBn,
-        ...(choose != null ? { choose } : {}),
-        ...(instruction ? { instruction } : {}),
-        ...(hideTitle ? { hideTitle } : {}),
-        ...(hideMarks ? { hideMarks } : {}),
-        ...(display === "grouped" ? { display } : {}),
-      }),
+    sections = sectionRowsFromGroups(
+      groupPaperItems(items, savedSections, sectionTypes),
     );
   }
 

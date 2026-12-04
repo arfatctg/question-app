@@ -22,6 +22,7 @@ import {
   Settings2,
   Shuffle,
   Trash2,
+  Type,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -61,9 +62,12 @@ import {
   groupPaperItems,
   isGroupBlock,
   isGroupedGroup,
+  isPartGroup,
   isPassageGroup,
+  newPartGroupKey,
   typeLabelFor,
   type PaperGroup,
+  type PaperPartAlign,
 } from "@/lib/paper-groups";
 import { DeletePaperDialog } from "../../delete-paper-dialog";
 import type {
@@ -87,6 +91,7 @@ import { CopyFromSetDialog, type CopySource } from "./copy-from-set-dialog";
 import { FinalizeDialog } from "./finalize-dialog";
 import { GroupSettingsDialog } from "./group-settings-dialog";
 import { PaperGroupPicker, type GroupPickerSaved } from "./paper-group-picker";
+import { PartSettingsDialog } from "./part-settings-dialog";
 import { PreviewDialog } from "./preview-dialog";
 import { QuestionModal } from "./question-modal";
 import { VersionsDialog } from "./versions-dialog";
@@ -279,12 +284,16 @@ export function PaperBuilder({
       .sections,
   );
   const [settingsKey, setSettingsKey] = React.useState<string | null>(null);
+  const [partDialogKey, setPartDialogKey] = React.useState<string | null>(null);
   const groups = React.useMemo(
     () => groupPaperItems(items, sections, sectionTypes),
     [items, sections, sectionTypes],
   );
   const settingsGroup = settingsKey
     ? (groups.find((group) => group.key === settingsKey) ?? null)
+    : null;
+  const partDialogGroup = partDialogKey
+    ? (groups.find((group) => group.key === partDialogKey) ?? null)
     : null;
   const [liveIds, setLiveIds] = React.useState(() => new Set(liveQuestionIds));
   const [modal, setModal] = React.useState<ModalQuestion | null>(null);
@@ -315,8 +324,19 @@ export function PaperBuilder({
         ...(item.edit ? { edit: item.edit } : {}),
       })),
       sections: sections.map(
-        ({ key, title, choose, instruction, hideTitle, hideMarks, display }) => {
+        ({
+          key,
+          title,
+          choose,
+          instruction,
+          hideTitle,
+          hideMarks,
+          display,
+          partBackground,
+          partAlign,
+        }) => {
           const trimmed = instruction?.trim();
+          const part = isPartGroup(key);
           return {
             key,
             title: title.trim(),
@@ -325,6 +345,8 @@ export function PaperBuilder({
             ...(hideTitle ? { hideTitle: true } : {}),
             ...(hideMarks ? { hideMarks: true } : {}),
             ...(display === "grouped" ? { display } : {}),
+            ...(part && partBackground === false ? { partBackground: false } : {}),
+            ...(part && partAlign ? { partAlign } : {}),
           };
         },
       ),
@@ -485,7 +507,17 @@ export function PaperBuilder({
 
   function sectionOrder(nextGroups: readonly PaperGroup[]) {
     return nextGroups.map(
-      ({ key, title, choose, instruction, hideTitle, hideMarks, display }: PaperGroup) => ({
+      ({
+        key,
+        title,
+        choose,
+        instruction,
+        hideTitle,
+        hideMarks,
+        display,
+        partBackground,
+        partAlign,
+      }: PaperGroup) => ({
         key,
         title,
         ...(choose != null ? { choose } : {}),
@@ -493,6 +525,8 @@ export function PaperBuilder({
         ...(hideTitle ? { hideTitle: true } : {}),
         ...(hideMarks ? { hideMarks: true } : {}),
         ...(display === "grouped" ? { display } : {}),
+        ...(partBackground === false ? { partBackground: false } : {}),
+        ...(partAlign ? { partAlign } : {}),
       }),
     );
   }
@@ -529,6 +563,37 @@ export function PaperBuilder({
           )
         : [...prev, { key, title: "", ...settings }],
     );
+  }
+
+  function addPart() {
+    if (!editable) return;
+    const key = newPartGroupKey();
+    setSections((prev) => [
+      ...prev,
+      { key, title: "", partBackground: true, partAlign: "left" },
+    ]);
+    setPartDialogKey(key);
+  }
+
+  function updatePart(
+    key: string,
+    settings: {
+      title: string;
+      partBackground: boolean;
+      partAlign: PaperPartAlign;
+    },
+  ) {
+    setSections((prev) =>
+      prev.some((section) => section.key === key)
+        ? prev.map((section) =>
+            section.key === key ? { ...section, ...settings } : section,
+          )
+        : [...prev, { key, ...settings }],
+    );
+  }
+
+  function removePart(key: string) {
+    setSections((prev) => prev.filter((section) => section.key !== key));
   }
 
   function applyGroupSection(saved: GroupPickerSaved) {
@@ -1095,7 +1160,7 @@ export function PaperBuilder({
             </div>
           ) : null}
 
-          {items.length === 0 ? (
+          {groups.length === 0 ? (
             <Card className="p-2">
               <EmptyState
                 icon={Plus}
@@ -1112,6 +1177,99 @@ export function PaperBuilder({
           ) : (
             <div className="flex flex-col gap-3">
               {groups.map((group, groupIndex) => {
+                if (isPartGroup(group.key)) {
+                  const filled = group.partBackground !== false;
+                  const align = group.partAlign ?? "left";
+                  return (
+                    <section
+                      key={group.key}
+                      onDragOver={
+                        editable
+                          ? (event) => handleGroupDragOver(event, group.key)
+                          : undefined
+                      }
+                      className="flex flex-col gap-2"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        {editable ? (
+                          <span
+                            draggable
+                            role="button"
+                            tabIndex={-1}
+                            aria-label={t("Reorder group")}
+                            onDragStart={(event) => {
+                              dragGroupFrom.current = group.key;
+                              event.dataTransfer.effectAllowed = "move";
+                              event.dataTransfer.setData(
+                                "text/plain",
+                                group.key,
+                              );
+                            }}
+                            onDragEnd={() => {
+                              dragGroupFrom.current = null;
+                            }}
+                            className="cursor-grab touch-none text-muted-foreground/70 active:cursor-grabbing"
+                          >
+                            <GripVertical className="size-4" />
+                          </span>
+                        ) : null}
+                        <div
+                          className={cn(
+                            "min-w-0 flex-1 rounded-xl border px-4 py-2.5 text-sm font-semibold",
+                            filled
+                              ? "border-neutral-900 bg-neutral-900 text-white"
+                              : "border-border/60 bg-card text-foreground",
+                            align === "center"
+                              ? "text-center"
+                              : align === "right"
+                                ? "text-right"
+                                : "text-left",
+                          )}
+                        >
+                          {group.title.trim() || t("Part title")}
+                        </div>
+                        {editable ? (
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t("Part settings")}
+                              onClick={() => setPartDialogKey(group.key)}
+                            >
+                              <Settings2 />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t("Move group up")}
+                              disabled={groupIndex === 0}
+                              onClick={() => moveGroup(group.key, -1)}
+                            >
+                              <ChevronUp />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t("Move group down")}
+                              disabled={groupIndex === groups.length - 1}
+                              onClick={() => moveGroup(group.key, 1)}
+                            >
+                              <ChevronDown />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t("Remove part")}
+                              onClick={() => removePart(group.key)}
+                            >
+                              <Trash2 />
+                            </Button>
+                          </>
+                        ) : null}
+                      </div>
+                    </section>
+                  );
+                }
                 const groupMarks = groupEffectiveMarks(group);
                 return (
                   <section
@@ -1458,8 +1616,36 @@ export function PaperBuilder({
           )}
         </div>
 
-        {editable && canAddQuestions ? (
+        {editable ? (
           <div className="flex flex-col gap-3 lg:sticky lg:top-6">
+            <Card className="flex flex-col gap-2.5 p-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 className="text-sm font-semibold">{t("Parts")}</h2>
+                <span className="text-xs text-muted-foreground">
+                  {t("Part dividers")}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  "A board-style divider such as “Part B : Writing (30 Marks)” between groups.",
+                )}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={addPart}
+                className="justify-between"
+              >
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <Type className="size-4 shrink-0" />
+                  <span className="truncate">{t("Add a part")}</span>
+                </span>
+                <Plus className="shrink-0" />
+              </Button>
+            </Card>
+            {canAddQuestions ? (
+              <>
             {isPrimaryPaper ? (
               <Card className="flex flex-col gap-2.5 p-4">
                 <div className="flex items-baseline justify-between gap-2">
@@ -1526,6 +1712,8 @@ export function PaperBuilder({
                 })
               }
             />
+              </>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -1612,6 +1800,24 @@ export function PaperBuilder({
           }}
           group={settingsGroup}
           onSave={(settings) => updateGroupSettings(settingsGroup.key, settings)}
+        />
+      ) : null}
+
+      {partDialogGroup ? (
+        <PartSettingsDialog
+          key={partDialogGroup.key}
+          open
+          onOpenChange={(next) => {
+            if (!next) setPartDialogKey(null);
+          }}
+          group={partDialogGroup}
+          language={bengali ? "BN" : "EN"}
+          voiceFallbackEnabled={voiceEnabled}
+          onSave={(settings) => updatePart(partDialogGroup.key, settings)}
+          onRemove={() => {
+            removePart(partDialogGroup.key);
+            setPartDialogKey(null);
+          }}
         />
       ) : null}
 

@@ -21,10 +21,12 @@ import {
   isGapFillGroup,
   isGroupedGroup,
   isMatchingColumnsGroup,
+  isPartGroup,
   isSentenceOrderGroup,
   isTableCompletionGroup,
   type PaperGroup,
 } from "@/lib/paper-groups";
+import { cn } from "@/lib/utils";
 import type { PaperBuilderItem } from "@/lib/paper-types";
 
 export function PreviewDialog({
@@ -107,13 +109,33 @@ export function PreviewDialog({
           </p>
         ) : null}
 
-        {items.length === 0 ? (
+        {groups.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
             {t("This paper has no questions yet.")}
           </p>
         ) : (
           <div className="flex flex-col gap-5">
             {groups.map((group) => {
+              if (isPartGroup(group.key)) {
+                return (
+                  <div
+                    key={group.key}
+                    className={cn(
+                      "rounded-md border px-4 py-2.5 text-sm font-semibold",
+                      group.partBackground !== false
+                        ? "border-neutral-900 bg-neutral-900 text-white"
+                        : "border-border/60 bg-card text-foreground",
+                      group.partAlign === "center"
+                        ? "text-center"
+                        : group.partAlign === "right"
+                          ? "text-right"
+                          : "text-left",
+                    )}
+                  >
+                    {group.title.trim() || t("Part title")}
+                  </div>
+                );
+              }
               const heading = groupHeading(group, bengali);
               const showHeading =
                 !group.hideTitle &&

@@ -206,6 +206,35 @@
   gap: 14px;
 }
 
+/* A board-style part divider, e.g. “Part B : Writing (30 Marks)”. */
+.partBanner {
+  margin: 2px 0;
+  padding: 6px 10px;
+  font-size: 11pt;
+  font-weight: 700;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.partBannerFilled {
+  background: #111111;
+  color: #ffffff;
+}
+
+.partAlignLeft {
+  text-align: left;
+}
+
+.partAlignCenter {
+  text-align: center;
+}
+
+.partAlignRight {
+  text-align: right;
+}
+
 .passage {
   break-inside: avoid;
   page-break-inside: avoid;
@@ -370,7 +399,7 @@
   padding: 0 0 0 18pt;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0;
 }
 
 .question {

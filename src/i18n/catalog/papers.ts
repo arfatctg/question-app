@@ -81,6 +81,23 @@ export const papers = {
   "Move group up": "গ্রুপ উপরে সরান",
   "Move group down": "গ্রুপ নিচে সরান",
   "Group settings": "গ্রুপের সেটিংস",
+  "Parts": "অংশ",
+  "Part dividers": "অংশের বিভাজক",
+  "A board-style divider such as “Part B : Writing (30 Marks)” between groups.":
+    "গ্রুপগুলোর মাঝে বোর্ডের ধাঁচে বিভাজক, যেমন “Part B : Writing (30 Marks)”।",
+  "Add a part": "অংশ যোগ করুন",
+  "Part title": "অংশের শিরোনাম",
+  "Part settings": "অংশের সেটিংস",
+  "Remove part": "অংশ সরান",
+  "A heading between question groups, such as “Part B : Writing (30 Marks)”.":
+    "প্রশ্নের গ্রুপগুলোর মাঝে একটি শিরোনাম, যেমন “Part B : Writing (30 Marks)”।",
+  "Prints as written, above the groups that follow.":
+    "যেভাবে লেখা আছে সেভাবেই ছাপা হবে, পরের গ্রুপগুলোর উপরে।",
+  "Show black background": "কালো পটভূমি দেখান",
+  "Text alignment": "টেক্সটের অবস্থান",
+  "Left": "বামে",
+  "Center": "মাঝে",
+  "Right": "ডানে",
   "Leave empty to answer all questions.": "সব প্রশ্নের উত্তর দিতে খালি রাখুন।",
   "Hide group title on preview and print":
     "প্রিভিউ ও প্রিন্টে গ্রুপের শিরোনাম লুকান",

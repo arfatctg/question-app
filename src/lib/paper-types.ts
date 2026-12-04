@@ -57,6 +57,10 @@ export type PaperSectionSettings = {
    * questions and a single marks formula; absent means "list".
    */
   display?: "list" | "grouped";
+  /** Part dividers: false prints the title without the black banner. */
+  partBackground?: boolean;
+  /** Part dividers: how the title sits inside the banner. */
+  partAlign?: "left" | "center" | "right";
 };
 
 export type PaperSectionTitle = { key: string; title: string } &
@@ -286,6 +290,15 @@ export function parseSectionSettings(value: unknown): PaperSectionSettings {
   if (record.hideTitle === true) settings.hideTitle = true;
   if (record.hideMarks === true) settings.hideMarks = true;
   if (record.display === "grouped") settings.display = "grouped";
+  if (record.partBackground === false) settings.partBackground = false;
+  if (record.partBackground === true) settings.partBackground = true;
+  if (
+    record.partAlign === "left" ||
+    record.partAlign === "center" ||
+    record.partAlign === "right"
+  ) {
+    settings.partAlign = record.partAlign;
+  }
   return settings;
 }
 

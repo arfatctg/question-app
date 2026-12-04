@@ -14,8 +14,10 @@ import {
   isGapFillGroup,
   isGroupBlock,
   isGroupedGroup,
+  isPartGroup,
   isPassageGroup,
   MCQ_TYPE_LABEL,
+  newPartGroupKey,
   paperGroupKey,
   resolveTypeLabel,
 } from "@/lib/paper-groups";
@@ -416,6 +418,114 @@ describe("group display", () => {
       groupMarksFormula({ items: [{ marks: 10 }, { marks: 5 }], choose: null }),
     ).toBe("15");
     expect(groupMarksFormula({ items: [], choose: null })).toBe("");
+  });
+});
+
+describe("part dividers", () => {
+  it("recognises part keys and mints usable ones", () => {
+    expect(isPartGroup("part:p1")).toBe(true);
+    expect(isPartGroup("part")).toBe(false);
+    expect(isPartGroup("srijonshil")).toBe(false);
+    const key = newPartGroupKey();
+    expect(/^part:[A-Za-z0-9_-]+$/.test(key)).toBe(true);
+  });
+
+  it("keeps an empty part in place without numbering or marks", () => {
+    const groups = groupPaperItems(
+      [
+        item("a", { questionTypeKey: "srijonshil" }),
+        item("b", { questionTypeKey: "bohunirbachoni" }),
+      ],
+      [
+        {
+          key: "part:p1",
+          title: "Part A : Reading (30 Marks)",
+          partAlign: "center",
+        },
+        { key: "srijonshil", title: "" },
+        {
+          key: "part:p2",
+          title: "Part B : Writing (30 Marks)",
+          partBackground: false,
+          partAlign: "right",
+        },
+        { key: "bohunirbachoni", title: "" },
+      ],
+    );
+    expect(groups.map((group) => group.key)).toEqual([
+      "part:p1",
+      "srijonshil",
+      "part:p2",
+      "bohunirbachoni",
+    ]);
+    expect(groups[0]).toMatchObject({
+      title: "Part A : Reading (30 Marks)",
+      label: "Part",
+      labelBn: "অংশ",
+      partAlign: "center",
+      items: [],
+    });
+    expect(groups[2].partBackground).toBe(false);
+    expect(groups[2].partAlign).toBe("right");
+    expect(effectivePaperMarks(groups)).toBe(20);
+    const numbering = groupNumbering(groups, false);
+    expect(numbering.question.get("a")).toBe(1);
+    expect(numbering.question.get("b")).toBe(2);
+  });
+
+  it("round-trips part settings through flattenGroups", () => {
+    const groups = groupPaperItems(
+      [item("a", { questionTypeKey: "srijonshil" })],
+      [
+        { key: "part:p1", title: "Part A", partAlign: "center" },
+        { key: "srijonshil", title: "" },
+        { key: "part:p2", title: "Part B", partBackground: false },
+      ],
+    );
+    expect(flattenGroups(groups).sections).toEqual([
+      { key: "part:p1", title: "Part A", label: "Part", labelBn: "অংশ", partAlign: "center" },
+      { key: "srijonshil", title: "", label: "Creative questions", labelBn: "সৃজনশীল প্রশ্ন" },
+      { key: "part:p2", title: "Part B", label: "Part", labelBn: "অংশ", partBackground: false },
+    ]);
+  });
+
+  it("reads part settings from saved rows and version snapshots", () => {
+    expect(
+      parsePaperSectionRows([
+        {
+          title: "Part B",
+          payload: { typeKey: "part:p1", partBackground: false, partAlign: "right" },
+        },
+        {
+          title: "Part C",
+          payload: { typeKey: "part:p2", partBackground: "no", partAlign: "middle" },
+        },
+      ]),
+    ).toEqual([
+      { key: "part:p1", title: "Part B", partBackground: false, partAlign: "right" },
+      { key: "part:p2", title: "Part C" },
+    ]);
+    expect(
+      parseGroupSections([
+        {
+          key: "part:p1",
+          title: "Part A",
+          label: "Part",
+          labelBn: "অংশ",
+          partBackground: false,
+          partAlign: "center",
+        },
+      ]),
+    ).toEqual([
+      {
+        key: "part:p1",
+        title: "Part A",
+        label: "Part",
+        labelBn: "অংশ",
+        partBackground: false,
+        partAlign: "center",
+      },
+    ]);
   });
 });
 
