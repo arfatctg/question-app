@@ -208,10 +208,11 @@
 
 /* A board-style part divider, e.g. “Part B : Writing (30 Marks)”. */
 .partBanner {
-  margin: 2px 0;
-  padding: 6px 10px;
+  margin: 2px 0 -15px;
   font-size: 11pt;
   font-weight: 700;
+  width: fit-content;
+  max-width: 100%;
   break-inside: avoid;
   page-break-inside: avoid;
   -webkit-print-color-adjust: exact;
@@ -219,6 +220,7 @@
 }
 
 .partBannerFilled {
+  padding: 6px 10px;
   background: #111111;
   color: #ffffff;
 }
@@ -228,10 +230,13 @@
 }
 
 .partAlignCenter {
+  margin-left: auto;
+  margin-right: auto;
   text-align: center;
 }
 
 .partAlignRight {
+  margin-left: auto;
   text-align: right;
 }
 
