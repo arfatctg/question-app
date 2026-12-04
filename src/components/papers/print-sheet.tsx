@@ -38,6 +38,7 @@ import {
   isPassageGroup,
   isTableCompletionGroup,
   PASSAGE_INSTRUCTION,
+  splitGapCellText,
   tableCompletionInstruction,
 } from "@/lib/paper-groups";
 import type { PaperBuilderItem } from "@/lib/paper-types";
@@ -487,7 +488,20 @@ export function PrintSheet({
                             <td key={cellIndex}>
                               {cell.gap ? (
                                 <span className={styles.completionGap}>
-                                  ({cell.label})
+                                  {(() => {
+                                    const { before, after } =
+                                      splitGapCellText(cell.text);
+                                    return (
+                                      <>
+                                        {before ? (
+                                          <Rich html={before} inline />
+                                        ) : null}
+                                        ({cell.label})
+                                        {cell.text ? " ________" : null}
+                                        {after ? <Rich html={after} inline /> : null}
+                                      </>
+                                    );
+                                  })()}
                                 </span>
                               ) : (
                                 <Rich html={cell.text} />

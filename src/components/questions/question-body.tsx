@@ -17,6 +17,7 @@ import {
   gapFillMarksFormula,
   GAP_FILL_INSTRUCTION,
   GAP_FILL_INSTRUCTION_BN,
+  splitGapCellText,
   tableCompletionInstruction,
 } from "@/lib/paper-groups";
 import {
@@ -327,7 +328,8 @@ export function QuestionBody({
 
   return (
     <div className={cn("flex flex-col gap-4", className)}>
-      {isCqPayload(payload) && stripHtml(payload.passage ?? "") ? (
+      {isCqPayload(payload) &&
+      (stripHtml(payload.passage ?? "") || tableCompletion) ? (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
             <p className="min-w-0 flex-1 text-sm font-medium">
@@ -343,12 +345,14 @@ export function QuestionBody({
               </span>
             ) : null}
           </div>
-          <div className="rounded-2xl border border-border bg-surface/60 px-4 py-3">
-            <Rich
-              html={payload.passage ?? ""}
-              className="text-base leading-relaxed"
-            />
-          </div>
+          {stripHtml(payload.passage ?? "") ? (
+            <div className="rounded-2xl border border-border bg-surface/60 px-4 py-3">
+              <Rich
+                html={payload.passage ?? ""}
+                className="text-base leading-relaxed"
+              />
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -377,7 +381,16 @@ export function QuestionBody({
                     >
                       {cell.gap ? (
                         <span className="text-muted-foreground">
-                          ({cell.label}) ________
+                          {(() => {
+                            const { before, after } = splitGapCellText(cell.text);
+                            return (
+                              <>
+                                {before ? <Rich html={before} inline /> : null}
+                                ({cell.label}) ________
+                                {after ? <Rich html={after} inline /> : null}
+                              </>
+                            );
+                          })()}
                         </span>
                       ) : (
                         <Rich html={cell.text} />

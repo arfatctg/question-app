@@ -104,6 +104,23 @@ export function isTableCompletionGroup(items: PaperBuilderItem[]) {
   );
 }
 
+const GAP_MARKER =
+  /\(?(?:x{0,2}(?:ix|iv|vi{0,3}|i{1,3}|v))(?:\s*\))?\s*_+/i;
+
+/**
+ * A table gap cell usually holds only the blank, but imported questions can
+ * carry prose around it ("born in 1942 and died i) _____"). Splits the cell
+ * text so the renderer can put the computed gap label in the marker's place.
+ */
+export function splitGapCellText(text: string) {
+  const match = GAP_MARKER.exec(text);
+  if (!match) return { before: text, after: "" };
+  return {
+    before: text.slice(0, match.index),
+    after: text.slice(match.index + match[0].length),
+  };
+}
+
 /** The mark line of a gap-fill question, e.g. 1×5=5. */
 export function gapFillMarksFormula(
   marks: number | null | undefined,

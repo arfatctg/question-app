@@ -5,6 +5,7 @@ import type { CurriculumQuestionType } from "@/lib/generation-request";
 import { isTableCompletionType } from "@/lib/group-kinds";
 import {
   isTableCompletionGroup,
+  splitGapCellText,
   tableCompletionInstruction,
 } from "@/lib/paper-groups";
 import type { PaperBuilderItem } from "@/lib/paper-types";
@@ -253,6 +254,61 @@ describe("table-completion questions", () => {
     );
     expect(drafts).toHaveLength(1);
     expect(drafts?.[0].tableCompletion).toBeUndefined();
+  });
+});
+
+describe("gap cells that carry prose", () => {
+  it("splits a cell around its roman-numbered blank", () => {
+    expect(
+      splitGapCellText(
+        "From Southampton in England to i) _____ in the United States",
+      ),
+    ).toEqual({
+      before: "From Southampton in England to ",
+      after: " in the United States",
+    });
+    expect(splitGapCellText("(ii) ______ years")).toEqual({
+      before: "",
+      after: " years",
+    });
+    expect(splitGapCellText("no blank here")).toEqual({
+      before: "no blank here",
+      after: "",
+    });
+  });
+
+  it("keeps the prose in a gap cell through validation and the form", () => {
+    const result = validateQuestionDraft({
+      ...draft,
+      tableCompletion: {
+        columns: ["Event", "Detail"],
+        rows: [[{ text: "Lived" }, { text: "for iii) _____ years", gap: true }]],
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok || !isCqPayload(result.payload)) return;
+    expect(result.payload.tableCompletion?.rows[0][1]).toEqual({
+      text: "for iii) _____ years",
+      gap: true,
+    });
+
+    const form = new FormData();
+    form.set("type", "CQ");
+    form.set("language", "EN");
+    form.set("stem", "");
+    form.set("marks", "5");
+    form.set("tc_col_count", "2");
+    form.set("tc_row_count", "1");
+    form.set("tc_col_0", "Event");
+    form.set("tc_col_1", "Detail");
+    form.set("tc_cell_0_0", "Lived");
+    form.set("tc_cell_0_1", "for iii) _____ years");
+    form.set("tc_gap_0_1", "on");
+    const parsed = readDraftFromForm(form);
+    expect(parsed.tableCompletion?.rows[0][1]).toEqual({
+      text: "for iii) _____ years",
+      gap: true,
+    });
   });
 });
 

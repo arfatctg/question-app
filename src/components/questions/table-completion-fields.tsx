@@ -133,7 +133,7 @@ export function TableCompletionFields({
       current.map((row, r) =>
         r === rowIndex
           ? row.map((cell, c) =>
-              c === columnIndex ? { text: gap ? "" : cell.text, gap } : cell,
+              c === columnIndex ? { ...cell, gap } : cell,
             )
           : row,
       ),
@@ -251,11 +251,10 @@ export function TableCompletionFields({
                       <div className="flex flex-col gap-1">
                         <Input
                           name={`tc_cell_${rowIndex}_${columnIndex}`}
-                          value={cell.gap ? "" : cell.text}
+                          value={cell.text}
                           onChange={(event) =>
                             changeCell(rowIndex, columnIndex, event.target.value)
                           }
-                          disabled={cell.gap}
                           placeholder={
                             cell.gap
                               ? `(${romanOptionKey(gapIndex(rows, rowIndex, columnIndex))})`
