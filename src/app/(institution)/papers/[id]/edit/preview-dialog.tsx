@@ -20,6 +20,7 @@ import {
   isGapFillGroup,
   isGroupedGroup,
   isMatchingColumnsGroup,
+  isSentenceOrderGroup,
   isTableCompletionGroup,
   type PaperGroup,
 } from "@/lib/paper-groups";
@@ -118,7 +119,8 @@ export function PreviewDialog({
                 !group.hideTitle &&
                 ((!isGapFillGroup(group.key) &&
                   !isTableCompletionGroup(group.items) &&
-                  !isMatchingColumnsGroup(group.items)) ||
+                  !isMatchingColumnsGroup(group.items) &&
+                  !isSentenceOrderGroup(group.items)) ||
                   Boolean(group.title.trim()));
 
               if (isGroupedGroup(group)) {

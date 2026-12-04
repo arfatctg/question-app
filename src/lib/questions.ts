@@ -130,6 +130,8 @@ export type CqPayload = {
   tableCompletion?: TableCompletion;
   /** Three-column matching questions print these rows as columns A, B and C. */
   matchingColumns?: MatchingColumns;
+  /** Story-sentence questions print these sentences out of order. */
+  sentenceOrder?: SentenceOrder;
 };
 
 /** One cell of a table-completion question; a gap cell takes an answer. */
@@ -154,6 +156,19 @@ export type TableCompletion = {
 export type MatchingColumns = {
   rows: string[][];
 };
+
+/**
+ * A story-sentence ordering question. `sentences` is the order the paper prints
+ * them in; `positions[i]` is the 1-based place sentence i takes in the story.
+ */
+export type SentenceOrder = {
+  sentences: string[];
+  positions: number[];
+};
+
+export const SENTENCE_ORDER_MIN = 3;
+export const SENTENCE_ORDER_MAX = 12;
+export const SENTENCE_ORDER_DEFAULT = 8;
 
 export const MATCHING_COLUMNS_MIN_COLUMNS = 2;
 export const MATCHING_COLUMNS_MAX_COLUMNS = 6;
@@ -204,6 +219,8 @@ export type QuestionDraft = {
   tableCompletion?: TableCompletion;
   /** The A/B/C rows of a three-column matching question. */
   matchingColumns?: MatchingColumns;
+  /** The out-of-order sentences of a story-ordering question. */
+  sentenceOrder?: SentenceOrder;
 };
 
 const ALLOWED_TAGS = new Set([
@@ -424,6 +441,11 @@ export function payloadExcerpt(payload: QuestionPayload, length = 120) {
       const text = questionExcerpt(label, length);
       if (text) return text;
     }
+    const order = payload.sentenceOrder;
+    if (order?.sentences.length) {
+      const text = questionExcerpt(order.sentences[0], length);
+      if (text) return text;
+    }
     const passage = questionExcerpt(payload.passage ?? "", length);
     if (passage) return passage;
   }
@@ -633,6 +655,22 @@ export function parseQuestionPayload(value: unknown): QuestionPayload | null {
       );
       if (rows.length > 0) matchingColumns = { rows };
     }
+    let sentenceOrder: SentenceOrder | undefined;
+    if (record.sentenceOrder && typeof record.sentenceOrder === "object") {
+      const entry = record.sentenceOrder as Record<string, unknown>;
+      const sentences = Array.isArray(entry.sentences)
+        ? entry.sentences.map((sentence) =>
+            typeof sentence === "string" ? sentence : "",
+          )
+        : [];
+      const positions = Array.isArray(entry.positions)
+        ? entry.positions.map((position) =>
+            typeof position === "number" ? position : Number.NaN,
+          )
+        : [];
+      const cleaned = cleanSentenceOrder({ sentences, positions });
+      if (cleaned.ok) sentenceOrder = cleaned.value;
+    }
     const parts = record.parts.flatMap((part) => {
       if (!part || typeof part !== "object") return [];
       const entry = part as Record<string, unknown>;
@@ -669,6 +707,7 @@ export function parseQuestionPayload(value: unknown): QuestionPayload | null {
       ...(gapAnswers.length ? { gapAnswers } : {}),
       ...(tableCompletion ? { tableCompletion } : {}),
       ...(matchingColumns ? { matchingColumns } : {}),
+      ...(sentenceOrder ? { sentenceOrder } : {}),
     };
   }
 
@@ -725,6 +764,9 @@ export function buildSearchText(
       for (const row of payload.matchingColumns.rows) {
         pieces.push(...row.map((cell) => stripHtml(cell)));
       }
+    }
+    if (payload.sentenceOrder) {
+      pieces.push(...payload.sentenceOrder.sentences.map((s) => stripHtml(s)));
     }
   }
 
@@ -810,6 +852,63 @@ function cleanMatchingColumns(
   return { ok: true, value: { rows: normalized } };
 }
 
+function cleanSentenceOrder(
+  raw: SentenceOrder,
+):
+  | { ok: true; value: SentenceOrder }
+  | { ok: false; error: string } {
+  const entries: { text: string; position: unknown }[] = [];
+  (raw.sentences ?? []).forEach((sentence, index) => {
+    if (stripHtml(sanitizeRichHtml(sentence ?? ""))) {
+      entries.push({ text: sentence, position: raw.positions?.[index] });
+    }
+  });
+  if (entries.length > SENTENCE_ORDER_MAX)
+    return {
+      ok: false,
+      error: `A story can have at most ${SENTENCE_ORDER_MAX} sentences.`,
+    };
+  if (entries.length < SENTENCE_ORDER_MIN)
+    return { ok: false, error: `Add at least ${SENTENCE_ORDER_MIN} sentences.` };
+
+  const sentences: string[] = [];
+  const positions: number[] = [];
+  for (let index = 0; index < entries.length; index += 1) {
+    const entry = entries[index];
+    const cleaned = cleanText(
+      entry.text,
+      `Sentence (${String.fromCharCode(97 + index)})`,
+      2000,
+    );
+    if (!cleaned.ok) return cleaned;
+    sentences.push(cleaned.html);
+    positions.push(entry.position as number);
+  }
+
+  const seen = new Set<number>();
+  for (const position of positions) {
+    if (
+      !Number.isInteger(position) ||
+      position < 1 ||
+      position > sentences.length ||
+      seen.has(position)
+    ) {
+      return {
+        ok: false,
+        error: `Each sentence needs a different position from 1 to ${sentences.length}.`,
+      };
+    }
+    seen.add(position);
+  }
+  if (positions.every((position, index) => position === index + 1))
+    return {
+      ok: false,
+      error:
+        "The sentences are already in the correct order. Change the order they print in.",
+    };
+  return { ok: true, value: { sentences, positions } };
+}
+
 export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation {
   // A single written question stores its prompt as part (a), a table-completion
   // question stores it in the table, and a matching question stores it in its
@@ -819,7 +918,8 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation 
     !stripHtml(sanitizeRichHtml(draft.stem ?? "")) &&
     (draft.parts.some((part) => stripHtml(sanitizeRichHtml(part.text ?? ""))) ||
       Boolean(draft.tableCompletion) ||
-      Boolean(draft.matchingColumns));
+      Boolean(draft.matchingColumns) ||
+      Boolean(draft.sentenceOrder));
   const stem = stemIsOptional
     ? { ok: true as const, html: "" }
     : cleanText(draft.stem, "Question text", 20000);
@@ -890,6 +990,13 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation 
     const parsed = cleanMatchingColumns(draft.matchingColumns);
     if (!parsed.ok) return parsed;
     matchingColumns = parsed.value;
+  }
+
+  let sentenceOrder: SentenceOrder | undefined;
+  if (draft.sentenceOrder) {
+    const parsed = cleanSentenceOrder(draft.sentenceOrder);
+    if (!parsed.ok) return parsed;
+    sentenceOrder = parsed.value;
   }
 
   const rawGapAnswers = (draft.gapAnswers ?? [])
@@ -963,6 +1070,7 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation 
       ...(passage ? { passage } : {}),
       ...(tableCompletion ? { tableCompletion } : {}),
       ...(matchingColumns ? { matchingColumns } : {}),
+      ...(sentenceOrder ? { sentenceOrder } : {}),
       ...(gapAnswers.some(Boolean) ? { gapAnswers } : {}),
     };
     return {
@@ -979,6 +1087,7 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation 
     ...(passage ? { passage } : {}),
     ...(tableCompletion ? { tableCompletion } : {}),
     ...(matchingColumns ? { matchingColumns } : {}),
+    ...(sentenceOrder ? { sentenceOrder } : {}),
     ...(gapAnswers.some(Boolean) ? { gapAnswers } : {}),
   };
   return {
@@ -1040,7 +1149,25 @@ export function readDraftFromForm(formData: FormData): QuestionDraft {
     ),
     ...(readTableFromForm(text) ?? {}),
     ...(readMatchingColumnsFromForm(text) ?? {}),
+    ...(readSentenceOrderFromForm(text) ?? {}),
   };
+}
+
+function readSentenceOrderFromForm(text: (key: string) => string) {
+  if (text("so_present") !== "1") return null;
+  const count = Number.parseInt(text("so_count"), 10);
+  if (!Number.isInteger(count) || count <= 0)
+    return { sentenceOrder: { sentences: [], positions: [] } };
+  const sentences: string[] = [];
+  const positions: number[] = [];
+  for (let index = 0; index < Math.min(count, SENTENCE_ORDER_MAX); index += 1) {
+    const sentence = text(`so_sentence_${index}`);
+    if (!sentence) continue;
+    sentences.push(sentence);
+    const position = Number.parseInt(text(`so_pos_${index}`), 10);
+    positions.push(Number.isInteger(position) ? position : Number.NaN);
+  }
+  return { sentenceOrder: { sentences, positions } };
 }
 
 function readMatchingColumnsFromForm(text: (key: string) => string) {

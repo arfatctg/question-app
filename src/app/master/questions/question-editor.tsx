@@ -32,6 +32,7 @@ import {
 } from "@/components/questions/cq-parts-editor";
 import { GapFillQuestionFields } from "@/components/questions/gap-fill-question-fields";
 import { MatchingColumnsFields } from "@/components/questions/matching-columns-fields";
+import { SentenceOrderFields } from "@/components/questions/sentence-order-fields";
 import { TableCompletionFields } from "@/components/questions/table-completion-fields";
 import { PrimarySectionWorkspace } from "@/components/primary/primary-section-workspace";
 import { QuestionBody } from "@/components/questions/question-body";
@@ -43,6 +44,7 @@ import {
   GAP_FILL_COUNT,
   isMatchingColumnsType,
   isPrimaryLevel,
+  isSentenceOrderType,
   isTableCompletionType,
   SHAPE_STORAGE_TYPE,
   TABLE_COMPLETION_DEFAULT_GAPS,
@@ -59,6 +61,7 @@ import {
   MATCHING_COLUMNS_DEFAULT_ROWS,
   MCQ_OPTION_KEYS,
   QUESTION_LANGUAGES,
+  SENTENCE_ORDER_DEFAULT,
   QUESTION_STATUS_META,
   isCqPayload,
   isGroupPayload,
@@ -281,6 +284,10 @@ export function QuestionEditor({
           ? "matching"
           : question &&
             isCqPayload(question.payload) &&
+            question.payload.sentenceOrder
+          ? "topic"
+          : question &&
+            isCqPayload(question.payload) &&
             question.payload.parts.length === 1 &&
             !question.payload.stem.trim()
           ? "topic"
@@ -293,9 +300,16 @@ export function QuestionEditor({
       question &&
       isCqPayload(question.payload) &&
       Boolean(question.payload.matchingColumns);
+    const storedSentenceOrder =
+      question &&
+      isCqPayload(question.payload) &&
+      Boolean(question.payload.sentenceOrder);
     const match =
       (storedMatchingColumns
         ? questionTypes.find((item) => isMatchingColumnsType(item))
+        : undefined) ??
+      (storedSentenceOrder
+        ? questionTypes.find((item) => isSentenceOrderType(item))
         : undefined) ??
       questionTypes.find((item) => item.shape === fallbackShape) ??
       questionTypes[0];
@@ -324,12 +338,19 @@ export function QuestionEditor({
       : undefined;
   const isMatchingColumns =
     Boolean(matchingDefault) || isMatchingColumnsType(selectedType);
+  const sentenceOrderDefault =
+    question && isCqPayload(question.payload)
+      ? question.payload.sentenceOrder
+      : undefined;
+  const isSentenceOrder =
+    Boolean(sentenceOrderDefault) || isSentenceOrderType(selectedType);
   const isWritten =
     shape !== "mcq" &&
     shape !== "parts" &&
     !isGapFill &&
     !isTableCompletion &&
-    !isMatchingColumns;
+    !isMatchingColumns &&
+    !isSentenceOrder;
   const writtenPart =
     question && isCqPayload(question.payload) && question.payload.parts.length === 1
       ? question.payload.parts[0]
@@ -518,6 +539,15 @@ export function QuestionEditor({
                     MATCHING_COLUMNS_DEFAULT_ROWS
                 }
               />
+            ) : isSentenceOrder ? (
+              <SentenceOrderFields
+                key={questionTypeKey}
+                value={sentenceOrderDefault}
+                marksDefault={
+                  question?.marks ??
+                  (selectedType?.perItemMarks ?? 1) * SENTENCE_ORDER_DEFAULT
+                }
+              />
             ) : isTableCompletion ? (
               <TableCompletionFields
                 key={questionTypeKey}
@@ -577,7 +607,7 @@ export function QuestionEditor({
           </CardContent>
         </Card>
 
-        {isWritten || isGapFill || isMatchingColumns ? null : (
+        {isWritten || isGapFill || isMatchingColumns || isSentenceOrder ? null : (
         <Card>
           <CardHeader>
             <CardTitle>

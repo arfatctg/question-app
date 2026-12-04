@@ -251,6 +251,17 @@
       ]
     },
     {
+      "key": "rearrange_sentences",
+      "label": "Rearranging sentences",
+      "labelBn": "বাক্য সাজানো (গল্পের ক্রম)",
+      "shape": "TOPIC",
+      "perItemMarks": 1,
+      "order": 49,
+      "instruction": "Put the following parts of the story in correct order to make the whole story. Only the corresponding numbers of the sentences need to be written.",
+      "instructionBn": "নিচের অংশগুলো সঠিক ক্রমে সাজিয়ে সম্পূর্ণ গল্প তৈরি করো। শুধু বাক্যগুলোর ক্রমিক নম্বর লিখতে হবে।",
+      "sourceLabels": []
+    },
+    {
       "key": "rearrange",
       "label": "Rearrange",
       "labelBn": "সাজানো",
@@ -810,6 +821,7 @@
       "matching_columns",
       "paragraph_en",
       "rearrange",
+      "rearrange_sentences",
       "seen_passage",
       "short_written",
       "summary",

@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { QuestionBody } from "@/components/questions/question-body";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
 import { MatchingColumnsFields } from "@/components/questions/matching-columns-fields";
+import { SentenceOrderFields } from "@/components/questions/sentence-order-fields";
 import { TableCompletionFields } from "@/components/questions/table-completion-fields";
 import {
   MCQ_OPTION_KEYS,
@@ -113,9 +114,12 @@ export function LibraryQuestionModal({
   const isTableCompletion = tableCompletion !== null;
   const matchingColumns = cq?.matchingColumns ?? null;
   const isMatchingColumns = matchingColumns !== null;
+  const sentenceOrder = cq?.sentenceOrder ?? null;
+  const isSentenceOrder = sentenceOrder !== null;
   const isGapFill =
     !isTableCompletion &&
     !isMatchingColumns &&
+    !isSentenceOrder &&
     cq !== null &&
     (Boolean(cq.passage?.trim()) || (cq.gapAnswers?.some(Boolean) ?? false));
   const status = QUESTION_STATUS_META[current.status];
@@ -171,6 +175,7 @@ export function LibraryQuestionModal({
         gapAnswers: draft.gapAnswers,
         tableCompletion: draft.tableCompletion,
         matchingColumns: draft.matchingColumns,
+        sentenceOrder: draft.sentenceOrder,
       });
       if (!result.ok) {
         setError(result.error);
@@ -355,7 +360,7 @@ export function LibraryQuestionModal({
             className="flex flex-col gap-4"
           >
             <input type="hidden" name="type" value={current.type} />
-            {isTableCompletion || isMatchingColumns ? null : (
+            {isTableCompletion || isMatchingColumns || isSentenceOrder ? null : (
               <input
                 type="hidden"
                 name="marks"
@@ -453,6 +458,12 @@ export function LibraryQuestionModal({
                 voiceLanguage={current.language}
                 imageUpload={uploadInlineImage}
               />
+            ) : isSentenceOrder ? (
+              <SentenceOrderFields
+                key={current.id}
+                value={sentenceOrder ?? undefined}
+                marksDefault={current.marks ?? 8}
+              />
             ) : (
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium">
@@ -532,7 +543,7 @@ export function LibraryQuestionModal({
                   />
                 </div>
               </>
-            ) : isTableCompletion ? null : (
+            ) : isTableCompletion || isMatchingColumns || isSentenceOrder ? null : (
               <div className="flex flex-col gap-3">
                 {isGapFill ? (
                   <div className="flex flex-col gap-3 rounded-2xl border border-border/60 p-3">

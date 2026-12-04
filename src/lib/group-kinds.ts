@@ -108,6 +108,17 @@ export function isMatchingColumnsType(
   );
 }
 
+/**
+ * The story-sentence ordering type rides the TOPIC shape, so its key alone
+ * selects the authoring and printing layout.
+ */
+export function isSentenceOrderType(
+  type: { key: string; shape: SectionShape } | null | undefined,
+) {
+  if (!type) return false;
+  return type.key.trim().toLowerCase() === "rearrange_sentences";
+}
+
 export type GroupItem = {
   prompt: string;
   answer?: string;

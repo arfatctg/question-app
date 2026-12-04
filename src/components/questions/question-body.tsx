@@ -22,6 +22,9 @@ import {
   matchingColumnOrder,
   matchingColumnSentence,
   matchingColumnsInstruction,
+  sentenceOrderAnswer,
+  sentenceOrderInstruction,
+  sentenceOrderLabel,
   splitGapCellText,
   tableCompletionInstruction,
 } from "@/lib/paper-groups";
@@ -278,8 +281,18 @@ export function QuestionBody({
         matchingColumnOrder(matchingRows, index + 1),
       )
     : [];
+  const sentenceOrder = isCqPayload(payload)
+    ? payload.sentenceOrder
+    : undefined;
   const gapMarkLine = isCqPayload(payload)
-    ? gapFillMarksFormula(marks, matchingColumns ? matchingRows.length : gapCount)
+    ? gapFillMarksFormula(
+        marks,
+        matchingColumns
+          ? matchingRows.length
+          : sentenceOrder
+            ? sentenceOrder.sentences.length
+            : gapCount,
+      )
     : "";
 
   if (isGroupPayload(payload)) {
@@ -345,7 +358,10 @@ export function QuestionBody({
   return (
     <div className={cn("flex flex-col gap-4", className)}>
       {isCqPayload(payload) &&
-      (stripHtml(payload.passage ?? "") || tableCompletion || matchingColumns) ? (
+      (stripHtml(payload.passage ?? "") ||
+        tableCompletion ||
+        matchingColumns ||
+        sentenceOrder) ? (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
             <p className="min-w-0 flex-1 text-sm font-medium">
@@ -357,9 +373,11 @@ export function QuestionBody({
                   )
                 : tableCompletion
                   ? tableCompletionInstruction(tableCompletion.caption, bengali)
-                  : bengali
-                    ? GAP_FILL_INSTRUCTION_BN
-                    : GAP_FILL_INSTRUCTION}
+                  : sentenceOrder
+                    ? sentenceOrderInstruction(bengali)
+                    : bengali
+                      ? GAP_FILL_INSTRUCTION_BN
+                      : GAP_FILL_INSTRUCTION}
             </p>
             {showMarks && gapMarkLine ? (
               <span className="shrink-0 rounded-full bg-surface px-2.5 py-0.5 text-xs tabular-nums text-muted-foreground">
@@ -471,6 +489,21 @@ export function QuestionBody({
         </div>
       ) : null}
 
+      {sentenceOrder ? (
+        <ol className="flex list-none flex-col gap-1.5 text-sm">
+          {sentenceOrder.sentences.map((sentence, index) => (
+            <li key={index} className="flex items-start gap-2">
+              <span className="shrink-0 font-medium text-muted-foreground">
+                {sentenceOrderLabel(index)}
+              </span>
+              <div className="min-w-0 flex-1 leading-relaxed">
+                <Rich html={sentence} inline />
+              </div>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+
       {showAnswers && matchingColumns ? (
         <div className="flex flex-col gap-1 text-sm">
           <span className="text-xs font-medium tracking-wide text-brand uppercase">
@@ -484,6 +517,17 @@ export function QuestionBody({
               <Rich html={matchingColumnSentence(row)} inline />
             </div>
           ))}
+        </div>
+      ) : null}
+
+      {showAnswers && sentenceOrder ? (
+        <div className="flex items-baseline gap-2 text-sm">
+          <span className="text-xs font-medium tracking-wide text-brand uppercase">
+            {bengali ? "ক্রম" : "Order"}
+          </span>
+          <span className="font-medium">
+            {sentenceOrderAnswer(sentenceOrder.positions)}
+          </span>
         </div>
       ) : null}
 

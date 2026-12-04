@@ -11,6 +11,8 @@ import {
     MATCHING_COLUMNS_MAX_COLUMNS,
     MATCHING_COLUMNS_MAX_ROWS,
     matchingGridWidth,
+    SENTENCE_ORDER_MAX,
+    SENTENCE_ORDER_MIN,
     TABLE_COMPLETION_MAX_COLUMNS,
     TABLE_COMPLETION_MAX_ROWS,
     cqPartKey,
@@ -24,9 +26,11 @@ import {
     type QuestionLanguageValue,
     type MatchingColumns,
     type QuestionTypeValue,
+    type SentenceOrder,
     type TableCell,
     type TableCompletion,
 } from "@/lib/questions";
+import { sentenceOrderFromStory } from "@/lib/paper-groups";
 import {
     callProvider,
     describeTransportError,
@@ -307,6 +311,9 @@ export function toExtractedQuestion({
     const matchingLabel = draft.matchingColumns?.rows[0]
         ? stripHtml(draft.matchingColumns.rows[0].join(" "))
         : "";
+    const orderLabel = draft.sentenceOrder?.sentences[0]
+        ? stripHtml(draft.sentenceOrder.sentences[0])
+        : "";
     const preview =
         stripHtml(draft.stem).slice(0, 240) ||
         draft.stem.slice(0, 240) ||
@@ -316,6 +323,7 @@ export function toExtractedQuestion({
             : "") ||
         tableLabel.slice(0, 240) ||
         matchingLabel.slice(0, 240) ||
+        orderLabel.slice(0, 240) ||
         stripHtml(draft.passage ?? "").slice(0, 240);
 
     return {
@@ -568,6 +576,31 @@ function coerceMatchingColumns(raw: unknown): MatchingColumns | undefined {
     };
 }
 
+/**
+ * Reads a story-ordering item: a `sentenceOrder` object with a `sentences`
+ * array (or a bare array). The model returns the story in order, so the printed
+ * scramble is derived here.
+ */
+function coerceSentenceOrder(raw: unknown): SentenceOrder | undefined {
+    const list = Array.isArray(raw)
+        ? raw
+        : raw && typeof raw === "object" && Array.isArray((raw as { sentences?: unknown }).sentences)
+          ? ((raw as { sentences: unknown[] }).sentences)
+          : [];
+    const seen = new Set<string>();
+    const sentences: string[] = [];
+    for (const entry of list) {
+        const sentence = sanitizeRichHtml(asText(entry)).trim();
+        const key = normalizeForCompare(sentence);
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        sentences.push(sentence);
+        if (sentences.length >= SENTENCE_ORDER_MAX) break;
+    }
+    if (sentences.length < SENTENCE_ORDER_MIN) return undefined;
+    return sentenceOrderFromStory(sentences);
+}
+
 function coerceDraft(
     raw: unknown,
     fallbackLanguage: QuestionLanguageValue = "BN",
@@ -711,10 +744,19 @@ function coerceDraft(
     const matchingColumns = coerceMatchingColumns(
         record.matchingColumns ?? record.matching_columns,
     );
+    const sentenceOrder = coerceSentenceOrder(
+        record.sentenceOrder ?? record.sentence_order,
+    );
 
     // A registry "written" type has no stem; its prompt lives in part "a".
-    // A table-completion or matching draft carries its whole question in the grid.
-    if (!stem && parts.length === 0 && !tableCompletion && !matchingColumns) {
+    // A grid or story draft carries its whole question in its own object.
+    if (
+        !stem &&
+        parts.length === 0 &&
+        !tableCompletion &&
+        !matchingColumns &&
+        !sentenceOrder
+    ) {
         return null;
     }
 
@@ -739,13 +781,14 @@ function coerceDraft(
         correctIndex: 0,
         explanation: "",
         parts,
-        marks: rawMarks,
+        marks: rawMarks ?? (sentenceOrder ? sentenceOrder.sentences.length : null),
         source: "",
         chapterRef,
         ...(passage ? { passage } : {}),
         ...(gapAnswers.some(Boolean) ? { gapAnswers } : {}),
         ...(tableCompletion ? { tableCompletion } : {}),
         ...(matchingColumns ? { matchingColumns } : {}),
+        ...(sentenceOrder ? { sentenceOrder } : {}),
         ...(images.length ? { images } : {}),
     };
 }

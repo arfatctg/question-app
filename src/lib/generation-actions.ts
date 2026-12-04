@@ -1321,11 +1321,15 @@ async function saveGeneratedEdit(
 
   const normalized = normalizeExtractionEdit(edit);
   // A registry written type keeps its prompt in part "a" and leaves the stem blank;
-  // a table-completion or matching draft keeps everything in its grid.
+  // a grid or story draft keeps everything in its own object.
   const keepsParts = target.draft.type === "CQ" && normalized.parts.length > 0;
   const keepsTable =
     target.draft.type === "CQ" &&
-    Boolean(target.draft.tableCompletion || target.draft.matchingColumns);
+    Boolean(
+      target.draft.tableCompletion ||
+        target.draft.matchingColumns ||
+        target.draft.sentenceOrder,
+    );
   if (!normalized.stem && !keepsParts && !keepsTable) {
     return { error: t("The question text is required.") };
   }

@@ -277,6 +277,31 @@
   white-space: nowrap;
 }
 
+/* The lettered sentences of a story-ordering question. */
+.sentenceOrder {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.sentenceOrderItem {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.sentenceOrderLabel {
+  flex: none;
+  font-weight: 600;
+}
+
+.sentenceOrderText {
+  flex: 1;
+  text-align: justify;
+}
+
 .groupHead {
   display: flex;
   flex-wrap: wrap;

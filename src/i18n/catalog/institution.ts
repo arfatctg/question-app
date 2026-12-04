@@ -1176,4 +1176,28 @@ export const institution = {
   "{count} complete sentences in this question.":
     "এই প্রশ্নে {count}টি সম্পূর্ণ বাক্য আছে।",
   "Answer key, row 1: {sentence}": "উত্তরপত্র, ১ নম্বর সারি: {sentence}",
+  Sentences: "বাক্য",
+  "The paper adds the (a)–(h) labels and the mark line for this instruction.":
+    "প্রশ্নপত্র নিজেই (ক)–(ঝ) নম্বর ও নম্বর-সারি যোগ করে।",
+  "Write the sentences in the order the paper should print them. The number beside each sentence is its correct place in the story.":
+    "প্রশ্নপত্রে যে ক্রমে বাক্যগুলো ছাপা হবে সেই ক্রমে লিখুন। প্রতিটি বাক্যের পাশের সংখ্যাটি গল্পে তার সঠিক স্থান।",
+  "Sentence {number}": "{number} নম্বর বাক্য",
+  "Correct position of sentence {number}":
+    "{number} নম্বর বাক্যের সঠিক অবস্থান",
+  "Remove sentence {number}": "{number} নম্বর বাক্য মুছুন",
+  "Add sentence": "বাক্য যোগ করুন",
+  "Shuffle printed order": "ছাপার ক্রম এলোমেলো করুন",
+  "Add at least {count} sentences.": "অন্তত {count}টি বাক্য যোগ করুন।",
+  "Give each sentence a different position from 1 to {count}.":
+    "প্রতিটি বাক্যকে ১ থেকে {count} পর্যন্ত আলাদা অবস্থান দিন।",
+  "Shuffle the printed order so the sentences are not already in story order.":
+    "বাক্যগুলো যাতে ইতোমধ্যে গল্পের ক্রমে না থাকে, সে জন্য ছাপার ক্রম এলোমেলো করুন।",
+  "Answer key: {sequence}": "উত্তরপত্র: {sequence}",
+  "{count} sentences in this question.": "এই প্রশ্নে {count}টি বাক্য আছে।",
+  "A story can have at most {count} sentences.":
+    "একটি গল্পে সর্বোচ্চ {count}টি বাক্য থাকতে পারে।",
+  "Each sentence needs a different position from 1 to {count}.":
+    "প্রতিটি বাক্যের জন্য ১ থেকে {count} পর্যন্ত আলাদা অবস্থান প্রয়োজন।",
+  "The sentences are already in the correct order. Change the order they print in.":
+    "বাক্যগুলো ইতোমধ্যে সঠিক ক্রমে আছে। ছাপার ক্রমটি পরিবর্তন করুন।",
 };

@@ -13,6 +13,7 @@ import {
   isCqPayload,
   isGroupPayload,
   romanOptionKey,
+  type SentenceOrder,
 } from "@/lib/questions";
 
 /** A run of questions of one type, in the order the paper shows them. */
@@ -200,6 +201,70 @@ export function isMatchingColumnsGroup(items: PaperBuilderItem[]) {
     items.every((item) => {
       const payload = item.snapshot.payload;
       return isCqPayload(payload) && Boolean(payload.matchingColumns);
+    })
+  );
+}
+
+/** The instruction printed above a story-sentence ordering question. */
+export const SENTENCE_ORDER_INSTRUCTION =
+  "Put the following parts of the story in correct order to make the whole story. Only the corresponding numbers of the sentences need to be written.";
+export const SENTENCE_ORDER_INSTRUCTION_BN =
+  "নিচের অংশগুলো সঠিক ক্রমে সাজিয়ে সম্পূর্ণ গল্প তৈরি করো। শুধু বাক্যগুলোর ক্রমিক নম্বর লিখতে হবে।";
+
+export function sentenceOrderInstruction(bengali: boolean) {
+  return bengali ? SENTENCE_ORDER_INSTRUCTION_BN : SENTENCE_ORDER_INSTRUCTION;
+}
+
+/** (a), (b) … down the printed sentence list. */
+export function sentenceOrderLabel(index: number) {
+  return `(${cqPartKey(index)})`;
+}
+
+/** The printed sentence letters in story order. */
+export function sentenceOrderSequence(positions: readonly number[]) {
+  const sequence: string[] = [];
+  for (let position = 1; position <= positions.length; position += 1) {
+    const index = positions.indexOf(position);
+    if (index < 0) return [];
+    sequence.push(cqPartKey(index));
+  }
+  return sequence;
+}
+
+/** The answer key, e.g. "b d c f h a g e". */
+export function sentenceOrderAnswer(positions: readonly number[]) {
+  return sentenceOrderSequence(positions).join(" ");
+}
+
+/**
+ * Scrambles a story that is already in order. Seeded from the text so the
+ * printed paper and the PDF agree, and never left in story order.
+ */
+export function sentenceOrderFromStory(
+  sentences: readonly string[],
+): SentenceOrder {
+  const cleaned = sentences
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+  const indexes = cleaned.map((_, index) => index);
+  const seed = `sentence-order:${cleaned.join("\u0002")}`;
+  const printed = withoutFixedPoints(stableShuffle(indexes, seed));
+  return {
+    sentences: printed.map((index) => cleaned[index]),
+    positions: printed.map((index) => index + 1),
+  };
+}
+
+/** A group whose questions all print the story-ordering layout. */
+export function isSentenceOrderGroup(items: PaperBuilderItem[]) {
+  return (
+    items.length > 0 &&
+    items.every((item) => {
+      const payload = item.snapshot.payload;
+      return (
+        isCqPayload(payload) &&
+        (payload.sentenceOrder?.sentences.length ?? 0) > 0
+      );
     })
   );
 }

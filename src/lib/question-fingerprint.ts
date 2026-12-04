@@ -45,6 +45,12 @@ export function buildFingerprint(
     for (const row of payload.matchingColumns?.rows ?? []) {
       pieces.push(...row.map((cell) => normalizeForCompare(cell)));
     }
+    // The printed order is not part of a story's identity, only its sentences.
+    for (const sentence of (payload.sentenceOrder?.sentences ?? [])
+      .map((sentence) => normalizeForCompare(sentence))
+      .sort()) {
+      pieces.push(sentence);
+    }
   }
 
   const canonical = pieces.join("\u0001");

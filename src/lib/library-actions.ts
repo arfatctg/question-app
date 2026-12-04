@@ -17,6 +17,7 @@ import {
   type MatchingColumns,
   type QuestionDraft,
   type QuestionDraftPart,
+  type SentenceOrder,
   type TableCompletion,
 } from "@/lib/questions";
 import { buildFingerprint } from "@/lib/question-fingerprint";
@@ -83,6 +84,7 @@ export type LibraryQuestionEditInput = {
   gapAnswers?: string[];
   tableCompletion?: TableCompletion;
   matchingColumns?: MatchingColumns;
+  sentenceOrder?: SentenceOrder;
 };
 
 export type LibrarySaveResult =
@@ -176,6 +178,7 @@ export async function saveLibraryQuestion(
     gapAnswers: input.gapAnswers,
     tableCompletion: input.tableCompletion,
     matchingColumns: input.matchingColumns,
+    sentenceOrder: input.sentenceOrder,
   };
   const validation = validateQuestionDraft(draft);
   if (!validation.ok) return { ok: false, error: t.text(validation.error) };

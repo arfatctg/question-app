@@ -37,6 +37,7 @@ import {
   isGroupedGroup,
   isMatchingColumnsGroup,
   isPassageGroup,
+  isSentenceOrderGroup,
   isTableCompletionGroup,
   matchingColumnHeadings,
   matchingColumnLabel,
@@ -44,6 +45,9 @@ import {
   matchingColumnSentence,
   matchingColumnsInstruction,
   PASSAGE_INSTRUCTION,
+  sentenceOrderAnswer,
+  sentenceOrderInstruction,
+  sentenceOrderLabel,
   splitGapCellText,
   tableCompletionInstruction,
 } from "@/lib/paper-groups";
@@ -85,6 +89,16 @@ function partAnswer(part: CqPart, bengali: boolean) {
 
 function cqAnswers(payload: QuestionPayload, bengali: boolean) {
   if (!isCqPayload(payload)) return [];
+  // A story-ordering answer key is the printed letters in story order.
+  if (payload.sentenceOrder?.sentences.length) {
+    return [
+      {
+        key: "order",
+        label: "",
+        html: sentenceOrderAnswer(payload.sentenceOrder.positions),
+      },
+    ];
+  }
   // A matching question's answer key is each A+B+C row read as one sentence.
   if (payload.matchingColumns?.rows.length) {
     return payload.matchingColumns.rows.map((row, index) => {
@@ -418,6 +432,9 @@ export function PrintSheet({
     const matchingColumns = isCqPayload(payload)
       ? payload.matchingColumns
       : undefined;
+    const sentenceOrder = isCqPayload(payload)
+      ? payload.sentenceOrder
+      : undefined;
     const matchingRows = matchingColumns?.rows ?? [];
     const matchingColumnCount = matchingRows[0]?.length ?? 0;
     const matchingOrders = matchingColumns
@@ -441,9 +458,11 @@ export function PrintSheet({
       ? matchingRows.length
       : tableCompletion
         ? tableGapCount
-        : isCqPayload(payload)
-          ? (payload.gapAnswers?.length ?? 0)
-          : 0;
+        : sentenceOrder
+          ? sentenceOrder.sentences.length
+          : isCqPayload(payload)
+            ? (payload.gapAnswers?.length ?? 0)
+            : 0;
     // A written question (Letter, Fill in the blanks …) is one short part:
     // print it without a key and with the mark the teacher gave the item.
     const writtenPart =
@@ -465,7 +484,10 @@ export function PrintSheet({
               <GroupPrint payload={payload} bengali={bengali} format={format} />
             ) : (
               <>
-                {gapFillPassage || tableCompletion || matchingColumns ? (
+                {gapFillPassage ||
+                tableCompletion ||
+                matchingColumns ||
+                sentenceOrder ? (
                   <>
                     <div className={styles.gapFillHead}>
                       <p className={styles.gapFillInstruction}>
@@ -480,9 +502,13 @@ export function PrintSheet({
                                 tableCompletion.caption,
                                 item.snapshot.language !== "EN",
                               )
-                            : bengali
-                              ? GAP_FILL_INSTRUCTION_BN
-                              : GAP_FILL_INSTRUCTION}
+                            : sentenceOrder
+                              ? sentenceOrderInstruction(
+                                  item.snapshot.language !== "EN",
+                                )
+                              : bengali
+                                ? GAP_FILL_INSTRUCTION_BN
+                                : GAP_FILL_INSTRUCTION}
                       </p>
                       {showMarks ? (
                         <span className={styles.gapFillFormula}>
@@ -588,6 +614,20 @@ export function PrintSheet({
                       ))}
                     </tbody>
                   </table>
+                ) : null}
+                {sentenceOrder ? (
+                  <ol className={styles.sentenceOrder}>
+                    {sentenceOrder.sentences.map((sentence, index) => (
+                      <li key={index} className={styles.sentenceOrderItem}>
+                        <span className={styles.sentenceOrderLabel}>
+                          {sentenceOrderLabel(index)}
+                        </span>
+                        <div className={styles.sentenceOrderText}>
+                          <Rich html={sentence} inline />
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
                 ) : null}
                 <Rich html={payload.stem} />
               </>
@@ -778,7 +818,8 @@ export function PrintSheet({
                     !group.hideTitle &&
                     ((!isGapFillGroup(group.key) &&
                       !isTableCompletionGroup(group.items) &&
-                      !isMatchingColumnsGroup(group.items)) ||
+                      !isMatchingColumnsGroup(group.items) &&
+                      !isSentenceOrderGroup(group.items)) ||
                       Boolean(group.title.trim()));
 
                   if (isPassageGroup(group.key)) {

@@ -164,6 +164,13 @@ function curriculumTypeRules(
 - The five B parts must be interchangeable in form and the five C parts too, so that only one combination of each row makes sense. No two B or C parts may fit more than one row.
 - Set "marks" to 5 (one mark per row). Leave "options" empty, set "correctIndex" to -1 and leave "gapAnswers" empty.`;
     }
+    if (questionType?.key === "rearrange_sentences") {
+        return `- This is a story-ordering question: set "stem" to "" and "parts" to [].
+- Add a "sentenceOrder" object with a "sentences" array of exactly eight complete sentences.
+- The sentences, in array order, must tell one short connected story about this chapter, and that order must be the correct story order. The paper will print them shuffled.
+- Each sentence is 6 to 20 words and makes sense only in its place: no two sentences may be swappable.
+- Set "marks" to 8 (one mark per sentence). Leave "options" empty, set "correctIndex" to -1 and leave "gapAnswers" empty.`;
+    }
     if (!questionType) {
         return type === "MCQ"
             ? typeRules("MCQ")
@@ -209,6 +216,10 @@ function curriculumSample(
 
     if (questionType.key === "matching_columns") {
         return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"","matchingColumns":{"rows":[["The Padma","is","the largest river in Bangladesh"],["Dhaka","was founded","in the seventeenth century"],["The Sundarbans","is famous for","its mangrove forests"],["Cox's Bazar","has","the longest natural sea beach in the world"],["The Buriganga","flows","beside the old city of Dhaka"]]},"options":[],"correctIndex":-1,"parts":[],"marks":5}`;
+    }
+
+    if (questionType.key === "rearrange_sentences") {
+        return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"","sentenceOrder":{"sentences":["Napoleon, the King of France, was a great hero.","He won many battles and conquered many countries of Europe.","One day, he was walking along the seashore.","Suddenly, he noticed a wonderful thing.","An English boy was making a small boat.","The boy was brought before him.","The king asked him why he was making such a small boat.","The boy said, I shall cross the sea and go to my country."]},"options":[],"correctIndex":-1,"parts":[],"marks":8}`;
     }
 
     switch (questionType.shape) {
@@ -293,6 +304,9 @@ function draftKey(draft: QuestionDraft) {
               .filter(Boolean)
               .join(" | ")
         : "";
+    const order = draft.sentenceOrder
+        ? draft.sentenceOrder.sentences.map(normalize).filter(Boolean).join(" | ")
+        : "";
     const table = draft.tableCompletion
         ? [
               draft.tableCompletion.caption ?? "",
@@ -308,6 +322,7 @@ function draftKey(draft: QuestionDraft) {
     return (
         stem ||
         matching ||
+        order ||
         table ||
         draft.parts.map((part) => normalize(part.text)).filter(Boolean).join(" | ")
     );
