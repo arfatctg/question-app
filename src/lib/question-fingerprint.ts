@@ -42,6 +42,9 @@ export function buildFingerprint(
         pieces.push(...part.options.map((option) => normalizeForCompare(option)));
       }
     }
+    for (const row of payload.matchingColumns?.rows ?? []) {
+      pieces.push(...row.map((cell) => normalizeForCompare(cell)));
+    }
   }
 
   const canonical = pieces.join("\u0001");

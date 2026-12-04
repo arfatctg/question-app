@@ -94,6 +94,20 @@ export function isTableCompletionType(
   );
 }
 
+/**
+ * The three-column matching type shares the MATCHING shape with the two-column
+ * one, so its key alone selects the A/B/C authoring and printing layout.
+ */
+export function isMatchingColumnsType(
+  type: { key: string; shape: SectionShape } | null | undefined,
+) {
+  if (!type) return false;
+  return (
+    type.shape === "matching" &&
+    type.key.trim().toLowerCase() === "matching_columns"
+  );
+}
+
 export type GroupItem = {
   prompt: string;
   answer?: string;

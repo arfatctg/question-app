@@ -35,8 +35,14 @@ import {
   isGapFillGroup,
   isGroupBlock,
   isGroupedGroup,
+  isMatchingColumnsGroup,
   isPassageGroup,
   isTableCompletionGroup,
+  matchingColumnHeadings,
+  matchingColumnLabel,
+  matchingColumnOrder,
+  matchingColumnSentence,
+  matchingColumnsInstruction,
   PASSAGE_INSTRUCTION,
   splitGapCellText,
   tableCompletionInstruction,
@@ -79,6 +85,13 @@ function partAnswer(part: CqPart, bengali: boolean) {
 
 function cqAnswers(payload: QuestionPayload, bengali: boolean) {
   if (!isCqPayload(payload)) return [];
+  // A matching question's answer key is each A+B+C row read as one sentence.
+  if (payload.matchingColumns?.rows.length) {
+    return payload.matchingColumns.rows.map((row, index) => {
+      const key = String.fromCharCode(97 + index);
+      return { key, label: `(${key})`, html: matchingColumnSentence(row) };
+    });
+  }
   const partAnswers = payload.parts.flatMap((part) => {
     const answer = partAnswer(part, bengali);
     return answer ? [{ key: part.key, ...answer }] : [];
@@ -402,6 +415,16 @@ export function PrintSheet({
     const tableCompletion = isCqPayload(payload)
       ? payload.tableCompletion
       : undefined;
+    const matchingColumns = isCqPayload(payload)
+      ? payload.matchingColumns
+      : undefined;
+    const matchingRows = matchingColumns?.rows ?? [];
+    const matchingColumnCount = matchingRows[0]?.length ?? 0;
+    const matchingOrders = matchingColumns
+      ? Array.from({ length: Math.max(matchingColumnCount - 1, 0) }, (_, index) =>
+          matchingColumnOrder(matchingRows, index + 1),
+        )
+      : [];
     let tableGapNumber = 0;
     const tableRows = tableCompletion?.rows.map((row) =>
       row.map((cell) =>
@@ -414,11 +437,13 @@ export function PrintSheet({
       (sum, row) => sum + row.filter((cell) => cell.gap).length,
       0,
     );
-    const gapCount = tableCompletion
-      ? tableGapCount
-      : isCqPayload(payload)
-        ? (payload.gapAnswers?.length ?? 0)
-        : 0;
+    const gapCount = matchingColumns
+      ? matchingRows.length
+      : tableCompletion
+        ? tableGapCount
+        : isCqPayload(payload)
+          ? (payload.gapAnswers?.length ?? 0)
+          : 0;
     // A written question (Letter, Fill in the blanks …) is one short part:
     // print it without a key and with the mark the teacher gave the item.
     const writtenPart =
@@ -440,18 +465,24 @@ export function PrintSheet({
               <GroupPrint payload={payload} bengali={bengali} format={format} />
             ) : (
               <>
-                {gapFillPassage || tableCompletion ? (
+                {gapFillPassage || tableCompletion || matchingColumns ? (
                   <>
                     <div className={styles.gapFillHead}>
                       <p className={styles.gapFillInstruction}>
-                        {tableCompletion
-                          ? tableCompletionInstruction(
-                              tableCompletion.caption,
+                        {matchingColumns
+                          ? matchingColumnsInstruction(
+                              matchingRows.length,
+                              matchingColumnCount,
                               item.snapshot.language !== "EN",
                             )
-                          : bengali
-                            ? GAP_FILL_INSTRUCTION_BN
-                            : GAP_FILL_INSTRUCTION}
+                          : tableCompletion
+                            ? tableCompletionInstruction(
+                                tableCompletion.caption,
+                                item.snapshot.language !== "EN",
+                              )
+                            : bengali
+                              ? GAP_FILL_INSTRUCTION_BN
+                              : GAP_FILL_INSTRUCTION}
                       </p>
                       {showMarks ? (
                         <span className={styles.gapFillFormula}>
@@ -508,6 +539,51 @@ export function PrintSheet({
                               )}
                             </td>
                           ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : null}
+                {matchingColumns ? (
+                  <table className={styles.completionTable}>
+                    <thead>
+                      <tr>
+                        {matchingColumnHeadings(
+                          item.snapshot.language !== "EN",
+                          matchingColumnCount,
+                        ).map((heading, index) => (
+                          <th key={index}>{heading}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {matchingRows.map((row, rowIndex) => (
+                        <tr key={rowIndex}>
+                          <td>
+                            <span className={styles.completionGap}>
+                              {matchingColumnLabel(0, rowIndex)}{" "}
+                            </span>
+                            <Rich html={row[0]} inline />
+                          </td>
+                          {matchingOrders.map(
+                            (order, columnIndex) => {
+                              const sourceIndex = order[rowIndex] ?? rowIndex;
+                              return (
+                                <td key={columnIndex}>
+                                  <span className={styles.completionGap}>
+                                    {matchingColumnLabel(columnIndex + 1, rowIndex)}{" "}
+                                  </span>
+                                  <Rich
+                                    html={
+                                      matchingRows[sourceIndex]?.[columnIndex + 1] ??
+                                      ""
+                                    }
+                                    inline
+                                  />
+                                </td>
+                              );
+                            },
+                          )}
                         </tr>
                       ))}
                     </tbody>
@@ -701,7 +777,8 @@ export function PrintSheet({
                     !isGroupBlock(group.key) &&
                     !group.hideTitle &&
                     ((!isGapFillGroup(group.key) &&
-                      !isTableCompletionGroup(group.items)) ||
+                      !isTableCompletionGroup(group.items) &&
+                      !isMatchingColumnsGroup(group.items)) ||
                       Boolean(group.title.trim()));
 
                   if (isPassageGroup(group.key)) {

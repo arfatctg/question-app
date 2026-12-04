@@ -1,5 +1,6 @@
 import type { SectionTypeOption } from "@/lib/group-kinds";
-import { groupKindDef } from "@/lib/group-kinds";
+import { groupKindDef, stableShuffle } from "@/lib/group-kinds";
+import { toBengaliDigits } from "@/lib/pdf/print-options";
 import type {
   PaperBuilderItem,
   PaperGroupSection,
@@ -8,8 +9,10 @@ import type {
 } from "@/lib/paper-types";
 import {
   CQ_PART_LABELS_BN,
+  cqPartKey,
   isCqPayload,
   isGroupPayload,
+  romanOptionKey,
 } from "@/lib/questions";
 
 /** A run of questions of one type, in the order the paper shows them. */
@@ -100,6 +103,103 @@ export function isTableCompletionGroup(items: PaperBuilderItem[]) {
     items.every((item) => {
       const payload = item.snapshot.payload;
       return isCqPayload(payload) && Boolean(payload.tableCompletion);
+    })
+  );
+}
+
+/** Joins quoted names the way a printed instruction lists them. */
+function quotedList(items: string[], conjunction: string) {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} ${conjunction} ${items[items.length - 1]}`;
+}
+
+/** The instruction printed above a columns matching question. */
+export function matchingColumnsInstruction(
+  count: number,
+  columnCount: number,
+  bengali: boolean,
+) {
+  const total = count > 0 ? count : 5;
+  if (bengali) {
+    const names = Array.from({ length: Math.max(columnCount, 1) }, (_, index) =>
+      `'${CQ_PART_LABELS_BN[index] ?? index + 1}'`,
+    );
+    return `কলাম ${quotedList(names, "ও")}-এর অংশগুলো মিলিয়ে ${toBengaliDigits(total)}টি সম্পূর্ণ বাক্য লেখ।`;
+  }
+  const names = Array.from({ length: Math.max(columnCount, 1) }, (_, index) =>
+    `'${String.fromCharCode(65 + index)}'`,
+  );
+  return `Match the parts of sentences given in columns ${quotedList(names, "and")} to write ${total} complete sentences.`;
+}
+
+export function matchingColumnHeadings(
+  bengali: boolean,
+  columnCount: number,
+): readonly string[] {
+  const count = Math.min(Math.max(Math.floor(columnCount), 1), 26);
+  return Array.from({ length: count }, (_, index) =>
+    bengali
+      ? `কলাম ${CQ_PART_LABELS_BN[index] ?? index + 1}`
+      : `Column ${String.fromCharCode(65 + index)}`,
+  );
+}
+
+/** (a), (b) … down the first column; (i), (ii) … down every other column. */
+export function matchingColumnLabel(column: number, index: number) {
+  return column === 0 ? `(${cqPartKey(index)})` : `(${romanOptionKey(index)})`;
+}
+
+/** One complete sentence from its parts, keeping punctuation attached. */
+export function matchingColumnSentence(row: readonly string[]) {
+  let sentence = "";
+  for (const cell of row) {
+    const part = cell.trim();
+    if (!part) continue;
+    if (!sentence) {
+      sentence = part;
+      continue;
+    }
+    sentence += /^[,.;:!?)]/.test(part) ? part : ` ${part}`;
+  }
+  return sentence;
+}
+
+/** A permutation with no element left at its own index. */
+function withoutFixedPoints(order: number[]) {
+  const result = [...order];
+  const length = result.length;
+  for (let index = 0; index < length; index += 1) {
+    if (result[index] !== index) continue;
+    const partner = (index + 1) % length;
+    [result[index], result[partner]] = [result[partner], result[index]];
+  }
+  return result;
+}
+
+/**
+ * Display order for a column after the first (1, 2 …). Seeded from the row
+ * text so the printed paper and the PDF always agree, and never left in row
+ * order so no row prints beside its own part.
+ */
+export function matchingColumnOrder(
+  rows: readonly (readonly string[])[],
+  column: number,
+) {
+  const indexes = rows.map((_, index) => index);
+  if (indexes.length < 2) return indexes;
+  const seed = `matching-columns-${column}:${rows
+    .map((row) => row.join("\u0001"))
+    .join("\u0002")}`;
+  return withoutFixedPoints(stableShuffle(indexes, seed));
+}
+
+/** A group whose questions all print the three-column matching layout. */
+export function isMatchingColumnsGroup(items: PaperBuilderItem[]) {
+  return (
+    items.length > 0 &&
+    items.every((item) => {
+      const payload = item.snapshot.payload;
+      return isCqPayload(payload) && Boolean(payload.matchingColumns);
     })
   );
 }

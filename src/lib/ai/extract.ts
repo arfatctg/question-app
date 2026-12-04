@@ -8,6 +8,9 @@ import {
     CQ_PART_ALPHABET,
     MAX_GAP_ANSWERS,
     MAX_GROUP_ITEMS,
+    MATCHING_COLUMNS_MAX_COLUMNS,
+    MATCHING_COLUMNS_MAX_ROWS,
+    matchingGridWidth,
     TABLE_COMPLETION_MAX_COLUMNS,
     TABLE_COMPLETION_MAX_ROWS,
     cqPartKey,
@@ -19,6 +22,7 @@ import {
     type QuestionDraftPart,
     type QuestionDifficultyValue,
     type QuestionLanguageValue,
+    type MatchingColumns,
     type QuestionTypeValue,
     type TableCell,
     type TableCompletion,
@@ -300,6 +304,9 @@ export function toExtractedQuestion({
         ? tableCompletion.caption?.trim() ||
           tableCompletion.columns.filter(Boolean).join(" · ")
         : "";
+    const matchingLabel = draft.matchingColumns?.rows[0]
+        ? stripHtml(draft.matchingColumns.rows[0].join(" "))
+        : "";
     const preview =
         stripHtml(draft.stem).slice(0, 240) ||
         draft.stem.slice(0, 240) ||
@@ -308,6 +315,7 @@ export function toExtractedQuestion({
               firstPart.text.slice(0, 240)
             : "") ||
         tableLabel.slice(0, 240) ||
+        matchingLabel.slice(0, 240) ||
         stripHtml(draft.passage ?? "").slice(0, 240);
 
     return {
@@ -523,6 +531,43 @@ function coerceTableCompletion(raw: unknown): TableCompletion | undefined {
     return { columns, rows, ...(caption ? { caption } : {}) };
 }
 
+/**
+ * Reads the `matchingColumns` object a model returns: `{ rows }` where each row
+ * holds one part per column. Returns undefined unless some row has every part,
+ * so a malformed grid falls back to the draft's text.
+ */
+function coerceMatchingColumns(raw: unknown): MatchingColumns | undefined {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+    const rawRows = Array.isArray((raw as { rows?: unknown }).rows)
+        ? ((raw as { rows: unknown[] }).rows)
+        : [];
+
+    const rows: string[][] = [];
+    for (const rawRow of rawRows.slice(0, MATCHING_COLUMNS_MAX_ROWS)) {
+        if (!Array.isArray(rawRow)) continue;
+        const row = rawRow
+            .slice(0, MATCHING_COLUMNS_MAX_COLUMNS)
+            .map((cell) => sanitizeRichHtml(asText(cell)));
+        if (row.every((cell) => !stripHtml(cell))) continue;
+        rows.push(row);
+    }
+    const width = matchingGridWidth(rows);
+    if (
+        !rows.some(
+            (row) =>
+                row.length >= width &&
+                row.every((cell) => stripHtml(cell)),
+        )
+    ) {
+        return undefined;
+    }
+    return {
+        rows: rows.map((row) =>
+            Array.from({ length: width }, (_, index) => row[index] ?? ""),
+        ),
+    };
+}
+
 function coerceDraft(
     raw: unknown,
     fallbackLanguage: QuestionLanguageValue = "BN",
@@ -663,10 +708,15 @@ function coerceDraft(
     const tableCompletion = coerceTableCompletion(
         record.tableCompletion ?? record.table_completion,
     );
+    const matchingColumns = coerceMatchingColumns(
+        record.matchingColumns ?? record.matching_columns,
+    );
 
     // A registry "written" type has no stem; its prompt lives in part "a".
-    // A table-completion draft carries its whole question in the table.
-    if (!stem && parts.length === 0 && !tableCompletion) return null;
+    // A table-completion or matching draft carries its whole question in the grid.
+    if (!stem && parts.length === 0 && !tableCompletion && !matchingColumns) {
+        return null;
+    }
 
     const rawGapAnswers = Array.isArray(record.gapAnswers)
         ? record.gapAnswers
@@ -695,6 +745,7 @@ function coerceDraft(
         ...(passage ? { passage } : {}),
         ...(gapAnswers.some(Boolean) ? { gapAnswers } : {}),
         ...(tableCompletion ? { tableCompletion } : {}),
+        ...(matchingColumns ? { matchingColumns } : {}),
         ...(images.length ? { images } : {}),
     };
 }

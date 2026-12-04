@@ -17,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { QuestionBody } from "@/components/questions/question-body";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
+import { MatchingColumnsFields } from "@/components/questions/matching-columns-fields";
 import { TableCompletionFields } from "@/components/questions/table-completion-fields";
 import {
   MCQ_OPTION_KEYS,
@@ -110,8 +111,11 @@ export function LibraryQuestionModal({
   const isMcq = current.type === "MCQ";
   const tableCompletion = cq?.tableCompletion ?? null;
   const isTableCompletion = tableCompletion !== null;
+  const matchingColumns = cq?.matchingColumns ?? null;
+  const isMatchingColumns = matchingColumns !== null;
   const isGapFill =
     !isTableCompletion &&
+    !isMatchingColumns &&
     cq !== null &&
     (Boolean(cq.passage?.trim()) || (cq.gapAnswers?.some(Boolean) ?? false));
   const status = QUESTION_STATUS_META[current.status];
@@ -166,6 +170,7 @@ export function LibraryQuestionModal({
         passage: draft.passage,
         gapAnswers: draft.gapAnswers,
         tableCompletion: draft.tableCompletion,
+        matchingColumns: draft.matchingColumns,
       });
       if (!result.ok) {
         setError(result.error);
@@ -350,7 +355,7 @@ export function LibraryQuestionModal({
             className="flex flex-col gap-4"
           >
             <input type="hidden" name="type" value={current.type} />
-            {isTableCompletion ? null : (
+            {isTableCompletion || isMatchingColumns ? null : (
               <input
                 type="hidden"
                 name="marks"
@@ -431,7 +436,13 @@ export function LibraryQuestionModal({
               </p>
             ) : null}
 
-            {isTableCompletion ? (
+            {isMatchingColumns ? (
+              <MatchingColumnsFields
+                key={current.id}
+                rowsDefault={matchingColumns?.rows}
+                marksDefault={current.marks ?? 5}
+              />
+            ) : isTableCompletion ? (
               <TableCompletionFields
                 key={current.id}
                 passageDefault={cq?.passage ?? ""}

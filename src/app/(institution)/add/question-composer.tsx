@@ -29,6 +29,7 @@ import {
   type CqPartRow,
 } from "@/components/questions/cq-parts-editor";
 import { GapFillQuestionFields } from "@/components/questions/gap-fill-question-fields";
+import { MatchingColumnsFields } from "@/components/questions/matching-columns-fields";
 import { QuestionBody } from "@/components/questions/question-body";
 import { TableCompletionFields } from "@/components/questions/table-completion-fields";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
@@ -37,6 +38,7 @@ import { useT } from "@/i18n/client";
 import { emptyActionState } from "@/lib/form-state";
 import {
   GAP_FILL_COUNT,
+  isMatchingColumnsType,
   isPrimaryLevel,
   isTableCompletionType,
   SHAPE_STORAGE_TYPE,
@@ -45,6 +47,7 @@ import {
 } from "@/lib/group-kinds";
 import {
   CQ_PART_KEYS,
+  MATCHING_COLUMNS_DEFAULT_ROWS,
   MCQ_OPTION_KEYS,
   QUESTION_LANGUAGES,
   readDraftFromForm,
@@ -210,12 +213,14 @@ export function QuestionComposer({
   const type: QuestionTypeValue = shape ? SHAPE_STORAGE_TYPE[shape] : "MCQ";
   const isGapFill = shape === "gap_fill";
   const isTableCompletion = isTableCompletionType(selectedType);
+  const isMatchingColumns = isMatchingColumnsType(selectedType);
   const isWritten =
     shape !== null &&
     shape !== "mcq" &&
     shape !== "parts" &&
     !isGapFill &&
-    !isTableCompletion;
+    !isTableCompletion &&
+    !isMatchingColumns;
 
   const activeChapter = chapters.find((chapter) => chapter.id === chapterId);
   const totalMarks = parts.reduce((sum, part) => sum + (part.marks || 0), 0);
@@ -287,7 +292,15 @@ export function QuestionComposer({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {isTableCompletion ? (
+            {isMatchingColumns ? (
+              <MatchingColumnsFields
+                key={questionTypeKey}
+                marksDefault={
+                  (selectedType?.perItemMarks ?? 1) *
+                  MATCHING_COLUMNS_DEFAULT_ROWS
+                }
+              />
+            ) : isTableCompletion ? (
               <TableCompletionFields
                 key={questionTypeKey}
                 marksDefault={
@@ -337,7 +350,7 @@ export function QuestionComposer({
           </CardContent>
         </Card>
 
-        {isWritten || isGapFill || isTableCompletion ? null : (
+        {isWritten || isGapFill || isTableCompletion || isMatchingColumns ? null : (
           <Card>
             <CardHeader>
               <CardTitle>

@@ -35,6 +35,9 @@ type SeedType = {
   shape: string;
   perItemMarks: number;
   order: number;
+  /** Printed instruction when the type's name is not the whole instruction. */
+  instruction?: string;
+  instructionBn?: string;
   sourceLabels: string[];
 };
 
@@ -93,8 +96,8 @@ async function main() {
           key: type.key,
           label: type.label,
           labelBn: type.labelBn,
-          instruction: type.label,
-          instructionBn: type.labelBn,
+          instruction: type.instruction ?? type.label,
+          instructionBn: type.instructionBn ?? type.labelBn,
           shape: type.shape as PrimarySectionShape,
           perItemMarks: type.perItemMarks,
           order: type.order,
@@ -123,6 +126,10 @@ async function main() {
         data: {
           label: type.label,
           labelBn: type.labelBn,
+          ...(type.instruction ? { instruction: type.instruction } : {}),
+          ...(type.instructionBn
+            ? { instructionBn: type.instructionBn }
+            : {}),
           shape: type.shape as PrimarySectionShape,
           perItemMarks: type.perItemMarks,
           order: type.order,

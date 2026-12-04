@@ -1156,4 +1156,24 @@ export const institution = {
   "Add row": "সারি যোগ করুন",
   "Mark at least one table cell as a gap.": "অন্তত একটি ঘর শূন্যস্থান হিসেবে চিহ্নিত করুন।",
   "{count} gaps in this table.": "এই সারণিতে {count}টি শূন্যস্থান আছে।",
+  Instruction: "নির্দেশনা",
+  "Column A": "কলাম ক",
+  "Column B": "কলাম খ",
+  "Column C": "কলাম গ",
+  "The paper adds the column headings, the (a)–(e) and (i)–(v) labels and this sentence.":
+    "প্রশ্নপত্র নিজেই কলামের শিরোনাম, (ক)–(ঙ) ও (i)–(v) নম্বর এবং এই বাক্যটি যোগ করে।",
+  "Matching table": "মিলকরণ সারণি",
+  "Write each complete sentence across its row: the first part in the first column and the remaining parts in the following columns, in order.":
+    "প্রতিটি সম্পূর্ণ বাক্য একই সারিতে লিখুন: প্রথম অংশ প্রথম কলামে এবং বাকি অংশগুলো পরের কলামগুলোতে ক্রমানুসারে।",
+  "Add at least one row to the matching table.":
+    "মিলকরণ সারণিতে অন্তত একটি সারি যোগ করুন।",
+  "Each matching row needs a part in every column.":
+    "মিলকরণের প্রতিটি সারিতে প্রতিটি কলামের অংশ থাকতে হবে।",
+  "Each matching row needs at least two parts.":
+    "মিলকরণের প্রতিটি সারিতে অন্তত দুটি অংশ থাকতে হবে।",
+  "A matching table can have at most 6 columns.":
+    "মিলকরণ সারণিতে সর্বোচ্চ ৬টি কলাম থাকতে পারে।",
+  "{count} complete sentences in this question.":
+    "এই প্রশ্নে {count}টি সম্পূর্ণ বাক্য আছে।",
+  "Answer key, row 1: {sentence}": "উত্তরপত্র, ১ নম্বর সারি: {sentence}",
 };

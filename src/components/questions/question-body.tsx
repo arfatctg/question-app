@@ -17,10 +17,16 @@ import {
   gapFillMarksFormula,
   GAP_FILL_INSTRUCTION,
   GAP_FILL_INSTRUCTION_BN,
+  matchingColumnHeadings,
+  matchingColumnLabel,
+  matchingColumnOrder,
+  matchingColumnSentence,
+  matchingColumnsInstruction,
   splitGapCellText,
   tableCompletionInstruction,
 } from "@/lib/paper-groups";
 import {
+  cqPartKey,
   cqPartLabel,
   groupRichImages,
   isCqPayload,
@@ -262,8 +268,18 @@ export function QuestionBody({
     : isCqPayload(payload)
       ? (payload.gapAnswers?.length ?? 0)
       : 0;
+  const matchingColumns = isCqPayload(payload)
+    ? payload.matchingColumns
+    : undefined;
+  const matchingRows = matchingColumns?.rows ?? [];
+  const matchingColumnCount = matchingRows[0]?.length ?? 0;
+  const matchingOrders = matchingColumns
+    ? Array.from({ length: Math.max(matchingColumnCount - 1, 0) }, (_, index) =>
+        matchingColumnOrder(matchingRows, index + 1),
+      )
+    : [];
   const gapMarkLine = isCqPayload(payload)
-    ? gapFillMarksFormula(marks, gapCount)
+    ? gapFillMarksFormula(marks, matchingColumns ? matchingRows.length : gapCount)
     : "";
 
   if (isGroupPayload(payload)) {
@@ -329,15 +345,21 @@ export function QuestionBody({
   return (
     <div className={cn("flex flex-col gap-4", className)}>
       {isCqPayload(payload) &&
-      (stripHtml(payload.passage ?? "") || tableCompletion) ? (
+      (stripHtml(payload.passage ?? "") || tableCompletion || matchingColumns) ? (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
             <p className="min-w-0 flex-1 text-sm font-medium">
-              {tableCompletion
-                ? tableCompletionInstruction(tableCompletion.caption, bengali)
-                : bengali
-                  ? GAP_FILL_INSTRUCTION_BN
-                  : GAP_FILL_INSTRUCTION}
+              {matchingColumns
+                ? matchingColumnsInstruction(
+                    matchingRows.length,
+                    matchingColumnCount,
+                    bengali,
+                  )
+                : tableCompletion
+                  ? tableCompletionInstruction(tableCompletion.caption, bengali)
+                  : bengali
+                    ? GAP_FILL_INSTRUCTION_BN
+                    : GAP_FILL_INSTRUCTION}
             </p>
             {showMarks && gapMarkLine ? (
               <span className="shrink-0 rounded-full bg-surface px-2.5 py-0.5 text-xs tabular-nums text-muted-foreground">
@@ -401,6 +423,67 @@ export function QuestionBody({
               ))}
             </tbody>
           </table>
+        </div>
+      ) : null}
+
+      {matchingColumns ? (
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr>
+                {matchingColumnHeadings(bengali, matchingColumnCount).map((heading, index) => (
+                  <th
+                    key={index}
+                    className="border border-foreground/40 px-2 py-1 text-left font-semibold"
+                  >
+                    {heading}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {matchingRows.map((row, rowIndex) => (
+                <tr key={rowIndex}>
+                  <td className="border border-foreground/40 px-2 py-1 align-top">
+                    <span className="me-1 text-muted-foreground">
+                      {matchingColumnLabel(0, rowIndex)}
+                    </span>
+                    <Rich html={row[0]} inline />
+                  </td>
+                  {matchingOrders.map((order, columnIndex) => {
+                    const sourceIndex = order[rowIndex] ?? rowIndex;
+                    return (
+                      <td
+                        key={columnIndex}
+                        className="border border-foreground/40 px-2 py-1 align-top"
+                      >
+                        <span className="me-1 text-muted-foreground">
+                          {matchingColumnLabel(columnIndex + 1, rowIndex)}
+                        </span>
+                        <Rich html={matchingRows[sourceIndex]?.[columnIndex + 1] ?? ""} inline />
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+
+      {showAnswers && matchingColumns ? (
+        <div className="flex flex-col gap-1 text-sm">
+          <span className="text-xs font-medium tracking-wide text-brand uppercase">
+            {t("Answers")}
+          </span>
+          {matchingRows.map((row, index) => (
+            <div key={index} className="flex items-baseline gap-1.5">
+              <span className="shrink-0 text-muted-foreground">
+                ({cqPartLabel(cqPartKey(index), bengali)})
+              </span>
+              <Rich html={matchingColumnSentence(row)} inline />
+            </div>
+          ))}
         </div>
       ) : null}
 

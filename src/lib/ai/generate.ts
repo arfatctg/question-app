@@ -156,6 +156,14 @@ function curriculumTypeRules(
     questionType: CurriculumQuestionType | null | undefined,
     type: GenerationType,
 ) {
+    if (questionType?.key === "matching_columns") {
+        return `- This is a three-column matching question: set "stem" to "" and "parts" to [].
+- Add a "matchingColumns" object with a "rows" array of exactly five rows.
+- Each row is an array of exactly three strings: the part from column A, the part from column B and the part from column C that together make one complete, correct sentence about this chapter. The three parts, joined with a space, must read as a natural sentence.
+- Column A holds the sentence opening (subject or subject + auxiliary), column B the verb or continuation, column C the ending. Keep each part short — a few words, never a full sentence.
+- The five B parts must be interchangeable in form and the five C parts too, so that only one combination of each row makes sense. No two B or C parts may fit more than one row.
+- Set "marks" to 5 (one mark per row). Leave "options" empty, set "correctIndex" to -1 and leave "gapAnswers" empty.`;
+    }
     if (!questionType) {
         return type === "MCQ"
             ? typeRules("MCQ")
@@ -198,6 +206,10 @@ function curriculumSample(
     type: GenerationType,
 ) {
     if (!questionType) return type === "MCQ" ? MCQ_SAMPLE : CQ_ANSWER_SAMPLE;
+
+    if (questionType.key === "matching_columns") {
+        return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"","matchingColumns":{"rows":[["The Padma","is","the largest river in Bangladesh"],["Dhaka","was founded","in the seventeenth century"],["The Sundarbans","is famous for","its mangrove forests"],["Cox's Bazar","has","the longest natural sea beach in the world"],["The Buriganga","flows","beside the old city of Dhaka"]]},"options":[],"correctIndex":-1,"parts":[],"marks":5}`;
+    }
 
     switch (questionType.shape) {
         case "mcq":
@@ -274,7 +286,13 @@ function draftKey(draft: QuestionDraft) {
         value.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
     const stem = normalize(draft.stem);
     // Written registry types keep the prompt in part "a" and leave the stem blank;
-    // a table-completion draft carries everything in its table.
+    // a table-completion or matching draft carries everything in its grid.
+    const matching = draft.matchingColumns
+        ? draft.matchingColumns.rows
+              .flatMap((row) => row.map(normalize))
+              .filter(Boolean)
+              .join(" | ")
+        : "";
     const table = draft.tableCompletion
         ? [
               draft.tableCompletion.caption ?? "",
@@ -289,6 +307,7 @@ function draftKey(draft: QuestionDraft) {
         : "";
     return (
         stem ||
+        matching ||
         table ||
         draft.parts.map((part) => normalize(part.text)).filter(Boolean).join(" | ")
     );

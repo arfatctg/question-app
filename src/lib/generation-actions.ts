@@ -1321,10 +1321,11 @@ async function saveGeneratedEdit(
 
   const normalized = normalizeExtractionEdit(edit);
   // A registry written type keeps its prompt in part "a" and leaves the stem blank;
-  // a table-completion draft keeps everything in its table.
+  // a table-completion or matching draft keeps everything in its grid.
   const keepsParts = target.draft.type === "CQ" && normalized.parts.length > 0;
   const keepsTable =
-    target.draft.type === "CQ" && Boolean(target.draft.tableCompletion);
+    target.draft.type === "CQ" &&
+    Boolean(target.draft.tableCompletion || target.draft.matchingColumns);
   if (!normalized.stem && !keepsParts && !keepsTable) {
     return { error: t("The question text is required.") };
   }

@@ -162,6 +162,19 @@
       ]
     },
     {
+      "key": "matching_columns",
+      "label": "Matching (columns)",
+      "labelBn": "মিলকরণ (কলাম)",
+      "shape": "MATCHING",
+      "perItemMarks": 1,
+      "order": 48,
+      "instruction": "Match the parts of sentences given in columns 'A', 'B' and 'C' to write five complete sentences.",
+      "instructionBn": "কলাম 'ক', 'খ' ও 'গ'-এর অংশগুলো মিলিয়ে পাঁচটি সম্পূর্ণ বাক্য লেখ।",
+      "sourceLabels": [
+        "Match the parts of sentences"
+      ]
+    },
+    {
       "key": "fill_blank",
       "label": "Fill in the blanks",
       "labelBn": "শূন্যস্থান পূরণ",
@@ -794,6 +807,7 @@
       "information_transfer",
       "letter",
       "matching",
+      "matching_columns",
       "paragraph_en",
       "rearrange",
       "seen_passage",

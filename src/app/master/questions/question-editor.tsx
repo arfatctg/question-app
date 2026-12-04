@@ -31,6 +31,7 @@ import {
   type CqPartRow,
 } from "@/components/questions/cq-parts-editor";
 import { GapFillQuestionFields } from "@/components/questions/gap-fill-question-fields";
+import { MatchingColumnsFields } from "@/components/questions/matching-columns-fields";
 import { TableCompletionFields } from "@/components/questions/table-completion-fields";
 import { PrimarySectionWorkspace } from "@/components/primary/primary-section-workspace";
 import { QuestionBody } from "@/components/questions/question-body";
@@ -40,6 +41,7 @@ import { useT } from "@/i18n/client";
 import { emptyActionState } from "@/lib/form-state";
 import {
   GAP_FILL_COUNT,
+  isMatchingColumnsType,
   isPrimaryLevel,
   isTableCompletionType,
   SHAPE_STORAGE_TYPE,
@@ -54,6 +56,7 @@ import {
 } from "@/lib/question-actions";
 import {
   CQ_PART_KEYS,
+  MATCHING_COLUMNS_DEFAULT_ROWS,
   MCQ_OPTION_KEYS,
   QUESTION_LANGUAGES,
   QUESTION_STATUS_META,
@@ -274,6 +277,10 @@ export function QuestionEditor({
           ? "gap_fill"
           : question &&
             isCqPayload(question.payload) &&
+            question.payload.matchingColumns
+          ? "matching"
+          : question &&
+            isCqPayload(question.payload) &&
             question.payload.parts.length === 1 &&
             !question.payload.stem.trim()
           ? "topic"
@@ -282,7 +289,14 @@ export function QuestionEditor({
   React.useEffect(() => {
     if (questionTypes.length === 0) return;
     if (questionTypes.some((item) => item.key === questionTypeKey)) return;
+    const storedMatchingColumns =
+      question &&
+      isCqPayload(question.payload) &&
+      Boolean(question.payload.matchingColumns);
     const match =
+      (storedMatchingColumns
+        ? questionTypes.find((item) => isMatchingColumnsType(item))
+        : undefined) ??
       questionTypes.find((item) => item.shape === fallbackShape) ??
       questionTypes[0];
     setQuestionTypeKey(match.key);
@@ -304,11 +318,18 @@ export function QuestionEditor({
   const isTableCompletion =
     (isTableCompletionType(selectedType) || shape === "table_completion") &&
     (!question || Boolean(tableDefault));
+  const matchingDefault =
+    question && isCqPayload(question.payload)
+      ? question.payload.matchingColumns
+      : undefined;
+  const isMatchingColumns =
+    Boolean(matchingDefault) || isMatchingColumnsType(selectedType);
   const isWritten =
     shape !== "mcq" &&
     shape !== "parts" &&
     !isGapFill &&
-    !isTableCompletion;
+    !isTableCompletion &&
+    !isMatchingColumns;
   const writtenPart =
     question && isCqPayload(question.payload) && question.payload.parts.length === 1
       ? question.payload.parts[0]
@@ -487,7 +508,17 @@ export function QuestionEditor({
             </div>
           </CardHeader>
           <CardContent>
-            {isTableCompletion ? (
+            {isMatchingColumns ? (
+              <MatchingColumnsFields
+                key={questionTypeKey}
+                rowsDefault={matchingDefault?.rows}
+                marksDefault={
+                  question?.marks ??
+                  (selectedType?.perItemMarks ?? 1) *
+                    MATCHING_COLUMNS_DEFAULT_ROWS
+                }
+              />
+            ) : isTableCompletion ? (
               <TableCompletionFields
                 key={questionTypeKey}
                 passageDefault={passageDefault}
@@ -546,7 +577,7 @@ export function QuestionEditor({
           </CardContent>
         </Card>
 
-        {isWritten || isGapFill ? null : (
+        {isWritten || isGapFill || isMatchingColumns ? null : (
         <Card>
           <CardHeader>
             <CardTitle>

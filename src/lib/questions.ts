@@ -128,6 +128,8 @@ export type CqPayload = {
   gapAnswers?: string[];
   /** Table-completion questions print this table below the boxed passage. */
   tableCompletion?: TableCompletion;
+  /** Three-column matching questions print these rows as columns A, B and C. */
+  matchingColumns?: MatchingColumns;
 };
 
 /** One cell of a table-completion question; a gap cell takes an answer. */
@@ -143,6 +145,30 @@ export type TableCompletion = {
   rows: TableCell[][];
 };
 
+/**
+ * A columns matching question. Each row holds the true parts of one complete
+ * sentence, one per column, in order. Renderers shuffle every column after the
+ * first from the row text itself, so the printed paper and the PDF always agree
+ * and the answer key is simply each row read in order.
+ */
+export type MatchingColumns = {
+  rows: string[][];
+};
+
+export const MATCHING_COLUMNS_MIN_COLUMNS = 2;
+export const MATCHING_COLUMNS_MAX_COLUMNS = 6;
+export const MATCHING_COLUMNS_DEFAULT_COLUMNS = 3;
+export const MATCHING_COLUMNS_MAX_ROWS = 10;
+export const MATCHING_COLUMNS_DEFAULT_ROWS = 5;
+
+/** Clamps a requested width to the columns a matching grid can print. */
+export function matchingGridWidth(rows: readonly (readonly string[])[]) {
+  const widest = rows.reduce((max, row) => Math.max(max, row.length), 0);
+  return Math.min(
+    Math.max(widest, MATCHING_COLUMNS_MIN_COLUMNS),
+    MATCHING_COLUMNS_MAX_COLUMNS,
+  );
+}
 export const TABLE_COMPLETION_MAX_COLUMNS = 8;
 export const TABLE_COMPLETION_MAX_ROWS = 20;
 /** Gap answers kept on any CQ payload; both layouts use the same field. */
@@ -176,6 +202,8 @@ export type QuestionDraft = {
   gapAnswers?: string[];
   /** The ruled table of a table-completion question. */
   tableCompletion?: TableCompletion;
+  /** The A/B/C rows of a three-column matching question. */
+  matchingColumns?: MatchingColumns;
 };
 
 const ALLOWED_TAGS = new Set([
@@ -383,6 +411,11 @@ export function payloadExcerpt(payload: QuestionPayload, length = 120) {
       const text = questionExcerpt(part.text ?? "", length);
       if (text) return text;
     }
+    const matching = payload.matchingColumns;
+    if (matching?.rows.length) {
+      const text = questionExcerpt(matching.rows[0].join(" "), length);
+      if (text) return text;
+    }
     const table = payload.tableCompletion;
     if (table) {
       const label =
@@ -574,6 +607,32 @@ export function parseQuestionPayload(value: unknown): QuestionPayload | null {
         trimTrailingBlankAnswers(gapAnswers);
       }
     }
+    let matchingColumns: MatchingColumns | undefined;
+    if (record.matchingColumns && typeof record.matchingColumns === "object") {
+      const entry = record.matchingColumns as Record<string, unknown>;
+      const rawRows = Array.isArray(entry.rows)
+        ? entry.rows
+            .filter((row): row is unknown[] => Array.isArray(row))
+            .map((row) =>
+              row.map((cell): string => {
+                const cellRecord =
+                  cell && typeof cell === "object"
+                    ? (cell as Record<string, unknown>)
+                    : null;
+                if (typeof cellRecord?.text === "string")
+                  return cellRecord.text;
+                return typeof cell === "string" ? cell : "";
+              }),
+            )
+            .filter((row) => row.some((cell) => cell.trim()))
+            .slice(0, MATCHING_COLUMNS_MAX_ROWS)
+        : [];
+      const width = matchingGridWidth(rawRows);
+      const rows = rawRows.map((row) =>
+        Array.from({ length: width }, (_, index) => row[index] ?? ""),
+      );
+      if (rows.length > 0) matchingColumns = { rows };
+    }
     const parts = record.parts.flatMap((part) => {
       if (!part || typeof part !== "object") return [];
       const entry = part as Record<string, unknown>;
@@ -609,6 +668,7 @@ export function parseQuestionPayload(value: unknown): QuestionPayload | null {
       ...(passage ? { passage } : {}),
       ...(gapAnswers.length ? { gapAnswers } : {}),
       ...(tableCompletion ? { tableCompletion } : {}),
+      ...(matchingColumns ? { matchingColumns } : {}),
     };
   }
 
@@ -659,6 +719,11 @@ export function buildSearchText(
       pieces.push(...table.columns.map((column) => stripHtml(column)));
       for (const row of table.rows) {
         pieces.push(...row.map((cell) => stripHtml(cell.text)));
+      }
+    }
+    if (payload.matchingColumns) {
+      for (const row of payload.matchingColumns.rows) {
+        pieces.push(...row.map((cell) => stripHtml(cell)));
       }
     }
   }
@@ -718,14 +783,43 @@ function cleanTableCompletion(
   };
 }
 
+function cleanMatchingColumns(
+  raw: MatchingColumns,
+):
+  | { ok: true; value: MatchingColumns }
+  | { ok: false; error: string } {
+  const rows = (raw.rows ?? [])
+    .slice(0, MATCHING_COLUMNS_MAX_ROWS)
+    .map((row) => (row ?? []).map((cell) => sanitizeRichHtml(cell ?? "").trim()))
+    .filter((row) => row.some((cell) => stripHtml(cell).length > 0));
+  if (rows.length === 0)
+    return { ok: false, error: "Add at least one row to the matching table." };
+  const width = rows.reduce((max, row) => Math.max(max, row.length), 0);
+  if (width < MATCHING_COLUMNS_MIN_COLUMNS)
+    return { ok: false, error: "Each matching row needs at least two parts." };
+  if (width > MATCHING_COLUMNS_MAX_COLUMNS)
+    return {
+      ok: false,
+      error: `A matching table can have at most ${MATCHING_COLUMNS_MAX_COLUMNS} columns.`,
+    };
+  const normalized = rows.map((row) =>
+    Array.from({ length: width }, (_, index) => row[index] ?? ""),
+  );
+  if (normalized.some((row) => row.some((cell) => !stripHtml(cell).length)))
+    return { ok: false, error: "Each matching row needs a part in every column." };
+  return { ok: true, value: { rows: normalized } };
+}
+
 export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation {
-  // A single written question stores its prompt as part (a), and a table-completion
-  // question stores it in the table, so the stem may be empty in both cases.
+  // A single written question stores its prompt as part (a), a table-completion
+  // question stores it in the table, and a matching question stores it in its
+  // printed instruction, so the stem may be empty in all three cases.
   const stemIsOptional =
     draft.type === "CQ" &&
     !stripHtml(sanitizeRichHtml(draft.stem ?? "")) &&
     (draft.parts.some((part) => stripHtml(sanitizeRichHtml(part.text ?? ""))) ||
-      Boolean(draft.tableCompletion));
+      Boolean(draft.tableCompletion) ||
+      Boolean(draft.matchingColumns));
   const stem = stemIsOptional
     ? { ok: true as const, html: "" }
     : cleanText(draft.stem, "Question text", 20000);
@@ -789,6 +883,13 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation 
     const parsed = cleanTableCompletion(draft.tableCompletion);
     if (!parsed.ok) return parsed;
     tableCompletion = parsed.value;
+  }
+
+  let matchingColumns: MatchingColumns | undefined;
+  if (draft.matchingColumns) {
+    const parsed = cleanMatchingColumns(draft.matchingColumns);
+    if (!parsed.ok) return parsed;
+    matchingColumns = parsed.value;
   }
 
   const rawGapAnswers = (draft.gapAnswers ?? [])
@@ -861,6 +962,7 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation 
       parts: [],
       ...(passage ? { passage } : {}),
       ...(tableCompletion ? { tableCompletion } : {}),
+      ...(matchingColumns ? { matchingColumns } : {}),
       ...(gapAnswers.some(Boolean) ? { gapAnswers } : {}),
     };
     return {
@@ -876,6 +978,7 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation 
     parts,
     ...(passage ? { passage } : {}),
     ...(tableCompletion ? { tableCompletion } : {}),
+    ...(matchingColumns ? { matchingColumns } : {}),
     ...(gapAnswers.some(Boolean) ? { gapAnswers } : {}),
   };
   return {
@@ -936,7 +1039,29 @@ export function readDraftFromForm(formData: FormData): QuestionDraft {
       text(`gap_answer_${gapIndex}`),
     ),
     ...(readTableFromForm(text) ?? {}),
+    ...(readMatchingColumnsFromForm(text) ?? {}),
   };
+}
+
+function readMatchingColumnsFromForm(text: (key: string) => string) {
+  if (text("mc_present") !== "1") return null;
+  const parsedColumns = Number.parseInt(text("mc_col_count"), 10);
+  const columnCount = Number.isInteger(parsedColumns)
+    ? Math.min(
+        Math.max(parsedColumns, MATCHING_COLUMNS_MIN_COLUMNS),
+        MATCHING_COLUMNS_MAX_COLUMNS,
+      )
+    : MATCHING_COLUMNS_DEFAULT_COLUMNS;
+  const rowCount = Number.parseInt(text("mc_row_count"), 10);
+  const rows =
+    Number.isInteger(rowCount) && rowCount > 0
+      ? Array.from({ length: Math.min(rowCount, MATCHING_COLUMNS_MAX_ROWS) }, (_, rowIndex) =>
+          Array.from({ length: columnCount }, (_, columnIndex) =>
+            text(`mc_cell_${rowIndex}_${columnIndex}`),
+          ),
+        ).filter((row) => row.some(Boolean))
+      : [];
+  return { matchingColumns: { rows } };
 }
 
 function readTableFromForm(text: (key: string) => string) {

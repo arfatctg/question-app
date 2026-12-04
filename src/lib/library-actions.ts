@@ -14,6 +14,7 @@ import {
   parseQuestionPayload,
   payloadExcerpt,
   validateQuestionDraft,
+  type MatchingColumns,
   type QuestionDraft,
   type QuestionDraftPart,
   type TableCompletion,
@@ -81,6 +82,7 @@ export type LibraryQuestionEditInput = {
   passage?: string;
   gapAnswers?: string[];
   tableCompletion?: TableCompletion;
+  matchingColumns?: MatchingColumns;
 };
 
 export type LibrarySaveResult =
@@ -173,6 +175,7 @@ export async function saveLibraryQuestion(
     passage: input.passage,
     gapAnswers: input.gapAnswers,
     tableCompletion: input.tableCompletion,
+    matchingColumns: input.matchingColumns,
   };
   const validation = validateQuestionDraft(draft);
   if (!validation.ok) return { ok: false, error: t.text(validation.error) };
