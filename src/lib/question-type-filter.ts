@@ -40,6 +40,33 @@ export function questionTypeFilterValue(fields: {
 
 export type QuestionTypeFilterOption = { value: string; label: string };
 
+export type QuestionTypeFacetRow = {
+  questionTypeKey: string | null;
+  sourceType: string | null;
+};
+
+/**
+ * Splits grouped question rows into registry keys and the imported source
+ * names that still need a filter of their own. Imported names are aliases of
+ * a registry type once every question carrying them has been keyed, so the
+ * key filter already covers them and listing the alias again would duplicate
+ * the option ("Completing a story" vs "Completing Stories").
+ */
+export function splitQuestionTypeFacets(
+  rows: readonly QuestionTypeFacetRow[],
+): { keys: string[]; sourceTypes: string[] } {
+  const keys = new Set<string>();
+  const unkeyedSources = new Set<string>();
+  for (const row of rows) {
+    if (row.questionTypeKey) keys.add(row.questionTypeKey);
+    if (row.sourceType && !row.questionTypeKey) unkeyedSources.add(row.sourceType);
+  }
+  return {
+    keys: [...keys],
+    sourceTypes: [...unkeyedSources].sort((a, b) => a.localeCompare(b)),
+  };
+}
+
 /**
  * Options for the type filter: the registry types that have rows in the
  * current scope, in registry order, then imported names the registry misses.

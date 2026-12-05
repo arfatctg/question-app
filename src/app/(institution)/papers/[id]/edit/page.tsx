@@ -22,6 +22,7 @@ import {
   type PaperVersionMeta,
 } from "@/lib/paper-types";
 import { PERMISSIONS } from "@/lib/permissions";
+import { splitQuestionTypeFacets } from "@/lib/question-type-filter";
 import { QUOTA, readQuota } from "@/lib/quota";
 import { sectionTypesForClassSubject } from "@/lib/section-types";
 import { can, requireTenant, tenantViewer } from "@/lib/tenant";
@@ -220,23 +221,12 @@ export default async function PaperBuilderPage({
     subjectId: paper.subjectId,
     AND: [questionVisibilityWhere(viewer, questionScope, tenant.institution.id)],
   };
-  const [sourceTypeGroups, typeKeyGroups] = await Promise.all([
-    db.question.groupBy({
-      by: ["sourceType"],
-      where: { ...searchTypeWhere, sourceType: { not: null } },
-      orderBy: { sourceType: "asc" },
-    }),
-    db.question.groupBy({
-      by: ["questionTypeKey"],
-      where: { ...searchTypeWhere, questionTypeKey: { not: null } },
-    }),
-  ]);
-  const sourceTypes = sourceTypeGroups
-    .map((group) => group.sourceType)
-    .filter((label): label is string => Boolean(label));
-  const questionTypeKeys = typeKeyGroups
-    .map((group) => group.questionTypeKey)
-    .filter((key): key is string => Boolean(key));
+  const typeGroups = await db.question.groupBy({
+    by: ["questionTypeKey", "sourceType"],
+    where: searchTypeWhere,
+  });
+  const { keys: questionTypeKeys, sourceTypes } =
+    splitQuestionTypeFacets(typeGroups);
 
   const items = toBuilderItems(paper.items);
   const initialSections = parsePaperSectionRows(paper.sections);

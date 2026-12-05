@@ -7,7 +7,10 @@ import type {
 } from "@prisma/client";
 import { db } from "@/lib/db";
 import { decodeQuestionCursor, encodeQuestionCursor } from "@/lib/paper-queries";
-import { parseQuestionTypeFilter } from "@/lib/question-type-filter";
+import {
+  parseQuestionTypeFilter,
+  splitQuestionTypeFacets,
+} from "@/lib/question-type-filter";
 import { curriculumClassIds } from "@/lib/taxonomy-alias";
 import {
   parseQuestionPayload,
@@ -294,25 +297,11 @@ export async function listLibraryQuestionTypes(input: {
     ...input,
     filters: { ...input.filters, questionTypeKey: "", sourceType: "" },
   });
-  const [keyGroups, sourceGroups] = await Promise.all([
-    db.question.groupBy({
-      by: ["questionTypeKey"],
-      where: { ...where, questionTypeKey: { not: null } },
-    }),
-    db.question.groupBy({
-      by: ["sourceType"],
-      where: { ...where, sourceType: { not: null } },
-      orderBy: { sourceType: "asc" },
-    }),
-  ]);
-  return {
-    keys: keyGroups
-      .map((group) => group.questionTypeKey)
-      .filter((key): key is string => Boolean(key)),
-    sourceTypes: sourceGroups
-      .map((group) => group.sourceType)
-      .filter((label): label is string => Boolean(label)),
-  };
+  const groups = await db.question.groupBy({
+    by: ["questionTypeKey", "sourceType"],
+    where,
+  });
+  return splitQuestionTypeFacets(groups);
 }
 
 export function emptyLibraryFilters(type: QuestionType = "MCQ"): LibraryFilters {

@@ -17,6 +17,7 @@ import {
 import {
   buildQuestionTypeFilterOptions,
   questionTypeFilterValue,
+  splitQuestionTypeFacets,
 } from "@/lib/question-type-filter";
 import { loadActiveSectionTypes } from "@/lib/section-types";
 import { parseQuestionPayload, payloadExcerpt } from "@/lib/questions";
@@ -110,24 +111,14 @@ export default async function GlobalQuestionsPage({
     questionTypeKey: "",
     sourceType: "",
   });
-  const [typeKeyGroups, sourceTypeGroups] = await Promise.all([
-    db.question.groupBy({
-      by: ["questionTypeKey"],
-      where: { ...typeWhere, questionTypeKey: { not: null } },
-    }),
-    db.question.groupBy({
-      by: ["sourceType"],
-      where: { ...typeWhere, sourceType: { not: null } },
-      orderBy: { sourceType: "asc" },
-    }),
-  ]);
+  const typeGroups = await db.question.groupBy({
+    by: ["questionTypeKey", "sourceType"],
+    where: typeWhere,
+  });
+  const { keys: typeKeys, sourceTypes } = splitQuestionTypeFacets(typeGroups);
   const typeOptions = buildQuestionTypeFilterOptions({
-    keys: typeKeyGroups
-      .map((group) => group.questionTypeKey)
-      .filter((key): key is string => Boolean(key)),
-    sourceTypes: sourceTypeGroups
-      .map((group) => group.sourceType)
-      .filter((label): label is string => Boolean(label)),
+    keys: typeKeys,
+    sourceTypes,
     types: sectionTypes,
     bengali,
   });

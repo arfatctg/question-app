@@ -3,6 +3,7 @@ import {
   buildQuestionTypeFilterOptions,
   parseQuestionTypeFilter,
   questionTypeFilterValue,
+  splitQuestionTypeFacets,
 } from "@/lib/question-type-filter";
 
 const types = [
@@ -44,6 +45,37 @@ describe("question type filter value", () => {
     expect(
       questionTypeFilterValue({ questionTypeKey: "srijonshil", sourceType: "CQ" }),
     ).toBe("key:srijonshil");
+  });
+});
+
+describe("question type facets", () => {
+  it("merges imported names whose questions all carry a registry key", () => {
+    const facets = splitQuestionTypeFacets([
+      { questionTypeKey: "completing_story", sourceType: "Completing Stories" },
+      { questionTypeKey: "completing_story", sourceType: "Completing a Story" },
+    ]);
+    expect(facets).toEqual({ keys: ["completing_story"], sourceTypes: [] });
+
+    const options = buildQuestionTypeFilterOptions({
+      ...facets,
+      types: [
+        { key: "completing_story", label: "Completing a story", labelBn: "গল্প" },
+      ],
+      bengali: false,
+    });
+    expect(options).toEqual([
+      { value: "key:completing_story", label: "Completing a story" },
+    ]);
+  });
+
+  it("keeps an imported name while any question under it is unkeyed", () => {
+    const facets = splitQuestionTypeFacets([
+      { questionTypeKey: "essay", sourceType: "Composition" },
+      { questionTypeKey: null, sourceType: "Composition" },
+      { questionTypeKey: "essay", sourceType: "প্রবন্ধ রচনা" },
+    ]);
+    expect(facets.keys).toEqual(["essay"]);
+    expect(facets.sourceTypes).toEqual(["Composition"]);
   });
 });
 
