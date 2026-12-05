@@ -870,13 +870,20 @@ export function PaperBuilder({
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          href={paper.examId ? `/exams/${paper.examId}` : "/papers"}
-          className="flex w-fit items-center gap-2 text-sm text-muted-foreground transition hover:text-foreground"
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            if (window.history.length > 1) {
+              router.back();
+            } else {
+              router.push(paper.examId ? `/exams/${paper.examId}` : "/papers");
+            }
+          }}
         >
-          <ArrowLeft className="size-4" />
+          <ArrowLeft />
           {paper.examName ?? t("Papers")}
-        </Link>
+        </Button>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
             <Eye />
