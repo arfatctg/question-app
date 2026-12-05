@@ -728,6 +728,8 @@ export const master = {
   "No plan yet": "এখনো কোনো প্ল্যান নেই",
   "No plans yet": "এখনো কোনো প্ল্যান নেই",
   "No platform roles": "কোনো প্ল্যাটফর্ম রোল নেই",
+  "No question types match your search.":
+    "আপনার খোঁজার সাথে কোনো প্রশ্নের ধরন মেলেনি।",
   "No questions match those filters":
     "ওই ফিল্টারগুলোর সাথে কোনো প্রশ্ন মেলে না",
   "No questions were generated": "কোনো প্রশ্ন জেনারেট হয়নি",
@@ -970,6 +972,7 @@ export const master = {
   "Schools and coaching centres on the platform. Open a dashboard in support mode to help a tenant.":
     "প্ল্যাটফর্মের স্কুল ও কোচিং সেন্টার। কোনো টেন্যান্টকে সাহায্য করতে সাপোর্ট মোডে ড্যাশবোর্ড খুলুন।",
   "Search by name, code or slug": "নাম, কোড বা slug দিয়ে খুঁজুন",
+  "Search question types by name or key…": "নাম বা key দিয়ে প্রশ্নের ধরন খুঁজুন…",
   "Search question, options or answers…": "প্রশ্ন, অপশন বা উত্তর খুঁজুন…",
   "Select a class": "একটি শ্রেণি নির্বাচন করুন",
   "Select a subject": "একটি বিষয় নির্বাচন করুন",
