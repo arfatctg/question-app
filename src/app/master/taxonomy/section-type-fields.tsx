@@ -13,18 +13,13 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/client";
 import { SECTION_SHAPES, type SectionTypeOption } from "@/lib/group-kinds";
+import {
+  ClassSubjectPicker,
+  targetKey,
+  type TaxonomyClassroom,
+} from "./class-subject-picker";
 
-export type TaxonomyClassroom = {
-  id: string;
-  name: string;
-  nameBn: string;
-  level: number;
-  subjects: { id: string; name: string; nameBn: string }[];
-};
-
-function targetKey(classId: string, subjectId: string) {
-  return `${classId}:${subjectId}`;
-}
+export type { TaxonomyClassroom } from "./class-subject-picker";
 
 export function SectionTypeFields({
   classrooms,
@@ -49,31 +44,6 @@ export function SectionTypeFields({
     }
     return initial;
   });
-
-  function toggle(key: string, on: boolean) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (on) next.add(key);
-      else next.delete(key);
-      return next;
-    });
-  }
-
-  function toggleClass(classroom: TaxonomyClassroom, on: boolean) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      for (const subject of classroom.subjects) {
-        next.delete(targetKey(classroom.id, subject.id));
-      }
-      if (on) {
-        const preferred =
-          classroom.subjects.find((subject) => subject.name === "Bangla") ??
-          classroom.subjects[0];
-        if (preferred) next.add(targetKey(classroom.id, preferred.id));
-      }
-      return next;
-    });
-  }
 
   return (
     <>
@@ -209,71 +179,12 @@ export function SectionTypeFields({
         label={t("Classes and subjects")}
         hint={t("The section type is offered for these class and subject pairs.")}
       >
-        <div className="flex flex-col gap-2">
-          {classrooms.map((classroom) => {
-            const checkedCount = classroom.subjects.filter((subject) =>
-              selected.has(targetKey(classroom.id, subject.id)),
-            ).length;
-            return (
-              <div
-                key={classroom.id}
-                className="rounded-2xl border border-border/60 p-3"
-              >
-                <label className="flex items-center gap-2 text-sm font-medium">
-                  <input
-                    type="checkbox"
-                    checked={checkedCount > 0}
-                    onChange={(event) =>
-                      toggleClass(classroom, event.target.checked)
-                    }
-                    className="size-4 accent-primary"
-                  />
-                  <span className="font-bengali">{classroom.nameBn}</span>
-                  <span className="text-xs font-normal text-muted-foreground">
-                    {classroom.name}
-                  </span>
-                </label>
-                {classroom.subjects.length === 0 ? (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {t("No subjects are linked to this class.")}
-                  </p>
-                ) : (
-                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 pl-6">
-                    {classroom.subjects.map((subject) => {
-                      const key = targetKey(classroom.id, subject.id);
-                      return (
-                        <label
-                          key={subject.id}
-                          className="flex items-center gap-1.5 text-sm"
-                        >
-                          <input
-                            type="checkbox"
-                            name="targets"
-                            value={key}
-                            checked={selected.has(key)}
-                            onChange={(event) =>
-                              toggle(key, event.target.checked)
-                            }
-                            className="size-3.5 accent-primary"
-                          />
-                          <span className="font-bengali">{subject.nameBn}</span>
-                          <span className="text-xs text-muted-foreground">
-                            {subject.name}
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
-                {checkedCount === 0 ? (
-                  <p className="mt-1.5 pl-6 text-xs text-muted-foreground">
-                    {t("Tick at least one subject to offer it for this class.")}
-                  </p>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
+        <ClassSubjectPicker
+          classrooms={classrooms}
+          selected={selected}
+          onChange={setSelected}
+          className="h-96"
+        />
         <p className="mt-1 text-xs text-muted-foreground">
           {t("Pick at least one class and subject.")}
         </p>

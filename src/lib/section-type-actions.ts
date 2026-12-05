@@ -253,6 +253,55 @@ export async function updateSectionType(
   return { success: t("{name} updated.", { name: parsed.data.label }) };
 }
 
+/** Saves only the class-subject availability shown in the assign drawer. */
+export async function assignSectionTargets(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const t = await getT();
+  const session = await requireMasterAccess(PERMISSIONS.taxonomyManage);
+
+  const sectionTypeId = text(formData, "sectionTypeId");
+  const current = await db.primarySectionType.findUnique({
+    where: { id: sectionTypeId },
+    select: { id: true, key: true, label: true },
+  });
+  if (!current) return { error: t("Section type not found.") };
+
+  const pairs = targets(formData);
+  if (pairs.length === 0) {
+    return { error: t("Pick at least one class and subject.") };
+  }
+  const mapped = await validTargets(pairs);
+  if (!mapped) {
+    return { error: t("Pick a subject that is linked to its class.") };
+  }
+
+  await db.$transaction([
+    db.primarySectionTypeTarget.deleteMany({
+      where: { sectionTypeId: current.id },
+    }),
+    db.primarySectionTypeTarget.createMany({
+      data: mapped.map((target) => ({
+        sectionTypeId: current.id,
+        classId: target.classId,
+        subjectId: target.subjectId,
+      })),
+    }),
+  ]);
+
+  await recordAudit({
+    action: "taxonomy.section_type_targets_updated",
+    entityType: "PrimarySectionType",
+    entityId: current.id,
+    actorId: session.user.id,
+    metadata: { key: current.key, targets: mapped },
+  });
+
+  refresh();
+  return { success: t("Assignments saved for {name}.", { name: current.label }) };
+}
+
 export async function toggleSectionType(
   _state: ActionState,
   formData: FormData,

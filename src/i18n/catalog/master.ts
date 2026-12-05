@@ -26,6 +26,7 @@ export const master = {
   "Temporary password": "সাময়িক পাসওয়ার্ড",
   "Copied": "কপি হয়েছে",
   "Copy": "কপি করুন",
+  "Copy from…": "থেকে কপি করুন…",
 
   // Server action messages
   " and {count} lesson": " এবং {count}টি পাঠ",
@@ -41,6 +42,9 @@ export const master = {
   "Adding…": "যোগ করা হচ্ছে…",
   "An account already uses that email. Assign platform access to the existing account instead.":
     "এই ইমেইলটি ইতিমধ্যে একটি অ্যাকাউন্টে ব্যবহৃত হচ্ছে। এর বদলে বিদ্যমান অ্যাকাউন্টকে প্ল্যাটফর্ম অ্যাক্সেস দিন।",
+  "Assign availability": "উপলব্ধতা নির্ধারণ করুন",
+  "Assign classes": "শ্রেণি নির্ধারণ করুন",
+  "Assignments saved for {name}.": "{name}-এর জন্য নির্ধারণ সংরক্ষিত হয়েছে।",
   "Brand colour must be a hex value like #276500.":
     "ব্র্যান্ড রঙ #276500-এর মতো একটি হেক্স মান হতে হবে।",
   "Branding saved.": "ব্র্যান্ডিং সংরক্ষিত হয়েছে।",
@@ -59,6 +63,9 @@ export const master = {
   "Class not found.": "শ্রেণি খুঁজে পাওয়া যায়নি।",
   "Class updated.": "শ্রেণি হালনাগাদ করা হয়েছে।",
   "Code {code} is already used.": "কোড {code} ইতিমধ্যে ব্যবহৃত হচ্ছে।",
+  "Configure": "কনফিগার করুন",
+  "Configure question formats and assign which classes & subjects can use them.":
+    "প্রশ্নের ফরম্যাট কনফিগার করুন এবং কোন শ্রেণি ও বিষয় সেগুলো ব্যবহার করতে পারবে তা নির্ধারণ করুন।",
   "Default trial must be between 0 and 365 days.":
     "ডিফল্ট ট্রায়াল 0 থেকে 365 দিনের মধ্যে হতে হবে।",
   "Enter a lesson title.": "পাঠের শিরোনাম লিখুন।",
@@ -96,6 +103,7 @@ export const master = {
   "Missing institution.": "প্রতিষ্ঠান অনুপস্থিত।",
   "No AI settings stored.": "কোনো AI সেটিংস সংরক্ষিত নেই।",
   "No change.": "কোনো পরিবর্তন নেই।",
+  "No subjects match this filter.": "এই ফিল্টারে কোনো বিষয় মেলেনি।",
   "No voice settings stored.": "কোনো ভয়েস সেটিংস সংরক্ষিত নেই।",
   "Paste the provider API key.": "প্রোভাইডারের API key পেস্ট করুন।",
   "Payment of ৳{amount} recorded on invoice {number}.":
@@ -465,6 +473,7 @@ export const master = {
     "এর অধ্যায়, পৃষ্ঠা ও সংরক্ষিত PDF মুছে ফেলে। এটি ফিরিয়ে আনা যাবে না।",
   "Deny {name}": "{name}-কে অনুমতি দেবেন না",
   "Description": "বিবরণ",
+  "Deselect all": "সব অনির্বাচন করুন",
   "Details": "বিস্তারিত",
   "Disable": "নিষ্ক্রিয় করুন",
   "Disable mapping": "ম্যাপিং নিষ্ক্রিয় করুন",
@@ -502,6 +511,8 @@ export const master = {
   "Enable books and textbook-based generation":
     "বই ও পাঠ্যবই-ভিত্তিক জেনারেশন সক্রিয় করুন",
   "Enable mapping": "ম্যাপিং সক্রিয় করুন",
+  "Enabled in {classes} classes · {subjects} subjects":
+    "{classes}টি শ্রেণিতে সক্রিয় · {subjects}টি বিষয়",
   "English name": "ইংরেজি নাম",
   "English title": "ইংরেজি শিরোনাম",
   "Entity": "সত্তা",
@@ -545,6 +556,7 @@ export const master = {
   "Filter by subject": "বিষয় অনুসারে ফিল্টার",
   "Filter by type": "ধরন অনুসারে ফিল্টার",
   "Filter rows by status": "স্ট্যাটাস অনুসারে সারি ফিল্টার করুন",
+  "Filter subjects in this class…": "এই শ্রেণির বিষয় ফিল্টার করুন…",
   "Finished with warnings": "সতর্কতা সহ শেষ",
   "First PDF page": "প্রথম PDF পৃষ্ঠা",
   "First image is page": "প্রথম ছবিটি পৃষ্ঠা",
@@ -735,10 +747,12 @@ export const master = {
   "No textbooks yet": "এখনো কোনো পাঠ্যবই নেই",
   "No voice key stored yet. The microphone stays hidden in the composer until one is saved.":
     "এখনো কোনো ভয়েস key সংরক্ষিত নেই। একটি সংরক্ষণ না করা পর্যন্ত কম্পোজারে মাইক্রোফোন লুকানো থাকবে।",
+  "Not assigned to any class yet": "এখনো কোনো শ্রেণিতে নির্ধারিত নয়",
   "Not mapped": "ম্যাপ করা হয়নি",
   "Not uploaded": "আপলোড করা হয়নি",
   "Notes": "নোট",
   "Nothing here": "এখানে কিছু নেই",
+  "Nothing selected yet.": "এখনো কিছু নির্বাচন করা হয়নি।",
   "Nothing was extracted": "কিছুই এক্সট্রাক্ট হয়নি",
   "Off": "বন্ধ",
   "On": "চালু",
@@ -960,8 +974,11 @@ export const master = {
   "Select a class": "একটি শ্রেণি নির্বাচন করুন",
   "Select a subject": "একটি বিষয় নির্বাচন করুন",
   "Select all {count} matching": "মিলে যাওয়া সব {count}টি নির্বাচন করুন",
+  "Select class": "শ্রেণি নির্বাচন করুন",
   "Select every draft on this page": "এই পৃষ্ঠার প্রতিটি খসড়া নির্বাচন করুন",
   "Select this draft": "এই খসড়াটি নির্বাচন করুন",
+  "Selected across {classes} classes ({subjects} subjects total)":
+    "{classes}টি শ্রেণিজুড়ে নির্বাচিত (মোট {subjects}টি বিষয়)",
   "Send a photo or PDF of a question paper to see what the AI read here.":
     "AI এখানে কী পড়েছে দেখতে প্রশ্নপত্রের একটি ছবি বা PDF পাঠান।",
   "Send a picture or PDF of a printed paper. The AI reads every question, and you choose what to add.":
@@ -1288,6 +1305,8 @@ export const master = {
     "{name} — এর পাঠ্যবই সংস্করণ দেখতে একটি বিষয় বেছে নিন।",
   "{price} · {days}d": "{price} · {days} দিন",
   "{rows} of {total}": "{total}-এর মধ্যে {rows}",
+  "{selected} of {total} subjects selected":
+    "{total}টির মধ্যে {selected}টি বিষয় নির্বাচিত",
   "{title} ({version})": "{title} ({version})",
 
   // Institution subscription, usage and generation tabs
