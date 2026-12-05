@@ -72,7 +72,11 @@ export function paperListWhere(
 
   if (filters.status !== "all") conditions.push({ status: filters.status });
   if (filters.classId) conditions.push({ classId: filters.classId });
-  if (filters.examId) conditions.push({ examId: filters.examId });
+  if (filters.examId) {
+    conditions.push(
+      filters.examId === "none" ? { examId: null } : { examId: filters.examId },
+    );
+  }
   if (filters.q) {
     conditions.push({ title: { contains: filters.q, mode: "insensitive" } });
   }
