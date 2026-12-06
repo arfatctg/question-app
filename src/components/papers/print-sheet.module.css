@@ -248,6 +248,13 @@
   column-span: all;
 }
 
+/* Inside a group the banner must not pull the next question up. */
+.questions .partBanner,
+.subQuestions .partBanner,
+.passageBlock .partBanner {
+  margin-bottom: 0;
+}
+
 .passage {
   break-inside: avoid;
   page-break-inside: avoid;
