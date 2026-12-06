@@ -498,23 +498,30 @@ async function main() {
         waitUntil: "domcontentloaded",
         timeout: 60000,
       });
-      await page.waitForSelector('a[href^="/create?slot="]', {
+
+      const classSelector = `a[href^="/exams/${created.examId}?class="]`;
+      await page.waitForSelector(classSelector, { timeout: 60000 });
+      const classHref = await page.evaluate((selector) => {
+        const link = document.querySelector(selector);
+        return link ? link.getAttribute("href") : null;
+      }, classSelector);
+      if (!classHref) throw new Error("The exam has no class to open.");
+
+      await page.goto(`${BASE_URL}${classHref}`, {
+        waitUntil: "domcontentloaded",
         timeout: 60000,
       });
 
-      const createHref = await page.evaluate(() => {
-        for (const anchor of document.querySelectorAll(
-          'a[href^="/create?slot="]',
-        )) {
-          // Table cells concatenate without separators ("CraftsMCQ25"), so a
-          // word-boundary match on "MCQ" would never fire here.
-          const row = anchor.closest("tr");
-          if (row && /MCQ/.test(row.textContent ?? "")) {
-            return anchor.getAttribute("href");
-          }
-        }
-        return null;
+      const createSelector =
+        '[data-slot-paper-type="MCQ"] a[href^="/create?slot="]';
+      await page.waitForSelector(createSelector, {
+        timeout: 60000,
       });
+
+      const createHref = await page.evaluate((selector) => {
+        const anchor = document.querySelector(selector);
+        return anchor ? anchor.getAttribute("href") : null;
+      }, createSelector);
       if (!createHref) throw new Error("No unstarted MCQ slot found.");
 
       await page.goto(`${BASE_URL}${createHref}`, {

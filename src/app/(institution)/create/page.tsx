@@ -66,7 +66,7 @@ export default async function CreatePage({
           paperType: true,
           targetCount: true,
           targetMarks: true,
-          class: { select: { name: true } },
+          class: { select: { id: true, name: true } },
           subject: { select: { name: true } },
           exam: { select: { id: true, name: true } },
           papers: {
@@ -253,7 +253,7 @@ export default async function CreatePage({
   return (
     <div className="flex flex-col gap-5">
       <Link
-        href={`/exams/${slot.exam.id}`}
+        href={`/exams/${slot.exam.id}?class=${slot.class.id}`}
         className="flex w-fit items-center gap-2 text-sm text-muted-foreground transition hover:text-foreground"
       >
         <ArrowLeft className="size-4" />

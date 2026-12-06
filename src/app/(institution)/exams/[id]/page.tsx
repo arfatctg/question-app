@@ -1,27 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  ArrowLeft,
-  Pencil,
-  Plus,
-  Settings2,
-  Trash2,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Pencil, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/stat-card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { formatDate } from "@/i18n/format";
 import { getLocale, getT } from "@/i18n/server";
 import { db } from "@/lib/db";
@@ -36,14 +21,13 @@ import {
   dateInputValue,
   deriveExamStatus,
   EXAM_STATUS_LABEL,
-  PAPER_STATUS_LABEL,
   slotProgress,
   slotTargets,
 } from "@/lib/exam-status";
 import { PERMISSIONS } from "@/lib/permissions";
 import { classSubjectPairs } from "@/lib/taxonomy-alias";
 import { can, requirePermission, requireTenant, tenantViewer } from "@/lib/tenant";
-import { SlotTargetsDialog } from "./slot-targets-dialog";
+import { SubjectBrowser, type SubjectCardData } from "./subject-browser";
 import { DeleteExamDialog } from "../delete-exam-dialog";
 import { ExamDialog, type ExamDialogValues } from "../exam-dialog";
 
@@ -54,15 +38,12 @@ const examStatusBadge = {
   ARCHIVED: "muted",
 } as const;
 
-const paperStatusBadge = {
-  DRAFT: "muted",
-  IN_PROGRESS: "warning",
-  COMPLETE: "brand",
-  FINALIZED: "success",
-} as const;
+const cardClass =
+  "group flex flex-col justify-between gap-4 rounded-2xl border border-border/70 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition hover:border-brand/60";
 
 type ExamDetailProps = {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ class?: string | string[] | undefined }>;
 };
 
 export async function generateMetadata({
@@ -80,12 +61,16 @@ export async function generateMetadata({
   return { title: exam?.name ?? t("Exam") };
 }
 
-export default async function ExamDetailPage({ params }: ExamDetailProps) {
+export default async function ExamDetailPage({
+  params,
+  searchParams,
+}: ExamDetailProps) {
   const tenant = await requireTenant();
   const [t, locale] = await Promise.all([getT(), getLocale()]);
   requirePermission(tenant, PERMISSIONS.examView);
 
   const { id } = await params;
+  const { class: classParam } = await searchParams;
   const institutionId = tenant.institution.id;
   const viewer = tenantViewer(tenant);
 
@@ -135,7 +120,7 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
           paperType: true,
           targetCount: true,
           targetMarks: true,
-          class: { select: { name: true } },
+          class: { select: { name: true, level: true } },
           subject: { select: { name: true } },
           papers: {
             where: { deletedAt: null },
@@ -185,14 +170,107 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
 
   const taxonomy = limitTaxonomy(limit, classes, subjects, pairs);
   const derivedStatus = deriveExamStatus(exam);
-  const paperCount = visibleSlots.filter((slot) => slot.papers.length > 0).length;
-  const completedSlots = visibleSlots.filter((slot) => {
+
+  const slotViews = visibleSlots.map((slot) => {
+    const targets = slotTargets(slot);
     const selected = slot.papers.reduce(
       (sum, paper) => sum + paper._count.items,
       0,
     );
-    return slotProgress(selected, slotTargets(slot).count).complete;
-  }).length;
+    return {
+      slot,
+      targets,
+      selected,
+      progress: slotProgress(selected, targets.count),
+    };
+  });
+  type SlotView = (typeof slotViews)[number];
+
+  const classGroups = new Map<
+    string,
+    {
+      classId: string;
+      className: string;
+      level: number;
+      slots: SlotView[];
+      subjectIds: Set<string>;
+      paperCount: number;
+      completed: number;
+      selected: number;
+      target: number;
+    }
+  >();
+
+  for (const view of slotViews) {
+    const { slot } = view;
+    let group = classGroups.get(slot.classId);
+    if (!group) {
+      group = {
+        classId: slot.classId,
+        className: slot.class.name,
+        level: slot.class.level,
+        slots: [],
+        subjectIds: new Set(),
+        paperCount: 0,
+        completed: 0,
+        selected: 0,
+        target: 0,
+      };
+      classGroups.set(slot.classId, group);
+    }
+    group.slots.push(view);
+    group.subjectIds.add(slot.subjectId);
+    if (slot.papers.length > 0) group.paperCount += 1;
+    if (view.progress.complete) group.completed += 1;
+    group.selected += view.selected;
+    group.target += view.targets.count;
+  }
+
+  const classCards = Array.from(classGroups.values()).sort(
+    (a, b) => a.level - b.level,
+  );
+  const requestedClassId =
+    typeof classParam === "string" ? classParam : null;
+  const activeClass = requestedClassId
+    ? (classGroups.get(requestedClassId) ?? null)
+    : null;
+
+  const paperCount = slotViews.filter(
+    (view) => view.slot.papers.length > 0,
+  ).length;
+  const completedSlots = slotViews.filter(
+    (view) => view.progress.complete,
+  ).length;
+
+  const subjectGroups = new Map<string, SubjectCardData>();
+  for (const view of activeClass?.slots ?? []) {
+    const { slot } = view;
+    let group = subjectGroups.get(slot.subjectId);
+    if (!group) {
+      group = {
+        subjectId: slot.subjectId,
+        subjectName: slot.subject.name,
+        slots: [],
+      };
+      subjectGroups.set(slot.subjectId, group);
+    }
+    group.slots.push({
+      id: slot.id,
+      paperType: slot.paperType,
+      targetCount: view.targets.count,
+      targetMarks: view.targets.marks,
+      selected: view.selected,
+      papers: slot.papers.map((paper) => ({
+        id: paper.id,
+        title: paper.title,
+        setName: paper.setName,
+        setNameBn: paper.setNameBn,
+        status: paper.status,
+        itemCount: paper._count.items,
+      })),
+    });
+  }
+  const subjectCards = Array.from(subjectGroups.values());
 
   const editValues: ExamDialogValues = {
     id: exam.id,
@@ -214,221 +292,203 @@ export default async function ExamDetailPage({ params }: ExamDetailProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      <Link
-        href="/exams"
-        className="flex w-fit items-center gap-2 text-sm text-muted-foreground transition hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" />
-        {t("Exams")}
-      </Link>
+      {activeClass ? (
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href={`/exams/${exam.id}`}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-semibold text-foreground shadow-xs transition hover:bg-surface"
+          >
+            <ArrowLeft className="size-3.5" />
+            {exam.name}
+          </Link>
+          <nav className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <Link href="/exams" className="hover:text-foreground">
+              {t("Exams")}
+            </Link>
+            <span>/</span>
+            <Link
+              href={`/exams/${exam.id}`}
+              className="hover:text-foreground"
+            >
+              {exam.name}
+            </Link>
+            <span>/</span>
+            <span className="font-semibold text-brand-800">
+              {activeClass.className}
+            </span>
+          </nav>
+        </div>
+      ) : (
+        <Link
+          href="/exams"
+          className="flex w-fit items-center gap-2 text-sm text-muted-foreground transition hover:text-foreground"
+        >
+          <ArrowLeft className="size-4" />
+          {t("Exams")}
+        </Link>
+      )}
 
       <PageHeader
-        title={exam.name}
-        description={exam.description ?? undefined}
+        title={activeClass ? activeClass.className : exam.name}
+        description={
+          activeClass
+            ? [
+                exam.name,
+                t.plural(activeClass.subjectIds.size, {
+                  one: "{count} subject",
+                  other: "{count} subjects",
+                }),
+              ].join(" · ")
+            : (exam.description ?? undefined)
+        }
         actions={
-          <>
-            {canEdit ? (
-              <ExamDialog
-                mode="edit"
-                exam={editValues}
-                classes={taxonomy.classes}
-                subjects={taxonomy.subjects}
-                pairs={taxonomy.pairs}
-                examTypes={examTypes}
-                trigger={
-                  <Button variant="outline">
-                    {t("Edit exam")}
-                    <Pencil />
-                  </Button>
-                }
-              />
-            ) : null}
-            {canDelete ? (
-              <DeleteExamDialog
-                examId={exam.id}
-                examName={exam.name}
-                redirectTo="/exams"
-                trigger={
-                  <Button variant="ghost" aria-label={t("Delete exam")}>
-                    <Trash2 className="text-destructive" />
-                  </Button>
-                }
-              />
-            ) : null}
-          </>
+          activeClass ? undefined : (
+            <>
+              {canEdit ? (
+                <ExamDialog
+                  mode="edit"
+                  exam={editValues}
+                  classes={taxonomy.classes}
+                  subjects={taxonomy.subjects}
+                  pairs={taxonomy.pairs}
+                  examTypes={examTypes}
+                  trigger={
+                    <Button variant="outline">
+                      {t("Edit exam")}
+                      <Pencil />
+                    </Button>
+                  }
+                />
+              ) : null}
+              {canDelete ? (
+                <DeleteExamDialog
+                  examId={exam.id}
+                  examName={exam.name}
+                  redirectTo="/exams"
+                  trigger={
+                    <Button variant="ghost" aria-label={t("Delete exam")}>
+                      <Trash2 className="text-destructive" />
+                    </Button>
+                  }
+                />
+              ) : null}
+            </>
+          )
         }
       />
 
-      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        <Badge variant={examStatusBadge[derivedStatus]}>
-          {t.text(EXAM_STATUS_LABEL[derivedStatus])}
-        </Badge>
-        {exam.examType ? <Badge variant="outline">{exam.examType.name}</Badge> : null}
-        <span>
-          {exam.startDate || exam.endDate
-            ? [
-                exam.startDate
-                  ? formatDate(locale, exam.startDate)
-                  : t("No start"),
-                exam.endDate ? formatDate(locale, exam.endDate) : t("No end"),
-              ].join(" – ")
-            : t("No dates set")}
-        </span>
-        {exam.academicYear ? <span>· {exam.academicYear}</span> : null}
-        {exam.createdBy ? (
+      {activeClass ? null : (
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <Badge variant={examStatusBadge[derivedStatus]}>
+            {t.text(EXAM_STATUS_LABEL[derivedStatus])}
+          </Badge>
+          {exam.examType ? (
+            <Badge variant="outline">{exam.examType.name}</Badge>
+          ) : null}
           <span>
-            · {t("Created by {name}", { name: exam.createdBy.name })}
+            {exam.startDate || exam.endDate
+              ? [
+                  exam.startDate
+                    ? formatDate(locale, exam.startDate)
+                    : t("No start"),
+                  exam.endDate ? formatDate(locale, exam.endDate) : t("No end"),
+                ].join(" – ")
+              : t("No dates set")}
           </span>
-        ) : null}
-      </div>
+          {exam.academicYear ? <span>· {exam.academicYear}</span> : null}
+          {exam.createdBy ? (
+            <span>
+              · {t("Created by {name}", { name: exam.createdBy.name })}
+            </span>
+          ) : null}
+        </div>
+      )}
 
       <div className="grid gap-6 md:grid-cols-3">
-        <StatCard label={t("Paper slots")} value={visibleSlots.length} />
-        <StatCard label={t("Papers started")} value={paperCount} />
-        <StatCard label={t("Slots complete")} value={completedSlots} />
+        <StatCard
+          label={t("Paper slots")}
+          value={activeClass ? activeClass.slots.length : visibleSlots.length}
+        />
+        <StatCard
+          label={t("Papers started")}
+          value={activeClass ? activeClass.paperCount : paperCount}
+        />
+        <StatCard
+          label={t("Slots complete")}
+          value={activeClass ? activeClass.completed : completedSlots}
+        />
       </div>
 
-      <Card className="p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 px-1">
-          <div>
-            <h2 className="text-xl font-semibold">{t("Paper blueprint")}</h2>
-            <p className="text-sm text-muted-foreground">
-              {t(
-                "One slot per class and subject. Track how many questions each paper still needs.",
-              )}
-            </p>
-          </div>
-          <span className="text-sm text-muted-foreground tabular-nums">
-            {t.plural(visibleSlots.length, {
-              one: "{count} slot",
-              other: "{count} slots",
-            })}
-          </span>
-        </div>
+      {activeClass ? (
+        <SubjectBrowser
+          subjects={subjectCards}
+          classLabel={activeClass.className}
+          canEdit={canEdit}
+          canCreatePaper={canCreatePaper}
+        />
+      ) : visibleSlots.length === 0 ? (
+        <EmptyState
+          title={t("No slots yet")}
+          description={t(
+            "Edit this exam to add classes, subjects and paper types.",
+          )}
+        />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {classCards.map((group) => {
+            const progress = slotProgress(group.selected, group.target);
+            return (
+              <Link
+                key={group.classId}
+                href={`/exams/${exam.id}?class=${group.classId}`}
+                data-class-id={group.classId}
+                className={cardClass}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="truncate text-base font-semibold transition group-hover:text-brand-800">
+                      {group.className}
+                    </h2>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {t.plural(group.subjectIds.size, {
+                        one: "{count} subject",
+                        other: "{count} subjects",
+                      })}
+                    </p>
+                  </div>
+                  <Badge
+                    variant="success"
+                    className="shrink-0 px-2.5 py-0 text-[11px]"
+                  >
+                    {t("{papers}/{slots} papers", {
+                      papers: group.paperCount,
+                      slots: group.slots.length,
+                    })}
+                  </Badge>
+                </div>
 
-        {visibleSlots.length === 0 ? (
-          <EmptyState
-            title={t("No slots yet")}
-            description={t(
-              "Edit this exam to add classes, subjects and paper types.",
-            )}
-          />
-        ) : (
-          <div className="overflow-hidden rounded-[22px] bg-white/60">
-            <Table>
-              <TableHeader className="bg-surface-alt">
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>{t("Class")}</TableHead>
-                  <TableHead>{t("Subject")}</TableHead>
-                  <TableHead>{t("Progress")}</TableHead>
-                  <TableHead className="w-28 text-right">{t("Action")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {visibleSlots.map((slot) => {
-                  const targets = slotTargets(slot);
-                  const selected = slot.papers.reduce(
-                    (sum, paper) => sum + paper._count.items,
-                    0,
-                  );
-                  const progress = slotProgress(selected, targets.count);
-                  return (
-                    <TableRow key={slot.id}>
-                      <TableCell className="whitespace-nowrap font-medium">
-                        {slot.class.name}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col gap-1">
-                          <span>{slot.subject.name}</span>
-                          <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                            <Badge variant="outline">{slot.paperType}</Badge>
-                            <span className="tabular-nums">
-                              {t("{count} questions · {marks} marks", {
-                                count: targets.count,
-                                marks: targets.marks,
-                              })}
-                            </span>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col gap-1.5">
-                          <div className="flex items-center gap-2">
-                            <div className="h-2 w-24 overflow-hidden rounded-full bg-surface-alt">
-                              <div
-                                className="h-full rounded-full bg-brand"
-                                style={{ width: `${progress.percent}%` }}
-                              />
-                            </div>
-                            <span className="text-xs text-muted-foreground tabular-nums">
-                              {progress.selected}/{progress.target}
-                            </span>
-                          </div>
-                          {slot.papers.length ? (
-                            <div className="flex flex-col gap-1">
-                              {slot.papers.map((item) => (
-                                <Link
-                                  key={item.id}
-                                  href={`/papers/${item.id}/edit`}
-                                  className="flex items-center gap-2 hover:underline"
-                                >
-                                  <Badge variant={paperStatusBadge[item.status]}>
-                                    {t.text(PAPER_STATUS_LABEL[item.status])}
-                                  </Badge>
-                                  <span className="max-w-40 truncate text-xs">
-                                    {item.setName || item.setNameBn || item.title}
-                                  </span>
-                                  <span className="text-xs text-muted-foreground tabular-nums">
-                                    {item._count.items}
-                                  </span>
-                                </Link>
-                              ))}
-                            </div>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">
-                              {t("Not started")}
-                            </span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center justify-end gap-1">
-                          {canEdit ? (
-                            <SlotTargetsDialog
-                              slotId={slot.id}
-                              label={`${slot.class.name} ${slot.subject.name} ${slot.paperType}`}
-                              targetCount={targets.count}
-                              targetMarks={targets.marks}
-                              trigger={
-                                <Button
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  title={t("Edit targets")}
-                                  aria-label={t("Edit targets")}
-                                >
-                                  <Settings2 />
-                                </Button>
-                              }
-                            />
-                          ) : null}
-                          {canCreatePaper ? (
-                            <Button asChild size="sm" variant="outline">
-                              <Link href={`/create?slot=${slot.id}`}>
-                                {t("New set")}
-                                <Plus />
-                              </Link>
-                            </Button>
-                          ) : null}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
-        )}
-      </Card>
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center gap-2">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-surface-alt">
+                      <div
+                        className="h-full rounded-full bg-brand"
+                        style={{ width: `${progress.percent}%` }}
+                      />
+                    </div>
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                      {progress.selected}/{progress.target}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span>{t("View subjects")}</span>
+                    <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

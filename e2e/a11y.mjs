@@ -41,6 +41,14 @@ const AUDITS = [
       { name: "library", path: "/library" },
       { name: "exams", path: "/exams" },
       { name: "exam detail", path: "/exams", follow: 'a[href^="/exams/"]' },
+      {
+        name: "exam class",
+        path: "/exams",
+        follow: [
+          'a[href^="/exams/"]',
+          'a[href^="/exams/"][href*="?class="]',
+        ],
+      },
       { name: "papers", path: "/papers" },
       { name: "paper editor", path: "/papers", follow: 'a[href^="/papers/"]' },
       { name: "create", path: "/create" },
@@ -121,18 +129,23 @@ async function auditPath(page, target, axeSource) {
     .catch(() => {});
 
   if (target.follow) {
-    const href = await page.evaluate((selector) => {
-      const anchor = document.querySelector(selector);
-      return anchor ? anchor.getAttribute("href") : null;
-    }, target.follow);
-    if (!href) return { skipped: "no matching link found" };
-    await page.goto(`${BASE_URL}${href}`, {
-      waitUntil: "domcontentloaded",
-      timeout: 60000,
-    });
-    await page
-      .waitForNetworkIdle({ idleTime: 500, timeout: 20000 })
-      .catch(() => {});
+    const selectors = Array.isArray(target.follow)
+      ? target.follow
+      : [target.follow];
+    for (const selector of selectors) {
+      const href = await page.evaluate((nextSelector) => {
+        const anchor = document.querySelector(nextSelector);
+        return anchor ? anchor.getAttribute("href") : null;
+      }, selector);
+      if (!href) return { skipped: "no matching link found" };
+      await page.goto(`${BASE_URL}${href}`, {
+        waitUntil: "domcontentloaded",
+        timeout: 60000,
+      });
+      await page
+        .waitForNetworkIdle({ idleTime: 500, timeout: 20000 })
+        .catch(() => {});
+    }
   }
 
   await page.evaluate(axeSource);

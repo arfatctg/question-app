@@ -475,6 +475,8 @@ export const institution = {
   "No slots yet": "এখনো কোনো স্লট নেই",
   "No start": "শুরু নেই",
   "No subjects in this exam yet.": "এই পরীক্ষায় এখনো কোনো বিষয় নেই।",
+  "No subjects match your search.":
+    "আপনার অনুসন্ধানের সাথে মিলে যাওয়া কোনো বিষয় নেই।",
   "No teacher assigned": "কোনো শিক্ষক নির্ধারিত নেই",
   "No text yet": "এখনো কোনো লেখা নেই",
   "None of the extracted questions are complete enough to add. Try a clearer photo or scan, or type the questions in by hand.":
@@ -642,6 +644,7 @@ export const institution = {
   "Scheduled": "নির্ধারিত",
   "School": "স্কুল",
   "Search exams by name": "নাম দিয়ে পরীক্ষা খুঁজুন",
+  "Search subjects by name": "নাম দিয়ে বিষয় খুঁজুন",
   "Select {subject} for every class":
     "প্রতিটি শ্রেণির জন্য {subject} নির্বাচন করুন",
   "Select a class": "একটি শ্রেণি বেছে নিন",

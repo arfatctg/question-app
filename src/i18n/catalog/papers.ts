@@ -14,6 +14,7 @@ export const papers = {
   "Search papers by title": "শিরোনাম দিয়ে প্রশ্নপত্র খুঁজুন",
   "Search classes by name": "নাম দিয়ে শ্রেণি খুঁজুন",
   "View classes": "শ্রেণি দেখুন",
+  "View subjects": "বিষয় দেখুন",
   "View papers": "প্রশ্নপত্র দেখুন",
   "No exam": "পরীক্ষা ছাড়া",
   "No exams match your search.": "আপনার খোঁজার সাথে কোনো পরীক্ষা মেলেনি।",
