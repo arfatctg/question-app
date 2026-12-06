@@ -361,9 +361,11 @@ export async function autosavePaper(
       display: "list" | "grouped";
       partBackground?: boolean;
       partAlign?: "left" | "center" | "right";
+      anchorQuestionId?: string;
     }
   >();
   const sectionOrder: string[] = [];
+  const itemIds = new Set(items.map((item) => item.questionId));
   const incomingSections = Array.isArray(payload?.sections) ? payload.sections : [];
   for (const section of incomingSections.slice(0, MAX_PAPER_ITEMS)) {
     const key = typeof section?.key === "string" ? section.key.trim() : "";
@@ -395,6 +397,12 @@ export async function autosavePaper(
           section.partAlign === "center" ||
           section.partAlign === "right")
           ? section.partAlign
+          : undefined,
+      anchorQuestionId:
+        part &&
+        typeof section.anchorQuestionId === "string" &&
+        itemIds.has(section.anchorQuestionId)
+          ? section.anchorQuestionId
           : undefined,
     });
     sectionOrder.push(key);
@@ -428,6 +436,9 @@ export async function autosavePaper(
       ...(meta?.display === "grouped" ? { display: "grouped" as const } : {}),
       ...(meta?.partBackground === false ? { partBackground: false } : {}),
       ...(meta?.partAlign ? { partAlign: meta.partAlign } : {}),
+      ...(meta?.anchorQuestionId
+        ? { anchorQuestionId: meta.anchorQuestionId }
+        : {}),
     };
   });
 
@@ -498,6 +509,9 @@ export async function autosavePaper(
             ...(meta?.display === "grouped" ? { display: "grouped" } : {}),
             ...(meta?.partBackground === false ? { partBackground: false } : {}),
             ...(meta?.partAlign ? { partAlign: meta.partAlign } : {}),
+            ...(meta?.anchorQuestionId
+              ? { anchorQuestionId: meta.anchorQuestionId }
+              : {}),
           } as Prisma.InputJsonValue,
         },
         select: { id: true },
@@ -1193,6 +1207,9 @@ export async function copyPaperContent(input: {
               ? { partBackground: false }
               : {}),
             ...(section.partAlign ? { partAlign: section.partAlign } : {}),
+            ...(section.anchorQuestionId
+              ? { anchorQuestionId: section.anchorQuestionId }
+              : {}),
           } as Prisma.InputJsonValue,
         },
         select: { id: true },

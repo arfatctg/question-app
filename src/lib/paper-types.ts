@@ -61,6 +61,11 @@ export type PaperSectionSettings = {
   partBackground?: boolean;
   /** Part dividers: how the title sits inside the banner. */
   partAlign?: "left" | "center" | "right";
+  /**
+   * Part dividers: the question the banner prints before, letting a part sit
+   * among the questions of a group. Absent means the part is its own block.
+   */
+  anchorQuestionId?: string;
 };
 
 export type PaperSectionTitle = { key: string; title: string } &
@@ -299,6 +304,8 @@ export function parseSectionSettings(value: unknown): PaperSectionSettings {
   ) {
     settings.partAlign = record.partAlign;
   }
+  const anchor = asString(record.anchorQuestionId)?.trim();
+  if (anchor && anchor.length <= 80) settings.anchorQuestionId = anchor;
   return settings;
 }
 

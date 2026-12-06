@@ -24,6 +24,8 @@ import {
   isPartGroup,
   isSentenceOrderGroup,
   isTableCompletionGroup,
+  partPlacements,
+  partsBefore,
   type PaperGroup,
 } from "@/lib/paper-groups";
 import { cn } from "@/lib/utils";
@@ -60,8 +62,27 @@ export function PreviewDialog({
     () => groupNumbering(groups, bengali),
     [groups, bengali],
   );
+  const placements = React.useMemo(() => partPlacements(groups), [groups]);
   const format = (value: number) =>
     bengali ? toBengaliDigits(value) : String(value);
+
+  const partBanner = (group: PaperGroup) => (
+    <div
+      className={cn(
+        "rounded-md border px-4 py-2.5 text-sm font-semibold",
+        group.partBackground !== false
+          ? "border-neutral-900 bg-neutral-900 text-white"
+          : "border-border/60 bg-card text-foreground",
+        group.partAlign === "center"
+          ? "text-center"
+          : group.partAlign === "right"
+            ? "text-right"
+            : "text-left",
+      )}
+    >
+      {group.title.trim() || t("Part title")}
+    </div>
+  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -117,24 +138,8 @@ export function PreviewDialog({
           <div className="flex flex-col gap-5">
             {groups.map((group) => {
               if (isPartGroup(group.key)) {
-                return (
-                  <div
-                    key={group.key}
-                    className={cn(
-                      "rounded-md border px-4 py-2.5 text-sm font-semibold",
-                      group.partBackground !== false
-                        ? "border-neutral-900 bg-neutral-900 text-white"
-                        : "border-border/60 bg-card text-foreground",
-                      group.partAlign === "center"
-                        ? "text-center"
-                        : group.partAlign === "right"
-                          ? "text-right"
-                          : "text-left",
-                    )}
-                  >
-                    {group.title.trim() || t("Part title")}
-                  </div>
-                );
+                if (placements.has(group.key)) return null;
+                return <div key={group.key}>{partBanner(group)}</div>;
               }
               const heading = groupHeading(group, bengali);
               const showHeading =
@@ -172,20 +177,32 @@ export function PreviewDialog({
                     </div>
                     <ol className="flex flex-col gap-5 pl-6">
                       {group.items.map((item) => (
-                        <li key={item.questionId} className="flex gap-3">
-                          <span className="w-8 shrink-0 text-sm font-medium text-muted-foreground">
-                            ({numbering.sub.get(item.questionId) ?? ""})
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <QuestionBody
-                              payload={item.snapshot.payload}
-                              showAnswers={showAnswers}
-                              language={item.snapshot.language}
-                              showMarks={!group.hideMarks}
-                              marks={item.marks}
-                            />
-                          </div>
-                        </li>
+                        <React.Fragment key={item.questionId}>
+                          {partsBefore(
+                            groups,
+                            placements,
+                            group.key,
+                            item.questionId,
+                          ).map((part) => (
+                            <li key={part.key} className="list-none">
+                              {partBanner(part)}
+                            </li>
+                          ))}
+                          <li className="flex gap-3">
+                            <span className="w-8 shrink-0 text-sm font-medium text-muted-foreground">
+                              ({numbering.sub.get(item.questionId) ?? ""})
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <QuestionBody
+                                payload={item.snapshot.payload}
+                                showAnswers={showAnswers}
+                                language={item.snapshot.language}
+                                showMarks={!group.hideMarks}
+                                marks={item.marks}
+                              />
+                            </div>
+                          </li>
+                        </React.Fragment>
                       ))}
                     </ol>
                   </section>
@@ -208,20 +225,32 @@ export function PreviewDialog({
                   ) : null}
                   <ol className="flex flex-col gap-5">
                     {group.items.map((item) => (
-                      <li key={item.questionId} className="flex gap-3">
-                        <span className="w-6 shrink-0 text-sm font-medium text-muted-foreground tabular-nums">
-                          {format(numbering.question.get(item.questionId) ?? 1)}.
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <QuestionBody
-                            payload={item.snapshot.payload}
-                            showAnswers={showAnswers}
-                            language={item.snapshot.language}
-                            showMarks={!group.hideMarks}
-                            marks={item.marks}
-                          />
-                        </div>
-                      </li>
+                      <React.Fragment key={item.questionId}>
+                        {partsBefore(
+                          groups,
+                          placements,
+                          group.key,
+                          item.questionId,
+                        ).map((part) => (
+                          <li key={part.key} className="list-none">
+                            {partBanner(part)}
+                          </li>
+                        ))}
+                        <li className="flex gap-3">
+                          <span className="w-6 shrink-0 text-sm font-medium text-muted-foreground tabular-nums">
+                            {format(numbering.question.get(item.questionId) ?? 1)}.
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <QuestionBody
+                              payload={item.snapshot.payload}
+                              showAnswers={showAnswers}
+                              language={item.snapshot.language}
+                              showMarks={!group.hideMarks}
+                              marks={item.marks}
+                            />
+                          </div>
+                        </li>
+                      </React.Fragment>
                     ))}
                   </ol>
                 </section>

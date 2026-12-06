@@ -35,6 +35,9 @@ export type PaperGroup = {
   partBackground?: boolean;
   /** Part dividers: how the title sits inside the banner. */
   partAlign?: PaperPartAlign;
+  /** Part dividers: the question the banner prints before, when it sits
+   * among a group's questions. */
+  anchorQuestionId?: string;
   items: PaperBuilderItem[];
 };
 
@@ -417,6 +420,7 @@ export function groupPaperItems(
       display: "list" | "grouped";
       partBackground?: boolean;
       partAlign?: PaperPartAlign;
+      anchorQuestionId?: string;
     }
   >();
   const order: string[] = [];
@@ -437,6 +441,7 @@ export function groupPaperItems(
       display: section.display === "grouped" ? "grouped" : "list",
       partBackground: section.partBackground,
       partAlign: section.partAlign,
+      anchorQuestionId: section.anchorQuestionId,
     });
     order.push(key);
   }
@@ -470,6 +475,7 @@ export function groupPaperItems(
         display: "list" as const,
         partBackground: meta.partBackground,
         partAlign: meta.partAlign,
+        anchorQuestionId: meta.anchorQuestionId,
         items: groupItems,
       };
     }
@@ -517,6 +523,7 @@ export function sectionRowsFromGroups(
       display,
       partBackground,
       partAlign,
+      anchorQuestionId,
     }) => ({
       key,
       title,
@@ -529,8 +536,61 @@ export function sectionRowsFromGroups(
       ...(display === "grouped" ? { display } : {}),
       ...(partBackground === false ? { partBackground: false } : {}),
       ...(partAlign ? { partAlign } : {}),
+      ...(anchorQuestionId ? { anchorQuestionId } : {}),
     }),
   );
+}
+
+/** A part divider placed among a group's questions. */
+export type PartPlacement = {
+  partKey: string;
+  groupKey: string;
+  beforeQuestionId: string;
+};
+
+/**
+ * Where each part divider sits inside a group. A part whose anchor is no longer
+ * in the paper has no entry and renders as its own block.
+ */
+export function partPlacements(
+  groups: readonly PaperGroup[],
+): Map<string, PartPlacement> {
+  const owner = new Map<string, string>();
+  for (const group of groups) {
+    if (isPartGroup(group.key)) continue;
+    for (const item of group.items) owner.set(item.questionId, group.key);
+  }
+  const placements = new Map<string, PartPlacement>();
+  for (const group of groups) {
+    if (!isPartGroup(group.key)) continue;
+    const anchor = group.anchorQuestionId?.trim();
+    if (!anchor) continue;
+    const groupKey = owner.get(anchor);
+    if (!groupKey) continue;
+    placements.set(group.key, {
+      partKey: group.key,
+      groupKey,
+      beforeQuestionId: anchor,
+    });
+  }
+  return placements;
+}
+
+/** The parts printing before one question, in paper order. */
+export function partsBefore(
+  groups: readonly PaperGroup[],
+  placements: ReadonlyMap<string, PartPlacement>,
+  groupKey: string,
+  questionId: string,
+): PaperGroup[] {
+  return groups.filter((group) => {
+    const placement = placements.get(group.key);
+    return (
+      placement != null &&
+      placement.groupKey === groupKey &&
+      placement.beforeQuestionId === questionId
+    );
+  });
 }
 
 export function groupHeading(

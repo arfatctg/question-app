@@ -240,6 +240,14 @@
   text-align: right;
 }
 
+/* A part divider sitting among a group's questions. */
+.partBannerItem {
+  list-style: none;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  column-span: all;
+}
+
 .passage {
   break-inside: avoid;
   page-break-inside: avoid;

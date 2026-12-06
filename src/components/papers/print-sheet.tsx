@@ -46,12 +46,15 @@ import {
   matchingColumnOrder,
   matchingColumnSentence,
   matchingColumnsInstruction,
+  partPlacements,
+  partsBefore,
   PASSAGE_INSTRUCTION,
   sentenceOrderAnswer,
   sentenceOrderInstruction,
   sentenceOrderLabel,
   splitGapCellText,
   tableCompletionInstruction,
+  type PaperGroup,
 } from "@/lib/paper-groups";
 import type { PaperBuilderItem } from "@/lib/paper-types";
 import {
@@ -416,6 +419,39 @@ export function PrintSheet({
   const numbering = printGroups
     ? groupNumbering(printGroups, bengali)
     : null;
+  const placements = printGroups
+    ? partPlacements(printGroups)
+    : new Map<string, never>();
+
+  const partBanner = (group: PaperGroup) => {
+    const text = group.title.trim();
+    if (!text) return null;
+    return (
+      <div
+        className={[
+          styles.partBanner,
+          group.partBackground !== false ? styles.partBannerFilled : "",
+          group.partAlign === "center"
+            ? styles.partAlignCenter
+            : group.partAlign === "right"
+              ? styles.partAlignRight
+              : styles.partAlignLeft,
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        {text}
+      </div>
+    );
+  };
+  const partItem = (part: PaperGroup) => {
+    const banner = partBanner(part);
+    return banner ? (
+      <li key={part.key} className={styles.partBannerItem}>
+        {banner}
+      </li>
+    ) : null;
+  };
 
   const renderQuestion = (
     item: PaperBuilderItem,
@@ -833,27 +869,11 @@ export function PrintSheet({
                     : groupMetaLine(group, bengali, format);
 
                   if (isPartGroup(group.key)) {
-                    const text = group.title.trim();
-                    if (!text) return null;
+                    if (placements.has(group.key)) return null;
                     return (
-                      <section
-                        key={group.key}
-                        className={[
-                          styles.partBanner,
-                          group.partBackground !== false
-                            ? styles.partBannerFilled
-                            : "",
-                          group.partAlign === "center"
-                            ? styles.partAlignCenter
-                            : group.partAlign === "right"
-                              ? styles.partAlignRight
-                              : styles.partAlignLeft,
-                        ]
-                          .filter(Boolean)
-                          .join(" ")}
-                      >
-                        {text}
-                      </section>
+                      <Fragment key={group.key}>
+                        {partBanner(group)}
+                      </Fragment>
                     );
                   }
 
@@ -862,9 +882,22 @@ export function PrintSheet({
                       group.instruction.trim() || PASSAGE_INSTRUCTION;
                     return (
                       <section key={group.key} className={styles.passageBlock}>
-                        {group.items.map((item) =>
-                          renderPassage(item, instruction),
-                        )}
+                        {group.items.map((item) => (
+                          <Fragment key={item.questionId}>
+                            {partsBefore(
+                              printGroups,
+                              placements,
+                              group.key,
+                              item.questionId,
+                            ).map((part) => {
+                              const banner = partBanner(part);
+                              return banner ? (
+                                <div key={part.key}>{banner}</div>
+                              ) : null;
+                            })}
+                            {renderPassage(item, instruction)}
+                          </Fragment>
+                        ))}
                       </section>
                     );
                   }
@@ -891,14 +924,22 @@ export function PrintSheet({
                           ) : null}
                         </div>
                         <ol className={styles.subQuestions}>
-                          {group.items.map((item) =>
-                            renderQuestion(
-                              item,
-                              `(${numbering.sub.get(item.questionId) ?? ""})`,
-                              true,
-                              !group.hideMarks,
-                            ),
-                          )}
+                          {group.items.map((item) => (
+                            <Fragment key={item.questionId}>
+                              {partsBefore(
+                                printGroups,
+                                placements,
+                                group.key,
+                                item.questionId,
+                              ).map(partItem)}
+                              {renderQuestion(
+                                item,
+                                `(${numbering.sub.get(item.questionId) ?? ""})`,
+                                true,
+                                !group.hideMarks,
+                              )}
+                            </Fragment>
+                          ))}
                         </ol>
                       </section>
                     );
@@ -917,14 +958,22 @@ export function PrintSheet({
                         </div>
                       ) : null}
                       <ol className={styles.questions}>
-                        {group.items.map((item) =>
-                          renderQuestion(
-                            item,
-                            `${format(numbering.question.get(item.questionId) ?? 0)}.`,
-                            false,
-                            !group.hideMarks,
-                          ),
-                        )}
+                        {group.items.map((item) => (
+                          <Fragment key={item.questionId}>
+                            {partsBefore(
+                              printGroups,
+                              placements,
+                              group.key,
+                              item.questionId,
+                            ).map(partItem)}
+                            {renderQuestion(
+                              item,
+                              `${format(numbering.question.get(item.questionId) ?? 0)}.`,
+                              false,
+                              !group.hideMarks,
+                            )}
+                          </Fragment>
+                        ))}
                       </ol>
                     </section>
                   );

@@ -65,6 +65,8 @@ import {
   isPartGroup,
   isPassageGroup,
   newPartGroupKey,
+  partPlacements,
+  partsBefore,
   typeLabelFor,
   type PaperGroup,
   type PaperPartAlign,
@@ -289,6 +291,7 @@ export function PaperBuilder({
     () => groupPaperItems(items, sections, sectionTypes),
     [items, sections, sectionTypes],
   );
+  const placements = React.useMemo(() => partPlacements(groups), [groups]);
   const settingsGroup = settingsKey
     ? (groups.find((group) => group.key === settingsKey) ?? null)
     : null;
@@ -334,6 +337,7 @@ export function PaperBuilder({
           display,
           partBackground,
           partAlign,
+          anchorQuestionId,
         }) => {
           const trimmed = instruction?.trim();
           const part = isPartGroup(key);
@@ -347,6 +351,7 @@ export function PaperBuilder({
             ...(display === "grouped" ? { display } : {}),
             ...(part && partBackground === false ? { partBackground: false } : {}),
             ...(part && partAlign ? { partAlign } : {}),
+            ...(part && anchorQuestionId ? { anchorQuestionId } : {}),
           };
         },
       ),
@@ -517,6 +522,7 @@ export function PaperBuilder({
         display,
         partBackground,
         partAlign,
+        anchorQuestionId,
       }: PaperGroup) => ({
         key,
         title,
@@ -527,6 +533,7 @@ export function PaperBuilder({
         ...(display === "grouped" ? { display } : {}),
         ...(partBackground === false ? { partBackground: false } : {}),
         ...(partAlign ? { partAlign } : {}),
+        ...(anchorQuestionId ? { anchorQuestionId } : {}),
       }),
     );
   }
@@ -594,6 +601,62 @@ export function PaperBuilder({
 
   function removePart(key: string) {
     setSections((prev) => prev.filter((section) => section.key !== key));
+  }
+
+  function setPartAnchor(key: string, anchorQuestionId: string | null) {
+    setSections((prev) =>
+      prev.map((section) =>
+        section.key === key
+          ? { ...section, anchorQuestionId: anchorQuestionId ?? undefined }
+          : section,
+      ),
+    );
+  }
+
+  /** Moves a part out of its group, printing it just before or after that group. */
+  function movePartOut(key: string, groupKey: string, after: boolean) {
+    setSections((prev) => {
+      const part = prev.find((section) => section.key === key);
+      if (!part) return prev;
+      const rest = prev.filter((section) => section.key !== key);
+      const owner = rest.findIndex((section) => section.key === groupKey);
+      if (owner < 0) return prev;
+      const cleared = { ...part };
+      delete cleared.anchorQuestionId;
+      const next = [...rest];
+      next.splice(owner + (after ? 1 : 0), 0, cleared);
+      return next;
+    });
+  }
+
+  /** Drops a dragged part just above the hovered group's block. */
+  function placePartAtBoundary(key: string, groupKey: string) {
+    setSections((prev) => {
+      const part = prev.find((section) => section.key === key);
+      if (!part) return prev;
+      const rest = prev.filter((section) => section.key !== key);
+      const owner = rest.findIndex((section) => section.key === groupKey);
+      if (owner < 0) return prev;
+      const cleared = { ...part };
+      delete cleared.anchorQuestionId;
+      const next = [...rest];
+      next.splice(owner, 0, cleared);
+      return next;
+    });
+  }
+
+  function movePart(key: string, direction: -1 | 1) {
+    const placement = placements.get(key);
+    if (!placement) {
+      moveGroup(key, direction);
+      return;
+    }
+    const order = items.map((item) => item.questionId);
+    const index = order.indexOf(placement.beforeQuestionId);
+    if (index < 0) return;
+    const target = order[index + direction];
+    if (target) setPartAnchor(key, target);
+    else movePartOut(key, placement.groupKey, direction > 0);
   }
 
   function applyGroupSection(saved: GroupPickerSaved) {
@@ -673,12 +736,41 @@ export function PaperBuilder({
 
   const dragFrom = React.useRef<{ groupKey: string; index: number } | null>(null);
   const dragGroupFrom = React.useRef<string | null>(null);
+  const [partDropQuestion, setPartDropQuestion] = React.useState<string | null>(null);
+  const [partDropBoundary, setPartDropBoundary] = React.useState<string | null>(null);
+
+  function endPartDrag() {
+    setPartDropQuestion(null);
+    setPartDropBoundary(null);
+  }
+
+  /** While a part is dragged over a question row, dropping anchors it there. */
+  function handlePartDragOver(event: React.DragEvent, questionId: string) {
+    const from = dragGroupFrom.current;
+    if (!from || !isPartGroup(from)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = "move";
+    if (partDropQuestion !== questionId) setPartDropQuestion(questionId);
+    if (partDropBoundary) setPartDropBoundary(null);
+  }
+
+  function handlePartDrop(event: React.DragEvent, questionId: string) {
+    const from = dragGroupFrom.current;
+    if (!from || !isPartGroup(from)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setPartAnchor(from, questionId);
+    dragGroupFrom.current = null;
+    endPartDrag();
+  }
 
   function handleDragOver(
     event: React.DragEvent,
     groupKey: string,
     index: number,
   ) {
+    if (dragGroupFrom.current && isPartGroup(dragGroupFrom.current)) return;
     event.preventDefault();
     const from = dragFrom.current;
     if (!from || from.groupKey !== groupKey || from.index === index) return;
@@ -699,6 +791,13 @@ export function PaperBuilder({
   function handleGroupDragOver(event: React.DragEvent, groupKey: string) {
     const from = dragGroupFrom.current;
     if (!from || from === groupKey) return;
+    if (isPartGroup(from)) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      if (partDropBoundary !== groupKey) setPartDropBoundary(groupKey);
+      if (partDropQuestion) setPartDropQuestion(null);
+      return;
+    }
     event.preventDefault();
     const fromIndex = groups.findIndex((entry) => entry.key === from);
     const toIndex = groups.findIndex((entry) => entry.key === groupKey);
@@ -711,6 +810,16 @@ export function PaperBuilder({
       sectionOrder(next),
     );
     dragGroupFrom.current = groupKey;
+  }
+
+  /** Dropping a part on a group's block moves it just above that group. */
+  function handleGroupDrop(event: React.DragEvent, groupKey: string) {
+    const from = dragGroupFrom.current;
+    if (!from || !isPartGroup(from)) return;
+    event.preventDefault();
+    placePartAtBoundary(from, groupKey);
+    dragGroupFrom.current = null;
+    endPartDrag();
   }
 
   function handleUpdated(
@@ -866,6 +975,91 @@ export function PaperBuilder({
     paper.targetCount && paper.targetCount > 0
       ? Math.min(100, Math.round((items.length / paper.targetCount) * 100))
       : null;
+
+  /** A part divider row; the anchor question (if any) lives in `placements`. */
+  function renderPart(group: PaperGroup, groupIndex: number) {
+    const filled = group.partBackground !== false;
+    const align = group.partAlign ?? "left";
+    const placed = placements.has(group.key);
+    return (
+      <div className="flex items-center gap-1.5">
+        {editable ? (
+          <span
+            draggable
+            role="button"
+            tabIndex={-1}
+            aria-label={t("Reorder group")}
+            onDragStart={(event) => {
+              dragGroupFrom.current = group.key;
+              event.dataTransfer.effectAllowed = "move";
+              event.dataTransfer.setData("text/plain", group.key);
+              endPartDrag();
+            }}
+            onDragEnd={() => {
+              dragGroupFrom.current = null;
+              endPartDrag();
+            }}
+            className="cursor-grab touch-none text-muted-foreground/70 active:cursor-grabbing"
+          >
+            <GripVertical className="size-4" />
+          </span>
+        ) : null}
+        <div
+          className={cn(
+            "min-w-0 flex-1 rounded-xl border px-4 py-2.5 text-sm font-semibold",
+            filled
+              ? "border-neutral-900 bg-neutral-900 text-white"
+              : "border-border/60 bg-card text-foreground",
+            align === "center"
+              ? "text-center"
+              : align === "right"
+                ? "text-right"
+                : "text-left",
+          )}
+        >
+          {group.title.trim() || t("Part title")}
+        </div>
+        {editable ? (
+          <>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("Part settings")}
+              onClick={() => setPartDialogKey(group.key)}
+            >
+              <Settings2 />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("Move group up")}
+              disabled={!placed && groupIndex === 0}
+              onClick={() => movePart(group.key, -1)}
+            >
+              <ChevronUp />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("Move group down")}
+              disabled={!placed && groupIndex === groups.length - 1}
+              onClick={() => movePart(group.key, 1)}
+            >
+              <ChevronDown />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("Remove part")}
+              onClick={() => removePart(group.key)}
+            >
+              <Trash2 />
+            </Button>
+          </>
+        ) : null}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -1151,7 +1345,7 @@ export function PaperBuilder({
             </h2>
             {editable ? (
               <span className="text-xs text-muted-foreground">
-                {t("Drag questions inside a group")}
+                {t("Drag questions and parts anywhere")}
               </span>
             ) : null}
           </div>
@@ -1185,8 +1379,7 @@ export function PaperBuilder({
             <div className="flex flex-col gap-3">
               {groups.map((group, groupIndex) => {
                 if (isPartGroup(group.key)) {
-                  const filled = group.partBackground !== false;
-                  const align = group.partAlign ?? "left";
+                  if (placements.has(group.key)) return null;
                   return (
                     <section
                       key={group.key}
@@ -1195,85 +1388,18 @@ export function PaperBuilder({
                           ? (event) => handleGroupDragOver(event, group.key)
                           : undefined
                       }
-                      className="flex flex-col gap-2"
+                      onDrop={
+                        editable
+                          ? (event) => handleGroupDrop(event, group.key)
+                          : undefined
+                      }
+                      className={cn(
+                        "flex flex-col gap-2 rounded-2xl",
+                        partDropBoundary === group.key &&
+                          "ring-2 ring-primary/40",
+                      )}
                     >
-                      <div className="flex items-center gap-1.5">
-                        {editable ? (
-                          <span
-                            draggable
-                            role="button"
-                            tabIndex={-1}
-                            aria-label={t("Reorder group")}
-                            onDragStart={(event) => {
-                              dragGroupFrom.current = group.key;
-                              event.dataTransfer.effectAllowed = "move";
-                              event.dataTransfer.setData(
-                                "text/plain",
-                                group.key,
-                              );
-                            }}
-                            onDragEnd={() => {
-                              dragGroupFrom.current = null;
-                            }}
-                            className="cursor-grab touch-none text-muted-foreground/70 active:cursor-grabbing"
-                          >
-                            <GripVertical className="size-4" />
-                          </span>
-                        ) : null}
-                        <div
-                          className={cn(
-                            "min-w-0 flex-1 rounded-xl border px-4 py-2.5 text-sm font-semibold",
-                            filled
-                              ? "border-neutral-900 bg-neutral-900 text-white"
-                              : "border-border/60 bg-card text-foreground",
-                            align === "center"
-                              ? "text-center"
-                              : align === "right"
-                                ? "text-right"
-                                : "text-left",
-                          )}
-                        >
-                          {group.title.trim() || t("Part title")}
-                        </div>
-                        {editable ? (
-                          <>
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={t("Part settings")}
-                              onClick={() => setPartDialogKey(group.key)}
-                            >
-                              <Settings2 />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={t("Move group up")}
-                              disabled={groupIndex === 0}
-                              onClick={() => moveGroup(group.key, -1)}
-                            >
-                              <ChevronUp />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={t("Move group down")}
-                              disabled={groupIndex === groups.length - 1}
-                              onClick={() => moveGroup(group.key, 1)}
-                            >
-                              <ChevronDown />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={t("Remove part")}
-                              onClick={() => removePart(group.key)}
-                            >
-                              <Trash2 />
-                            </Button>
-                          </>
-                        ) : null}
-                      </div>
+                      {renderPart(group, groupIndex)}
                     </section>
                   );
                 }
@@ -1286,7 +1412,16 @@ export function PaperBuilder({
                         ? (event) => handleGroupDragOver(event, group.key)
                         : undefined
                     }
-                    className="flex flex-col gap-2 rounded-3xl border border-border/60 bg-surface/40 p-3"
+                    onDrop={
+                      editable
+                        ? (event) => handleGroupDrop(event, group.key)
+                        : undefined
+                    }
+                    className={cn(
+                      "flex flex-col gap-2 rounded-3xl border border-border/60 bg-surface/40 p-3",
+                      partDropBoundary === group.key &&
+                        "ring-2 ring-primary/40",
+                    )}
                   >
                     <div className="flex flex-wrap items-center gap-1.5 px-1">
                       {editable ? (
@@ -1399,17 +1534,39 @@ export function PaperBuilder({
                               ),
                             )
                           : null;
+                        const partsHere = partsBefore(
+                          groups,
+                          placements,
+                          group.key,
+                          item.questionId,
+                        );
                         return (
-                          <li
-                            key={item.questionId}
-                            onDragOver={(event) =>
-                              handleDragOver(event, group.key, position)
-                            }
-                            className={cn(
-                              "rounded-3xl border bg-card p-3 transition",
-                              duplicate ? "border-warning/50" : "border-border/60",
-                            )}
-                          >
+                          <React.Fragment key={item.questionId}>
+                            {partsHere.map((part) => (
+                              <li key={part.key} className="list-none py-1">
+                                {renderPart(
+                                  part,
+                                  groups.findIndex(
+                                    (entry) => entry.key === part.key,
+                                  ),
+                                )}
+                              </li>
+                            ))}
+                            <li
+                              onDragOver={(event) => {
+                                handlePartDragOver(event, item.questionId);
+                                handleDragOver(event, group.key, position);
+                              }}
+                              onDrop={(event) =>
+                                handlePartDrop(event, item.questionId)
+                              }
+                              className={cn(
+                                "rounded-3xl border bg-card p-3 transition",
+                                duplicate ? "border-warning/50" : "border-border/60",
+                                partDropQuestion === item.questionId &&
+                                  "ring-2 ring-primary/40",
+                              )}
+                            >
                             <div className="flex flex-wrap items-start gap-2.5">
                               {editable ? (
                                 <span
@@ -1612,7 +1769,8 @@ export function PaperBuilder({
                                 ) : null}
                               </div>
                             </div>
-                          </li>
+                            </li>
+                          </React.Fragment>
                         );
                       })}
                     </ol>

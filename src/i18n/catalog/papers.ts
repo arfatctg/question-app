@@ -88,6 +88,8 @@ export const papers = {
   "Drag to reorder": "ক্রম বদলাতে টেনে সরান",
   "Drag questions inside a group":
     "গ্রুপের ভেতরে প্রশ্নের ক্রম টেনে বদলান",
+  "Drag questions and parts anywhere":
+    "প্রশ্ন ও অংশ যেকোনো জায়গায় টেনে সরান",
   "Question groups": "প্রশ্নের গ্রুপ",
   "Group title": "গ্রুপের শিরোনাম",
   "Reorder group": "গ্রুপের ক্রম বদলান",

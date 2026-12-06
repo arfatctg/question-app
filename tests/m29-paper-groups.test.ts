@@ -19,6 +19,8 @@ import {
   MCQ_TYPE_LABEL,
   newPartGroupKey,
   paperGroupKey,
+  partPlacements,
+  partsBefore,
   resolveTypeLabel,
 } from "@/lib/paper-groups";
 import {
@@ -524,6 +526,97 @@ describe("part dividers", () => {
         labelBn: "অংশ",
         partBackground: false,
         partAlign: "center",
+      },
+    ]);
+  });
+
+  it("keeps an anchored part among a group's questions", () => {
+    const groups = groupPaperItems(
+      [
+        item("a", { questionTypeKey: "srijonshil" }),
+        item("b", { questionTypeKey: "srijonshil" }),
+      ],
+      [
+        {
+          key: "part:p1",
+          title: "Part A",
+          anchorQuestionId: "b",
+        },
+        { key: "srijonshil", title: "" },
+      ],
+    );
+    expect(groups[0]).toMatchObject({
+      key: "part:p1",
+      anchorQuestionId: "b",
+    });
+    expect(flattenGroups(groups).sections[0]).toMatchObject({
+      key: "part:p1",
+      anchorQuestionId: "b",
+    });
+
+    const placements = partPlacements(groups);
+    expect(placements.get("part:p1")).toEqual({
+      partKey: "part:p1",
+      groupKey: "srijonshil",
+      beforeQuestionId: "b",
+    });
+    expect(partsBefore(groups, placements, "srijonshil", "b")).toEqual([
+      expect.objectContaining({ key: "part:p1" }),
+    ]);
+    expect(partsBefore(groups, placements, "srijonshil", "a")).toEqual([]);
+  });
+
+  it("ignores an anchor whose question left the paper", () => {
+    const groups = groupPaperItems(
+      [item("a", { questionTypeKey: "srijonshil" })],
+      [
+        { key: "part:p1", title: "Part A", anchorQuestionId: "gone" },
+        { key: "srijonshil", title: "" },
+      ],
+    );
+    const placements = partPlacements(groups);
+    expect(placements.size).toBe(0);
+    expect(partsBefore(groups, placements, "srijonshil", "a")).toEqual([]);
+  });
+
+  it("reads the anchor from saved rows and snapshots", () => {
+    expect(
+      parsePaperSectionRows([
+        {
+          title: "Part A",
+          payload: { typeKey: "part:p1", anchorQuestionId: "q9" },
+        },
+        {
+          title: "Part B",
+          payload: { typeKey: "part:p2", anchorQuestionId: "x".repeat(81) },
+        },
+        {
+          title: "Part C",
+          payload: { typeKey: "part:p3", anchorQuestionId: "  " },
+        },
+      ]),
+    ).toEqual([
+      { key: "part:p1", title: "Part A", anchorQuestionId: "q9" },
+      { key: "part:p2", title: "Part B" },
+      { key: "part:p3", title: "Part C" },
+    ]);
+    expect(
+      parseGroupSections([
+        {
+          key: "part:p1",
+          title: "Part A",
+          label: "Part",
+          labelBn: "অংশ",
+          anchorQuestionId: "q9",
+        },
+      ]),
+    ).toEqual([
+      {
+        key: "part:p1",
+        title: "Part A",
+        label: "Part",
+        labelBn: "অংশ",
+        anchorQuestionId: "q9",
       },
     ]);
   });
