@@ -781,6 +781,17 @@ function QuestionCard({
   const marks = question.draft.marks ?? (partsMarks > 0 ? partsMarks : null);
   const pictures = stemPictures(question.draft.stem);
   const chooses = fixable && !locked;
+  const stemText = plain(question.draft.stem);
+  // A written registry item is stored as a single part with no stem; the paper
+  // prints that part as the question itself, without a letter.
+  const lonePart =
+    question.draft.type === "CQ" &&
+    question.draft.parts.length === 1 &&
+    !stemText &&
+    !plain(question.draft.passage ?? "") &&
+    question.draft.parts[0].options.every((option) => !plain(option))
+      ? question.draft.parts[0]
+      : null;
 
   const router = useRouter();
   const [editing, setEditing] = React.useState(false);
@@ -909,7 +920,7 @@ function QuestionCard({
         ) : null}
 
         <p className="text-sm font-medium">
-          {plain(question.draft.stem) || question.preview}
+          {stemText || (lonePart ? plain(lonePart.text) : question.preview)}
         </p>
 
         {pictures.length > 0 ? (
@@ -1217,45 +1228,56 @@ function QuestionCard({
           </div>
         ) : (
           <div className="flex flex-col gap-2">
-            <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
-              {question.draft.parts.map((part) => (
-                <li key={part.key} className="flex flex-col gap-0.5">
-                  <div className="flex gap-1.5">
-                    <span className="shrink-0">({part.key})</span>
-                    <span>{plain(part.text)}</span>
-                    <span className="ml-auto shrink-0 tabular-nums">
-                      {part.marks}
-                    </span>
-                  </div>
-                  {part.options.some((option) => plain(option)) ? (
-                    <div className="flex flex-wrap gap-x-4 gap-y-0.5 pl-5 text-xs">
-                      {part.options.map((option, index) =>
-                        plain(option) ? (
-                          <span
-                            key={index}
-                            className={cn(
-                              "flex gap-1",
-                              index === part.correctIndex &&
-                                "font-medium text-foreground",
-                            )}
-                          >
-                            <span>({romanOptionKey(index)})</span>
-                            <span>{plain(option)}</span>
-                          </span>
-                        ) : null,
-                      )}
+            {lonePart ? (
+              plain(lonePart.answer) ? (
+                <p className="text-xs text-muted-foreground">
+                  <span className="font-medium text-foreground">
+                    {t("Answer")}:
+                  </span>{" "}
+                  {plain(lonePart.answer)}
+                </p>
+              ) : null
+            ) : (
+              <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
+                {question.draft.parts.map((part) => (
+                  <li key={part.key} className="flex flex-col gap-0.5">
+                    <div className="flex gap-1.5">
+                      <span className="shrink-0">({part.key})</span>
+                      <span>{plain(part.text)}</span>
+                      <span className="ml-auto shrink-0 tabular-nums">
+                        {part.marks}
+                      </span>
                     </div>
-                  ) : null}
-                </li>
-              ))}
-              {question.draft.parts.length === 0 ? (
-                <li className="text-xs italic">
-                  {t("No parts — the whole question carries {count} marks.", {
-                    count: marks ?? 1,
-                  })}
-                </li>
-              ) : null}
-            </ul>
+                    {part.options.some((option) => plain(option)) ? (
+                      <div className="flex flex-wrap gap-x-4 gap-y-0.5 pl-5 text-xs">
+                        {part.options.map((option, index) =>
+                          plain(option) ? (
+                            <span
+                              key={index}
+                              className={cn(
+                                "flex gap-1",
+                                index === part.correctIndex &&
+                                  "font-medium text-foreground",
+                              )}
+                            >
+                              <span>({romanOptionKey(index)})</span>
+                              <span>{plain(option)}</span>
+                            </span>
+                          ) : null,
+                        )}
+                      </div>
+                    ) : null}
+                  </li>
+                ))}
+                {question.draft.parts.length === 0 ? (
+                  <li className="text-xs italic">
+                    {t("No parts — the whole question carries {count} marks.", {
+                      count: marks ?? 1,
+                    })}
+                  </li>
+                ) : null}
+              </ul>
+            )}
             {canEdit ? (
               <Button
                 type="button"

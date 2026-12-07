@@ -165,6 +165,16 @@ export function curriculumTypeName(type: CurriculumQuestionType) {
         : type.label;
 }
 
+/** Tag-question rows may be keyed tag_questions or named only by their label. */
+function isTagQuestionType(type: CurriculumQuestionType | null | undefined) {
+    if (!type) return false;
+    const key = type.key.trim().toLowerCase().replace(/[\s-]+/g, "_");
+    if (key === "tag_questions" || key === "tag_question") return true;
+    return /tag questions?|ট্যাগ/i.test(
+        `${type.label} ${type.labelBn} ${type.instruction} ${type.instructionBn}`,
+    );
+}
+
 function curriculumTypeRules(
     questionType: CurriculumQuestionType | null | undefined,
     type: GenerationType,
@@ -195,6 +205,13 @@ function curriculumTypeRules(
 - The sentences, in array order, must tell one short connected story about this chapter, and that order must be the correct story order. The paper will print them shuffled.
 - Each sentence is 6 to 20 words and makes sense only in its place: no two sentences may be swappable.
 - Set "marks" to 8 (one mark per sentence). Leave "options" empty, set "correctIndex" to -1 and leave "gapAnswers" empty.`;
+    }
+    if (isTagQuestionType(questionType)) {
+        return `- This is a "tag questions" item: set "stem" to "" and put the whole item in exactly one part with key "a".
+- The part's "text" is one complete statement followed by a blank and a question mark: write the ending as ", ______?" with six underscores. Never write ", ?", a bare "?" or an empty space.
+- Make the statement clearly positive or negative so that exactly one tag fits, and keep it a single short sentence.
+- The part's "answer" is only the tag that fills the blank, for example "isn't it?" or "don't they?" — never the statement itself.
+- Set "marks" and the part's "marks" to ${questionType?.perItemMarks}. Do not add a letter, number or bullet; the paper adds those. Leave "options" empty and set "correctIndex" to -1.`;
     }
     if (
         questionType?.key === "gap_fill_words" ||
@@ -243,7 +260,8 @@ function curriculumTypeRules(
             return `- This is a "${questionType.label}" question: set "stem" to "" and put the whole item in exactly one part with key "a".
 - Set "marks" and the part's "marks" to ${questionType.perItemMarks}.
 - The part's "text" is the item exactly as it will print, including any word list, pair or form heading it needs. Do not add a letter, number or bullet; the paper adds those.
-- The part's "answer" is the model answer or the marking points a teacher checks. Leave "options" empty and set "correctIndex" to -1.`;
+- Where the pupil must supply a word, phrase or tag, write that place in the text as six underscores (______) — for example "He is a doctor, ______?". Never leave the place empty or print only the punctuation around it.
+- The part's "answer" is only the text that fills such a blank; for an item with no blank it is the model answer or the marking points a teacher checks. Leave "options" empty and set "correctIndex" to -1.`;
     }
 }
 
@@ -271,6 +289,10 @@ function curriculumSample(
             return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"A student who (a) ______ regularly can (b) ______ good marks. He must (c) ______ his lessons carefully and (d) ______ the advice of his teachers. If he (e) ______ hard, he will succeed in life.","passage":"study, get, prepare, follow, work","gapAnswers":["studies","get","prepare","follow","works"],"options":[],"correctIndex":-1,"parts":[],"marks":5}`;
         }
         return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"A student who (a) ______ regularly can (b) ______ good marks. He must (c) ______ his lessons carefully and (d) ______ the advice of his teachers. If he (e) ______ hard, he will (f) ______ in life. He should not (g) ______ his duty. He (h) ______ to school every day and (i) ______ part in all activities. In this way he can (j) ______ a good citizen.","passage":"study, get, prepare, follow, work, succeed, neglect, go, take, become","gapAnswers":["studies","get","prepare","follow","works","succeed","neglect","goes","takes","become"],"options":[],"correctIndex":-1,"parts":[],"marks":10}`;
+    }
+
+    if (isTagQuestionType(questionType)) {
+        return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"","options":[],"correctIndex":-1,"parts":[{"key":"a","text":"Everyone wants to be successful in life, ______?","marks":${questionType.perItemMarks},"answer":"don't they?","options":[],"correctIndex":-1}],"marks":${questionType.perItemMarks}}`;
     }
 
     if (questionType.key === "gap_fill_words") {
