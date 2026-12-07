@@ -668,16 +668,18 @@ export function PrintSheet({
                 ) : null}
                 {matchingColumns ? (
                   <table className={styles.completionTable}>
-                    <thead>
-                      <tr>
-                        {matchingColumnHeadings(
-                          item.snapshot.language !== "EN",
-                          matchingColumnCount,
-                        ).map((heading, index) => (
-                          <th key={index}>{heading}</th>
-                        ))}
-                      </tr>
-                    </thead>
+                    {isPartsOfSentences ? null : (
+                      <thead>
+                        <tr>
+                          {matchingColumnHeadings(
+                            item.snapshot.language !== "EN",
+                            matchingColumnCount,
+                          ).map((heading, index) => (
+                            <th key={index}>{heading}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                    )}
                     <tbody>
                       {isPartsOfSentences
                         ? Array.from({ length: partsRowCount }, (_, rowIndex) => (
@@ -687,15 +689,7 @@ export function PrintSheet({
                                 return (
                                   <td key={columnIndex}>
                                     {entry ? (
-                                      <>
-                                        <span className={styles.completionGap}>
-                                          {matchingColumnLabel(
-                                            columnIndex,
-                                            rowIndex,
-                                          )}{" "}
-                                        </span>
-                                        <Rich html={entry.text} inline />
-                                      </>
+                                      <Rich html={entry.text} inline />
                                     ) : null}
                                   </td>
                                 );

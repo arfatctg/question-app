@@ -495,18 +495,20 @@ export function QuestionBody({
       {matchingColumns ? (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr>
-                {matchingColumnHeadings(bengali, matchingColumnCount).map((heading, index) => (
-                  <th
-                    key={index}
-                    className="border border-foreground/40 px-2 py-1 text-left font-semibold"
-                  >
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
+            {isPartsOfSentences ? null : (
+              <thead>
+                <tr>
+                  {matchingColumnHeadings(bengali, matchingColumnCount).map((heading, index) => (
+                    <th
+                      key={index}
+                      className="border border-foreground/40 px-2 py-1 text-left font-semibold"
+                    >
+                      {heading}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+            )}
             <tbody>
               {isPartsOfSentences
                 ? Array.from({ length: partsRowCount }, (_, rowIndex) => (
@@ -519,12 +521,7 @@ export function QuestionBody({
                             className="border border-foreground/40 px-2 py-1 align-top"
                           >
                             {entry ? (
-                              <>
-                                <span className="me-1 text-muted-foreground">
-                                  {matchingColumnLabel(columnIndex, rowIndex)}
-                                </span>
-                                <Rich html={entry.text} inline />
-                              </>
+                              <Rich html={entry.text} inline />
                             ) : null}
                           </td>
                         );
