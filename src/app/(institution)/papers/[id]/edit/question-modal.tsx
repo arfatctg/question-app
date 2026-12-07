@@ -15,10 +15,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/client";
 import { QuestionBody } from "@/components/questions/question-body";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
-import { GAP_FILL_COUNT, GAP_FILL_WORDS_COUNT } from "@/lib/group-kinds";
+import {
+  GAP_FILL_COUNT,
+  GAP_FILL_WORDS_COUNT,
+  wordBoxCommaList,
+} from "@/lib/group-kinds";
 import { isGapFillGroup } from "@/lib/paper-groups";
 import {
   MCQ_OPTION_KEYS,
@@ -28,6 +33,7 @@ import {
   isMcqPayload,
   readDraftFromForm,
   romanOptionKey,
+  stripHtml,
   validateQuestionDraft,
 } from "@/lib/questions";
 import {
@@ -395,21 +401,25 @@ export function QuestionModal({
                 <span className="text-xs font-medium">
                   {isWordBox ? t("Words in the box") : t("Text in the box")}
                 </span>
-                <RichTextEditor
-                  name="passage"
-                  defaultValue={cq?.passage ?? ""}
-                  placeholder={
-                    isWordBox
-                      ? t("Write the words separated by spaces…")
-                      : t("Write the reference text…")
-                  }
-                  minHeight={110}
-                  ariaLabel={
-                    isWordBox ? t("Words in the box") : t("Text in the box")
-                  }
-                  voiceLanguage={snapshot.language}
-                  imageUpload={uploadInlineImage}
-                />
+                {isWordBox ? (
+                  <Textarea
+                    name="passage"
+                    defaultValue={wordBoxCommaList(stripHtml(cq?.passage ?? ""))}
+                    placeholder={t("Write the words separated by commas…")}
+                    aria-label={t("Words in the box")}
+                    rows={2}
+                  />
+                ) : (
+                  <RichTextEditor
+                    name="passage"
+                    defaultValue={cq?.passage ?? ""}
+                    placeholder={t("Write the reference text…")}
+                    minHeight={110}
+                    ariaLabel={t("Text in the box")}
+                    voiceLanguage={snapshot.language}
+                    imageUpload={uploadInlineImage}
+                  />
+                )}
               </div>
             ) : null}
 

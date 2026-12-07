@@ -199,6 +199,7 @@ export function PreviewDialog({
                                 language={item.snapshot.language}
                                 showMarks={!group.hideMarks}
                                 marks={item.marks}
+                                questionTypeKey={item.snapshot.questionTypeKey}
                               />
                             </div>
                           </li>

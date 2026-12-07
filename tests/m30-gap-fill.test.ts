@@ -4,6 +4,11 @@ import { buildCurriculumPrompt } from "@/lib/ai/generate";
 import type { CurriculumQuestionType } from "@/lib/generation-request";
 import { buildFingerprint } from "@/lib/question-fingerprint";
 import {
+  wordBoxCommaList,
+  wordBoxEntries,
+  wordBoxLine,
+} from "@/lib/group-kinds";
+import {
   isCqPayload,
   parseQuestionPayload,
   readDraftFromForm,
@@ -184,7 +189,23 @@ describe("word-box gap-fill questions", () => {
     });
     expect(prompt).toContain("words from the box");
     expect(prompt).toContain("exactly ten gaps");
+    expect(prompt).toContain("separated by commas");
     expect(prompt).toContain('"gapAnswers"');
     expect(prompt).toContain('"passage"');
+  });
+
+  it("keeps a multi-word entry whole in the box", () => {
+    expect(wordBoxEntries("look after, take care, responsible")).toEqual([
+      "look after",
+      "take care",
+      "responsible",
+    ]);
+    expect(wordBoxLine("look after, take care, responsible")).toBe(
+      "look after take care responsible",
+    );
+  });
+
+  it("reads an older space-separated box as single words", () => {
+    expect(wordBoxCommaList("with at a the")).toBe("with, at, a, the");
   });
 });

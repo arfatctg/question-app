@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { QuestionBody } from "@/components/questions/question-body";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
 import { MatchingColumnsFields } from "@/components/questions/matching-columns-fields";
@@ -30,6 +31,7 @@ import {
   payloadExcerpt,
   readDraftFromForm,
   romanOptionKey,
+  stripHtml,
 } from "@/lib/questions";
 import {
   deleteLibraryQuestion,
@@ -39,6 +41,7 @@ import {
   GAP_FILL_COUNT,
   GAP_FILL_WORDS_COUNT,
   isGapFillWordsType,
+  wordBoxCommaList,
 } from "@/lib/group-kinds";
 import { uploadInstitutionMedia } from "@/lib/tenant-question-actions";
 import { instituteQuestionSource } from "@/lib/question-source";
@@ -566,21 +569,25 @@ export function LibraryQuestionModal({
                       <span className="text-xs font-medium">
                         {isWordBox ? t("Words in the box") : t("Text in the box")}
                       </span>
-                      <RichTextEditor
-                        name="passage"
-                        defaultValue={cq?.passage ?? ""}
-                        placeholder={
-                          isWordBox
-                            ? t("Write the words separated by spaces…")
-                            : t("Write the reference text…")
-                        }
-                        ariaLabel={
-                          isWordBox ? t("Words in the box") : t("Text in the box")
-                        }
-                        minHeight={110}
-                        voiceLanguage={current.language}
-                        imageUpload={uploadInlineImage}
-                      />
+                      {isWordBox ? (
+                        <Textarea
+                          name="passage"
+                          defaultValue={wordBoxCommaList(stripHtml(cq?.passage ?? ""))}
+                          placeholder={t("Write the words separated by commas…")}
+                          aria-label={t("Words in the box")}
+                          rows={2}
+                        />
+                      ) : (
+                        <RichTextEditor
+                          name="passage"
+                          defaultValue={cq?.passage ?? ""}
+                          placeholder={t("Write the reference text…")}
+                          ariaLabel={t("Text in the box")}
+                          minHeight={110}
+                          voiceLanguage={current.language}
+                          imageUpload={uploadInlineImage}
+                        />
+                      )}
                     </div>
                     <details open={cq?.gapAnswers?.some(Boolean) ?? false}>
                       <summary className="cursor-pointer text-xs font-medium text-brand">

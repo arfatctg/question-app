@@ -4,9 +4,10 @@ import * as React from "react";
 import { Field } from "@/components/master/form-fields";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/client";
-import { GAP_FILL_COUNT } from "@/lib/group-kinds";
-import { sanitizeRichHtml } from "@/lib/questions";
+import { GAP_FILL_COUNT, wordBoxCommaList } from "@/lib/group-kinds";
+import { sanitizeRichHtml, stripHtml } from "@/lib/questions";
 
 /**
  * The English 1st paper gap question: a boxed reference text, a paragraph with
@@ -41,24 +42,30 @@ export function GapFillQuestionFields({
         label={wordsBox ? t("Words in the box") : t("Text in the box")}
         hint={
           wordsBox
-            ? t("The words printed in a box above the paragraph.")
+            ? t("The words printed in a box above the paragraph, separated by commas.")
             : t("The reference text printed in a box above the paragraph.")
         }
       >
-        <RichTextEditor
-          name="passage"
-          defaultValue={sanitizeRichHtml(passageDefault)}
-          placeholder={
-            wordsBox
-              ? t("Write the words separated by spaces…")
-              : t("Write the reference text…")
-          }
-          ariaLabel={wordsBox ? t("Words in the box") : t("Text in the box")}
-          minHeight={110}
-          voiceLanguage={voiceLanguage}
-          voiceFallbackEnabled={voiceFallbackEnabled}
-          imageUpload={imageUpload}
-        />
+        {wordsBox ? (
+          <Textarea
+            name="passage"
+            defaultValue={wordBoxCommaList(stripHtml(passageDefault))}
+            placeholder={t("Write the words separated by commas…")}
+            aria-label={t("Words in the box")}
+            rows={2}
+          />
+        ) : (
+          <RichTextEditor
+            name="passage"
+            defaultValue={sanitizeRichHtml(passageDefault)}
+            placeholder={t("Write the reference text…")}
+            ariaLabel={t("Text in the box")}
+            minHeight={110}
+            voiceLanguage={voiceLanguage}
+            voiceFallbackEnabled={voiceFallbackEnabled}
+            imageUpload={imageUpload}
+          />
+        )}
       </Field>
       <Field
         label={t("Question text")}

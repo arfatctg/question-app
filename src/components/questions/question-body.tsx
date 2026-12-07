@@ -12,6 +12,7 @@ import {
   sectionInstruction,
   sectionMarks,
   stableShuffle,
+  wordBoxLine,
   type GroupPayload,
 } from "@/lib/group-kinds";
 import { toBengaliDigits } from "@/lib/pdf/print-options";
@@ -267,13 +268,16 @@ export function QuestionBody({
         : { text: cell.text, gap: false, label: "" },
     ),
   );
+  const isWordBox =
+    isCqPayload(payload) &&
+    questionTypeKey?.trim().toLowerCase() === GAP_FILL_WORDS_KEY;
   const gapCount = tableCompletion
     ? (tableRows ?? []).reduce(
         (sum, row) => sum + row.filter((cell) => cell.gap).length,
         0,
       )
     : isCqPayload(payload)
-      ? questionTypeKey?.trim().toLowerCase() === GAP_FILL_WORDS_KEY
+      ? isWordBox
         ? GAP_FILL_WORDS_COUNT
         : (payload.gapAnswers?.length ?? 0)
       : 0;
@@ -391,10 +395,16 @@ export function QuestionBody({
           </div>
           {stripHtml(payload.passage ?? "") ? (
             <div className="rounded-2xl border border-border bg-surface/60 px-4 py-3">
-              <Rich
-                html={payload.passage ?? ""}
-                className="text-base leading-relaxed"
-              />
+              {isWordBox ? (
+                <p className="text-base leading-relaxed">
+                  {wordBoxLine(stripHtml(payload.passage ?? ""))}
+                </p>
+              ) : (
+                <Rich
+                  html={payload.passage ?? ""}
+                  className="text-base leading-relaxed"
+                />
+              )}
             </div>
           ) : null}
         </div>

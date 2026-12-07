@@ -9,6 +9,7 @@ import {
   sectionInstruction,
   sectionMarks,
   stableShuffle,
+  wordBoxLine,
   type GroupPayload,
 } from "@/lib/group-kinds";
 import {
@@ -493,6 +494,8 @@ export function PrintSheet({
       (sum, row) => sum + row.filter((cell) => cell.gap).length,
       0,
     );
+    const isWordBox =
+      item.snapshot.questionTypeKey?.trim().toLowerCase() === GAP_FILL_WORDS_KEY;
     const gapCount = matchingColumns
       ? matchingRows.length
       : tableCompletion
@@ -500,8 +503,7 @@ export function PrintSheet({
         : sentenceOrder
           ? sentenceOrder.sentences.length
           : isCqPayload(payload)
-            ? item.snapshot.questionTypeKey?.trim().toLowerCase() ===
-              GAP_FILL_WORDS_KEY
+            ? isWordBox
               ? GAP_FILL_WORDS_COUNT
               : (payload.gapAnswers?.length ?? 0)
             : 0;
@@ -565,7 +567,11 @@ export function PrintSheet({
                     </div>
                     {gapFillPassage ? (
                       <div className={styles.boxedPassage}>
-                        <Rich html={gapFillPassage} />
+                        {isWordBox ? (
+                          <p>{wordBoxLine(stripHtml(gapFillPassage))}</p>
+                        ) : (
+                          <Rich html={gapFillPassage} />
+                        )}
                       </div>
                     ) : null}
                   </>

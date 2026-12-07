@@ -127,7 +127,9 @@ export const library = {
   "Words in the box": "বাক্সের শব্দ",
   "The words printed in a box above the paragraph.":
     "অনুচ্ছেদের উপরে বাক্সে যে শব্দগুলো ছাপা হয়।",
-  "Write the words separated by spaces…": "শব্দগুলো স্পেস দিয়ে আলাদা করে লিখুন…",
+  "The words printed in a box above the paragraph, separated by commas.":
+    "অনুচ্ছেদের উপরে বাক্সে যে শব্দগুলো কমা দিয়ে আলাদা করে ছাপা হয়।",
+  "Write the words separated by commas…": "শব্দগুলো কমা দিয়ে আলাদা করে লিখুন…",
   "This question carries its own marks.": "এই প্রশ্নের নিজস্ব নম্বর রয়েছে।",
   "Answers (optional)": "উত্তর (ঐচ্ছিক)",
   "Answer for gap ({key})": "({key}) শূন্যস্থানের উত্তর",

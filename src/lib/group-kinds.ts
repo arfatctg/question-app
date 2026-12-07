@@ -106,6 +106,29 @@ export function gapFillCount(
 }
 
 /**
+ * The words of a word box. Authors separate entries with commas so an entry of
+ * two words ("look after") stays one word; plain text without commas is read as
+ * space-separated single words, the format older rows were saved in.
+ */
+export function wordBoxEntries(text: string) {
+  const trimmed = text.trim();
+  if (!trimmed) return [];
+  return (trimmed.includes(",") ? trimmed.split(",") : trimmed.split(/\s+/))
+    .map((entry) => entry.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+}
+
+/** The printed line of a word box: every entry in one box, as board papers print it. */
+export function wordBoxLine(text: string) {
+  return wordBoxEntries(text).join(" ");
+}
+
+/** The authoring value of a word box: its entries as a comma-separated list. */
+export function wordBoxCommaList(text: string) {
+  return wordBoxEntries(text).join(", ");
+}
+
+/**
  * The Information Transfer type is stored as TOPIC until the registry row is
  * repointed, so its key decides the authoring layout as well as the shape.
  */
