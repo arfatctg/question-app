@@ -190,6 +190,25 @@ describe("word-box gap-fill questions", () => {
     expect(prompt).toContain('"passage"');
   });
 
+  it("asks for a five-word box when the run chooses five", () => {
+    const prompt = buildCurriculumPrompt({
+      className: "Nine",
+      subjectName: "English 2nd Paper",
+      chapters: [{ id: "grammar", title: "Grammar", lessons: ["Gap filling"] }],
+      type: "CQ",
+      amount: 1,
+      language: "EN",
+      webSearch: false,
+      questionType: wordsType,
+      itemCount: 5,
+    });
+    expect(prompt).toContain("exactly five words");
+    expect(prompt).toContain("exactly five gaps");
+    expect(prompt).toContain('up to "(e) ______"');
+    expect(prompt).toContain("in, with, responsible, to, of");
+    expect(prompt).toContain('"marks":5');
+  });
+
   it("keeps a multi-word entry whole in the box", () => {
     expect(wordBoxEntries("look after, take care, responsible")).toEqual([
       "look after",
@@ -265,6 +284,26 @@ describe("right-form-of-verbs box gap-fill", () => {
     expect(prompt).toContain("study, get, prepare, follow");
     expect(prompt).toContain('"(j) ______"');
     expect(prompt).not.toContain("fifth answer");
+  });
+
+  it("asks for a five-verb box when the run chooses five", () => {
+    const prompt = buildCurriculumPrompt({
+      className: "Nine",
+      subjectName: "English 2nd Paper",
+      chapters: [{ id: "grammar", title: "Grammar", lessons: ["Right form of verbs"] }],
+      type: "CQ",
+      amount: 1,
+      language: "EN",
+      webSearch: false,
+      questionType: verbBoxType,
+      itemCount: 5,
+    });
+    expect(prompt).toContain("exactly five words");
+    expect(prompt).toContain("exactly five gaps");
+    expect(prompt).toContain('up to "(e) ______"');
+    expect(prompt).toContain("study, get, prepare, follow, work");
+    expect(prompt).toContain('"marks":5');
+    expect(prompt).not.toContain('"(j) ______"');
   });
 
   it("keeps ten verb answers through validation and draft reading", () => {

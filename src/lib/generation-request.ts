@@ -6,10 +6,15 @@ import type {
 
 export const MIN_GENERATION_AMOUNT = 1;
 export const MAX_GENERATION_AMOUNT = 30;
-/** One curriculum run may span this many question types. */
-export const MAX_GENERATION_TYPES = 8;
 /** A run never asks the provider for more questions than this in total. */
 export const MAX_GENERATION_TOTAL = 120;
+/** Box-style gap questions come with this many words and gaps. */
+export const BOX_ITEM_COUNTS = [5, 10] as const;
+export type BoxItemCount = (typeof BOX_ITEM_COUNTS)[number];
+
+export function isBoxItemCount(value: number): value is BoxItemCount {
+    return (BOX_ITEM_COUNTS as readonly number[]).includes(value);
+}
 
 /** The registry data the curriculum prompt needs for one question type. */
 export type CurriculumQuestionType = {
@@ -127,7 +132,12 @@ export function parseGenerationRequest(
 /** "AUTO" lets the model mix levels; the other three force one level. */
 export type DifficultyChoice = "AUTO" | QuestionDifficultyValue;
 
-export type GenerationSelection = { key: string; amount: number };
+export type GenerationSelection = {
+    key: string;
+    amount: number;
+    /** Box-style gap questions only: how many words and gaps per question. */
+    itemCount?: BoxItemCount;
+};
 
 export type CurriculumGenerationRequest = {
     chapterIds: string[];
@@ -166,7 +176,7 @@ export type CurriculumGenerationRequestInput = {
     /** Keys of the question types the registry offers for this class+subject. */
     availableTypes?: string[];
     /** One entry per checked type; the legacy fields are used when this is empty. */
-    selections?: { key: unknown; amount: unknown }[];
+    selections?: { key: unknown; amount: unknown; itemCount?: unknown }[];
     type?: unknown;
     amount?: unknown;
     /** "perChapter" multiplies every type's amount by the chosen chapter count. */
@@ -242,6 +252,7 @@ export function parseCurriculumGenerationRequest(
         .map((entry) => ({
             key: typeof entry.key === "string" ? entry.key.trim() : "",
             amount: entry.amount,
+            itemCount: entry.itemCount,
         }))
         .filter((entry) => entry.key.length > 0);
 
@@ -272,13 +283,30 @@ export function parseCurriculumGenerationRequest(
                     error: `Choose between ${MIN_GENERATION_AMOUNT} and ${MAX_GENERATION_AMOUNT} questions for each question type.`,
                 };
             }
-            types.push({ key: selection.key, amount });
-        }
-        if (types.length > MAX_GENERATION_TYPES) {
-            return {
-                ok: false,
-                error: `Choose up to ${MAX_GENERATION_TYPES} question types.`,
-            };
+            const rawItemCount = selection.itemCount;
+            let itemCount: BoxItemCount | undefined;
+            if (
+                rawItemCount !== undefined &&
+                rawItemCount !== null &&
+                rawItemCount !== ""
+            ) {
+                const parsedItemCount = readAmount(rawItemCount);
+                if (
+                    parsedItemCount === null ||
+                    !isBoxItemCount(parsedItemCount)
+                ) {
+                    return {
+                        ok: false,
+                        error: "Choose 5 or 10 words in the box.",
+                    };
+                }
+                itemCount = parsedItemCount;
+            }
+            types.push(
+                itemCount === undefined
+                    ? { key: selection.key, amount }
+                    : { key: selection.key, amount, itemCount },
+            );
         }
     } else {
         // The subject has no configured types: keep the CQ/MCQ pill working.

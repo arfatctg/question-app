@@ -658,6 +658,7 @@ export const institution = {
   "Select a subject": "একটি বিষয় বেছে নিন",
   "Select all": "সব নির্বাচন করুন",
   "Select all chapters": "সব অধ্যায় নির্বাচন করুন",
+  "Select all question types": "সব প্রশ্নের ধরন নির্বাচন করুন",
   "Select all ready": "সব প্রস্তুত প্রশ্ন নির্বাচন করুন",
   "Select at least one class to load its subjects.":
     "এর বিষয়গুলো লোড করতে কমপক্ষে একটি শ্রেণি নির্বাচন করুন।",
@@ -868,6 +869,7 @@ export const institution = {
   "White": "সাদা",
   "White text on brand": "ব্র্যান্ডের উপর সাদা লেখা",
   "Why is this answer correct?": "এই উত্তরটি কেন সঠিক?",
+  "Words in the box": "বাক্সের শব্দ",
   "Write a question": "একটি প্রশ্ন লিখুন",
   "Write an MCQ or CQ by hand, dictate it, or scan a printed paper. Everything is reviewed before it joins your library.":
     "হাতে একটি MCQ বা CQ লিখুন, ডিক্টেট করুন, অথবা মুদ্রিত প্রশ্নপত্র স্ক্যান করুন। লাইব্রেরিতে যোগ হওয়ার আগে সবকিছু রিভিউ করা হয়।",

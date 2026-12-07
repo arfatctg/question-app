@@ -347,6 +347,7 @@ type GenerationPlan = {
   shape: SectionShape;
   storage: GenerationType;
   questionType: CurriculumQuestionType | null;
+  itemCount: number | null;
   type: SectionTypeOption | null;
 };
 
@@ -411,6 +412,7 @@ async function runCurriculumGeneration(
     selections: selectedKeys.map((key) => ({
       key,
       amount: formData.get(`amount.${key}`),
+      itemCount: formData.get(`items.${key}`),
     })),
     type: formData.get("type"),
     amount: formData.get("amount"),
@@ -433,6 +435,7 @@ async function runCurriculumGeneration(
         shape: fallback === "MCQ" ? "mcq" : "parts",
         storage: fallback,
         questionType: null,
+        itemCount: null,
         type: null,
       };
     }
@@ -459,6 +462,7 @@ async function runCurriculumGeneration(
         perItemMarks: type.perItemMarks,
         defaultChoose: type.defaultChoose,
       },
+      itemCount: selection.itemCount ?? null,
       type,
     };
   });
@@ -660,6 +664,7 @@ async function runCurriculumGeneration(
       difficulty: request.difficulty,
       perChapter: request.amountMode === "perChapter" ? plan.amount : null,
       questionType: plan.questionType,
+      itemCount: plan.itemCount,
     });
     if (!result.ok) {
       firstError ??= result.error;

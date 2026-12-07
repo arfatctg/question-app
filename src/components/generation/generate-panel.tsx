@@ -25,10 +25,10 @@ import { useT } from "@/i18n/client";
 import type { Translate } from "@/i18n/translate";
 import { emptyActionState, type ActionState } from "@/lib/form-state";
 import {
+  BOX_ITEM_COUNTS,
   effectiveGenerationAmount,
   MAX_GENERATION_AMOUNT,
   MAX_GENERATION_TOTAL,
-  MAX_GENERATION_TYPES,
   MIN_GENERATION_AMOUNT,
   totalGenerationAmount,
   type AmountMode,
@@ -132,6 +132,11 @@ const AMOUNT_MODE_OPTIONS: { value: AmountMode; label: string }[] = [
   { value: "perChapter", label: "Per chapter" },
 ];
 
+/** Registered types whose paper form is a box of words with lettered gaps. */
+function isBoxType(key: string) {
+  return key === "gap_fill_words" || key === "right_form_of_verbs_box";
+}
+
 function labelFor(title: string, titleBn: string | null) {
   return titleBn && titleBn !== title ? `${titleBn} · ${title}` : title;
 }
@@ -199,6 +204,7 @@ export function GeneratePanel({
   const [typeAmounts, setTypeAmounts] = React.useState<Record<string, string>>(
     {},
   );
+  const [typeItems, setTypeItems] = React.useState<Record<string, string>>({});
   const [amountMode, setAmountMode] = React.useState<AmountMode>("total");
   const [loadingCouncils, setLoadingCouncils] = React.useState(false);
   const [loadingChapters, setLoadingChapters] = React.useState(false);
@@ -250,6 +256,7 @@ export function GeneratePanel({
       setQuestionTypes([]);
       setSelectedTypes(new Set());
       setTypeAmounts({});
+      setTypeItems({});
       return;
     }
     let cancelled = false;
@@ -267,10 +274,11 @@ export function GeneratePanel({
           setQuestionTypes(types);
           const defaults = types.filter((item) => item.defaultSelected);
           setSelectedTypes(
-            new Set(
-              (defaults.length > 0 ? defaults : types)
-                .slice(0, MAX_GENERATION_TYPES)
-                .map((item) => item.key),
+            new Set((defaults.length > 0 ? defaults : types).map((item) => item.key)),
+          );
+          setTypeItems(
+            Object.fromEntries(
+              types.map((item) => [item.key, String(BOX_ITEM_COUNTS[1])]),
             ),
           );
           setTypeAmounts(
@@ -358,14 +366,14 @@ export function GeneratePanel({
         )
       : 0;
   const typedOverCap = typedTotal > MAX_GENERATION_TOTAL;
-  const typedTooMany = chosenTypes.length > MAX_GENERATION_TYPES;
+  const typedAllSelected =
+    questionTypes.length > 0 && chosenTypes.length === questionTypes.length;
+  const typedPartlySelected = chosenTypes.length > 0 && !typedAllSelected;
 
   const canGenerate =
     classSubjectId !== "" &&
     selectedEnabled.length > 0 &&
-    (typedMode
-      ? typedAmountValid && !typedOverCap && !typedTooMany
-      : amountValid);
+    (typedMode ? typedAmountValid && !typedOverCap : amountValid);
 
   function lessonsOf(chapter: SourceChapter) {
     return curriculum ? (chapter.lessons ?? []) : [];
@@ -467,6 +475,18 @@ export function GeneratePanel({
 
   function setTypeAmount(key: string, value: string) {
     setTypeAmounts((current) => ({ ...current, [key]: value }));
+  }
+
+  function setTypeItemCount(key: string, value: string) {
+    setTypeItems((current) => ({ ...current, [key]: value }));
+  }
+
+  function toggleAllTypes() {
+    setSelectedTypes(
+      typedAllSelected
+        ? new Set()
+        : new Set(questionTypes.map((item) => item.key)),
+    );
   }
 
   return (
@@ -707,59 +727,117 @@ export function GeneratePanel({
                   <span className="text-xs font-medium text-foreground">
                     {t("Question type")}
                   </span>
-                  <span className="text-xs text-muted-foreground">
-                    {t.plural(chosenTypes.length, {
-                      one: "{count} type",
-                      other: "{count} types",
-                    })}
+                  <span className="flex items-center gap-3 text-xs text-muted-foreground">
+                    <span>
+                      {t.plural(chosenTypes.length, {
+                        one: "{count} type",
+                        other: "{count} types",
+                      })}
+                    </span>
+                    <span className="flex items-center gap-2">
+                      <Checkbox
+                        checked={typedAllSelected}
+                        indeterminate={typedPartlySelected}
+                        onCheckedChange={toggleAllTypes}
+                        disabled={pending || questionTypes.length === 0}
+                        aria-label={t("Select all question types")}
+                      />
+                      <button
+                        type="button"
+                        onClick={toggleAllTypes}
+                        disabled={pending || questionTypes.length === 0}
+                        className="hover:text-foreground"
+                      >
+                        {typedAllSelected ? t("Clear all") : t("Select all")}
+                      </button>
+                    </span>
                   </span>
                 </div>
                 <ul className="divide-y divide-border rounded-2xl border border-border">
                   {questionTypes.map((item) => {
                     const checked = selectedTypes.has(item.key);
+                    const boxed = isBoxType(item.key);
+                    const itemCount =
+                      typeItems[item.key] ?? String(BOX_ITEM_COUNTS[1]);
                     return (
                       <li
                         key={item.key}
                         className={cn(
-                          "flex items-center gap-3 px-4 py-2.5",
+                          "px-4 py-2.5",
                           checked ? "" : "opacity-60",
                         )}
                       >
-                        <Checkbox
-                          checked={checked}
-                          disabled={pending}
-                          onCheckedChange={() => toggleType(item.key)}
-                          aria-label={labelFor(item.label, item.labelBn)}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => toggleType(item.key)}
-                          disabled={pending}
-                          className="flex min-w-0 flex-1 flex-col items-start text-left"
-                        >
-                          <span className="text-sm font-medium">
-                            {labelFor(item.label, item.labelBn)}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {t.plural(item.perItemMarks, {
-                              one: "{count} mark each",
-                              other: "{count} marks each",
-                            })}
-                          </span>
-                        </button>
-                        <Input
-                          type="number"
-                          inputMode="numeric"
-                          min={MIN_GENERATION_AMOUNT}
-                          max={MAX_GENERATION_AMOUNT}
-                          value={typeAmounts[item.key] ?? ""}
-                          onChange={(event) =>
-                            setTypeAmount(item.key, event.target.value)
-                          }
-                          disabled={pending || !checked}
-                          aria-label={labelFor(item.label, item.labelBn)}
-                          className="w-20"
-                        />
+                        <div className="flex items-center gap-3">
+                          <Checkbox
+                            checked={checked}
+                            disabled={pending}
+                            onCheckedChange={() => toggleType(item.key)}
+                            aria-label={labelFor(item.label, item.labelBn)}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => toggleType(item.key)}
+                            disabled={pending}
+                            className="flex min-w-0 flex-1 flex-col items-start text-left"
+                          >
+                            <span className="text-sm font-medium">
+                              {labelFor(item.label, item.labelBn)}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              {t.plural(item.perItemMarks, {
+                                one: "{count} mark each",
+                                other: "{count} marks each",
+                              })}
+                            </span>
+                          </button>
+                          <Input
+                            type="number"
+                            inputMode="numeric"
+                            min={MIN_GENERATION_AMOUNT}
+                            max={MAX_GENERATION_AMOUNT}
+                            value={typeAmounts[item.key] ?? ""}
+                            onChange={(event) =>
+                              setTypeAmount(item.key, event.target.value)
+                            }
+                            disabled={pending || !checked}
+                            aria-label={labelFor(item.label, item.labelBn)}
+                            className="w-20"
+                          />
+                        </div>
+                        {boxed ? (
+                          <div className="mt-2 flex flex-wrap items-center gap-2 pl-7">
+                            <span className="text-xs text-muted-foreground">
+                              {t("Words in the box")}
+                            </span>
+                            <div className="inline-flex rounded-full bg-surface p-1">
+                              {BOX_ITEM_COUNTS.map((count) => {
+                                const active = itemCount === String(count);
+                                return (
+                                  <button
+                                    key={count}
+                                    type="button"
+                                    onClick={() =>
+                                      setTypeItemCount(item.key, String(count))
+                                    }
+                                    disabled={pending || !checked}
+                                    aria-pressed={active}
+                                    aria-label={`${t(
+                                      "Words in the box",
+                                    )}: ${count}`}
+                                    className={cn(
+                                      "rounded-full px-3 py-1 text-xs transition",
+                                      active
+                                        ? "bg-white font-medium text-foreground shadow-sm"
+                                        : "text-muted-foreground hover:text-foreground",
+                                    )}
+                                  >
+                                    {count}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ) : null}
                       </li>
                     );
                   })}
@@ -767,13 +845,6 @@ export function GeneratePanel({
                 {chosenTypes.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
                     {t("Choose at least one question type.")}
-                  </p>
-                ) : null}
-                {typedTooMany ? (
-                  <p className="text-xs text-[#8a1f1f]">
-                    {t("Choose up to {max} question types.", {
-                      max: MAX_GENERATION_TYPES,
-                    })}
                   </p>
                 ) : null}
                 {typedOverCap ? (
@@ -1020,6 +1091,15 @@ export function GeneratePanel({
                     name={`amount.${item.key}`}
                     value={typeAmounts[item.key] ?? ""}
                   />
+                  {isBoxType(item.key) ? (
+                    <input
+                      type="hidden"
+                      name={`items.${item.key}`}
+                      value={
+                        typeItems[item.key] ?? String(BOX_ITEM_COUNTS[1])
+                      }
+                    />
+                  ) : null}
                 </React.Fragment>
               ))
             ) : (

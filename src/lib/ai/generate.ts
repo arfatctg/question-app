@@ -20,6 +20,11 @@ import type {
     QuestionLanguageValue,
 } from "@/lib/questions";
 
+/** Box questions print ten gaps unless the run asks for the five-gap form. */
+function boxItemCount(itemCount?: number | null) {
+    return itemCount === 5 ? 5 : 10;
+}
+
 export type GenerationInput = {
     className: string;
     subjectName: string;
@@ -142,6 +147,8 @@ export type CurriculumGenerationInput = {
     perChapter?: number | null;
     /** The registry type to write; omitted for the legacy CQ/MCQ pill. */
     questionType?: CurriculumQuestionType | null;
+    /** Box-style gap questions: how many words and gaps each question carries. */
+    itemCount?: number | null;
 };
 
 /** The type's label as the prompt and the review screen show it. */
@@ -155,6 +162,7 @@ export function curriculumTypeName(type: CurriculumQuestionType) {
 function curriculumTypeRules(
     questionType: CurriculumQuestionType | null | undefined,
     type: GenerationType,
+    itemCount?: number | null,
 ) {
     if (questionType?.key === "parts_of_sentences") {
         return `- This is a three-column "parts of sentences" table: set "stem" to "" and "parts" to [].
@@ -187,11 +195,14 @@ function curriculumTypeRules(
         questionType?.key === "right_form_of_verbs_box"
     ) {
         const verbBox = questionType.key === "right_form_of_verbs_box";
-        return `- This is the "${verbBox ? "right form of verbs" : "words from the box"}" gap question. Put only ${verbBox ? "the base forms of the verbs" : "the word box"} in "passage": exactly ten words separated by commas, with no sentence around them. The paper prints them inside a box.
-- Set "stem" to a paragraph on the same topic with exactly ten gaps, each written in place as "(a) ______", "(b) ______" up to "(j) ______". The paragraph must read as continuous prose and make sense with the gaps filled.
-- Set "parts" to empty. Fill "gapAnswers" with exactly ten answers in (a) to (j) order: ${verbBox ? "the correct form of the box verb that fits each gap" : "the box word that fits each gap, changed into the form the sentence needs where necessary"}.
+        const count = boxItemCount(itemCount);
+        const word = count === 5 ? "five" : "ten";
+        const last = String.fromCharCode(96 + count);
+        return `- This is the "${verbBox ? "right form of verbs" : "words from the box"}" gap question. Put only ${verbBox ? "the base forms of the verbs" : "the word box"} in "passage": exactly ${word} words separated by commas, with no sentence around them. The paper prints them inside a box.
+- Set "stem" to a paragraph on the same topic with exactly ${word} gaps, each written in place as "(a) ______", "(b) ______" up to "(${last}) ______". The paragraph must read as continuous prose and make sense with the gaps filled.
+- Set "parts" to empty. Fill "gapAnswers" with exactly ${word} answers in (a) to (${last}) order: ${verbBox ? "the correct form of the box verb that fits each gap" : "the box word that fits each gap, changed into the form the sentence needs where necessary"}.
 - Every gap must be fillable from the box. You may use one word in more than one gap, and you may leave one box word unused.
-- Set "marks" to 10 (one mark per gap). Leave "options" empty and set "correctIndex" to -1.`;
+- Set "marks" to ${count} (one mark per gap). Leave "options" empty and set "correctIndex" to -1.`;
     }
     if (!questionType) {
         return type === "MCQ"
@@ -233,6 +244,7 @@ function curriculumTypeRules(
 function curriculumSample(
     questionType: CurriculumQuestionType | null | undefined,
     type: GenerationType,
+    itemCount?: number | null,
 ) {
     if (!questionType) return type === "MCQ" ? MCQ_SAMPLE : CQ_ANSWER_SAMPLE;
 
@@ -249,10 +261,16 @@ function curriculumSample(
     }
 
     if (questionType.key === "right_form_of_verbs_box") {
+        if (boxItemCount(itemCount) === 5) {
+            return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"A student who (a) ______ regularly can (b) ______ good marks. He must (c) ______ his lessons carefully and (d) ______ the advice of his teachers. If he (e) ______ hard, he will succeed in life.","passage":"study, get, prepare, follow, work","gapAnswers":["studies","get","prepare","follow","works"],"options":[],"correctIndex":-1,"parts":[],"marks":5}`;
+        }
         return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"A student who (a) ______ regularly can (b) ______ good marks. He must (c) ______ his lessons carefully and (d) ______ the advice of his teachers. If he (e) ______ hard, he will (f) ______ in life. He should not (g) ______ his duty. He (h) ______ to school every day and (i) ______ part in all activities. In this way he can (j) ______ a good citizen.","passage":"study, get, prepare, follow, work, succeed, neglect, go, take, become","gapAnswers":["studies","get","prepare","follow","works","succeed","neglect","goes","takes","become"],"options":[],"correctIndex":-1,"parts":[],"marks":10}`;
     }
 
     if (questionType.key === "gap_fill_words") {
+        if (boxItemCount(itemCount) === 5) {
+            return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"We live (a) ______ a society, so we must learn how to live (b) ______ others. A good citizen is always (c) ______ for his duties. He speaks (d) ______ everyone politely and takes care (e) ______ his neighbours.","passage":"in, with, responsible, to, of","gapAnswers":["in","with","responsible","to","of"],"options":[],"correctIndex":-1,"parts":[],"marks":5}`;
+        }
         return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"We live (a) ______ a society, so we must learn how to live (b) ______ others. A good citizen is always (c) ______ for his duties. He speaks (d) ______ everyone politely and takes care (e) ______ his neighbours. We should not (f) ______ the customs of our society. We must obey (g) ______ laws of the land. It is a (h) ______ to serve the community. We should do (i) ______ good deed every day and live (j) ______ peace.","passage":"with, at, a, the, dislike, responsible, to, of, privilege, in","gapAnswers":["in","with","responsible","to","of","dislike","the","privilege","a","at"],"options":[],"correctIndex":-1,"parts":[],"marks":10}`;
     }
 
@@ -282,8 +300,8 @@ export function buildCurriculumPrompt(
     const type = input.type;
     const amount = clampGenerationAmount(input.amount);
     const questionType = input.questionType ?? null;
-    const rules = curriculumTypeRules(questionType, type);
-    const sample = curriculumSample(questionType, type);
+    const rules = curriculumTypeRules(questionType, type, input.itemCount);
+    const sample = curriculumSample(questionType, type, input.itemCount);
     const typeNames = questionType
         ? curriculumTypeName(questionType)
         : type === "MCQ"

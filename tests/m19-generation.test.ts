@@ -656,7 +656,7 @@ describe("parseCurriculumGenerationRequest", () => {
     if (!result.ok) expect(result.error).toMatch(/not offered/);
   });
 
-  it("rejects more than eight types", () => {
+  it("accepts more than eight types while the run stays at 120", () => {
     const keys = Array.from({ length: 9 }, (_, index) => `type-${index}`);
     const result = parseCurriculumGenerationRequest({
       ...base,
@@ -664,8 +664,40 @@ describe("parseCurriculumGenerationRequest", () => {
       selections: keys.map((key) => ({ key, amount: 1 })),
     });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toMatch(/up to 8/);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.types).toHaveLength(9);
+  });
+
+  it("reads the five or ten word box size", () => {
+    const result = parseCurriculumGenerationRequest({
+      ...base,
+      availableTypes: [...base.availableTypes, "gap_fill_words"],
+      selections: [
+        { key: "gap_fill_words", amount: 2, itemCount: "5" },
+        { key: "mcq", amount: 1, itemCount: 10 },
+        { key: "letter", amount: 1 },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.types).toEqual([
+      { key: "gap_fill_words", amount: 2, itemCount: 5 },
+      { key: "mcq", amount: 1, itemCount: 10 },
+      { key: "letter", amount: 1 },
+    ]);
+  });
+
+  it("rejects a word box size other than five or ten", () => {
+    for (const itemCount of [7, "abc", 0]) {
+      const result = parseCurriculumGenerationRequest({
+        ...base,
+        selections: [{ key: "mcq", amount: 1, itemCount }],
+      });
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error).toMatch(/5 or 10/);
+    }
   });
 
   it("rejects a per-type count outside 1 to 30", () => {
