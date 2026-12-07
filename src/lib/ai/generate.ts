@@ -5,7 +5,13 @@ import {
     readJson,
 } from "@/lib/ai/provider";
 import { readDrafts, readGroupItems, type RawDraft } from "@/lib/ai/extract";
-import { groupKindDef, type GroupItem, type GroupKindDef } from "@/lib/group-kinds";
+import {
+    groupKindDef,
+    isWordBoxKey,
+    shuffleWordBox,
+    type GroupItem,
+    type GroupKindDef,
+} from "@/lib/group-kinds";
 import { spreadCorrectOptions } from "@/lib/ai/answer-position";
 import { resolveChapterRef } from "@/lib/generation-placement";
 import {
@@ -418,6 +424,22 @@ function withDifficulty<T extends QuestionDraft>(
     );
 }
 
+/**
+ * A word box is printed display only, so its order is shuffled away from the
+ * answer order the model wrote it in (a, b, c … otherwise copies the box).
+ */
+function shuffleBoxes<T extends QuestionDraft>(
+    drafts: T[],
+    questionType: CurriculumGenerationInput["questionType"],
+): T[] {
+    if (!isWordBoxKey(questionType?.key)) return drafts;
+    return drafts.map((draft) =>
+        draft.passage
+            ? { ...draft, passage: shuffleWordBox(draft.passage) }
+            : draft,
+    );
+}
+
 type AiConfig = Parameters<typeof callProvider>[0];
 
 type BatchResult =
@@ -544,8 +566,11 @@ export async function generateCurriculumQuestions(
 
         return {
             ok: true,
-            drafts: spreadCorrectOptions(
-                withDifficulty(placed, input.difficulty ?? "AUTO"),
+            drafts: shuffleBoxes(
+                spreadCorrectOptions(
+                    withDifficulty(placed, input.difficulty ?? "AUTO"),
+                ),
+                input.questionType,
             ),
             provider: config.provider,
             model: config.model,
@@ -602,8 +627,11 @@ export async function generateCurriculumQuestions(
 
     return {
         ok: true,
-        drafts: spreadCorrectOptions(
-            withDifficulty(uniqueDrafts(collected), input.difficulty ?? "AUTO"),
+        drafts: shuffleBoxes(
+            spreadCorrectOptions(
+                withDifficulty(uniqueDrafts(collected), input.difficulty ?? "AUTO"),
+            ),
+            input.questionType,
         ),
         provider: config.provider,
         model: config.model,

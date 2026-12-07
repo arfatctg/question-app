@@ -7,6 +7,7 @@ import {
   gapFillCount,
   isGapFillWordsType,
   isWordBoxKey,
+  shuffleWordBox,
   wordBoxCommaList,
   wordBoxEntries,
 } from "@/lib/group-kinds";
@@ -225,6 +226,37 @@ describe("word-box gap-fill questions", () => {
 
   it("reads an older space-separated box as single words", () => {
     expect(wordBoxCommaList("with at a the")).toBe("with, at, a, the");
+  });
+});
+
+describe("shuffling the word box", () => {
+  it("keeps every entry and moves them out of answer order", () => {
+    const box = "study, get, prepare, follow, work";
+    const shuffled = shuffleWordBox(box);
+    expect(wordBoxEntries(shuffled).sort()).toEqual(wordBoxEntries(box).sort());
+    expect(shuffled).not.toBe(box);
+  });
+
+  it("swaps two entries when the shuffle happens to repeat the order", () => {
+    expect(shuffleWordBox("one, two, three", () => 0.9999)).toBe(
+      "two, one, three",
+    );
+  });
+
+  it("keeps the paragraph wrapper of an authored box", () => {
+    const shuffled = shuffleWordBox("<p>in, with, responsible, to</p>");
+    expect(shuffled).toMatch(/^<p>.*<\/p>$/);
+    expect(wordBoxEntries(shuffled)).toHaveLength(4);
+  });
+
+  it("normalises an older space-separated box to commas", () => {
+    const shuffled = shuffleWordBox("with vital maintain from", () => 0.9999);
+    expect(shuffled).toBe("vital, with, maintain, from");
+  });
+
+  it("leaves a one-word or empty box alone", () => {
+    expect(shuffleWordBox("brave")).toBe("brave");
+    expect(shuffleWordBox("")).toBe("");
   });
 });
 

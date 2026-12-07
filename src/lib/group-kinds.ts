@@ -133,6 +133,28 @@ export function wordBoxCommaList(text: string) {
 }
 
 /**
+ * Reorders a printed word box so its entries never follow the answer order.
+ * The box is display only, so shuffling it leaves the answers untouched.
+ */
+export function shuffleWordBox(
+  text: string,
+  random: () => number = Math.random,
+) {
+  const entries = wordBoxEntries(text);
+  if (entries.length < 2) return text;
+  const shuffled = [...entries];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swap = Math.min(index, Math.floor(random() * (index + 1)));
+    [shuffled[index], shuffled[swap]] = [shuffled[swap], shuffled[index]];
+  }
+  if (shuffled.every((entry, index) => entry === entries[index])) {
+    [shuffled[0], shuffled[1]] = [shuffled[1], shuffled[0]];
+  }
+  const list = shuffled.join(", ");
+  return /^<p>[\s\S]*<\/p>$/i.test(text.trim()) ? `<p>${list}</p>` : list;
+}
+
+/**
  * The Information Transfer type is stored as TOPIC until the registry row is
  * repointed, so its key decides the authoring layout as well as the shape.
  */
