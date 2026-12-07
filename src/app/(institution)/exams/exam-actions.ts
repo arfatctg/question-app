@@ -100,6 +100,25 @@ async function primaryClassIds(classIds: string[]) {
   return new Set(rows.map((row) => row.id));
 }
 
+/**
+ * The paper types a class's subject slots get. MIXED only ever applies to
+ * primary classes; with `primaryOnly`, those classes get MIXED and nothing else.
+ */
+function paperTypesForClass(
+  paperTypes: PaperType[],
+  primary: Set<string>,
+  primaryOnly: boolean,
+) {
+  return (classId: string) => {
+    const isPrimary = primary.has(classId);
+    return paperTypes.filter((paperType) =>
+      paperType === "MIXED"
+        ? isPrimary
+        : !(primaryOnly && isPrimary),
+    );
+  };
+}
+
 async function validateCells(cells: { classId: string; subjectId: string }[]) {
   const classIds = [...new Set(cells.map((cell) => cell.classId))];
   const subjectIds = [...new Set(cells.map((cell) => cell.subjectId))];
@@ -195,17 +214,17 @@ export async function createExam(
     ...new Map(cells.map((cell) => [`${cell.classId}:${cell.subjectId}`, cell])).values(),
   ];
   const paperTypes = parsed.data.paperTypes as PaperType[];
+  const primaryOnly = text(formData, "primaryOnly") === "1";
   const primary = await primaryClassIds(uniqueCells.map((cell) => cell.classId));
+  const typesForClass = paperTypesForClass(paperTypes, primary, primaryOnly);
   const slots = uniqueCells.flatMap((cell) =>
-    paperTypes
-      .filter((paperType) => paperType !== "MIXED" || primary.has(cell.classId))
-      .map((paperType) => ({
-        classId: cell.classId,
-        subjectId: cell.subjectId,
-        paperType,
-        targetCount: SLOT_DEFAULTS[paperType].targetCount,
-        targetMarks: SLOT_DEFAULTS[paperType].targetMarks,
-      })),
+    typesForClass(cell.classId).map((paperType) => ({
+      classId: cell.classId,
+      subjectId: cell.subjectId,
+      paperType,
+      targetCount: SLOT_DEFAULTS[paperType].targetCount,
+      targetMarks: SLOT_DEFAULTS[paperType].targetMarks,
+    })),
   );
   if (slots.length === 0) {
     return {
@@ -334,11 +353,9 @@ export async function updateExam(
     ...new Map(cells.map((cell) => [`${cell.classId}:${cell.subjectId}`, cell])).values(),
   ];
   const paperTypes = parsed.data.paperTypes as PaperType[];
+  const primaryOnly = text(formData, "primaryOnly") === "1";
   const primary = await primaryClassIds(uniqueCells.map((cell) => cell.classId));
-  const eligibleTypes = (classId: string) =>
-    paperTypes.filter(
-      (paperType) => paperType !== "MIXED" || primary.has(classId),
-    );
+  const eligibleTypes = paperTypesForClass(paperTypes, primary, primaryOnly);
 
   if (uniqueCells.every((cell) => eligibleTypes(cell.classId).length === 0)) {
     return {

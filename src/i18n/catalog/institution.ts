@@ -12,6 +12,8 @@ export const institution = {
   "{count} category selected.": "{count}টি ক্যাটাগরি নির্বাচিত।",
   "{count} chapter selected": "{count}টি অধ্যায় নির্বাচিত",
   "{count} chapters selected": "{count}টি অধ্যায় নির্বাচিত",
+  "{count} class": "{count}টি শ্রেণি",
+  "{count} classes": "{count}টি শ্রেণি",
   "{count} class and subject combination selected":
     "{count}টি শ্রেণি ও বিষয় সমন্বয় নির্বাচিত",
   "{count} class and subject combinations selected":
@@ -247,11 +249,14 @@ export const institution = {
     "নিচের ওই কার্ডে সঠিক অপশন বেছে নিন, তাহলেই এটি যোগ করা যাবে। আর কিছুই বাকি নেই।",
   "Choose what to include. The backup is one file you can keep, move to another server, or restore here later.":
     "কী অন্তর্ভুক্ত করবেন তা বেছে নিন। ব্যাকআপ একটি ফাইল, যা আপনি রাখতে পারেন, অন্য সার্ভারে নিতে পারেন বা পরে এখানে রিস্টোর করতে পারেন।",
+  "Class 1–5": "শ্রেণি ১–৫",
   "class": "শ্রেণি",
   "Classes": "শ্রেণিসমূহ",
   "Classes & subjects": "শ্রেণি ও বিষয়",
   "Clear all": "সব মুছুন",
   "Clear formatting": "ফরম্যাটিং মুছুন",
+  "Click a class to toggle it, then pick its subjects below.":
+    "শ্রেণিতে ক্লিক করে এটি চালু বা বন্ধ করুন, তারপর নিচে তার বিষয়গুলো বেছে নিন।",
   "Close preview": "প্রিভিউ বন্ধ করুন",
   "Coaching centre": "কোচিং সেন্টার",
   "Compare each extracted question with this file before adding it. Extracted text can be wrong, so check the wording, marks and correct answer. Only ticked questions are saved.":
@@ -339,6 +344,7 @@ export const institution = {
   "Exam Progress": "পরীক্ষার অগ্রগতি",
   "Exam type": "পরীক্ষার ধরন",
   "Exam updated.": "পরীক্ষা হালনাগাদ হয়েছে।",
+  "Exclude CQ and MCQ for class 1–5": "শ্রেণি ১–৫-এর জন্য CQ ও MCQ বাদ দিন",
   "Examination Center": "পরীক্ষা কেন্দ্র",
   "Exams": "পরীক্ষাসমূহ",
   "Expires": "মেয়াদ শেষ",
@@ -549,8 +555,8 @@ export const institution = {
     "প্রশ্নপত্র তৈরি করতে একটি পরীক্ষা, তারপর তার একটি শ্রেণি-বিষয় স্লট বেছে নিন।",
   "Pick questions from the library, arrange the sections and finalise the paper.":
     "লাইব্রেরি থেকে প্রশ্ন বেছে নিন, বিভাগগুলো সাজান এবং প্রশ্নপত্র চূড়ান্ত করুন।",
-  "Pick the classes and subjects this exam covers. Each checked cell becomes a paper slot.":
-    "এই পরীক্ষা যে শ্রেণি ও বিষয়গুলো কভার করবে সেগুলো বেছে নিন। প্রতিটি টিক দেওয়া ঘর একটি প্রশ্নপত্র স্লট হবে।",
+  "Pick the classes and subjects this exam covers. Each checked subject creates paper slots based on selected paper types.":
+    "এই পরীক্ষা যে শ্রেণি ও বিষয়গুলো কভার করবে সেগুলো বেছে নিন। প্রতিটি টিক দেওয়া বিষয় নির্বাচিত প্রশ্নপত্রের ধরন অনুযায়ী স্লট তৈরি করে।",
   "Placement": "স্থান নির্ধারণ",
   "plan": "প্ল্যান",
   "Plan": "প্ল্যান",
@@ -644,6 +650,7 @@ export const institution = {
   "Scheduled": "নির্ধারিত",
   "School": "স্কুল",
   "Search exams by name": "নাম দিয়ে পরীক্ষা খুঁজুন",
+  "Search subject…": "বিষয় খুঁজুন…",
   "Search subjects by name": "নাম দিয়ে বিষয় খুঁজুন",
   "Select {subject} for every class":
     "প্রতিটি শ্রেণির জন্য {subject} নির্বাচন করুন",
@@ -688,8 +695,10 @@ export const institution = {
   "Stopped": "থামানো হয়েছে",
   "Subject chip": "বিষয় চিপ",
   "Subject teachers": "বিষয় শিক্ষক",
+  "Subjects for:": "বিষয়সমূহ:",
   "subscription": "সাবস্ক্রিপশন",
   "Subscription cancelled": "সাবস্ক্রিপশন বাতিল হয়েছে",
+  "Summary": "সারসংক্ষেপ",
   "Take a copy of your questions, exams, papers, templates, staff and settings in one file — then restore it here later, or on another server.":
     "আপনার প্রশ্ন, পরীক্ষা, প্রশ্নপত্র, টেমপ্লেট, স্টাফ ও সেটিংসের একটি কপি এক ফাইলে নিন — পরে এখানে বা অন্য সার্ভারে রিস্টোর করুন।",
   "Taken:": "নেওয়া হয়েছে:",
@@ -769,6 +778,8 @@ export const institution = {
     "তাঁরা অ্যাকাউন্ট তৈরি করে আপনার প্রতিষ্ঠানে যোগ দেওয়ার একটি লিংক পাবেন।",
   "This browser cannot recognise Bangla. Switch the voice language to English, or use Chrome.":
     "এই ব্রাউজার বাংলা চিনতে পারে না। ভয়েস ভাষা ইংরেজিতে বদলান, অথবা Chrome ব্যবহার করুন।",
+  "This class has no subjects mapped yet. Add them under Taxonomy first.":
+    "এই শ্রেণিতে এখনো বিষয় ম্যাপ করা হয়নি। আগে শ্রেণিবিন্যাসে সেগুলো যোগ করুন।",
   "This file was uploaded but the restore was never started. Open":
     "ফাইলটি আপলোড হয়েছিল কিন্তু রিস্টোর কখনো শুরু হয়নি। খুলুন",
   "This institution could not be loaded. Refresh the page or contact support.":
@@ -796,6 +807,7 @@ export const institution = {
     "এই ব্যক্তি যে শ্রেণি ও বিষয় পড়ান সেগুলোতে টিক দিন। এরপর তিনি প্রতিটি পরীক্ষায় ওই বিষয়গুলোর সব প্রশ্নপত্র দেখতে ও তৈরি করতে পারবেন, অন্য শিক্ষকদের জন্য কিছু না বদলেই।",
   "Timezone": "টাইমজোন",
   "to upload it again and start it.": "আবার আপলোড করে শুরু করতে।",
+  "Toggle all": "সব টগল করুন",
   "Toggle every subject of {class}": "{class}-এর সব বিষয় টগল করুন",
   "Total exams created": "মোট তৈরি পরীক্ষা",
   "Total marks": "মোট নম্বর",

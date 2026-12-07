@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -9,7 +9,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -23,11 +22,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Field, FormGrid } from "@/components/master/form-fields";
 import { useT } from "@/i18n/client";
 import type { PaperType } from "@prisma/client";
 import { emptyActionState } from "@/lib/form-state";
 import { isPrimaryLevel } from "@/lib/group-kinds";
+import { cn } from "@/lib/utils";
 import { createExam, updateExam } from "./exam-actions";
 
 export type ExamOption = { id: string; name: string; level?: number | null };
@@ -55,6 +54,8 @@ type ExamDialogProps = {
   exam?: ExamDialogValues;
 };
 
+const controlClass = "h-9 rounded-xl px-3.5 text-sm";
+
 export function ExamDialog({
   mode,
   trigger,
@@ -77,14 +78,14 @@ export function ExamDialog({
       }}
     >
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="max-w-5xl">
-        <DialogHeader>
-          <DialogTitle>
+      <DialogContent className="flex max-h-[92vh] max-w-5xl flex-col gap-0 overflow-hidden rounded-3xl p-0">
+        <DialogHeader className="shrink-0 gap-1 border-b border-border px-6 py-4 pr-14">
+          <DialogTitle className="text-lg font-bold md:text-xl">
             {mode === "create" ? t("New Exam Create") : t("Edit Exam")}
           </DialogTitle>
           <DialogDescription>
             {t(
-              "Pick the classes and subjects this exam covers. Each checked cell becomes a paper slot.",
+              "Pick the classes and subjects this exam covers. Each checked subject creates paper slots based on selected paper types.",
             )}
           </DialogDescription>
         </DialogHeader>
@@ -125,6 +126,29 @@ function ExamForm({
     [pairs],
   );
 
+  const classById = React.useMemo(
+    () => new Map(classes.map((item) => [item.id, item.name])),
+    [classes],
+  );
+
+  const primaryClassIds = React.useMemo(
+    () =>
+      new Set(
+        classes
+          .filter((item) => isPrimaryLevel(item.level))
+          .map((item) => item.id),
+      ),
+    [classes],
+  );
+
+  const totalSubjectsByClass = React.useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const pair of pairs) {
+      totals.set(pair.classId, (totals.get(pair.classId) ?? 0) + 1);
+    }
+    return totals;
+  }, [pairs]);
+
   const initialCells = React.useMemo(() => {
     const map = new Map<string, { classId: string; subjectId: string }>();
     for (const slot of exam?.slots ?? []) {
@@ -141,17 +165,37 @@ function ExamForm({
     [initialCells],
   );
 
-  const initialPaperTypes = React.useMemo(() => {
-    const seen = new Set<string>();
+  const initialPaperTypes = React.useMemo<PaperType[]>(() => {
+    const seen = new Set<PaperType>();
     for (const slot of exam?.slots ?? []) seen.add(slot.paperType);
     return seen.size ? [...seen] : ["CQ", "MCQ"];
   }, [exam]);
+
+  // Existing primary slots that carry only MIXED mean CQ/MCQ are kept out of
+  // primary classes; an exam with mixed primary slots starts with the option off.
+  const initialPrimaryOnly = React.useMemo(() => {
+    let sawPrimary = false;
+    let sawMixed = false;
+    for (const slot of exam?.slots ?? []) {
+      if (!primaryClassIds.has(slot.classId)) continue;
+      sawPrimary = true;
+      if (slot.paperType === "MIXED") sawMixed = true;
+      if (slot.paperType === "CQ" || slot.paperType === "MCQ") return false;
+    }
+    return sawPrimary && sawMixed;
+  }, [exam, primaryClassIds]);
 
   const [selectedClasses, setSelectedClasses] = React.useState<string[]>(
     initialClasses,
   );
   const [cells, setCells] = React.useState(initialCells);
-  const [paperTypes, setPaperTypes] = React.useState<string[]>(initialPaperTypes);
+  const [paperTypes, setPaperTypes] =
+    React.useState<PaperType[]>(initialPaperTypes);
+  const [primaryOnly, setPrimaryOnly] = React.useState(initialPrimaryOnly);
+  const [inspectedClassId, setInspectedClassId] = React.useState<string | null>(
+    initialClasses[0] ?? null,
+  );
+  const [subjectQuery, setSubjectQuery] = React.useState("");
 
   React.useEffect(() => {
     if (state.success) {
@@ -161,47 +205,94 @@ function ExamForm({
     if (state.error) toast.error(state.error);
   }, [state, onClose]);
 
-  const classById = React.useMemo(
-    () => new Map(classes.map((item) => [item.id, item.name])),
-    [classes],
-  );
-
-  const primaryClassIds = React.useMemo(
-    () =>
-      new Set(
-        classes.filter((item) => isPrimaryLevel(item.level)).map((item) => item.id),
-      ),
-    [classes],
-  );
-
-  const visibleSubjects = React.useMemo(() => {
-    if (!selectedClasses.length) return [];
-    return subjects.filter((subject) =>
-      selectedClasses.some((classId) =>
+  const subjectsForClass = React.useCallback(
+    (classId: string) =>
+      subjects.filter((subject) =>
         validPairs.has(`${classId}:${subject.id}`),
       ),
-    );
-  }, [subjects, selectedClasses, validPairs]);
+    [subjects, validPairs],
+  );
+
+  const inspectedClass =
+    inspectedClassId && selectedClasses.includes(inspectedClassId)
+      ? inspectedClassId
+      : (selectedClasses[0] ?? null);
+
+  const inspectedSubjects = React.useMemo(
+    () => (inspectedClass ? subjectsForClass(inspectedClass) : []),
+    [inspectedClass, subjectsForClass],
+  );
+
+  const needle = subjectQuery.trim().toLowerCase();
+  const visibleSubjects = needle
+    ? inspectedSubjects.filter((subject) =>
+        subject.name.toLowerCase().includes(needle),
+      )
+    : inspectedSubjects;
+
+  const selectedByClass = React.useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const cell of cells.values()) {
+      counts.set(cell.classId, (counts.get(cell.classId) ?? 0) + 1);
+    }
+    return counts;
+  }, [cells]);
+
+  function prunePaperTypes(classIds: string[]) {
+    if (classIds.some((id) => primaryClassIds.has(id))) return;
+    setPaperTypes((current) => current.filter((type) => type !== "MIXED"));
+    setPrimaryOnly(false);
+  }
 
   function toggleClass(classId: string) {
     const removing = selectedClasses.includes(classId);
-    const nextClasses = removing
-      ? selectedClasses.filter((item) => item !== classId)
-      : [...selectedClasses, classId];
-    setSelectedClasses(nextClasses);
     if (removing) {
+      const next = selectedClasses.filter((item) => item !== classId);
+      setSelectedClasses(next);
+      prunePaperTypes(next);
       setCells((existing) => {
-        const next = new Map(existing);
-        for (const key of next.keys()) {
-          if (key.startsWith(`${classId}:`)) next.delete(key);
+        const map = new Map(existing);
+        for (const key of map.keys()) {
+          if (key.startsWith(`${classId}:`)) map.delete(key);
         }
-        return next;
+        return map;
       });
+      return;
     }
-    // A primary paper needs a primary class; drop the choice when none is left.
-    if (!nextClasses.some((id) => primaryClassIds.has(id))) {
-      setPaperTypes((current) => current.filter((type) => type !== "MIXED"));
-    }
+
+    setSelectedClasses([...selectedClasses, classId]);
+    setInspectedClassId(classId);
+    setCells((existing) => {
+      const map = new Map(existing);
+      for (const subject of subjectsForClass(classId)) {
+        map.set(`${classId}:${subject.id}`, { classId, subjectId: subject.id });
+      }
+      return map;
+    });
+  }
+
+  // Helpers replace the class set but keep subjects already chosen for the
+  // classes they keep; newly added classes start with every subject checked.
+  function selectClasses(nextIds: string[]) {
+    setSelectedClasses(nextIds);
+    setInspectedClassId(nextIds[0] ?? null);
+    prunePaperTypes(nextIds);
+    setCells((existing) => {
+      const map = new Map<string, { classId: string; subjectId: string }>();
+      for (const [key, cell] of existing) {
+        if (nextIds.includes(cell.classId)) map.set(key, cell);
+      }
+      for (const classId of nextIds) {
+        if (selectedClasses.includes(classId)) continue;
+        for (const subject of subjectsForClass(classId)) {
+          map.set(`${classId}:${subject.id}`, {
+            classId,
+            subjectId: subject.id,
+          });
+        }
+      }
+      return map;
+    });
   }
 
   function toggleCell(classId: string, subjectId: string, checked: boolean) {
@@ -214,16 +305,16 @@ function ExamForm({
     });
   }
 
-  function selectColumn(classId: string) {
-    const validSubjects = visibleSubjects.filter((subject) =>
-      validPairs.has(`${classId}:${subject.id}`),
-    );
-    const allSelected = validSubjects.every((subject) =>
-      cells.has(`${classId}:${subject.id}`),
-    );
+  function toggleAllSubjects() {
+    if (!inspectedClass) return;
+    const classId = inspectedClass;
+    const list = subjectsForClass(classId);
+    const allSelected =
+      list.length > 0 &&
+      list.every((subject) => cells.has(`${classId}:${subject.id}`));
     setCells((current) => {
       const next = new Map(current);
-      for (const subject of validSubjects) {
+      for (const subject of list) {
         const key = `${classId}:${subject.id}`;
         if (allSelected) next.delete(key);
         else next.set(key, { classId, subjectId: subject.id });
@@ -232,28 +323,60 @@ function ExamForm({
     });
   }
 
-  function togglePaperType(type: string, checked: boolean) {
-    setPaperTypes((current) => {
-      if (checked) return [...new Set([...current, type])];
-      return current.filter((item) => item !== type);
+  function togglePaperType(type: PaperType, checked: boolean) {
+    setPaperTypes((current) =>
+      checked
+        ? [...new Set([...current, type])]
+        : current.filter((item) => item !== type),
+    );
+    if (type === "MIXED") setPrimaryOnly(checked);
+  }
+
+  function togglePrimaryOnly(checked: boolean) {
+    setPrimaryOnly(checked);
+    if (checked && !paperTypes.includes("MIXED")) {
+      setPaperTypes((current) => [...new Set<PaperType>([...current, "MIXED"])]);
+    }
+  }
+
+  const hasPrimaryClass = selectedClasses.some((classId) =>
+    primaryClassIds.has(classId),
+  );
+
+  function typesForClass(classId: string) {
+    const primary = primaryClassIds.has(classId);
+    return paperTypes.filter((type) => {
+      if (type === "MIXED") return primary;
+      return !(primaryOnly && primary);
     });
   }
 
   const cellCount = cells.size;
-  const hasPrimaryCell = [...cells.keys()].some((key) =>
-    primaryClassIds.has(key.slice(0, key.indexOf(":"))),
-  );
   const slotCount = [...cells.values()].reduce(
-    (sum, cell) =>
-      sum +
-      paperTypes.filter(
-        (type) => type !== "MIXED" || primaryClassIds.has(cell.classId),
-      ).length,
+    (sum, cell) => sum + typesForClass(cell.classId).length,
     0,
+  );
+  const summary = [
+    t.plural(selectedClasses.length, {
+      one: "{count} class",
+      other: "{count} classes",
+    }),
+    t.plural(cellCount, {
+      one: "{count} subject",
+      other: "{count} subjects",
+    }),
+    t.plural(slotCount, {
+      one: "{count} slot",
+      other: "{count} slots",
+    }),
+  ].join(" · ");
+
+  const orderedSelected = classes.filter((item) =>
+    selectedClasses.includes(item.id),
   );
 
   return (
-    <form action={formAction} className="flex flex-col gap-5">
+    <form action={formAction} className="flex min-h-0 flex-1 flex-col">
       {exam ? <input type="hidden" name="examId" value={exam.id} /> : null}
       <input
         type="hidden"
@@ -263,20 +386,25 @@ function ExamForm({
       {paperTypes.map((type) => (
         <input key={type} type="hidden" name="paperTypes" value={type} />
       ))}
+      <input
+        type="hidden"
+        name="primaryOnly"
+        value={primaryOnly ? "1" : "0"}
+      />
 
       {state.error ? (
         <p
           role="alert"
-          className="flex items-start gap-2 rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          className="mx-6 mt-4 flex shrink-0 items-start gap-2 rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
           {state.error}
         </p>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-4">
-          <Field label={t("Exam name")} htmlFor="exam-name">
+      <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-border overflow-y-auto lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+        <div className="flex flex-col gap-4 bg-surface/40 p-6 lg:col-span-4">
+          <DialogField label={t("Exam name")} htmlFor="exam-name">
             <Input
               id="exam-name"
               name="name"
@@ -284,22 +412,24 @@ function ExamForm({
               placeholder={t("Annual Examination 2026")}
               required
               maxLength={140}
+              className={controlClass}
             />
-          </Field>
+          </DialogField>
 
-          <Field label={t("Exam name in Bangla")} htmlFor="exam-name-bn">
+          <DialogField label={t("Exam name in Bangla")} htmlFor="exam-name-bn">
             <Input
               id="exam-name-bn"
               name="nameBn"
               defaultValue={exam?.nameBn ?? ""}
               placeholder={t("Annual Examination 2026")}
               maxLength={140}
+              className={controlClass}
             />
-          </Field>
+          </DialogField>
 
-          <Field label={t("Exam type")} htmlFor="exam-type">
+          <DialogField label={t("Exam type")} htmlFor="exam-type">
             <Select name="examTypeId" defaultValue={exam?.examTypeId ?? undefined}>
-              <SelectTrigger id="exam-type" className="w-full">
+              <SelectTrigger id="exam-type" className={controlClass}>
                 <SelectValue placeholder={t("Choose a type")} />
               </SelectTrigger>
               <SelectContent>
@@ -310,34 +440,36 @@ function ExamForm({
                 ))}
               </SelectContent>
             </Select>
-          </Field>
+          </DialogField>
 
-          <FormGrid>
-            <Field label={t("Start date")} htmlFor="exam-start">
+          <div className="grid grid-cols-2 gap-3">
+            <DialogField label={t("Start date")} htmlFor="exam-start">
               <Input
                 id="exam-start"
                 name="startDate"
                 type="date"
                 defaultValue={exam?.startDate ?? ""}
+                className={cn(controlClass, "px-3 text-xs")}
               />
-            </Field>
-            <Field label={t("End date")} htmlFor="exam-end">
+            </DialogField>
+            <DialogField label={t("End date")} htmlFor="exam-end">
               <Input
                 id="exam-end"
                 name="endDate"
                 type="date"
                 defaultValue={exam?.endDate ?? ""}
+                className={cn(controlClass, "px-3 text-xs")}
               />
-            </Field>
-          </FormGrid>
+            </DialogField>
+          </div>
 
-          <Field
+          <DialogField
             label={t("Status")}
             htmlFor="exam-status"
             hint={t("Automatic follows the start and end dates.")}
           >
             <Select name="statusMode" defaultValue={exam?.statusMode ?? "AUTO"}>
-              <SelectTrigger id="exam-status" className="w-full">
+              <SelectTrigger id="exam-status" className={controlClass}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -349,188 +481,309 @@ function ExamForm({
                 <SelectItem value="COMPLETED">{t("Completed")}</SelectItem>
               </SelectContent>
             </Select>
-          </Field>
+          </DialogField>
 
-          <Field label={t("Academic year")} htmlFor="exam-year">
+          <DialogField label={t("Academic year")} htmlFor="exam-year">
             <Input
               id="exam-year"
               name="academicYear"
               defaultValue={exam?.academicYear ?? ""}
               placeholder="2026"
               maxLength={20}
+              className={controlClass}
             />
-          </Field>
+          </DialogField>
 
-          <Field label={t("Description")} htmlFor="exam-description">
+          <DialogField label={t("Description")} htmlFor="exam-description">
             <Textarea
               id="exam-description"
               name="description"
               defaultValue={exam?.description ?? ""}
               placeholder={t("Notes for staff")}
               maxLength={400}
-              className="min-h-20"
+              rows={2}
+              className="min-h-16 rounded-xl px-3.5 py-2 text-sm"
             />
-          </Field>
+          </DialogField>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-5 p-6 lg:col-span-8">
           <div>
-            <p className="text-sm font-medium">{t("Classes")}</p>
-            <p className="text-xs text-muted-foreground">
-              {t("Selected classes become the matrix columns.")}
-            </p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-foreground">
+                  {t("Classes")}
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  {t(
+                    "Click a class to toggle it, then pick its subjects below.",
+                  )}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() =>
+                    selectClasses(
+                      classes
+                        .filter((item) => isPrimaryLevel(item.level))
+                        .map((item) => item.id),
+                    )
+                  }
+                  className="font-semibold text-brand-700 hover:underline"
+                >
+                  {t("Class 1–5")}
+                </button>
+                <span className="text-border">|</span>
+                <button
+                  type="button"
+                  onClick={() => selectClasses(classes.map((item) => item.id))}
+                  className="font-semibold text-foreground hover:underline"
+                >
+                  {t("Select all")}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
               {classes.map((item) => {
                 const active = selectedClasses.includes(item.id);
+                const selected = selectedByClass.get(item.id) ?? 0;
                 return (
                   <button
                     key={item.id}
                     type="button"
                     aria-pressed={active}
                     onClick={() => toggleClass(item.id)}
-                    className={
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
                       active
-                        ? "rounded-full bg-brand px-3 py-1.5 text-xs font-medium text-brand-foreground"
-                        : "rounded-full bg-surface px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-surface-alt"
-                    }
+                        ? "border-brand bg-brand text-brand-foreground"
+                        : "border-border bg-surface text-muted-foreground hover:bg-surface-alt",
+                    )}
                   >
                     {item.name}
+                    {active ? (
+                      <span className="rounded-full bg-white/20 px-1.5 text-[10px] tabular-nums">
+                        {selected}
+                      </span>
+                    ) : null}
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-surface/60 px-3.5 py-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               {(["CQ", "MCQ"] as const).map((type) => (
                 <label
                   key={type}
-                  className="flex cursor-pointer items-center gap-2 text-sm"
+                  className="inline-flex cursor-pointer items-center gap-2 font-semibold text-foreground select-none"
                 >
                   <Checkbox
+                    className="size-4 rounded-[4px] data-[state=checked]:border-brand data-[state=checked]:bg-brand"
                     checked={paperTypes.includes(type)}
                     onCheckedChange={(checked) =>
                       togglePaperType(type, checked === true)
                     }
                   />
-                  {t("{type} paper", { type: t(type) })}
+                  {t("{type} paper", { type })}
                 </label>
               ))}
-              {hasPrimaryCell ? (
-                <label className="flex cursor-pointer items-center gap-2 text-sm">
+              <label
+                className={cn(
+                  "inline-flex items-center gap-2 font-semibold select-none",
+                  hasPrimaryClass
+                    ? "cursor-pointer text-foreground"
+                    : "cursor-not-allowed text-muted-foreground/60",
+                )}
+              >
+                <Checkbox
+                  className="size-4 rounded-[4px] data-[state=checked]:border-brand data-[state=checked]:bg-brand"
+                  checked={paperTypes.includes("MIXED")}
+                  disabled={!hasPrimaryClass}
+                  onCheckedChange={(checked) =>
+                    togglePaperType("MIXED", checked === true)
+                  }
+                />
+                {t("Primary (class 1–5)")}
+              </label>
+              {hasPrimaryClass &&
+              paperTypes.includes("MIXED") &&
+              (paperTypes.includes("CQ") || paperTypes.includes("MCQ")) ? (
+                <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-foreground select-none">
                   <Checkbox
-                    checked={paperTypes.includes("MIXED")}
+                    className="size-4 rounded-[4px] data-[state=checked]:border-brand data-[state=checked]:bg-brand"
+                    checked={primaryOnly}
                     onCheckedChange={(checked) =>
-                      togglePaperType("MIXED", checked === true)
+                      togglePrimaryOnly(checked === true)
                     }
                   />
-                  {t("Primary (class 1–5)")}
+                  {t("Exclude CQ and MCQ for class 1–5")}
                 </label>
               ) : null}
             </div>
-            <p className="text-xs text-muted-foreground tabular-nums">
-              {t.plural(cellCount, {
-                one: "{count} subject",
-                other: "{count} subjects",
-              })}{" "}
-              ·{" "}
-              {t.plural(slotCount, {
-                one: "{count} slot",
-                other: "{count} slots",
-              })}
-            </p>
+            <span className="font-semibold text-foreground tabular-nums">
+              {summary}
+            </span>
           </div>
 
-          {!selectedClasses.length ? (
-            <div className="rounded-2xl border border-dashed border-border px-5 py-10 text-center text-sm text-muted-foreground">
-              {t("Select at least one class to load its subjects.")}
-            </div>
-          ) : !visibleSubjects.length ? (
-            <div className="rounded-2xl border border-dashed border-border px-5 py-10 text-center text-sm text-muted-foreground">
-              {t(
-                "These classes have no subjects mapped yet. Add them under Taxonomy first.",
-              )}
-            </div>
-          ) : (
-            <div className="max-h-88 overflow-auto rounded-2xl border border-border">
-              <table className="w-full border-collapse text-sm">
-                <thead className="sticky top-0 z-10 bg-surface">
-                  <tr>
-                    <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">
-                      {t("Subject")}
-                    </th>
-                    {selectedClasses.map((classId) => (
-                      <th key={classId} className="px-2 py-2 text-center">
-                        <span className="block text-xs font-medium">
-                          {classById.get(classId) ?? t("Class")}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => selectColumn(classId)}
-                          className="text-[11px] font-medium text-muted-foreground underline-offset-2 hover:underline"
-                        >
-                          {t("all")}
-                        </button>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleSubjects.map((subject) => (
-                    <tr key={subject.id} className="border-t border-border/60">
-                      <td className="px-3 py-1.5 whitespace-nowrap">
-                        {subject.name}
-                      </td>
-                      {selectedClasses.map((classId) => {
-                        const key = `${classId}:${subject.id}`;
-                        const valid = validPairs.has(key);
-                        return (
-                          <td key={classId} className="px-2 py-1.5 text-center">
-                            {valid ? (
-                              <span className="inline-flex justify-center">
-                                <Checkbox
-                                  checked={cells.has(key)}
-                                  onCheckedChange={(checked) =>
-                                    toggleCell(classId, subject.id, checked === true)
-                                  }
-                                  aria-label={t("{subject} for {class}", {
-                                    subject: subject.name,
-                                    class:
-                                      classById.get(classId) ?? t("class"),
-                                  })}
-                                />
-                              </span>
-                            ) : (
-                              <span className="text-muted-foreground/40">—</span>
-                            )}
-                          </td>
-                        );
-                      })}
-                    </tr>
+          <div className="flex min-h-[300px] flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-white">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface/60 px-4 py-3">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  {t("Subjects for:")}
+                </span>
+                <select
+                  value={inspectedClass ?? ""}
+                  onChange={(event) =>
+                    setInspectedClassId(event.target.value || null)
+                  }
+                  disabled={!orderedSelected.length}
+                  className="rounded-lg border border-border bg-white px-2.5 py-1 text-xs font-bold text-foreground outline-none focus:border-brand disabled:opacity-50"
+                >
+                  {orderedSelected.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name} ({selectedByClass.get(item.id) ?? 0}/
+                      {totalSubjectsByClass.get(item.id) ?? 0})
+                    </option>
                   ))}
-                </tbody>
-              </table>
+                </select>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    type="search"
+                    value={subjectQuery}
+                    onChange={(event) => setSubjectQuery(event.target.value)}
+                    placeholder={t("Search subject…")}
+                    aria-label={t("Search subject…")}
+                    className="h-8 w-36 rounded-lg pr-2.5 pl-7 text-xs sm:w-44"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={toggleAllSubjects}
+                  disabled={!inspectedClass}
+                  title={
+                    inspectedClass
+                      ? t("Toggle every subject of {class}", {
+                          class:
+                            classById.get(inspectedClass) ?? t("Class"),
+                        })
+                      : undefined
+                  }
+                  className="rounded-lg border border-border bg-white px-2.5 py-1 text-xs font-semibold text-foreground transition hover:bg-surface disabled:opacity-50"
+                >
+                  {t("Toggle all")}
+                </button>
+              </div>
             </div>
-          )}
+
+            {!selectedClasses.length ? (
+              <p className="px-4 py-10 text-center text-sm text-muted-foreground">
+                {t("Select at least one class to load its subjects.")}
+              </p>
+            ) : !inspectedSubjects.length ? (
+              <p className="px-4 py-10 text-center text-sm text-muted-foreground">
+                {t(
+                  "This class has no subjects mapped yet. Add them under Taxonomy first.",
+                )}
+              </p>
+            ) : !visibleSubjects.length ? (
+              <p className="px-4 py-10 text-center text-sm text-muted-foreground">
+                {t("No subjects match your search.")}
+              </p>
+            ) : (
+              <div className="grid max-h-64 grid-cols-1 gap-2 overflow-y-auto p-4 sm:grid-cols-2">
+                {visibleSubjects.map((subject) => {
+                  const key = `${inspectedClass}:${subject.id}`;
+                  const checked = cells.has(key);
+                  return (
+                    <label
+                      key={subject.id}
+                      className={cn(
+                        "flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition select-none",
+                        checked
+                          ? "border-brand/40 bg-brand-50/60 font-medium text-foreground"
+                          : "border-border/80 bg-white text-muted-foreground hover:border-border",
+                      )}
+                    >
+                      <span className="truncate">{subject.name}</span>
+                      <Checkbox
+                        className="size-4 shrink-0 rounded-[4px] data-[state=checked]:border-brand data-[state=checked]:bg-brand"
+                        checked={checked}
+                        onCheckedChange={(next) =>
+                          toggleCell(inspectedClass!, subject.id, next === true)
+                        }
+                        aria-label={t("{subject} for {class}", {
+                          subject: subject.name,
+                          class: classById.get(inspectedClass!) ?? t("class"),
+                        })}
+                      />
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
-      <DialogFooter>
-        <Button
-          type="submit"
-          variant="brand"
-          disabled={pending || cellCount === 0 || paperTypes.length === 0}
-        >
-          {pending ? <Loader2 className="animate-spin" /> : null}
-          {pending
-            ? t("Saving…")
-            : mode === "create"
-              ? t("Create")
-              : t("Save changes")}
-        </Button>
-      </DialogFooter>
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border bg-surface/50 px-6 py-3.5">
+        <p className="text-xs font-semibold text-foreground sm:text-sm">
+          {t("Summary")}:{" "}
+          <span className="tabular-nums">{summary}</span>
+        </p>
+        <div className="flex items-center gap-2.5">
+          <Button type="button" variant="outline" size="sm" onClick={onClose}>
+            {t("Cancel")}
+          </Button>
+          <Button
+            type="submit"
+            variant="brand"
+            size="sm"
+            disabled={pending || cellCount === 0 || slotCount === 0}
+          >
+            {pending ? <Loader2 className="animate-spin" /> : null}
+            {pending
+              ? t("Saving…")
+              : mode === "create"
+                ? t("Create")
+                : t("Save changes")}
+          </Button>
+        </div>
+      </div>
     </form>
   );
 }
 
+function DialogField({
+  label,
+  htmlFor,
+  hint,
+  children,
+}: {
+  label: string;
+  htmlFor?: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label
+        htmlFor={htmlFor}
+        className="text-xs font-semibold text-foreground"
+      >
+        {label}
+      </label>
+      {children}
+      {hint ? (
+        <p className="text-[11px] text-muted-foreground">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
