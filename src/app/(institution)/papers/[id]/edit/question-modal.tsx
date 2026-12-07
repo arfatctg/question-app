@@ -23,6 +23,7 @@ import { RichTextEditor } from "@/components/questions/rich-text-editor";
 import {
   GAP_FILL_COUNT,
   GAP_FILL_WORDS_COUNT,
+  isWordBoxKey,
   PARTS_OF_SENTENCES_KEY,
   wordBoxCommaList,
 } from "@/lib/group-kinds";
@@ -116,8 +117,7 @@ export function QuestionModal({
   const mcq = isMcqPayload(payload) ? payload : null;
   const cq = isCqPayload(payload) ? payload : null;
   const isMcq = snapshot.type === "MCQ";
-  const isWordBox =
-    snapshot.questionTypeKey?.trim().toLowerCase() === "gap_fill_words";
+  const isWordBox = isWordBoxKey(snapshot.questionTypeKey);
   const isGapFill =
     cq !== null &&
     (Boolean(cq.passage?.trim()) ||

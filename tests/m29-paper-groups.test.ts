@@ -629,6 +629,8 @@ describe("gap fill groups", () => {
     expect(isGapFillGroup(" Gap_Fill_Passage ")).toBe(true);
     expect(isGapFillGroup("gap_fill_words")).toBe(true);
     expect(isGapFillGroup(" Gap_Fill_Words ")).toBe(true);
+    expect(isGapFillGroup("right_form_of_verbs_box")).toBe(true);
+    expect(isGapFillGroup(" Right_Form_Of_Verbs_Box ")).toBe(true);
     expect(isGapFillGroup("srijonshil")).toBe(false);
     expect(isGapFillGroup("seen_passage")).toBe(false);
   });
@@ -644,6 +646,18 @@ describe("gap fill groups", () => {
       "Read the following text",
     );
     expect(gapFillInstruction("gap_fill_words", true)).toContain("বাক্স থেকে");
+  });
+
+  it("prints the verb-box instruction for the right-form type", () => {
+    expect(gapFillInstruction("right_form_of_verbs_box", false)).toContain(
+      "right form of the verbs",
+    );
+    expect(
+      gapFillInstruction(" Right_Form_Of_Verbs_Box ", false),
+    ).toContain("right form of the verbs");
+    expect(gapFillInstruction("right_form_of_verbs_box", true)).toContain(
+      "ক্রিয়াগুলোর",
+    );
   });
 
   it("prints the per-gap mark formula", () => {

@@ -3,7 +3,13 @@ import { readDrafts } from "@/lib/ai/extract";
 import { buildCurriculumPrompt } from "@/lib/ai/generate";
 import type { CurriculumQuestionType } from "@/lib/generation-request";
 import { buildFingerprint } from "@/lib/question-fingerprint";
-import { wordBoxCommaList, wordBoxEntries } from "@/lib/group-kinds";
+import {
+  gapFillCount,
+  isGapFillWordsType,
+  isWordBoxKey,
+  wordBoxCommaList,
+  wordBoxEntries,
+} from "@/lib/group-kinds";
 import {
   isCqPayload,
   parseQuestionPayload,
@@ -219,6 +225,21 @@ describe("word-box gap-fill questions", () => {
 
   it("reads an older space-separated box as single words", () => {
     expect(wordBoxCommaList("with at a the")).toBe("with, at, a, the");
+  });
+});
+
+describe("verb-box type keys", () => {
+  it("uses the word-box layout and ten gaps", () => {
+    expect(isWordBoxKey("right_form_of_verbs_box")).toBe(true);
+    expect(
+      isGapFillWordsType({ key: "right_form_of_verbs_box", shape: "gap_fill" }),
+    ).toBe(true);
+    expect(gapFillCount({ key: "right_form_of_verbs_box", shape: "gap_fill" })).toBe(
+      10,
+    );
+    expect(isGapFillWordsType({ key: "gap_fill_passage", shape: "gap_fill" })).toBe(
+      false,
+    );
   });
 });
 

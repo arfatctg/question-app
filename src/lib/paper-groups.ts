@@ -1,5 +1,10 @@
 import type { SectionTypeOption } from "@/lib/group-kinds";
-import { groupKindDef, stableShuffle } from "@/lib/group-kinds";
+import {
+  groupKindDef,
+  isWordBoxKey,
+  RIGHT_FORM_OF_VERBS_BOX_KEY,
+  stableShuffle,
+} from "@/lib/group-kinds";
 import { toBengaliDigits } from "@/lib/pdf/print-options";
 import type {
   PaperBuilderItem,
@@ -101,14 +106,22 @@ export const GAP_FILL_WORDS_INSTRUCTION =
 export const GAP_FILL_WORDS_INSTRUCTION_BN =
   "বাক্স থেকে শব্দ নিয়ে শূন্যস্থান পূরণ কর। প্রয়োজনে কিছু শব্দের রূপ পরিবর্তন করতে হতে পারে এবং কিছু শব্দ একাধিকবার ব্যবহার করতে হতে পারে।";
 
+/** The 2nd-paper verb-box variant: ten verb forms filled from a printed box. */
+export const GAP_FILL_VERBS_INSTRUCTION =
+  "Complete the following text with right form of the verbs given in the box.";
+export const GAP_FILL_VERBS_INSTRUCTION_BN =
+  "বক্সে দেওয়া ক্রিয়াগুলোর সঠিক রূপ ব্যবহার করে নিচের অনুচ্ছেদটি সম্পূর্ণ করো।";
+
 /** The instruction a gap-fill question prints, chosen by its registry key. */
 export function gapFillInstruction(
   questionTypeKey: string | null | undefined,
   bengali: boolean,
 ) {
-  const words =
-    questionTypeKey?.trim().toLowerCase() === GAP_FILL_WORDS_GROUP_KEY;
-  if (words) {
+  const key = questionTypeKey?.trim().toLowerCase();
+  if (key === RIGHT_FORM_OF_VERBS_BOX_KEY) {
+    return bengali ? GAP_FILL_VERBS_INSTRUCTION_BN : GAP_FILL_VERBS_INSTRUCTION;
+  }
+  if (key === GAP_FILL_WORDS_GROUP_KEY) {
     return bengali ? GAP_FILL_WORDS_INSTRUCTION_BN : GAP_FILL_WORDS_INSTRUCTION;
   }
   return bengali ? GAP_FILL_INSTRUCTION_BN : GAP_FILL_INSTRUCTION;
@@ -121,8 +134,7 @@ export function gapFillInstruction(
 export function isGapFillGroup(key: string) {
   const normalized = key.trim().toLowerCase();
   return (
-    normalized === GAP_FILL_GROUP_KEY ||
-    normalized === GAP_FILL_WORDS_GROUP_KEY
+    normalized === GAP_FILL_GROUP_KEY || isWordBoxKey(normalized)
   );
 }
 

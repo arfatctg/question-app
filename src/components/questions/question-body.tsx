@@ -4,9 +4,9 @@ import { Badge } from "@/components/ui/badge";
 import { useT } from "@/i18n/client";
 import {
   GAP_FILL_WORDS_COUNT,
-  GAP_FILL_WORDS_KEY,
   groupItemLabel,
   groupKindDef,
+  isWordBoxKey,
   matchingRightLabel,
   PARTS_OF_SENTENCES_KEY,
   sectionAnswerCount,
@@ -272,9 +272,7 @@ export function QuestionBody({
         : { text: cell.text, gap: false, label: "" },
     ),
   );
-  const isWordBox =
-    isCqPayload(payload) &&
-    questionTypeKey?.trim().toLowerCase() === GAP_FILL_WORDS_KEY;
+  const isWordBox = isCqPayload(payload) && isWordBoxKey(questionTypeKey);
   const gapCount = tableCompletion
     ? (tableRows ?? []).reduce(
         (sum, row) => sum + row.filter((cell) => cell.gap).length,

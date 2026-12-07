@@ -1,9 +1,9 @@
 import { Fragment, type CSSProperties } from "react";
 import {
   GAP_FILL_WORDS_COUNT,
-  GAP_FILL_WORDS_KEY,
   groupItemLabel,
   groupKindDef,
+  isWordBoxKey,
   matchingRightLabel,
   PARTS_OF_SENTENCES_KEY,
   sectionAnswerCount,
@@ -526,8 +526,7 @@ export function PrintSheet({
       (sum, row) => sum + row.filter((cell) => cell.gap).length,
       0,
     );
-    const isWordBox =
-      item.snapshot.questionTypeKey?.trim().toLowerCase() === GAP_FILL_WORDS_KEY;
+    const isWordBox = isWordBoxKey(item.snapshot.questionTypeKey);
     const gapCount = matchingColumns
       ? partsCompleteRows.length
       : tableCompletion

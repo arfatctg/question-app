@@ -83,18 +83,27 @@ export const GAP_FILL_WORDS_COUNT = 10;
 export const TABLE_COMPLETION_DEFAULT_GAPS = 5;
 
 /**
- * The word-box gap type shares the GAP_FILL shape with the 1st-paper passage
- * type, so its key alone selects the ten-gap authoring and printing layout.
+ * The word-box gap types share the GAP_FILL shape with the 1st-paper passage
+ * type, so their keys alone select the ten-gap authoring and printing layout.
  */
 export const GAP_FILL_WORDS_KEY = "gap_fill_words";
+/** The verb-form box prints the same word box and ten gaps. */
+export const RIGHT_FORM_OF_VERBS_BOX_KEY = "right_form_of_verbs_box";
+
+/** Both gap types whose box prints one ruled cell per entry. */
+export function isWordBoxKey(key: string | null | undefined) {
+  const normalized = key?.trim().toLowerCase();
+  return (
+    normalized === GAP_FILL_WORDS_KEY ||
+    normalized === RIGHT_FORM_OF_VERBS_BOX_KEY
+  );
+}
 
 export function isGapFillWordsType(
   type: { key: string; shape: SectionShape } | null | undefined,
 ) {
   return Boolean(
-    type &&
-      type.shape === "gap_fill" &&
-      type.key.trim().toLowerCase() === GAP_FILL_WORDS_KEY,
+    type && type.shape === "gap_fill" && isWordBoxKey(type.key),
   );
 }
 
