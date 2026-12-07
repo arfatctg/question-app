@@ -202,3 +202,93 @@ describe("word-box gap-fill questions", () => {
     expect(wordBoxCommaList("with at a the")).toBe("with, at, a, the");
   });
 });
+
+const verbBoxType: CurriculumQuestionType = {
+  ...gapType,
+  key: "right_form_of_verbs_box",
+  label: "Right form of verbs (Box)",
+  instruction:
+    "Complete the following text with right form of the verbs given in the box.",
+};
+
+const verbBoxDraft: QuestionDraft = {
+  ...draft,
+  stem: "<p>A student who (a) ______ regularly can (j) ______ a good citizen.</p>",
+  passage: "<p>study, get, prepare, follow, work, succeed, neglect, go, take, become</p>",
+  gapAnswers: [
+    "studies",
+    "get",
+    "prepare",
+    "follow",
+    "works",
+    "succeed",
+    "neglect",
+    "goes",
+    "takes",
+    "become",
+  ],
+  marks: 10,
+  questionTypeKey: "right_form_of_verbs_box",
+};
+
+describe("right-form-of-verbs box gap-fill", () => {
+  it("asks the model for a ten-verb box and ten answers", () => {
+    const prompt = buildCurriculumPrompt({
+      className: "Nine",
+      subjectName: "English 2nd Paper",
+      chapters: [{ id: "grammar", title: "Grammar", lessons: ["Right form of verbs"] }],
+      type: "CQ",
+      amount: 1,
+      language: "EN",
+      webSearch: false,
+      questionType: verbBoxType,
+    });
+    expect(prompt).toContain("right form of verbs");
+    expect(prompt).toContain("base forms of the verbs");
+    expect(prompt).toContain("exactly ten gaps");
+    expect(prompt).toContain('up to "(j) ______"');
+    expect(prompt).toContain("correct form of the box verb");
+    expect(prompt).toContain('"marks":10');
+  });
+
+  it("uses the ten-gap verb sample rather than the five-gap shape default", () => {
+    const prompt = buildCurriculumPrompt({
+      className: "Nine",
+      subjectName: "English 2nd Paper",
+      chapters: [{ id: "grammar", title: "Grammar", lessons: ["Right form of verbs"] }],
+      type: "CQ",
+      amount: 1,
+      language: "EN",
+      webSearch: false,
+      questionType: verbBoxType,
+    });
+    expect(prompt).toContain("study, get, prepare, follow");
+    expect(prompt).toContain('"(j) ______"');
+    expect(prompt).not.toContain("fifth answer");
+  });
+
+  it("keeps ten verb answers through validation and draft reading", () => {
+    const result = validateQuestionDraft(verbBoxDraft);
+    expect(result.ok).toBe(true);
+    if (!result.ok || !isCqPayload(result.payload)) return;
+    expect(result.marks).toBe(10);
+    expect(result.payload.gapAnswers).toHaveLength(10);
+
+    const drafts = readDrafts(
+      JSON.stringify({
+        questions: [
+          {
+            type: "CQ",
+            language: "EN",
+            stem: verbBoxDraft.stem,
+            passage: verbBoxDraft.passage,
+            gapAnswers: verbBoxDraft.gapAnswers,
+            parts: [],
+            marks: 10,
+          },
+        ],
+      }),
+    );
+    expect(drafts?.[0].gapAnswers).toEqual(verbBoxDraft.gapAnswers);
+  });
+});

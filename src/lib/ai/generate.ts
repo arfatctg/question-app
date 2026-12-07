@@ -182,10 +182,14 @@ function curriculumTypeRules(
 - Each sentence is 6 to 20 words and makes sense only in its place: no two sentences may be swappable.
 - Set "marks" to 8 (one mark per sentence). Leave "options" empty, set "correctIndex" to -1 and leave "gapAnswers" empty.`;
     }
-    if (questionType?.key === "gap_fill_words") {
-        return `- This is the "words from the box" gap question. Put only the word box in "passage": exactly ten words separated by commas, with no sentence around them. The paper prints them inside a box.
+    if (
+        questionType?.key === "gap_fill_words" ||
+        questionType?.key === "right_form_of_verbs_box"
+    ) {
+        const verbBox = questionType.key === "right_form_of_verbs_box";
+        return `- This is the "${verbBox ? "right form of verbs" : "words from the box"}" gap question. Put only ${verbBox ? "the base forms of the verbs" : "the word box"} in "passage": exactly ten words separated by commas, with no sentence around them. The paper prints them inside a box.
 - Set "stem" to a paragraph on the same topic with exactly ten gaps, each written in place as "(a) ______", "(b) ______" up to "(j) ______". The paragraph must read as continuous prose and make sense with the gaps filled.
-- Set "parts" to empty. Fill "gapAnswers" with exactly ten answers in (a) to (j) order: the box word that fits each gap, changed into the form the sentence needs where necessary.
+- Set "parts" to empty. Fill "gapAnswers" with exactly ten answers in (a) to (j) order: ${verbBox ? "the correct form of the box verb that fits each gap" : "the box word that fits each gap, changed into the form the sentence needs where necessary"}.
 - Every gap must be fillable from the box. You may use one word in more than one gap, and you may leave one box word unused.
 - Set "marks" to 10 (one mark per gap). Leave "options" empty and set "correctIndex" to -1.`;
     }
@@ -242,6 +246,10 @@ function curriculumSample(
 
     if (questionType.key === "rearrange_sentences") {
         return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"","sentenceOrder":{"sentences":["Napoleon, the King of France, was a great hero.","He won many battles and conquered many countries of Europe.","One day, he was walking along the seashore.","Suddenly, he noticed a wonderful thing.","An English boy was making a small boat.","The boy was brought before him.","The king asked him why he was making such a small boat.","The boy said, I shall cross the sea and go to my country."]},"options":[],"correctIndex":-1,"parts":[],"marks":8}`;
+    }
+
+    if (questionType.key === "right_form_of_verbs_box") {
+        return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"A student who (a) ______ regularly can (b) ______ good marks. He must (c) ______ his lessons carefully and (d) ______ the advice of his teachers. If he (e) ______ hard, he will (f) ______ in life. He should not (g) ______ his duty. He (h) ______ to school every day and (i) ______ part in all activities. In this way he can (j) ______ a good citizen.","passage":"study, get, prepare, follow, work, succeed, neglect, go, take, become","gapAnswers":["studies","get","prepare","follow","works","succeed","neglect","goes","takes","become"],"options":[],"correctIndex":-1,"parts":[],"marks":10}`;
     }
 
     if (questionType.key === "gap_fill_words") {
