@@ -1190,6 +1190,12 @@ export const institution = {
     "মিলকরণ সারণিতে সর্বোচ্চ ৬টি কলাম থাকতে পারে।",
   "{count} complete sentences in this question.":
     "এই প্রশ্নে {count}টি সম্পূর্ণ বাক্য আছে।",
+  "The paper adds the column headings, the part labels and this sentence.":
+    "প্রশ্নপত্র নিজেই কলামের শিরোনাম, অংশের নম্বর এবং এই বাক্যটি যোগ করে।",
+  "Write each complete sentence across its row. A part with no sentence of its own goes in a row on its own, leaving the other columns blank.":
+    "প্রতিটি সম্পূর্ণ বাক্য একই সারিতে লিখুন। যে অংশ দিয়ে আলাদা কোনো বাক্য হয় না, সেটি একা একটি সারিতে রাখুন এবং বাকি কলামগুলো খালি রাখুন।",
+  "Add at least one row with a part in every column.":
+    "প্রতিটি কলামে অংশ আছে এমন অন্তত একটি সারি যোগ করুন।",
   "Answer key, row 1: {sentence}": "উত্তরপত্র, ১ নম্বর সারি: {sentence}",
   Sentences: "বাক্য",
   "The paper adds the (a)–(h) labels and the mark line for this instruction.":

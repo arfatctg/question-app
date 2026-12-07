@@ -139,8 +139,26 @@ export function isTableCompletionType(
 }
 
 /**
+ * The Parts of Sentences type shares the MATCHING shape with the two-column
+ * one, but its columns hold unequal lists: every row that is complete in all
+ * columns is one answer, and a part in a single column is a distractor.
+ */
+export const PARTS_OF_SENTENCES_KEY = "parts_of_sentences";
+
+export function isPartsOfSentencesType(
+  type: { key: string; shape: SectionShape } | null | undefined,
+) {
+  if (!type) return false;
+  return (
+    type.shape === "matching" &&
+    type.key.trim().toLowerCase() === PARTS_OF_SENTENCES_KEY
+  );
+}
+
+/**
  * The three-column matching type shares the MATCHING shape with the two-column
- * one, so its key alone selects the A/B/C authoring and printing layout.
+ * one, so its key alone selects the A/B/C authoring and printing layout. The
+ * parts-of-sentences type uses the same grid with its own layout rules.
  */
 export function isMatchingColumnsType(
   type: { key: string; shape: SectionShape } | null | undefined,
@@ -148,7 +166,8 @@ export function isMatchingColumnsType(
   if (!type) return false;
   return (
     type.shape === "matching" &&
-    type.key.trim().toLowerCase() === "matching_columns"
+    (type.key.trim().toLowerCase() === "matching_columns" ||
+      type.key.trim().toLowerCase() === PARTS_OF_SENTENCES_KEY)
   );
 }
 

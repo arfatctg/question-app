@@ -156,6 +156,17 @@ function curriculumTypeRules(
     questionType: CurriculumQuestionType | null | undefined,
     type: GenerationType,
 ) {
+    if (questionType?.key === "parts_of_sentences") {
+        return `- This is a three-column "parts of sentences" table: set "stem" to "" and "parts" to [].
+- Add a "matchingColumns" object with a "rows" array of exactly seven rows, every row an array of exactly three strings.
+- The first five rows are the answers: each row holds the part from column A, the part from column B and the part from column C that together make one complete, correct sentence about this chapter. All three cells of these rows are filled.
+- The last two rows are the extra parts students must not use: fill only one cell of each (one in column A, one in column B or C) and leave the other two cells as "".
+- Each extra part must fit no answer row: it must not join any A, B or C part into a correct sentence, so it is clearly a distractor.
+- Column A holds the sentence opening (subject or subject + auxiliary), column B the verb or continuation, column C the ending. Keep each part short — a few words, never a full sentence.
+- The five answer B parts must be interchangeable in form and the five answer C parts too, so that only one combination of each row makes sense. No two B or C parts may fit more than one answer row.
+- The paper prints each column as its own list, so the columns will visibly have different numbers of entries.
+- Set "marks" to 5 (one mark per completed sentence). Leave "options" empty, set "correctIndex" to -1 and leave "gapAnswers" empty.`;
+    }
     if (questionType?.key === "matching_columns") {
         return `- This is a three-column matching question: set "stem" to "" and "parts" to [].
 - Add a "matchingColumns" object with a "rows" array of exactly five rows.
@@ -220,6 +231,10 @@ function curriculumSample(
     type: GenerationType,
 ) {
     if (!questionType) return type === "MCQ" ? MCQ_SAMPLE : CQ_ANSWER_SAMPLE;
+
+    if (questionType.key === "parts_of_sentences") {
+        return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"","matchingColumns":{"rows":[["The Padma","is","the largest river in Bangladesh"],["Dhaka","was founded","in the seventeenth century"],["The Sundarbans","is famous for","its mangrove forests"],["Cox's Bazar","has","the longest natural sea beach in the world"],["The Buriganga","flows","beside the old city of Dhaka"],["Sonargaon","",""],["","was rebuilt",""]]},"options":[],"correctIndex":-1,"parts":[],"marks":5}`;
+    }
 
     if (questionType.key === "matching_columns") {
         return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"","matchingColumns":{"rows":[["The Padma","is","the largest river in Bangladesh"],["Dhaka","was founded","in the seventeenth century"],["The Sundarbans","is famous for","its mangrove forests"],["Cox's Bazar","has","the longest natural sea beach in the world"],["The Buriganga","flows","beside the old city of Dhaka"]]},"options":[],"correctIndex":-1,"parts":[],"marks":5}`;

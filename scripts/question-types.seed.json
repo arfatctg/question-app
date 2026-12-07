@@ -175,6 +175,20 @@
       ]
     },
     {
+      "key": "parts_of_sentences",
+      "label": "Parts of Sentences",
+      "labelBn": "বাক্যের অংশ",
+      "shape": "MATCHING",
+      "perItemMarks": 1,
+      "order": 49,
+      "instruction": "Make five sentences using parts of sentences from each column of the table below.",
+      "instructionBn": "নিচের ছকে প্রতিটি কলাম থেকে অংশ নিয়ে পাঁচটি বাক্য তৈরি কর।",
+      "sourceLabels": [
+        "Make five sentences using parts of sentences",
+        "Parts of Sentences"
+      ]
+    },
+    {
       "key": "fill_blank",
       "label": "Fill in the blanks",
       "labelBn": "শূন্যস্থান পূরণ",
@@ -548,6 +562,7 @@
       "fill_blank",
       "letter",
       "paragraph_en",
+      "parts_of_sentences",
       "parts_of_speech",
       "punctuation",
       "right_form_of_verbs",
@@ -635,6 +650,7 @@
       "fill_blank",
       "letter",
       "narration",
+      "parts_of_sentences",
       "punctuation",
       "right_form_of_verbs",
       "substitution_table"
@@ -721,6 +737,7 @@
       "fill_blank",
       "letter",
       "narration",
+      "parts_of_sentences",
       "punctuation",
       "right_form_of_verbs",
       "substitution_table"
@@ -848,6 +865,7 @@
       "gap_fill_words",
       "letter",
       "paragraph_en",
+      "parts_of_sentences",
       "preposition",
       "punctuation",
       "right_form_of_verbs",

@@ -179,6 +179,7 @@ export async function saveLibraryQuestion(
     tableCompletion: input.tableCompletion,
     matchingColumns: input.matchingColumns,
     sentenceOrder: input.sentenceOrder,
+    questionTypeKey: question.questionTypeKey,
   };
   const validation = validateQuestionDraft(draft);
   if (!validation.ok) return { ok: false, error: t.text(validation.error) };

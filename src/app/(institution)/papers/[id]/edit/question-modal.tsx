@@ -18,10 +18,12 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/client";
 import { QuestionBody } from "@/components/questions/question-body";
+import { MatchingColumnsFields } from "@/components/questions/matching-columns-fields";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
 import {
   GAP_FILL_COUNT,
   GAP_FILL_WORDS_COUNT,
+  PARTS_OF_SENTENCES_KEY,
   wordBoxCommaList,
 } from "@/lib/group-kinds";
 import { isGapFillGroup } from "@/lib/paper-groups";
@@ -125,6 +127,9 @@ export function QuestionModal({
     isWordBox ? GAP_FILL_WORDS_COUNT : GAP_FILL_COUNT,
     cq?.gapAnswers?.length ?? 0,
   );
+  const isMatchingColumns = cq?.matchingColumns != null;
+  const isPartsOfSentences =
+    snapshot.questionTypeKey?.trim().toLowerCase() === PARTS_OF_SENTENCES_KEY;
   const storedSource = snapshot.source ?? "";
   // Institutes never see the "AI generated" marker; the full string is kept
   // when the source field is saved unchanged.
@@ -173,6 +178,7 @@ export function QuestionModal({
         source: draft.source === visibleSource ? storedSource : draft.source,
         passage: draft.passage,
         gapAnswers: draft.gapAnswers,
+        matchingColumns: draft.matchingColumns,
       });
       if (!result.ok) {
         setError(result.error);
@@ -324,6 +330,13 @@ export function QuestionModal({
             onSubmit={handleSubmit}
             className="flex flex-col gap-4"
           >
+            {snapshot.questionTypeKey ? (
+              <input
+                type="hidden"
+                name="questionTypeKey"
+                value={snapshot.questionTypeKey}
+              />
+            ) : null}
             <input type="hidden" name="type" value={snapshot.type} />
             {canEditInPaper ? (
               <div className="flex flex-col gap-1.5">
@@ -526,6 +539,13 @@ export function QuestionModal({
                   })}
                 </div>
               </details>
+            ) : isMatchingColumns ? (
+              <MatchingColumnsFields
+                key={questionId}
+                rowsDefault={cq?.matchingColumns?.rows}
+                marksDefault={snapshot.marks ?? 5}
+                partsOfSentences={isPartsOfSentences}
+              />
             ) : (
               <div className="flex flex-col gap-3">
                 <span className="text-xs font-medium">{t("Parts")}</span>

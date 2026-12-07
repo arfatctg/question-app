@@ -5,6 +5,7 @@ import {
   groupItemLabel,
   groupKindDef,
   matchingRightLabel,
+  PARTS_OF_SENTENCES_KEY,
   sectionAnswerCount,
   sectionInstruction,
   sectionMarks,
@@ -48,8 +49,11 @@ import {
   matchingColumnOrder,
   matchingColumnSentence,
   matchingColumnsInstruction,
+  matchingCompleteRows,
   partPlacements,
   partsBefore,
+  partsOfSentencesColumns,
+  partsOfSentencesInstruction,
   PASSAGE_INSTRUCTION,
   sentenceOrderAnswer,
   sentenceOrderInstruction,
@@ -94,7 +98,11 @@ function partAnswer(part: CqPart, bengali: boolean) {
   return part.answer ? { label: `(${label})`, html: part.answer } : null;
 }
 
-function cqAnswers(payload: QuestionPayload, bengali: boolean) {
+function cqAnswers(
+  payload: QuestionPayload,
+  bengali: boolean,
+  questionTypeKey?: string | null,
+) {
   if (!isCqPayload(payload)) return [];
   // A story-ordering answer key is the printed letters in story order.
   if (payload.sentenceOrder?.sentences.length) {
@@ -107,8 +115,13 @@ function cqAnswers(payload: QuestionPayload, bengali: boolean) {
     ];
   }
   // A matching question's answer key is each A+B+C row read as one sentence.
+  // Parts of sentences print only the rows every column completes.
   if (payload.matchingColumns?.rows.length) {
-    return payload.matchingColumns.rows.map((row, index) => {
+    const rows =
+      questionTypeKey?.trim().toLowerCase() === PARTS_OF_SENTENCES_KEY
+        ? matchingCompleteRows(payload.matchingColumns.rows)
+        : payload.matchingColumns.rows;
+    return rows.map((row, index) => {
       const key = String.fromCharCode(97 + index);
       return { key, label: `(${key})`, html: matchingColumnSentence(row) };
     });
@@ -247,11 +260,13 @@ function InlineAnswer({
   labels,
   optionKey,
   bengali,
+  questionTypeKey,
 }: {
   payload: QuestionPayload;
   labels: PrintLabels;
   optionKey: (index: number) => string;
   bengali: boolean;
+  questionTypeKey?: string | null;
 }) {
   if (isMcqPayload(payload)) {
     if (!hasCorrectAnswer(payload)) return null;
@@ -276,7 +291,7 @@ function InlineAnswer({
 
   const answered = isGroupPayload(payload)
     ? groupAnswers(payload, bengali)
-    : cqAnswers(payload, bengali);
+    : cqAnswers(payload, bengali, questionTypeKey);
   if (answered.length === 0) return null;
 
   return (
@@ -329,7 +344,7 @@ function AnswerEntry({
 
   const answered = isGroupPayload(payload)
     ? groupAnswers(payload, bengali)
-    : cqAnswers(payload, bengali);
+    : cqAnswers(payload, bengali, item.snapshot.questionTypeKey);
   if (answered.length === 0) return null;
 
   return (
@@ -387,7 +402,11 @@ export function PrintSheet({
             if (isGroupPayload(payload)) {
               return groupAnswers(payload, bengali).length > 0;
             }
-            return cqAnswers(payload, bengali).length > 0;
+            return cqAnswers(
+              payload,
+              bengali,
+              item.snapshot.questionTypeKey,
+            ).length > 0;
           })
       : [];
 
@@ -482,6 +501,19 @@ export function PrintSheet({
           matchingColumnOrder(matchingRows, index + 1),
         )
       : [];
+    const isPartsOfSentences =
+      item.snapshot.questionTypeKey?.trim().toLowerCase() ===
+      PARTS_OF_SENTENCES_KEY;
+    const partsColumns = isPartsOfSentences
+      ? partsOfSentencesColumns(matchingRows)
+      : [];
+    const partsCompleteRows = isPartsOfSentences
+      ? matchingCompleteRows(matchingRows)
+      : matchingRows;
+    const partsRowCount = partsColumns.reduce(
+      (max, column) => Math.max(max, column.entries.length),
+      0,
+    );
     let tableGapNumber = 0;
     const tableRows = tableCompletion?.rows.map((row) =>
       row.map((cell) =>
@@ -497,7 +529,7 @@ export function PrintSheet({
     const isWordBox =
       item.snapshot.questionTypeKey?.trim().toLowerCase() === GAP_FILL_WORDS_KEY;
     const gapCount = matchingColumns
-      ? matchingRows.length
+      ? partsCompleteRows.length
       : tableCompletion
         ? tableGapCount
         : sentenceOrder
@@ -535,7 +567,12 @@ export function PrintSheet({
                   <>
                     <div className={styles.gapFillHead}>
                       <p className={styles.gapFillInstruction}>
-                        {matchingColumns
+                        {isPartsOfSentences
+                          ? partsOfSentencesInstruction(
+                              partsCompleteRows.length,
+                              item.snapshot.language !== "EN",
+                            )
+                          : matchingColumns
                           ? matchingColumnsInstruction(
                               matchingRows.length,
                               matchingColumnCount,
@@ -642,35 +679,58 @@ export function PrintSheet({
                       </tr>
                     </thead>
                     <tbody>
-                      {matchingRows.map((row, rowIndex) => (
-                        <tr key={rowIndex}>
-                          <td>
-                            <span className={styles.completionGap}>
-                              {matchingColumnLabel(0, rowIndex)}{" "}
-                            </span>
-                            <Rich html={row[0]} inline />
-                          </td>
-                          {matchingOrders.map(
-                            (order, columnIndex) => {
-                              const sourceIndex = order[rowIndex] ?? rowIndex;
-                              return (
-                                <td key={columnIndex}>
-                                  <span className={styles.completionGap}>
-                                    {matchingColumnLabel(columnIndex + 1, rowIndex)}{" "}
-                                  </span>
-                                  <Rich
-                                    html={
-                                      matchingRows[sourceIndex]?.[columnIndex + 1] ??
-                                      ""
-                                    }
-                                    inline
-                                  />
-                                </td>
-                              );
-                            },
-                          )}
-                        </tr>
-                      ))}
+                      {isPartsOfSentences
+                        ? Array.from({ length: partsRowCount }, (_, rowIndex) => (
+                            <tr key={rowIndex}>
+                              {partsColumns.map((column, columnIndex) => {
+                                const entry = column.entries[rowIndex];
+                                return (
+                                  <td key={columnIndex}>
+                                    {entry ? (
+                                      <>
+                                        <span className={styles.completionGap}>
+                                          {matchingColumnLabel(
+                                            columnIndex,
+                                            rowIndex,
+                                          )}{" "}
+                                        </span>
+                                        <Rich html={entry.text} inline />
+                                      </>
+                                    ) : null}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          ))
+                        : matchingRows.map((row, rowIndex) => (
+                            <tr key={rowIndex}>
+                              <td>
+                                <span className={styles.completionGap}>
+                                  {matchingColumnLabel(0, rowIndex)}{" "}
+                                </span>
+                                <Rich html={row[0]} inline />
+                              </td>
+                              {matchingOrders.map(
+                                (order, columnIndex) => {
+                                  const sourceIndex = order[rowIndex] ?? rowIndex;
+                                  return (
+                                    <td key={columnIndex}>
+                                      <span className={styles.completionGap}>
+                                        {matchingColumnLabel(columnIndex + 1, rowIndex)}{" "}
+                                      </span>
+                                      <Rich
+                                        html={
+                                          matchingRows[sourceIndex]?.[columnIndex + 1] ??
+                                          ""
+                                        }
+                                        inline
+                                      />
+                                    </td>
+                                  );
+                                },
+                              )}
+                            </tr>
+                          ))}
                     </tbody>
                   </table>
                 ) : null}
@@ -748,6 +808,7 @@ export function PrintSheet({
                 labels={labels}
                 optionKey={optionKey}
                 bengali={bengali}
+                questionTypeKey={item.snapshot.questionTypeKey}
               />
             ) : null}
           </div>
@@ -779,6 +840,7 @@ export function PrintSheet({
             labels={labels}
             optionKey={optionKey}
             bengali={bengali}
+            questionTypeKey={item.snapshot.questionTypeKey}
           />
         ) : null}
       </div>

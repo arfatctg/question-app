@@ -269,8 +269,25 @@ export function parseEditDraft(value: unknown): PaperItemEdit | null {
       gapAnswers: Array.isArray(draft.gapAnswers)
         ? stringList(draft.gapAnswers)
         : undefined,
+      matchingColumns: parseMatchingColumns(draft.matchingColumns),
+      questionTypeKey:
+        typeof draft.questionTypeKey === "string"
+          ? draft.questionTypeKey
+          : undefined,
     },
   };
+}
+
+/** A matching grid as the builder submitted it; validation still sanitises it. */
+function parseMatchingColumns(
+  value: unknown,
+): QuestionDraft["matchingColumns"] {
+  const record = asRecord(value);
+  if (!record || !Array.isArray(record.rows)) return undefined;
+  const rows = record.rows.flatMap((row) =>
+    Array.isArray(row) ? [stringList(row)] : [],
+  );
+  return rows.length ? { rows } : undefined;
 }
 
 export function parseBuilderItems(value: unknown): PaperBuilderItem[] {

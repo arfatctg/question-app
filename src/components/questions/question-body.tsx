@@ -8,6 +8,7 @@ import {
   groupItemLabel,
   groupKindDef,
   matchingRightLabel,
+  PARTS_OF_SENTENCES_KEY,
   sectionAnswerCount,
   sectionInstruction,
   sectionMarks,
@@ -24,6 +25,9 @@ import {
   matchingColumnOrder,
   matchingColumnSentence,
   matchingColumnsInstruction,
+  matchingCompleteRows,
+  partsOfSentencesColumns,
+  partsOfSentencesInstruction,
   sentenceOrderAnswer,
   sentenceOrderInstruction,
   sentenceOrderLabel,
@@ -291,6 +295,19 @@ export function QuestionBody({
         matchingColumnOrder(matchingRows, index + 1),
       )
     : [];
+  const isPartsOfSentences =
+    questionTypeKey?.trim().toLowerCase() === PARTS_OF_SENTENCES_KEY &&
+    Boolean(matchingColumns);
+  const partsColumns = isPartsOfSentences
+    ? partsOfSentencesColumns(matchingRows)
+    : [];
+  const partsCompleteRows = isPartsOfSentences
+    ? matchingCompleteRows(matchingRows)
+    : matchingRows;
+  const partsRowCount = partsColumns.reduce(
+    (max, column) => Math.max(max, column.entries.length),
+    0,
+  );
   const sentenceOrder = isCqPayload(payload)
     ? payload.sentenceOrder
     : undefined;
@@ -298,7 +315,7 @@ export function QuestionBody({
     ? gapFillMarksFormula(
         marks,
         matchingColumns
-          ? matchingRows.length
+          ? partsCompleteRows.length
           : sentenceOrder
             ? sentenceOrder.sentences.length
             : gapCount,
@@ -375,7 +392,9 @@ export function QuestionBody({
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
             <p className="min-w-0 flex-1 text-sm font-medium">
-              {matchingColumns
+              {isPartsOfSentences
+                ? partsOfSentencesInstruction(partsCompleteRows.length, bengali)
+                : matchingColumns
                 ? matchingColumnsInstruction(
                     matchingRows.length,
                     matchingColumnCount,
@@ -489,30 +508,53 @@ export function QuestionBody({
               </tr>
             </thead>
             <tbody>
-              {matchingRows.map((row, rowIndex) => (
-                <tr key={rowIndex}>
-                  <td className="border border-foreground/40 px-2 py-1 align-top">
-                    <span className="me-1 text-muted-foreground">
-                      {matchingColumnLabel(0, rowIndex)}
-                    </span>
-                    <Rich html={row[0]} inline />
-                  </td>
-                  {matchingOrders.map((order, columnIndex) => {
-                    const sourceIndex = order[rowIndex] ?? rowIndex;
-                    return (
-                      <td
-                        key={columnIndex}
-                        className="border border-foreground/40 px-2 py-1 align-top"
-                      >
+              {isPartsOfSentences
+                ? Array.from({ length: partsRowCount }, (_, rowIndex) => (
+                    <tr key={rowIndex}>
+                      {partsColumns.map((column, columnIndex) => {
+                        const entry = column.entries[rowIndex];
+                        return (
+                          <td
+                            key={columnIndex}
+                            className="border border-foreground/40 px-2 py-1 align-top"
+                          >
+                            {entry ? (
+                              <>
+                                <span className="me-1 text-muted-foreground">
+                                  {matchingColumnLabel(columnIndex, rowIndex)}
+                                </span>
+                                <Rich html={entry.text} inline />
+                              </>
+                            ) : null}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))
+                : matchingRows.map((row, rowIndex) => (
+                    <tr key={rowIndex}>
+                      <td className="border border-foreground/40 px-2 py-1 align-top">
                         <span className="me-1 text-muted-foreground">
-                          {matchingColumnLabel(columnIndex + 1, rowIndex)}
+                          {matchingColumnLabel(0, rowIndex)}
                         </span>
-                        <Rich html={matchingRows[sourceIndex]?.[columnIndex + 1] ?? ""} inline />
+                        <Rich html={row[0]} inline />
                       </td>
-                    );
-                  })}
-                </tr>
-              ))}
+                      {matchingOrders.map((order, columnIndex) => {
+                        const sourceIndex = order[rowIndex] ?? rowIndex;
+                        return (
+                          <td
+                            key={columnIndex}
+                            className="border border-foreground/40 px-2 py-1 align-top"
+                          >
+                            <span className="me-1 text-muted-foreground">
+                              {matchingColumnLabel(columnIndex + 1, rowIndex)}
+                            </span>
+                            <Rich html={matchingRows[sourceIndex]?.[columnIndex + 1] ?? ""} inline />
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
             </tbody>
           </table>
         </div>
@@ -538,14 +580,16 @@ export function QuestionBody({
           <span className="text-xs font-medium tracking-wide text-brand uppercase">
             {t("Answers")}
           </span>
-          {matchingRows.map((row, index) => (
-            <div key={index} className="flex items-baseline gap-1.5">
-              <span className="shrink-0 text-muted-foreground">
-                ({cqPartLabel(cqPartKey(index), bengali)})
-              </span>
-              <Rich html={matchingColumnSentence(row)} inline />
-            </div>
-          ))}
+          {(isPartsOfSentences ? partsCompleteRows : matchingRows).map(
+            (row, index) => (
+              <div key={index} className="flex items-baseline gap-1.5">
+                <span className="shrink-0 text-muted-foreground">
+                  ({cqPartLabel(cqPartKey(index), bengali)})
+                </span>
+                <Rich html={matchingColumnSentence(row)} inline />
+              </div>
+            ),
+          )}
         </div>
       ) : null}
 

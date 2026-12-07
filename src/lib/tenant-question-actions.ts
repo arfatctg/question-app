@@ -91,6 +91,8 @@ export async function createInstitutionQuestion(
   if (!questionType.ok) return { error: t.text(questionType.error) };
   // The chosen type's shape, not the hidden field, decides how it is stored.
   draft.type = questionType.type;
+  // The registry key decides the type's layout rules (e.g. unequal columns).
+  draft.questionTypeKey = questionType.questionTypeKey;
 
   const validation = validateQuestionDraft(draft);
   if (!validation.ok) return { error: t.text(validation.error) };

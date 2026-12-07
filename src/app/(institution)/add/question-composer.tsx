@@ -41,6 +41,7 @@ import {
   gapFillCount,
   isGapFillWordsType,
   isMatchingColumnsType,
+  isPartsOfSentencesType,
   isPrimaryLevel,
   isSentenceOrderType,
   isTableCompletionType,
@@ -220,6 +221,7 @@ export function QuestionComposer({
   const isGapFillWords = isGapFillWordsType(selectedType);
   const isTableCompletion = isTableCompletionType(selectedType);
   const isMatchingColumns = isMatchingColumnsType(selectedType);
+  const isPartsOfSentences = isPartsOfSentencesType(selectedType);
   const isSentenceOrder = isSentenceOrderType(selectedType);
   const isWritten =
     shape !== null &&
@@ -307,6 +309,7 @@ export function QuestionComposer({
                   (selectedType?.perItemMarks ?? 1) *
                   MATCHING_COLUMNS_DEFAULT_ROWS
                 }
+                partsOfSentences={isPartsOfSentences}
               />
             ) : isSentenceOrder ? (
               <SentenceOrderFields

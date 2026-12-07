@@ -54,6 +54,7 @@ import {
   buildSearchText,
   parseQuestionPayload,
   validateQuestionDraft,
+  type MatchingColumns,
   type QuestionDraft,
   type QuestionDraftPart,
 } from "@/lib/questions";
@@ -899,6 +900,8 @@ export type InstitutionQuestionInput = {
   passage?: string;
   /** Gap-fill answers in (a)–(j) order. */
   gapAnswers?: string[];
+  /** The A/B/C grid of a matching or parts-of-sentences question. */
+  matchingColumns?: MatchingColumns;
 };
 
 type SaveQuestionResult =
@@ -942,6 +945,7 @@ export async function saveInstitutionQuestion(
       version: true,
       marks: true,
       language: true,
+      questionTypeKey: true,
     },
   });
   if (!question) {
@@ -966,6 +970,8 @@ export async function saveInstitutionQuestion(
     source: input.source,
     passage: input.passage,
     gapAnswers: input.gapAnswers,
+    matchingColumns: input.matchingColumns,
+    questionTypeKey: question.questionTypeKey,
   };
   const validation = validateQuestionDraft(draft);
   if (!validation.ok) return { ok: false, error: t.text(validation.error) };

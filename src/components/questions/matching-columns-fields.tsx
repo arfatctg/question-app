@@ -11,6 +11,7 @@ import {
   matchingColumnHeadings,
   matchingColumnSentence,
   matchingColumnsInstruction,
+  partsOfSentencesInstruction,
 } from "@/lib/paper-groups";
 import {
   MATCHING_COLUMNS_DEFAULT_COLUMNS,
@@ -55,9 +56,12 @@ function startRows(rows: string[][] | undefined, columnCount: number) {
 export function MatchingColumnsFields({
   rowsDefault,
   marksDefault = 5,
+  partsOfSentences = false,
 }: {
   rowsDefault?: string[][];
   marksDefault?: number;
+  /** Parts of sentences prints unequal columns; complete rows are the answers. */
+  partsOfSentences?: boolean;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -108,8 +112,12 @@ export function MatchingColumnsFields({
   }
 
   const filledRows = rows.filter((row) => row.some((cell) => cell.trim()));
-  const firstSentence = filledRows.length
-    ? matchingColumnSentence(filledRows[0])
+  const completeRows = partsOfSentences
+    ? rows.filter((row) => row.every((cell) => cell.trim()))
+    : filledRows;
+  const answerCount = partsOfSentences ? completeRows.length : filledRows.length;
+  const firstSentence = completeRows.length
+    ? matchingColumnSentence(completeRows[0])
     : "";
 
   return (
@@ -118,15 +126,22 @@ export function MatchingColumnsFields({
         <Field
           label={t("Instruction")}
           hint={t(
-            "The paper adds the column headings, the (a)–(e) and (i)–(v) labels and this sentence.",
+            partsOfSentences
+              ? "The paper adds the column headings, the part labels and this sentence."
+              : "The paper adds the column headings, the (a)–(e) and (i)–(v) labels and this sentence.",
           )}
         >
           <p className="text-sm text-muted-foreground">
-            {matchingColumnsInstruction(
-              filledRows.length || MATCHING_COLUMNS_DEFAULT_ROWS,
-              columnCount,
-              locale === "bn",
-            )}
+            {partsOfSentences
+              ? partsOfSentencesInstruction(
+                  answerCount || MATCHING_COLUMNS_DEFAULT_ROWS,
+                  locale === "bn",
+                )
+              : matchingColumnsInstruction(
+                  filledRows.length || MATCHING_COLUMNS_DEFAULT_ROWS,
+                  columnCount,
+                  locale === "bn",
+                )}
           </p>
         </Field>
         <Field
@@ -148,7 +163,9 @@ export function MatchingColumnsFields({
         <span className="text-xs font-medium">{t("Matching table")}</span>
         <p className="text-xs text-muted-foreground">
           {t(
-            "Write each complete sentence across its row: the first part in the first column and the remaining parts in the following columns, in order.",
+            partsOfSentences
+              ? "Write each complete sentence across its row. A part with no sentence of its own goes in a row on its own, leaving the other columns blank."
+              : "Write each complete sentence across its row: the first part in the first column and the remaining parts in the following columns, in order.",
           )}
         </p>
         <input type="hidden" name="mc_present" value="1" />
@@ -248,13 +265,13 @@ export function MatchingColumnsFields({
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          {filledRows.length === 0
+          {answerCount === 0
             ? t("Add at least one row to the matching table.")
             : t("{count} complete sentences in this question.", {
                 count:
                   locale === "bn"
-                    ? toBengaliDigits(filledRows.length)
-                    : filledRows.length,
+                    ? toBengaliDigits(answerCount)
+                    : answerCount,
               })}
         </p>
         {firstSentence ? (

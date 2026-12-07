@@ -255,6 +255,58 @@ export function isMatchingColumnsGroup(items: PaperBuilderItem[]) {
   );
 }
 
+/** The instruction printed above a parts-of-sentences question. */
+export function partsOfSentencesInstruction(count: number, bengali: boolean) {
+  const total = count > 0 ? count : 5;
+  return bengali
+    ? `নিচের ছকে প্রতিটি কলাম থেকে অংশ নিয়ে ${toBengaliDigits(total)}টি বাক্য তৈরি কর।`
+    : `Make ${total} sentences using parts of sentences from each column of the table below.`;
+}
+
+/** Rows with a part in every column; each one is a sentence of the answer. */
+export function matchingCompleteRows(rows: readonly (readonly string[])[]) {
+  return rows.filter(
+    (row) => row.length > 0 && row.every((cell) => cell.trim().length > 0),
+  );
+}
+
+export type PartsOfSentencesColumn = {
+  /** Display order: column 0 as authored, later columns stably shuffled. */
+  entries: { text: string; row: number }[];
+};
+
+/**
+ * The columns of a parts-of-sentences table, each with only its own parts.
+ * Columns hold unequal numbers of entries: a part with no row to complete is a
+ * distractor, and the table prints the tallest column's height.
+ */
+export function partsOfSentencesColumns(
+  rows: readonly (readonly string[])[],
+): PartsOfSentencesColumn[] {
+  const columnCount = rows.reduce((max, row) => Math.max(max, row.length), 0);
+  const columns: PartsOfSentencesColumn[] = [];
+  for (let column = 0; column < columnCount; column += 1) {
+    const entries = rows
+      .map((row, index) => ({ text: row[column]?.trim() ?? "", row: index }))
+      .filter((entry) => entry.text);
+    if (column === 0 || entries.length < 2) {
+      columns.push({ entries });
+      continue;
+    }
+    const seed = `parts-of-sentences-${column}:${entries
+      .map((entry) => entry.text)
+      .join("\u0001")}`;
+    const order = withoutFixedPoints(
+      stableShuffle(
+        entries.map((_, index) => index),
+        seed,
+      ),
+    );
+    columns.push({ entries: order.map((index) => entries[index]) });
+  }
+  return columns;
+}
+
 /** The instruction printed above a story-sentence ordering question. */
 export const SENTENCE_ORDER_INSTRUCTION =
   "Put the following parts of the story in correct order to make the whole story. Only the corresponding numbers of the sentences need to be written.";

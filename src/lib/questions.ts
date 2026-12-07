@@ -3,6 +3,7 @@ import {
   groupKindDef,
   isGroupLayout,
   isGroupShape,
+  PARTS_OF_SENTENCES_KEY,
   sectionInstruction,
   type GroupItem,
   type GroupPayload,
@@ -827,6 +828,7 @@ function cleanTableCompletion(
 
 function cleanMatchingColumns(
   raw: MatchingColumns,
+  options: { allowPartial?: boolean } = {},
 ):
   | { ok: true; value: MatchingColumns }
   | { ok: false; error: string } {
@@ -847,6 +849,20 @@ function cleanMatchingColumns(
   const normalized = rows.map((row) =>
     Array.from({ length: width }, (_, index) => row[index] ?? ""),
   );
+  if (options.allowPartial) {
+    // Parts of sentences: a blank cell is a distractor, so only a row that fills
+    // every column is a sentence; every column must still offer at least a part.
+    if (
+      !normalized.some((row) =>
+        row.every((cell) => stripHtml(cell).length > 0),
+      )
+    )
+      return {
+        ok: false,
+        error: "Add at least one row with a part in every column.",
+      };
+    return { ok: true, value: { rows: normalized } };
+  }
   if (normalized.some((row) => row.some((cell) => !stripHtml(cell).length)))
     return { ok: false, error: "Each matching row needs a part in every column." };
   return { ok: true, value: { rows: normalized } };
@@ -987,7 +1003,10 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation 
 
   let matchingColumns: MatchingColumns | undefined;
   if (draft.matchingColumns) {
-    const parsed = cleanMatchingColumns(draft.matchingColumns);
+    const parsed = cleanMatchingColumns(draft.matchingColumns, {
+      allowPartial:
+        draft.questionTypeKey?.trim().toLowerCase() === PARTS_OF_SENTENCES_KEY,
+    });
     if (!parsed.ok) return parsed;
     matchingColumns = parsed.value;
   }
@@ -1147,6 +1166,9 @@ export function readDraftFromForm(formData: FormData): QuestionDraft {
     gapAnswers: Array.from({ length: MAX_GAP_ANSWERS }, (_, gapIndex) =>
       text(`gap_answer_${gapIndex}`),
     ),
+    ...(text("questionTypeKey")
+      ? { questionTypeKey: text("questionTypeKey") }
+      : {}),
     ...(readTableFromForm(text) ?? {}),
     ...(readMatchingColumnsFromForm(text) ?? {}),
     ...(readSentenceOrderFromForm(text) ?? {}),

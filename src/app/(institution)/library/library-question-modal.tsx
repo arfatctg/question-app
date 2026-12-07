@@ -41,6 +41,7 @@ import {
   GAP_FILL_COUNT,
   GAP_FILL_WORDS_COUNT,
   isGapFillWordsType,
+  PARTS_OF_SENTENCES_KEY,
   wordBoxCommaList,
 } from "@/lib/group-kinds";
 import { uploadInstitutionMedia } from "@/lib/tenant-question-actions";
@@ -464,6 +465,10 @@ export function LibraryQuestionModal({
                 key={current.id}
                 rowsDefault={matchingColumns?.rows}
                 marksDefault={current.marks ?? 5}
+                partsOfSentences={
+                  current.questionTypeKey?.trim().toLowerCase() ===
+                  PARTS_OF_SENTENCES_KEY
+                }
               />
             ) : isTableCompletion ? (
               <TableCompletionFields
