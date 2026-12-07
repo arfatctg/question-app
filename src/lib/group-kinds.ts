@@ -118,11 +118,6 @@ export function wordBoxEntries(text: string) {
     .filter(Boolean);
 }
 
-/** The printed line of a word box: every entry in one box, as board papers print it. */
-export function wordBoxLine(text: string) {
-  return wordBoxEntries(text).join(" ");
-}
-
 /** The authoring value of a word box: its entries as a comma-separated list. */
 export function wordBoxCommaList(text: string) {
   return wordBoxEntries(text).join(", ");

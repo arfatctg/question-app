@@ -9,7 +9,7 @@ import {
   sectionInstruction,
   sectionMarks,
   stableShuffle,
-  wordBoxLine,
+  wordBoxEntries,
   type GroupPayload,
 } from "@/lib/group-kinds";
 import {
@@ -566,13 +566,23 @@ export function PrintSheet({
                       ) : null}
                     </div>
                     {gapFillPassage ? (
-                      <div className={styles.boxedPassage}>
-                        {isWordBox ? (
-                          <p>{wordBoxLine(stripHtml(gapFillPassage))}</p>
-                        ) : (
+                      isWordBox ? (
+                        <table className={styles.wordBoxTable}>
+                          <tbody>
+                            <tr>
+                              {wordBoxEntries(stripHtml(gapFillPassage)).map(
+                                (word, index) => (
+                                  <td key={index}>{word}</td>
+                                ),
+                              )}
+                            </tr>
+                          </tbody>
+                        </table>
+                      ) : (
+                        <div className={styles.boxedPassage}>
                           <Rich html={gapFillPassage} />
-                        )}
-                      </div>
+                        </div>
+                      )
                     ) : null}
                   </>
                 ) : null}

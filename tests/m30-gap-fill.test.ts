@@ -3,11 +3,7 @@ import { readDrafts } from "@/lib/ai/extract";
 import { buildCurriculumPrompt } from "@/lib/ai/generate";
 import type { CurriculumQuestionType } from "@/lib/generation-request";
 import { buildFingerprint } from "@/lib/question-fingerprint";
-import {
-  wordBoxCommaList,
-  wordBoxEntries,
-  wordBoxLine,
-} from "@/lib/group-kinds";
+import { wordBoxCommaList, wordBoxEntries } from "@/lib/group-kinds";
 import {
   isCqPayload,
   parseQuestionPayload,
@@ -200,9 +196,6 @@ describe("word-box gap-fill questions", () => {
       "take care",
       "responsible",
     ]);
-    expect(wordBoxLine("look after, take care, responsible")).toBe(
-      "look after take care responsible",
-    );
   });
 
   it("reads an older space-separated box as single words", () => {

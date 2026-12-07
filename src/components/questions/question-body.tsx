@@ -12,7 +12,7 @@ import {
   sectionInstruction,
   sectionMarks,
   stableShuffle,
-  wordBoxLine,
+  wordBoxEntries,
   type GroupPayload,
 } from "@/lib/group-kinds";
 import { toBengaliDigits } from "@/lib/pdf/print-options";
@@ -394,18 +394,33 @@ export function QuestionBody({
             ) : null}
           </div>
           {stripHtml(payload.passage ?? "") ? (
-            <div className="rounded-2xl border border-border bg-surface/60 px-4 py-3">
-              {isWordBox ? (
-                <p className="text-base leading-relaxed">
-                  {wordBoxLine(stripHtml(payload.passage ?? ""))}
-                </p>
-              ) : (
+            isWordBox ? (
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-center text-base">
+                  <tbody>
+                    <tr>
+                      {wordBoxEntries(stripHtml(payload.passage ?? "")).map(
+                        (word, index) => (
+                          <td
+                            key={index}
+                            className="border border-foreground/40 px-2 py-1.5 align-middle"
+                          >
+                            {word}
+                          </td>
+                        ),
+                      )}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-border bg-surface/60 px-4 py-3">
                 <Rich
                   html={payload.passage ?? ""}
                   className="text-base leading-relaxed"
                 />
-              )}
-            </div>
+              </div>
+            )
           ) : null}
         </div>
       ) : null}
