@@ -3,13 +3,12 @@
 import * as React from "react";
 import Link from "next/link";
 import type { PaperStatus } from "@prisma/client";
-import { Plus, Search, Settings2 } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n/client";
-import { PAPER_STATUS_LABEL, slotProgress } from "@/lib/exam-status";
-import { SlotTargetsDialog } from "./slot-targets-dialog";
+import { PAPER_STATUS_LABEL } from "@/lib/exam-status";
 
 const paperStatusBadge = {
   DRAFT: "muted",
@@ -30,9 +29,8 @@ export type SubjectPaper = {
 export type SubjectSlot = {
   id: string;
   paperType: string;
-  targetCount: number;
-  targetMarks: number;
-  selected: number;
+  questionCount: number;
+  marks: number;
   papers: SubjectPaper[];
 };
 
@@ -44,13 +42,9 @@ export type SubjectCardData = {
 
 export function SubjectBrowser({
   subjects,
-  classLabel,
-  canEdit,
   canCreatePaper,
 }: {
   subjects: SubjectCardData[];
-  classLabel: string;
-  canEdit: boolean;
   canCreatePaper: boolean;
 }) {
   const t = useT();
@@ -83,15 +77,10 @@ export function SubjectBrowser({
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {visible.map((subject) => {
-            const selected = subject.slots.reduce(
-              (sum, slot) => sum + slot.selected,
+            const questions = subject.slots.reduce(
+              (sum, slot) => sum + slot.questionCount,
               0,
             );
-            const target = subject.slots.reduce(
-              (sum, slot) => sum + slot.targetCount,
-              0,
-            );
-            const subjectProgress = slotProgress(selected, target);
             return (
               <div
                 key={subject.subjectId}
@@ -102,16 +91,12 @@ export function SubjectBrowser({
                     {subject.subjectName}
                   </h2>
                   <span className="shrink-0 rounded-lg bg-surface px-2.5 py-1 text-xs font-semibold text-brand-800 tabular-nums">
-                    {subjectProgress.selected}/{subjectProgress.target}
+                    {t("{count} questions", { count: questions })}
                   </span>
                 </div>
 
                 <div className="flex flex-col divide-y divide-border/60">
                   {subject.slots.map((slot) => {
-                    const progress = slotProgress(
-                      slot.selected,
-                      slot.targetCount,
-                    );
                     return (
                       <div
                         key={slot.id}
@@ -121,23 +106,15 @@ export function SubjectBrowser({
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
                             <Badge variant="outline">{slot.paperType}</Badge>
-                            <span className="text-xs text-muted-foreground tabular-nums">
-                              {t("{count} questions · {marks} marks", {
-                                count: slot.targetCount,
-                                marks: slot.targetMarks,
-                              })}
-                            </span>
+                            {slot.papers.length ? (
+                              <span className="text-xs text-muted-foreground tabular-nums">
+                                {t("{count} questions · {marks} marks", {
+                                  count: slot.questionCount,
+                                  marks: slot.marks,
+                                })}
+                              </span>
+                            ) : null}
                           </div>
-                          <span className="text-xs text-muted-foreground tabular-nums">
-                            {progress.selected}/{progress.target}
-                          </span>
-                        </div>
-
-                        <div className="h-2 w-full overflow-hidden rounded-full bg-surface-alt">
-                          <div
-                            className="h-full rounded-full bg-brand"
-                            style={{ width: `${progress.percent}%` }}
-                          />
                         </div>
 
                         {slot.papers.length ? (
@@ -171,24 +148,6 @@ export function SubjectBrowser({
                         )}
 
                         <div className="flex flex-wrap items-center justify-end gap-1">
-                          {canEdit ? (
-                            <SlotTargetsDialog
-                              slotId={slot.id}
-                              label={`${classLabel} ${subject.subjectName} ${slot.paperType}`}
-                              targetCount={slot.targetCount}
-                              targetMarks={slot.targetMarks}
-                              trigger={
-                                <Button
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  title={t("Edit targets")}
-                                  aria-label={`${t("Edit targets")}: ${subject.subjectName} ${slot.paperType}`}
-                                >
-                                  <Settings2 />
-                                </Button>
-                              }
-                            />
-                          ) : null}
                           {canCreatePaper ? (
                             <Button asChild size="sm" variant="outline">
                               <Link href={`/create?slot=${slot.id}`}>

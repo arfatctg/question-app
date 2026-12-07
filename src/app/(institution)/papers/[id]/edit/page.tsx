@@ -4,7 +4,7 @@ import { getT } from "@/i18n/server";
 import { generationDenial } from "@/lib/ai/generation-grant";
 import { loadVoiceConfig } from "@/lib/ai/voice";
 import { db } from "@/lib/db";
-import { PAPER_STATUS_LABEL, slotTargets } from "@/lib/exam-status";
+import { PAPER_STATUS_LABEL } from "@/lib/exam-status";
 import { EMPTY_GROUP_POOL, loadGroupPool } from "@/lib/group-queries";
 import {
   canAccessPaper,
@@ -73,7 +73,6 @@ export default async function PaperBuilderPage({
       class: { select: { name: true, level: true } },
       subject: { select: { name: true } },
       exam: { select: { id: true, name: true } },
-      slot: { select: { id: true, paperType: true, targetCount: true, targetMarks: true } },
       sections: {
         orderBy: { order: "asc" },
         select: { order: true, title: true, payload: true },
@@ -234,10 +233,6 @@ export default async function PaperBuilderPage({
     .filter((item) => !item.question.deletedAt)
     .map((item) => item.questionId);
 
-  const targets = paper.slot
-    ? slotTargets(paper.slot)
-    : { count: paper.items.length, marks: 0 };
-
   const versions: PaperVersionMeta[] = paper.versions.map((version) => {
     const snapshot = parseVersionSnapshot(version.snapshot);
     const totalMarks = snapshot
@@ -270,8 +265,6 @@ export default async function PaperBuilderPage({
         examName: paper.exam?.name ?? null,
         durationMin: paper.durationMin,
         instructions: paper.instructions ?? "",
-        targetCount: paper.slot ? targets.count : null,
-        targetMarks: paper.slot ? targets.marks : null,
       }}
       initialItems={items}
       initialSections={initialSections}

@@ -6,12 +6,7 @@ import {
   resolveExamScope,
   type ExamViewer,
 } from "@/lib/exam-access";
-import {
-  deriveExamStatus,
-  SLOT_DEFAULTS,
-  slotProgress,
-  slotTargets,
-} from "@/lib/exam-status";
+import { deriveExamStatus } from "@/lib/exam-status";
 import { PERMISSIONS } from "@/lib/permissions";
 import { tenantWhere } from "@/lib/tenant-scope";
 
@@ -99,46 +94,6 @@ describe("deriveExamStatus", () => {
         now,
       ),
     ).toBe("COMPLETED");
-  });
-});
-
-describe("slot blueprints", () => {
-  it("uses paper-type defaults when targets are unset", () => {
-    expect(slotTargets({ paperType: "MCQ", targetCount: null, targetMarks: null })).toEqual(
-      { count: SLOT_DEFAULTS.MCQ.targetCount, marks: SLOT_DEFAULTS.MCQ.targetMarks },
-    );
-    expect(slotTargets({ paperType: "CQ", targetCount: null, targetMarks: null })).toEqual(
-      { count: SLOT_DEFAULTS.CQ.targetCount, marks: SLOT_DEFAULTS.CQ.targetMarks },
-    );
-  });
-
-  it("prefers the saved targets", () => {
-    expect(
-      slotTargets({ paperType: "MCQ", targetCount: 30, targetMarks: 60 }),
-    ).toEqual({ count: 30, marks: 60 });
-  });
-});
-
-describe("slotProgress", () => {
-  it("is incomplete and empty when the target is zero", () => {
-    expect(slotProgress(4, 0)).toEqual({
-      selected: 4,
-      target: 0,
-      complete: false,
-      percent: 0,
-    });
-  });
-
-  it("completes once the selection reaches the target", () => {
-    expect(slotProgress(25, 25)).toMatchObject({
-      complete: true,
-      percent: 100,
-    });
-  });
-
-  it("caps the bar at 100 percent and ignores negative input", () => {
-    expect(slotProgress(40, 25)).toMatchObject({ complete: true, percent: 100 });
-    expect(slotProgress(-1, 10)).toMatchObject({ selected: 0, percent: 0 });
   });
 });
 

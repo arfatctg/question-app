@@ -21,8 +21,6 @@ import {
   dateInputValue,
   deriveExamStatus,
   EXAM_STATUS_LABEL,
-  slotProgress,
-  slotTargets,
 } from "@/lib/exam-status";
 import { PERMISSIONS } from "@/lib/permissions";
 import { classSubjectPairs } from "@/lib/taxonomy-alias";
@@ -118,8 +116,6 @@ export default async function ExamDetailPage({
           classId: true,
           subjectId: true,
           paperType: true,
-          targetCount: true,
-          targetMarks: true,
           class: { select: { name: true, level: true } },
           subject: { select: { name: true } },
           papers: {
@@ -131,6 +127,7 @@ export default async function ExamDetailPage({
               setName: true,
               setNameBn: true,
               status: true,
+              totalMarks: true,
               _count: { select: { items: true } },
             },
           },
@@ -172,17 +169,15 @@ export default async function ExamDetailPage({
   const derivedStatus = deriveExamStatus(exam);
 
   const slotViews = visibleSlots.map((slot) => {
-    const targets = slotTargets(slot);
-    const selected = slot.papers.reduce(
+    const questions = slot.papers.reduce(
       (sum, paper) => sum + paper._count.items,
       0,
     );
-    return {
-      slot,
-      targets,
-      selected,
-      progress: slotProgress(selected, targets.count),
-    };
+    const marks = slot.papers.reduce((sum, paper) => sum + paper.totalMarks, 0);
+    const complete = slot.papers.some(
+      (paper) => paper.status === "COMPLETE" || paper.status === "FINALIZED",
+    );
+    return { slot, questions, marks, complete };
   });
   type SlotView = (typeof slotViews)[number];
 
@@ -196,8 +191,8 @@ export default async function ExamDetailPage({
       subjectIds: Set<string>;
       paperCount: number;
       completed: number;
-      selected: number;
-      target: number;
+      questions: number;
+      marks: number;
     }
   >();
 
@@ -213,17 +208,17 @@ export default async function ExamDetailPage({
         subjectIds: new Set(),
         paperCount: 0,
         completed: 0,
-        selected: 0,
-        target: 0,
+        questions: 0,
+        marks: 0,
       };
       classGroups.set(slot.classId, group);
     }
     group.slots.push(view);
     group.subjectIds.add(slot.subjectId);
     if (slot.papers.length > 0) group.paperCount += 1;
-    if (view.progress.complete) group.completed += 1;
-    group.selected += view.selected;
-    group.target += view.targets.count;
+    if (view.complete) group.completed += 1;
+    group.questions += view.questions;
+    group.marks += view.marks;
   }
 
   const classCards = Array.from(classGroups.values()).sort(
@@ -238,9 +233,7 @@ export default async function ExamDetailPage({
   const paperCount = slotViews.filter(
     (view) => view.slot.papers.length > 0,
   ).length;
-  const completedSlots = slotViews.filter(
-    (view) => view.progress.complete,
-  ).length;
+  const completedSlots = slotViews.filter((view) => view.complete).length;
 
   const subjectGroups = new Map<string, SubjectCardData>();
   for (const view of activeClass?.slots ?? []) {
@@ -257,9 +250,8 @@ export default async function ExamDetailPage({
     group.slots.push({
       id: slot.id,
       paperType: slot.paperType,
-      targetCount: view.targets.count,
-      targetMarks: view.targets.marks,
-      selected: view.selected,
+      questionCount: view.questions,
+      marks: view.marks,
       papers: slot.papers.map((paper) => ({
         id: paper.id,
         title: paper.title,
@@ -422,8 +414,6 @@ export default async function ExamDetailPage({
       {activeClass ? (
         <SubjectBrowser
           subjects={subjectCards}
-          classLabel={activeClass.className}
-          canEdit={canEdit}
           canCreatePaper={canCreatePaper}
         />
       ) : visibleSlots.length === 0 ? (
@@ -436,7 +426,6 @@ export default async function ExamDetailPage({
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {classCards.map((group) => {
-            const progress = slotProgress(group.selected, group.target);
             return (
               <Link
                 key={group.classId}
@@ -468,17 +457,14 @@ export default async function ExamDetailPage({
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center gap-2">
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-surface-alt">
-                      <div
-                        className="h-full rounded-full bg-brand"
-                        style={{ width: `${progress.percent}%` }}
-                      />
-                    </div>
-                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                      {progress.selected}/{progress.target}
-                    </span>
-                  </div>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {group.questions > 0
+                      ? t("{count} questions · {marks} marks", {
+                          count: group.questions,
+                          marks: group.marks,
+                        })
+                      : t("Not started")}
+                  </span>
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
                     <span>{t("View subjects")}</span>
                     <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />

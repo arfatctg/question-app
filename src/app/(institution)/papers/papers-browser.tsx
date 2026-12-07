@@ -63,8 +63,6 @@ export type PaperCard = {
   subjectName: string;
   examName: string | null;
   itemCount: number;
-  targetCount: number | null;
-  targetMarks: number | null;
 };
 
 type Level = "exams" | "classes" | "papers";
@@ -472,14 +470,10 @@ function PaperRows({
 
             <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border/60 pt-3 text-xs xl:shrink-0 xl:justify-end xl:gap-6 xl:border-t-0 xl:pt-0">
               <span className="font-semibold tabular-nums">
-                {paper.itemCount}
-                {paper.targetCount !== null ? ` / ${paper.targetCount}` : ""}{" "}
-                {t("questions")}
+                {paper.itemCount} {t("questions")}
               </span>
               <span className="font-semibold tabular-nums">
-                {paper.totalMarks}
-                {paper.targetMarks !== null ? ` / ${paper.targetMarks}` : ""}{" "}
-                {t("marks")}
+                {paper.totalMarks} {t("marks")}
               </span>
               <span className="hidden items-center gap-1.5 text-muted-foreground sm:flex">
                 <CalendarClock className="size-3.5" />

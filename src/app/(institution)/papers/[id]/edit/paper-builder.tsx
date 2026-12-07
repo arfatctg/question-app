@@ -112,8 +112,6 @@ export type BuilderPaper = {
   examName: string | null;
   durationMin: number | null;
   instructions: string;
-  targetCount: number | null;
-  targetMarks: number | null;
 };
 
 type ModalQuestion = {
@@ -971,11 +969,6 @@ export function PaperBuilder({
     return t("All changes saved");
   })();
 
-  const targetPercent =
-    paper.targetCount && paper.targetCount > 0
-      ? Math.min(100, Math.round((items.length / paper.targetCount) * 100))
-      : null;
-
   /** A part divider row; the anchor question (if any) lives in `placements`. */
   function renderPart(group: PaperGroup, groupIndex: number) {
     const filled = group.partBackground !== false;
@@ -1260,25 +1253,11 @@ export function PaperBuilder({
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
             <span className="tabular-nums">
               <span className="font-semibold">{items.length}</span>
-              {paper.targetCount ? (
-                <span className="text-muted-foreground">
-                  {" "}
-                  / {paper.targetCount} {t("questions")}
-                </span>
-              ) : (
-                <span className="text-muted-foreground"> {t("questions")}</span>
-              )}
+              <span className="text-muted-foreground"> {t("questions")}</span>
             </span>
             <span className="tabular-nums">
               <span className="font-semibold">{totalMarks}</span>
-              {paper.targetMarks ? (
-                <span className="text-muted-foreground">
-                  {" "}
-                  / {paper.targetMarks} {t("marks")}
-                </span>
-              ) : (
-                <span className="text-muted-foreground"> {t("marks")}</span>
-              )}
+              <span className="text-muted-foreground"> {t("marks")}</span>
             </span>
             {duplicateIds.length > 0 ? (
               <span className="flex items-center gap-1.5 text-xs text-warning">
@@ -1290,14 +1269,6 @@ export function PaperBuilder({
               </span>
             ) : null}
           </div>
-          {targetPercent !== null ? (
-            <div className="h-2 w-full max-w-md overflow-hidden rounded-full bg-surface-alt">
-              <div
-                className="h-full rounded-full bg-brand transition-[width]"
-                style={{ width: `${targetPercent}%` }}
-              />
-            </div>
-          ) : null}
           {editable ? (
             <Textarea
               aria-label={t("Paper instructions")}

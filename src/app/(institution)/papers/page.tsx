@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
-import { deriveExamStatus, slotTargets } from "@/lib/exam-status";
+import { deriveExamStatus } from "@/lib/exam-status";
 import { paperScopeWhere, resolvePaperScope } from "@/lib/paper-access";
 import type { PaperListFilters } from "@/lib/paper-list-filters";
 import { paperListWhere, parsePaperListFilters } from "@/lib/paper-list-filters";
@@ -67,7 +67,7 @@ async function loadPapers(filters: PaperListFilters) {
           },
         },
         slot: {
-          select: { paperType: true, targetCount: true, targetMarks: true },
+          select: { paperType: true },
         },
         _count: { select: { items: true } },
       },
@@ -229,7 +229,6 @@ export default async function PapersPage({
     }));
 
   const paperCards: PaperCard[] = papers.map((paper) => {
-    const targets = paper.slot ? slotTargets(paper.slot) : null;
     return {
       id: paper.id,
       title: paper.title,
@@ -242,8 +241,6 @@ export default async function PapersPage({
       subjectName: paper.subject.name,
       examName: paper.exam?.name ?? null,
       itemCount: paper._count.items,
-      targetCount: targets?.count ?? null,
-      targetMarks: targets?.marks ?? null,
     };
   });
 

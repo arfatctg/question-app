@@ -43,48 +43,11 @@ export const PAPER_STATUS_LABEL: Record<PaperStatus, string> = {
   FINALIZED: "Finalised",
 };
 
-export type SlotBlueprint = Record<
-  PaperType,
-  { targetCount: number; targetMarks: number }
->;
-
-export const SLOT_DEFAULTS: SlotBlueprint = {
-  MCQ: { targetCount: 25, targetMarks: 25 },
-  CQ: { targetCount: 5, targetMarks: 50 },
-  MIXED: { targetCount: 14, targetMarks: 100 },
-};
-
 export const PAPER_TYPE_LABEL: Record<PaperType, string> = {
   MCQ: "MCQ",
   CQ: "CQ",
   MIXED: "Primary (class 1–5)",
 };
-
-export function slotTargets(slot: {
-  paperType: PaperType;
-  targetCount: number | null;
-  targetMarks: number | null;
-}) {
-  const defaults = SLOT_DEFAULTS[slot.paperType];
-  return {
-    count: slot.targetCount ?? defaults.targetCount,
-    marks: slot.targetMarks ?? defaults.targetMarks,
-  };
-}
-
-export function slotProgress(selected: number, target: number) {
-  const safeTarget = Math.max(0, target);
-  const safeSelected = Math.max(0, selected);
-  return {
-    selected: safeSelected,
-    target: safeTarget,
-    complete: safeTarget > 0 && safeSelected >= safeTarget,
-    percent:
-      safeTarget > 0
-        ? Math.min(100, Math.round((safeSelected / safeTarget) * 100))
-        : 0,
-  };
-}
 
 export function dateInputValue(date: Date | null) {
   if (!date) return "";

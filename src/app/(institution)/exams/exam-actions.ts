@@ -14,13 +14,11 @@ import {
   withinTeachingLimit,
   type ExamViewer,
 } from "@/lib/exam-access";
-import { SLOT_DEFAULTS } from "@/lib/exam-status";
 import { PRIMARY_MAX_LEVEL } from "@/lib/group-kinds";
 import type { ActionState } from "@/lib/form-state";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requireWriteAccess } from "@/lib/subscription-access";
 import { classSubjectPairs } from "@/lib/taxonomy-alias";
-import { assertTenantOwned } from "@/lib/tenant-scope";
 import { can, requireTenant, tenantViewer } from "@/lib/tenant";
 
 const examStatusOverride = z.enum(["AUTO", "SCHEDULED", "RUNNING", "COMPLETED"]);
@@ -46,18 +44,6 @@ const cellSchema = z.array(
     subjectId: z.string().min(1),
   }),
 );
-
-const slotTargetSchema = z.object({
-  targetCount: z.coerce
-    .number()
-    .int("Question count must be a whole number.")
-    .min(1, "At least one question.")
-    .max(200),
-  targetMarks: z.coerce
-    .number()
-    .min(1, "Total marks must be positive.")
-    .max(1000),
-});
 
 function text(formData: FormData, key: string) {
   const value = formData.get(key);
@@ -222,8 +208,6 @@ export async function createExam(
       classId: cell.classId,
       subjectId: cell.subjectId,
       paperType,
-      targetCount: SLOT_DEFAULTS[paperType].targetCount,
-      targetMarks: SLOT_DEFAULTS[paperType].targetMarks,
     })),
   );
   if (slots.length === 0) {
@@ -396,8 +380,6 @@ export async function updateExam(
       classId: cell.classId,
       subjectId: cell.subjectId,
       paperType: cell.paperType,
-      targetCount: SLOT_DEFAULTS[cell.paperType].targetCount,
-      targetMarks: SLOT_DEFAULTS[cell.paperType].targetMarks,
     }));
 
   // Only the slots this viewer may choose are removable; slots outside their
@@ -515,70 +497,3 @@ export async function deleteExam(
   return { success: t("Exam deleted.") };
 }
 
-export async function updateSlotTargets(
-  _state: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
-  const tenant = await requireTenant();
-  const t = await getT();
-  const lapsed = await lapsedPlan(tenant.institution.id);
-  if (lapsed) return { error: lapsed };
-  const viewer = viewerOf(tenant);
-  const updateScope = resolveExamScope(
-    viewer,
-    tenant.membership?.permissions,
-    PERMISSIONS.examUpdate,
-  );
-
-  const slotId = text(formData, "slotId");
-  const slot = slotId
-    ? await db.examSlot.findFirst({
-        where: { id: slotId, exam: { institutionId: tenant.institution.id, deletedAt: null } },
-        select: {
-          id: true,
-          examId: true,
-          exam: {
-            select: {
-              institutionId: true,
-              createdById: true,
-              slots: { select: { classId: true, subjectId: true } },
-            },
-          },
-        },
-      })
-    : null;
-  if (!slot) return { error: t("Slot not found.") };
-  const exam = assertTenantOwned(
-    { ...slot.exam, id: slot.examId },
-    tenant.institution.id,
-  );
-  if (!canAccessExam(viewer, updateScope, exam)) {
-    return { error: t("You cannot change this slot.") };
-  }
-
-  const parsed = slotTargetSchema.safeParse({
-    targetCount: text(formData, "targetCount"),
-    targetMarks: text(formData, "targetMarks"),
-  });
-  if (!parsed.success) return { error: firstIssue(parsed.error, t) };
-
-  await db.examSlot.update({
-    where: { id: slot.id },
-    data: {
-      targetCount: parsed.data.targetCount,
-      targetMarks: parsed.data.targetMarks,
-    },
-  });
-
-  await recordAudit({
-    action: "exam.slot_targets_updated",
-    entityType: "ExamSlot",
-    entityId: slot.id,
-    institutionId: tenant.institution.id,
-    actorId: tenant.user.id,
-    metadata: parsed.data,
-  });
-
-  refreshExam(slot.examId);
-  return { success: t("Blueprint updated.") };
-}

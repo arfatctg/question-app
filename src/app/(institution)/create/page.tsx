@@ -18,10 +18,6 @@ import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { examScopeWhere, resolveExamScope } from "@/lib/exam-access";
 import {
-  slotProgress,
-  slotTargets,
-} from "@/lib/exam-status";
-import {
   paperScopeWhere,
   resolvePaperScope,
 } from "@/lib/paper-access";
@@ -64,8 +60,6 @@ export default async function CreatePage({
         select: {
           id: true,
           paperType: true,
-          targetCount: true,
-          targetMarks: true,
           class: { select: { id: true, name: true } },
           subject: { select: { name: true } },
           exam: { select: { id: true, name: true } },
@@ -221,12 +215,6 @@ export default async function CreatePage({
     );
   }
 
-  const targets = slotTargets(slot);
-  const selected = slot.papers.reduce(
-    (sum, paper) => sum + paper._count.items,
-    0,
-  );
-  const progress = slotProgress(selected, targets.count);
   const paperViewScope = resolvePaperScope(
     viewer,
     tenant.membership?.permissions,
@@ -250,6 +238,8 @@ export default async function CreatePage({
       _count: { select: { items: true } },
     },
   });
+  const questions = sets.reduce((sum, set) => sum + set._count.items, 0);
+  const marks = sets.reduce((sum, set) => sum + set.totalMarks, 0);
   return (
     <div className="flex flex-col gap-5">
       <Link
@@ -270,25 +260,12 @@ export default async function CreatePage({
       <Card className="p-5">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Badge variant="outline">{slot.paperType}</Badge>
-          <span className="text-muted-foreground">
-            {t("Target {count} questions · {marks} marks", {
-              count: targets.count,
-              marks: targets.marks,
-            })}
-          </span>
           <span className="text-muted-foreground tabular-nums">
-            ·{" "}
-            {t("{selected}/{target} added", {
-              selected: progress.selected,
-              target: progress.target,
+            {t("{count} questions · {marks} marks", {
+              count: questions,
+              marks,
             })}
           </span>
-        </div>
-        <div className="mt-3 h-2 w-full max-w-md overflow-hidden rounded-full bg-surface-alt">
-          <div
-            className="h-full rounded-full bg-brand"
-            style={{ width: `${progress.percent}%` }}
-          />
         </div>
       </Card>
 
