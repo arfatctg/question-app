@@ -265,6 +265,10 @@ export function parseEditDraft(value: unknown): PaperItemEdit | null {
       parts,
       marks: asNumber(draft.marks),
       source: typeof draft.source === "string" ? draft.source : "",
+      passage: typeof draft.passage === "string" ? draft.passage : undefined,
+      gapAnswers: Array.isArray(draft.gapAnswers)
+        ? stringList(draft.gapAnswers)
+        : undefined,
     },
   };
 }

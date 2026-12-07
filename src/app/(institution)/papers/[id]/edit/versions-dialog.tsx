@@ -157,6 +157,7 @@ export function VersionsDialog({
                         payload={item.snapshot.payload}
                         showAnswers={showAnswers}
                         language={item.snapshot.language}
+                        questionTypeKey={item.snapshot.questionTypeKey}
                       />
                       <p className="mt-1 text-right text-xs text-muted-foreground tabular-nums">
                         {item.marks}{" "}

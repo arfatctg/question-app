@@ -41,7 +41,8 @@ import { WrittenQuestionFields } from "@/components/questions/written-question-f
 import { useT } from "@/i18n/client";
 import { emptyActionState } from "@/lib/form-state";
 import {
-  GAP_FILL_COUNT,
+  gapFillCount,
+  isGapFillWordsType,
   isMatchingColumnsType,
   isPrimaryLevel,
   isSentenceOrderType,
@@ -323,6 +324,8 @@ export function QuestionEditor({
   const shape: SectionShape = selectedType?.shape ?? fallbackShape;
   const type: QuestionTypeValue = SHAPE_STORAGE_TYPE[shape];
   const isGapFill = shape === "gap_fill";
+  const gapCount = gapFillCount(selectedType);
+  const isGapFillWords = isGapFillWordsType(selectedType);
   const tableDefault =
     question && isCqPayload(question.payload)
       ? question.payload.tableCompletion
@@ -570,9 +573,10 @@ export function QuestionEditor({
                 passageDefault={passageDefault}
                 stemDefault={stemDefault}
                 marksDefault={
-                  question?.marks ??
-                  (selectedType?.perItemMarks ?? 1) * GAP_FILL_COUNT
+                  question?.marks ?? (selectedType?.perItemMarks ?? 1) * gapCount
                 }
+                gapCount={gapCount}
+                wordsBox={isGapFillWords}
                 answerDefaults={gapAnswersDefault}
                 voiceLanguage={language}
                 voiceFallbackEnabled
@@ -1003,6 +1007,7 @@ export function QuestionEditor({
               payload={previewPayload}
               showAnswers
               language={language}
+              questionTypeKey={questionTypeKey}
             />
           ) : null}
           <DialogFooter>

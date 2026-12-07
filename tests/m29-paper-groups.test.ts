@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   effectivePaperMarks,
   flattenGroups,
+  gapFillInstruction,
   gapFillMarksFormula,
   groupEffectiveMarks,
   groupHeading,
@@ -626,8 +627,23 @@ describe("gap fill groups", () => {
   it("recognises the boxed gap-fill type key", () => {
     expect(isGapFillGroup("gap_fill_passage")).toBe(true);
     expect(isGapFillGroup(" Gap_Fill_Passage ")).toBe(true);
+    expect(isGapFillGroup("gap_fill_words")).toBe(true);
+    expect(isGapFillGroup(" Gap_Fill_Words ")).toBe(true);
     expect(isGapFillGroup("srijonshil")).toBe(false);
     expect(isGapFillGroup("seen_passage")).toBe(false);
+  });
+
+  it("prints the word-box instruction for the 2nd-paper type", () => {
+    expect(gapFillInstruction("gap_fill_words", false)).toContain(
+      "words from the box",
+    );
+    expect(gapFillInstruction(" Gap_Fill_Words ", false)).toContain(
+      "words from the box",
+    );
+    expect(gapFillInstruction("gap_fill_passage", false)).toContain(
+      "Read the following text",
+    );
+    expect(gapFillInstruction("gap_fill_words", true)).toContain("বাক্স থেকে");
   });
 
   it("prints the per-gap mark formula", () => {

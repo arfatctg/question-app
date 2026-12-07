@@ -18,6 +18,8 @@ import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n/client";
 import { QuestionBody } from "@/components/questions/question-body";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
+import { GAP_FILL_COUNT, GAP_FILL_WORDS_COUNT } from "@/lib/group-kinds";
+import { isGapFillGroup } from "@/lib/paper-groups";
 import {
   MCQ_OPTION_KEYS,
   QUESTION_LANGUAGES,
@@ -106,6 +108,17 @@ export function QuestionModal({
   const mcq = isMcqPayload(payload) ? payload : null;
   const cq = isCqPayload(payload) ? payload : null;
   const isMcq = snapshot.type === "MCQ";
+  const isWordBox =
+    snapshot.questionTypeKey?.trim().toLowerCase() === "gap_fill_words";
+  const isGapFill =
+    cq !== null &&
+    (Boolean(cq.passage?.trim()) ||
+      (cq.gapAnswers?.length ?? 0) > 0 ||
+      isGapFillGroup(snapshot.questionTypeKey ?? ""));
+  const gapCount = Math.max(
+    isWordBox ? GAP_FILL_WORDS_COUNT : GAP_FILL_COUNT,
+    cq?.gapAnswers?.length ?? 0,
+  );
   const storedSource = snapshot.source ?? "";
   // Institutes never see the "AI generated" marker; the full string is kept
   // when the source field is saved unchanged.
@@ -152,6 +165,8 @@ export function QuestionModal({
         parts: draft.parts,
         marks: draft.marks,
         source: draft.source === visibleSource ? storedSource : draft.source,
+        passage: draft.passage,
+        gapAnswers: draft.gapAnswers,
       });
       if (!result.ok) {
         setError(result.error);
@@ -268,6 +283,7 @@ export function QuestionModal({
               showAnswers={showAnswers}
               language={snapshot.language}
               marks={snapshot.marks ?? undefined}
+              questionTypeKey={snapshot.questionTypeKey}
             />
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
               <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
@@ -374,6 +390,29 @@ export function QuestionModal({
               </div>
             </div>
 
+            {isGapFill ? (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium">
+                  {isWordBox ? t("Words in the box") : t("Text in the box")}
+                </span>
+                <RichTextEditor
+                  name="passage"
+                  defaultValue={cq?.passage ?? ""}
+                  placeholder={
+                    isWordBox
+                      ? t("Write the words separated by spaces…")
+                      : t("Write the reference text…")
+                  }
+                  minHeight={110}
+                  ariaLabel={
+                    isWordBox ? t("Words in the box") : t("Text in the box")
+                  }
+                  voiceLanguage={snapshot.language}
+                  imageUpload={uploadInlineImage}
+                />
+              </div>
+            ) : null}
+
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-medium">
                 {isMcq ? t("Question") : t("Stem")}
@@ -453,6 +492,30 @@ export function QuestionModal({
                   />
                 </div>
               </>
+            ) : isGapFill ? (
+              <details open={cq?.gapAnswers?.some(Boolean) ?? false}>
+                <summary className="cursor-pointer text-xs font-medium text-brand">
+                  {t("Answers (optional)")}
+                </summary>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {Array.from({ length: gapCount }, (_, index) => {
+                    const key = String.fromCharCode(97 + index);
+                    return (
+                      <label key={key} className="flex items-center gap-2">
+                        <span className="w-6 shrink-0 text-sm font-medium text-muted-foreground">
+                          ({key})
+                        </span>
+                        <Input
+                          name={`gap_answer_${index}`}
+                          defaultValue={cq?.gapAnswers?.[index] ?? ""}
+                          placeholder={t("Answer for gap ({key})", { key })}
+                          aria-label={t("Answer for gap ({key})", { key })}
+                        />
+                      </label>
+                    );
+                  })}
+                </div>
+              </details>
             ) : (
               <div className="flex flex-col gap-3">
                 <span className="text-xs font-medium">{t("Parts")}</span>

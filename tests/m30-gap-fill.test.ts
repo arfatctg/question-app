@@ -135,3 +135,56 @@ describe("gap-fill questions", () => {
     expect(drafts?.[0].gapAnswers).toHaveLength(5);
   });
 });
+
+const wordsType: CurriculumQuestionType = {
+  ...gapType,
+  key: "gap_fill_words",
+  label: "Fill in the blanks (words from the box)",
+};
+
+const wordsDraft: QuestionDraft = {
+  ...draft,
+  stem: "<p>We live (a) ______ a society and serve (j) ______ peace.</p>",
+  passage: "<p>with at a the dislike responsible to of privilege in</p>",
+  gapAnswers: [
+    "in",
+    "with",
+    "responsible",
+    "to",
+    "of",
+    "dislike",
+    "the",
+    "privilege",
+    "a",
+    "at",
+  ],
+  marks: 10,
+};
+
+describe("word-box gap-fill questions", () => {
+  it("keeps ten answers through validation", () => {
+    const result = validateQuestionDraft(wordsDraft);
+    expect(result.ok).toBe(true);
+    if (!result.ok || !isCqPayload(result.payload)) return;
+    expect(result.marks).toBe(10);
+    expect(result.payload.gapAnswers).toHaveLength(10);
+    expect(result.payload.passage).toContain("privilege");
+  });
+
+  it("asks the model for a ten-word box and ten answers", () => {
+    const prompt = buildCurriculumPrompt({
+      className: "Nine",
+      subjectName: "English 2nd Paper",
+      chapters: [{ id: "grammar", title: "Grammar", lessons: ["Gap filling"] }],
+      type: "CQ",
+      amount: 1,
+      language: "EN",
+      webSearch: false,
+      questionType: wordsType,
+    });
+    expect(prompt).toContain("words from the box");
+    expect(prompt).toContain("exactly ten gaps");
+    expect(prompt).toContain('"gapAnswers"');
+    expect(prompt).toContain('"passage"');
+  });
+});

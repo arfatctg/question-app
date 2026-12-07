@@ -195,6 +195,19 @@
       "sourceLabels": []
     },
     {
+      "key": "gap_fill_words",
+      "label": "Fill in the blanks (words from the box)",
+      "labelBn": "বাক্স থেকে শব্দ নিয়ে শূন্যস্থান পূরণ",
+      "shape": "GAP_FILL",
+      "perItemMarks": 1,
+      "order": 49,
+      "instruction": "Fill in the blanks with the words from the box. You may need to change the forms of some of the words. You may need to use one word more than once.",
+      "instructionBn": "বাক্স থেকে শব্দ নিয়ে শূন্যস্থান পূরণ কর। প্রয়োজনে কিছু শব্দের রূপ পরিবর্তন করতে হতে পারে এবং কিছু শব্দ একাধিকবার ব্যবহার করতে হতে পারে।",
+      "sourceLabels": [
+        "Fill in the blanks with the words from the box"
+      ]
+    },
+    {
       "key": "seen_passage",
       "label": "Seen Passage",
       "labelBn": "Seen Passage",
@@ -832,6 +845,7 @@
       "connectors",
       "essay",
       "fill_blank",
+      "gap_fill_words",
       "letter",
       "paragraph_en",
       "preposition",

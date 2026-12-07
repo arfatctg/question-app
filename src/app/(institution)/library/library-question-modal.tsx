@@ -35,7 +35,11 @@ import {
   deleteLibraryQuestion,
   saveLibraryQuestion,
 } from "@/lib/library-actions";
-import { GAP_FILL_COUNT } from "@/lib/group-kinds";
+import {
+  GAP_FILL_COUNT,
+  GAP_FILL_WORDS_COUNT,
+  isGapFillWordsType,
+} from "@/lib/group-kinds";
 import { uploadInstitutionMedia } from "@/lib/tenant-question-actions";
 import { instituteQuestionSource } from "@/lib/question-source";
 import { useT } from "@/i18n/client";
@@ -122,6 +126,16 @@ export function LibraryQuestionModal({
     !isSentenceOrder &&
     cq !== null &&
     (Boolean(cq.passage?.trim()) || (cq.gapAnswers?.some(Boolean) ?? false));
+  const isWordBox = isGapFillWordsType({
+    key: current.questionTypeKey ?? "",
+    shape: "gap_fill",
+  });
+  // Never render fewer fields than the question already stores, or saving the
+  // form would drop the extra answers.
+  const gapCount = Math.max(
+    isWordBox ? GAP_FILL_WORDS_COUNT : GAP_FILL_COUNT,
+    cq?.gapAnswers?.length ?? 0,
+  );
   const status = QUESTION_STATUS_META[current.status];
   const diffKey = difficultyKey(current.difficulty);
   const canEditThis = canEdit && (current.isGlobal ? canCreate : true);
@@ -288,6 +302,7 @@ export function LibraryQuestionModal({
               showAnswers={showAnswers}
               language={current.language}
               marks={current.marks ?? undefined}
+              questionTypeKey={current.questionTypeKey}
             />
 
             {current.media.length > 0 ? (
@@ -549,13 +564,19 @@ export function LibraryQuestionModal({
                   <div className="flex flex-col gap-3 rounded-2xl border border-border/60 p-3">
                     <div className="flex flex-col gap-1.5">
                       <span className="text-xs font-medium">
-                        {t("Text in the box")}
+                        {isWordBox ? t("Words in the box") : t("Text in the box")}
                       </span>
                       <RichTextEditor
                         name="passage"
                         defaultValue={cq?.passage ?? ""}
-                        placeholder={t("Write the reference text…")}
-                        ariaLabel={t("Text in the box")}
+                        placeholder={
+                          isWordBox
+                            ? t("Write the words separated by spaces…")
+                            : t("Write the reference text…")
+                        }
+                        ariaLabel={
+                          isWordBox ? t("Words in the box") : t("Text in the box")
+                        }
                         minHeight={110}
                         voiceLanguage={current.language}
                         imageUpload={uploadInlineImage}
@@ -566,7 +587,7 @@ export function LibraryQuestionModal({
                         {t("Answers (optional)")}
                       </summary>
                       <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                        {Array.from({ length: GAP_FILL_COUNT }, (_, index) => {
+                        {Array.from({ length: gapCount }, (_, index) => {
                           const key = String.fromCharCode(97 + index);
                           return (
                             <label key={key} className="flex items-center gap-2">

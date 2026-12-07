@@ -171,6 +171,13 @@ function curriculumTypeRules(
 - Each sentence is 6 to 20 words and makes sense only in its place: no two sentences may be swappable.
 - Set "marks" to 8 (one mark per sentence). Leave "options" empty, set "correctIndex" to -1 and leave "gapAnswers" empty.`;
     }
+    if (questionType?.key === "gap_fill_words") {
+        return `- This is the "words from the box" gap question. Put only the word box in "passage": exactly ten single words separated by spaces, with no sentence around them. The paper prints them inside a box.
+- Set "stem" to a paragraph on the same topic with exactly ten gaps, each written in place as "(a) ______", "(b) ______" up to "(j) ______". The paragraph must read as continuous prose and make sense with the gaps filled.
+- Set "parts" to empty. Fill "gapAnswers" with exactly ten answers in (a) to (j) order: the box word that fits each gap, changed into the form the sentence needs where necessary.
+- Every gap must be fillable from the box. You may use one word in more than one gap, and you may leave one box word unused.
+- Set "marks" to 10 (one mark per gap). Leave "options" empty and set "correctIndex" to -1.`;
+    }
     if (!questionType) {
         return type === "MCQ"
             ? typeRules("MCQ")
@@ -220,6 +227,10 @@ function curriculumSample(
 
     if (questionType.key === "rearrange_sentences") {
         return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"","sentenceOrder":{"sentences":["Napoleon, the King of France, was a great hero.","He won many battles and conquered many countries of Europe.","One day, he was walking along the seashore.","Suddenly, he noticed a wonderful thing.","An English boy was making a small boat.","The boy was brought before him.","The king asked him why he was making such a small boat.","The boy said, I shall cross the sea and go to my country."]},"options":[],"correctIndex":-1,"parts":[],"marks":8}`;
+    }
+
+    if (questionType.key === "gap_fill_words") {
+        return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"We live (a) ______ a society, so we must learn how to live (b) ______ others. A good citizen is always (c) ______ for his duties. He speaks (d) ______ everyone politely and takes care (e) ______ his neighbours. We should not (f) ______ the customs of our society. We must obey (g) ______ laws of the land. It is a (h) ______ to serve the community. We should do (i) ______ good deed every day and live (j) ______ peace.","passage":"with at a the dislike responsible to of privilege in","gapAnswers":["in","with","responsible","to","of","dislike","the","privilege","a","at"],"options":[],"correctIndex":-1,"parts":[],"marks":10}`;
     }
 
     switch (questionType.shape) {

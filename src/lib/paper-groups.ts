@@ -94,12 +94,36 @@ export const GAP_FILL_INSTRUCTION =
 export const GAP_FILL_INSTRUCTION_BN =
   "উদ্দীপকটি পড়ে তথ্য অনুসারে প্রতিটি শূন্যস্থানে উপযুক্ত শব্দ বসাও।";
 
+/** The 2nd-paper word-box variant: ten gaps filled from a printed word box. */
+export const GAP_FILL_WORDS_GROUP_KEY = "gap_fill_words";
+export const GAP_FILL_WORDS_INSTRUCTION =
+  "Fill in the blanks with the words from the box. You may need to change the forms of some of the words. You may need to use one word more than once.";
+export const GAP_FILL_WORDS_INSTRUCTION_BN =
+  "বাক্স থেকে শব্দ নিয়ে শূন্যস্থান পূরণ কর। প্রয়োজনে কিছু শব্দের রূপ পরিবর্তন করতে হতে পারে এবং কিছু শব্দ একাধিকবার ব্যবহার করতে হতে পারে।";
+
+/** The instruction a gap-fill question prints, chosen by its registry key. */
+export function gapFillInstruction(
+  questionTypeKey: string | null | undefined,
+  bengali: boolean,
+) {
+  const words =
+    questionTypeKey?.trim().toLowerCase() === GAP_FILL_WORDS_GROUP_KEY;
+  if (words) {
+    return bengali ? GAP_FILL_WORDS_INSTRUCTION_BN : GAP_FILL_WORDS_INSTRUCTION;
+  }
+  return bengali ? GAP_FILL_INSTRUCTION_BN : GAP_FILL_INSTRUCTION;
+}
+
 /**
  * A gap-fill question carries its own instruction, so the group prints no
  * separate section heading.
  */
 export function isGapFillGroup(key: string) {
-  return key.trim().toLowerCase() === GAP_FILL_GROUP_KEY;
+  const normalized = key.trim().toLowerCase();
+  return (
+    normalized === GAP_FILL_GROUP_KEY ||
+    normalized === GAP_FILL_WORDS_GROUP_KEY
+  );
 }
 
 /** The instruction printed above a table-completion passage. */

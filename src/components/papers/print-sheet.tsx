@@ -1,5 +1,7 @@
 import { Fragment, type CSSProperties } from "react";
 import {
+  GAP_FILL_WORDS_COUNT,
+  GAP_FILL_WORDS_KEY,
   groupItemLabel,
   groupKindDef,
   matchingRightLabel,
@@ -24,9 +26,8 @@ import {
 } from "@/lib/questions";
 import {
   effectivePaperMarks,
+  gapFillInstruction,
   gapFillMarksFormula,
-  GAP_FILL_INSTRUCTION,
-  GAP_FILL_INSTRUCTION_BN,
   groupHeading,
   groupMarksFormula,
   groupMetaLine,
@@ -499,7 +500,10 @@ export function PrintSheet({
         : sentenceOrder
           ? sentenceOrder.sentences.length
           : isCqPayload(payload)
-            ? (payload.gapAnswers?.length ?? 0)
+            ? item.snapshot.questionTypeKey?.trim().toLowerCase() ===
+              GAP_FILL_WORDS_KEY
+              ? GAP_FILL_WORDS_COUNT
+              : (payload.gapAnswers?.length ?? 0)
             : 0;
     // A written question (Letter, Fill in the blanks …) is one short part:
     // print it without a key and with the mark the teacher gave the item.
@@ -544,9 +548,10 @@ export function PrintSheet({
                               ? sentenceOrderInstruction(
                                   item.snapshot.language !== "EN",
                                 )
-                              : bengali
-                                ? GAP_FILL_INSTRUCTION_BN
-                                : GAP_FILL_INSTRUCTION}
+                              : gapFillInstruction(
+                                  item.snapshot.questionTypeKey,
+                                  bengali,
+                                )}
                       </p>
                       {showMarks ? (
                         <span className={styles.gapFillFormula}>

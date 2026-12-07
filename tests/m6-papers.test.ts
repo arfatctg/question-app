@@ -148,6 +148,25 @@ describe("parseEditDraft", () => {
     expect(parsed?.draft.parts[0].marks).toBe(5);
   });
 
+  it("keeps the gap-fill passage and answers", () => {
+    const parsed = parseEditDraft({
+      language: "EN",
+      draft: {
+        type: "CQ",
+        language: "EN",
+        stem: "We live (a) ______ peace.",
+        marks: 10,
+        parts: [],
+        source: "",
+        passage: "with at a the dislike responsible to of privilege in",
+        gapAnswers: ["in", "with", "", "of"],
+      },
+    });
+
+    expect(parsed?.draft.passage).toContain("privilege");
+    expect(parsed?.draft.gapAnswers).toEqual(["in", "with", "", "of"]);
+  });
+
   it("rejects malformed drafts", () => {
     expect(parseEditDraft(null)).toBeNull();
     expect(parseEditDraft("draft")).toBeNull();

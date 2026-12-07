@@ -3,6 +3,8 @@
 import { Badge } from "@/components/ui/badge";
 import { useT } from "@/i18n/client";
 import {
+  GAP_FILL_WORDS_COUNT,
+  GAP_FILL_WORDS_KEY,
   groupItemLabel,
   groupKindDef,
   matchingRightLabel,
@@ -14,9 +16,8 @@ import {
 } from "@/lib/group-kinds";
 import { toBengaliDigits } from "@/lib/pdf/print-options";
 import {
+  gapFillInstruction,
   gapFillMarksFormula,
-  GAP_FILL_INSTRUCTION,
-  GAP_FILL_INSTRUCTION_BN,
   matchingColumnHeadings,
   matchingColumnLabel,
   matchingColumnOrder,
@@ -238,6 +239,7 @@ export function QuestionBody({
   language = "EN",
   showMarks = true,
   marks,
+  questionTypeKey,
   className,
 }: {
   payload: QuestionPayload;
@@ -248,6 +250,8 @@ export function QuestionBody({
   showMarks?: boolean;
   /** The question's total mark, for a gap-fill mark line (1×5=5). */
   marks?: number;
+  /** The registry key, so the word-box gap type prints its own instruction. */
+  questionTypeKey?: string | null;
   className?: string;
 }) {
   const t = useT();
@@ -269,7 +273,9 @@ export function QuestionBody({
         0,
       )
     : isCqPayload(payload)
-      ? (payload.gapAnswers?.length ?? 0)
+      ? questionTypeKey?.trim().toLowerCase() === GAP_FILL_WORDS_KEY
+        ? GAP_FILL_WORDS_COUNT
+        : (payload.gapAnswers?.length ?? 0)
       : 0;
   const matchingColumns = isCqPayload(payload)
     ? payload.matchingColumns
@@ -375,9 +381,7 @@ export function QuestionBody({
                   ? tableCompletionInstruction(tableCompletion.caption, bengali)
                   : sentenceOrder
                     ? sentenceOrderInstruction(bengali)
-                    : bengali
-                      ? GAP_FILL_INSTRUCTION_BN
-                      : GAP_FILL_INSTRUCTION}
+                    : gapFillInstruction(questionTypeKey, bengali)}
             </p>
             {showMarks && gapMarkLine ? (
               <span className="shrink-0 rounded-full bg-surface px-2.5 py-0.5 text-xs tabular-nums text-muted-foreground">

@@ -38,7 +38,8 @@ import { WrittenQuestionFields } from "@/components/questions/written-question-f
 import { useT } from "@/i18n/client";
 import { emptyActionState } from "@/lib/form-state";
 import {
-  GAP_FILL_COUNT,
+  gapFillCount,
+  isGapFillWordsType,
   isMatchingColumnsType,
   isPrimaryLevel,
   isSentenceOrderType,
@@ -215,6 +216,8 @@ export function QuestionComposer({
   const shape = selectedType?.shape ?? null;
   const type: QuestionTypeValue = shape ? SHAPE_STORAGE_TYPE[shape] : "MCQ";
   const isGapFill = shape === "gap_fill";
+  const gapCount = gapFillCount(selectedType);
+  const isGapFillWords = isGapFillWordsType(selectedType);
   const isTableCompletion = isTableCompletionType(selectedType);
   const isMatchingColumns = isMatchingColumnsType(selectedType);
   const isSentenceOrder = isSentenceOrderType(selectedType);
@@ -326,9 +329,9 @@ export function QuestionComposer({
             ) : isGapFill ? (
               <GapFillQuestionFields
                 key={questionTypeKey}
-                marksDefault={
-                  (selectedType?.perItemMarks ?? 1) * GAP_FILL_COUNT
-                }
+                marksDefault={(selectedType?.perItemMarks ?? 1) * gapCount}
+                gapCount={gapCount}
+                wordsBox={isGapFillWords}
                 voiceLanguage={language}
                 voiceFallbackEnabled={voiceEnabled}
                 imageUpload={uploadInlineImage}
@@ -737,6 +740,7 @@ export function QuestionComposer({
               payload={previewPayload}
               showAnswers
               language={language}
+              questionTypeKey={questionTypeKey}
             />
           ) : null}
           <DialogFooter>

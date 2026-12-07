@@ -76,8 +76,34 @@ export const SHAPE_STORAGE_TYPE: Record<SectionShape, "MCQ" | "CQ"> = {
 /** Gaps a gap-fill question prints: (a) … (e). */
 export const GAP_FILL_COUNT = 5;
 
+/** The 2nd-paper word-box gap question prints ten gaps: (a) … (j). */
+export const GAP_FILL_WORDS_COUNT = 10;
+
 /** The common table-completion paper asks for five answers: (i) … (v). */
 export const TABLE_COMPLETION_DEFAULT_GAPS = 5;
+
+/**
+ * The word-box gap type shares the GAP_FILL shape with the 1st-paper passage
+ * type, so its key alone selects the ten-gap authoring and printing layout.
+ */
+export const GAP_FILL_WORDS_KEY = "gap_fill_words";
+
+export function isGapFillWordsType(
+  type: { key: string; shape: SectionShape } | null | undefined,
+) {
+  return Boolean(
+    type &&
+      type.shape === "gap_fill" &&
+      type.key.trim().toLowerCase() === GAP_FILL_WORDS_KEY,
+  );
+}
+
+/** Gaps a gap-fill type authors: ten for the word-box type, five otherwise. */
+export function gapFillCount(
+  type: { key: string; shape: SectionShape } | null | undefined,
+) {
+  return isGapFillWordsType(type) ? GAP_FILL_WORDS_COUNT : GAP_FILL_COUNT;
+}
 
 /**
  * The Information Transfer type is stored as TOPIC until the registry row is

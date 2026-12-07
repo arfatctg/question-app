@@ -122,6 +122,12 @@ export const library = {
     "অনুচ্ছেদটি লিখুন এবং প্রতিটি শূন্যস্থান (a), (b), … দিয়ে চিহ্নিত করুন।",
   "Write the paragraph with (a)–(e) gaps…":
     "(a)–(e) শূন্যস্থানসহ অনুচ্ছেদটি লিখুন…",
+  "Write the paragraph with (a)–(j) gaps…":
+    "(a)–(j) শূন্যস্থানসহ অনুচ্ছেদটি লিখুন…",
+  "Words in the box": "বাক্সের শব্দ",
+  "The words printed in a box above the paragraph.":
+    "অনুচ্ছেদের উপরে বাক্সে যে শব্দগুলো ছাপা হয়।",
+  "Write the words separated by spaces…": "শব্দগুলো স্পেস দিয়ে আলাদা করে লিখুন…",
   "This question carries its own marks.": "এই প্রশ্নের নিজস্ব নম্বর রয়েছে।",
   "Answers (optional)": "উত্তর (ঐচ্ছিক)",
   "Answer for gap ({key})": "({key}) শূন্যস্থানের উত্তর",

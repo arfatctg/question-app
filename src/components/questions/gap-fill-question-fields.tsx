@@ -10,13 +10,16 @@ import { sanitizeRichHtml } from "@/lib/questions";
 
 /**
  * The English 1st paper gap question: a boxed reference text, a paragraph with
- * (a)–(e) gaps, and one optional answer per gap.
+ * (a)–(e) gaps, and one optional answer per gap. The 2nd paper's word-box type
+ * prints ten gaps and puts the word bank in the box instead of a passage.
  */
 export function GapFillQuestionFields({
   passageDefault = "",
   stemDefault = "",
   marksDefault = 5,
   answerDefaults = [],
+  gapCount = GAP_FILL_COUNT,
+  wordsBox = false,
   voiceLanguage,
   voiceFallbackEnabled,
   imageUpload,
@@ -25,6 +28,8 @@ export function GapFillQuestionFields({
   stemDefault?: string;
   marksDefault?: number;
   answerDefaults?: string[];
+  gapCount?: number;
+  wordsBox?: boolean;
   voiceLanguage?: "BN" | "EN" | "MIXED";
   voiceFallbackEnabled?: boolean;
   imageUpload?: (file: File) => Promise<string>;
@@ -33,14 +38,22 @@ export function GapFillQuestionFields({
   return (
     <div className="flex flex-col gap-4">
       <Field
-        label={t("Text in the box")}
-        hint={t("The reference text printed in a box above the paragraph.")}
+        label={wordsBox ? t("Words in the box") : t("Text in the box")}
+        hint={
+          wordsBox
+            ? t("The words printed in a box above the paragraph.")
+            : t("The reference text printed in a box above the paragraph.")
+        }
       >
         <RichTextEditor
           name="passage"
           defaultValue={sanitizeRichHtml(passageDefault)}
-          placeholder={t("Write the reference text…")}
-          ariaLabel={t("Text in the box")}
+          placeholder={
+            wordsBox
+              ? t("Write the words separated by spaces…")
+              : t("Write the reference text…")
+          }
+          ariaLabel={wordsBox ? t("Words in the box") : t("Text in the box")}
           minHeight={110}
           voiceLanguage={voiceLanguage}
           voiceFallbackEnabled={voiceFallbackEnabled}
@@ -54,7 +67,11 @@ export function GapFillQuestionFields({
         <RichTextEditor
           name="stem"
           defaultValue={sanitizeRichHtml(stemDefault)}
-          placeholder={t("Write the paragraph with (a)–(e) gaps…")}
+          placeholder={
+            gapCount > GAP_FILL_COUNT
+              ? t("Write the paragraph with (a)–(j) gaps…")
+              : t("Write the paragraph with (a)–(e) gaps…")
+          }
           ariaLabel={t("Question text")}
           minHeight={150}
           voiceLanguage={voiceLanguage}
@@ -79,7 +96,7 @@ export function GapFillQuestionFields({
           {t("Answers (optional)")}
         </summary>
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
-          {Array.from({ length: GAP_FILL_COUNT }, (_, index) => {
+          {Array.from({ length: gapCount }, (_, index) => {
             const key = String.fromCharCode(97 + index);
             return (
               <label key={key} className="flex items-center gap-2">

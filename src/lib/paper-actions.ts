@@ -895,6 +895,10 @@ export type InstitutionQuestionInput = {
   parts: QuestionDraftPart[];
   marks: number | null;
   source: string;
+  /** Boxed reference text of a gap-fill question. */
+  passage?: string;
+  /** Gap-fill answers in (a)–(j) order. */
+  gapAnswers?: string[];
 };
 
 type SaveQuestionResult =
@@ -960,6 +964,8 @@ export async function saveInstitutionQuestion(
     parts: input.parts,
     marks: input.marks,
     source: input.source,
+    passage: input.passage,
+    gapAnswers: input.gapAnswers,
   };
   const validation = validateQuestionDraft(draft);
   if (!validation.ok) return { ok: false, error: t.text(validation.error) };
