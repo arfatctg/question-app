@@ -21,6 +21,7 @@ import {
   gapFillInstruction,
   gapFillMarksFormula,
   isGapFillGroup,
+  isPunctuationGroup,
   matchingColumnHeadings,
   matchingColumnLabel,
   matchingColumnOrder,
@@ -311,14 +312,18 @@ export function QuestionBody({
     ? payload.sentenceOrder
     : undefined;
   const gapMarkLine = isCqPayload(payload)
-    ? gapFillMarksFormula(
-        marks,
-        matchingColumns
-          ? partsCompleteRows.length
-          : sentenceOrder
-            ? sentenceOrder.sentences.length
-            : gapCount,
-      )
+    ? isPunctuationGroup(questionTypeKey ?? "")
+      ? marks != null && marks > 0
+        ? String(marks)
+        : ""
+      : gapFillMarksFormula(
+          marks,
+          matchingColumns
+            ? partsCompleteRows.length
+            : sentenceOrder
+              ? sentenceOrder.sentences.length
+              : gapCount,
+        )
     : "";
 
   if (isGroupPayload(payload)) {
@@ -388,6 +393,7 @@ export function QuestionBody({
         tableCompletion ||
         matchingColumns ||
         sentenceOrder ||
+        isPunctuationGroup(questionTypeKey ?? "") ||
         isGapFillGroup(questionTypeKey ?? "")) ? (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">

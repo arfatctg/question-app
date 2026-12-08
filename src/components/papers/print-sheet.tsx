@@ -42,6 +42,7 @@ import {
   isMatchingColumnsGroup,
   isPartGroup,
   isPassageGroup,
+  isPunctuationGroup,
   isSentenceOrderGroup,
   isTableCompletionGroup,
   matchingColumnHeadings,
@@ -527,6 +528,9 @@ export function PrintSheet({
       0,
     );
     const isWordBox = isWordBoxKey(item.snapshot.questionTypeKey);
+    const punctuationGroup = isPunctuationGroup(
+      item.snapshot.questionTypeKey ?? "",
+    );
     const gapCount = matchingColumns
       ? partsCompleteRows.length
       : tableCompletion
@@ -563,6 +567,7 @@ export function PrintSheet({
                 tableCompletion ||
                 matchingColumns ||
                 sentenceOrder ||
+                punctuationGroup ||
                 isGapFillGroup(item.snapshot.questionTypeKey ?? "") ? (
                   <>
                     <div className={styles.gapFillHead}>
@@ -594,11 +599,13 @@ export function PrintSheet({
                       </p>
                       {showMarks ? (
                         <span className={styles.gapFillFormula}>
-                          {gapFillMarksFormula(
-                            item.marks,
-                            gapCount,
-                            format,
-                          )}
+                          {punctuationGroup
+                            ? format(item.marks)
+                            : gapFillMarksFormula(
+                                item.marks,
+                                gapCount,
+                                format,
+                              )}
                         </span>
                       ) : null}
                     </div>
@@ -785,7 +792,7 @@ export function PrintSheet({
                           </div>
                         ) : null}
                       </div>
-                      {showMarks ? (
+                      {showMarks && !punctuationGroup ? (
                         <span className={styles.partMarks}>
                           {format(written ? item.marks : part.marks)}
                         </span>
@@ -931,6 +938,7 @@ export function PrintSheet({
                     !isGroupBlock(group.key) &&
                     !group.hideTitle &&
                     ((!isGapFillGroup(group.key) &&
+                      !isPunctuationGroup(group.key) &&
                       !isTableCompletionGroup(group.items) &&
                       !isMatchingColumnsGroup(group.items) &&
                       !isSentenceOrderGroup(group.items)) ||

@@ -17,6 +17,7 @@ import {
   isGroupedGroup,
   isPartGroup,
   isPassageGroup,
+  isPunctuationGroup,
   MCQ_TYPE_LABEL,
   newPartGroupKey,
   paperGroupKey,
@@ -694,6 +695,23 @@ describe("gap fill groups", () => {
       "suitable connectors",
     );
     expect(gapFillInstruction("connectors", true)).toContain("connector");
+  });
+
+  it("prints the punctuation board instruction for its type", () => {
+    expect(gapFillInstruction("punctuation", false)).toBe(
+      "Use capitals and punctuation marks where necessary in the following text.",
+    );
+    expect(gapFillInstruction(" Punctuation ", false)).toContain(
+      "capitals and punctuation marks",
+    );
+    expect(gapFillInstruction("punctuation", true)).toContain("বিরাম চিহ্ন");
+  });
+
+  it("keeps the punctuation type out of the gap-fill group", () => {
+    expect(isPunctuationGroup("punctuation")).toBe(true);
+    expect(isPunctuationGroup(" Punctuation ")).toBe(true);
+    expect(isPunctuationGroup("preposition")).toBe(false);
+    expect(isGapFillGroup("punctuation")).toBe(false);
   });
 
   it("prints the per-gap mark formula", () => {

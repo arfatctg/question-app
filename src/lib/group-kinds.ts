@@ -102,6 +102,12 @@ export const PREPOSITION_KEY = "preposition";
 /** The connectors type prints as one five-gap paragraph too. */
 export const CONNECTORS_KEY = "connectors";
 
+/**
+ * The punctuation type prints one unpunctuated passage under the board
+ * instruction, the whole item worth five marks.
+ */
+export const PUNCTUATION_KEY = "punctuation";
+
 /** Both gap types whose box prints one ruled cell per entry. */
 export function isWordBoxKey(key: string | null | undefined) {
   const normalized = key?.trim().toLowerCase();

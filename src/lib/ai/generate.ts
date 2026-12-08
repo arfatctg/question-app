@@ -191,6 +191,14 @@ function isConnectorType(type: CurriculumQuestionType | null | undefined) {
     return /^connectors?$/i.test(type.label.trim());
 }
 
+/** Punctuation rows may be keyed punctuation or punctuations or only labelled. */
+function isPunctuationType(type: CurriculumQuestionType | null | undefined) {
+    if (!type) return false;
+    const key = type.key.trim().toLowerCase().replace(/[\s-]+/g, "_");
+    if (key === "punctuation" || key === "punctuations") return true;
+    return /^punctuations?$/i.test(type.label.trim());
+}
+
 function curriculumTypeRules(
     questionType: CurriculumQuestionType | null | undefined,
     type: GenerationType,
@@ -228,6 +236,13 @@ function curriculumTypeRules(
 - Make the statement clearly positive or negative so that exactly one tag fits, and keep it a single short sentence.
 - The part's "answer" is only the tag that fills the blank, for example "isn't it?" or "don't they?" — never the statement itself.
 - Set "marks" and the part's "marks" to ${questionType?.perItemMarks}. Do not add a letter, number or bullet; the paper adds those. Leave "options" empty and set "correctIndex" to -1.`;
+    }
+    if (isPunctuationType(questionType)) {
+        return `- This is a "punctuation" question: set "stem" to "" and put the whole item in exactly one part with key "a".
+- The part's "text" is one continuous passage of 45 to 70 words exactly as the board prints it: every letter in lower case and no punctuation mark at all — no full stop, comma, question mark, exclamation mark or quotation mark anywhere.
+- The passage must hold 4 to 6 short sentences whose ends a student can tell from the wording alone: include at least one question (starting with did, do, are, was, has …) and at least one reply (yes, no).
+- The part's "answer" is the same passage correctly written with a capital letter at the start of every sentence and the necessary punctuation marks (. , ? ! " ") in place. It must be the same words in the same order, never a different passage.
+- Set "marks" and the part's "marks" to 5. Do not add a letter, number or bullet; the paper adds those. Leave "options" empty and set "correctIndex" to -1.`;
     }
     if (isConnectorType(questionType)) {
         return `- This is a "connectors" question: set "passage" to "" and set "stem" to one continuous paragraph of 60 to 100 words.
@@ -340,6 +355,10 @@ function curriculumSample(
 
     if (isPrepositionType(questionType)) {
         return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"Money is a must in our life. But one should not run after money because those who hanker (a) ______ money cannot enjoy mental peace. Sometimes, it may lead one (b) ______ some unexpected troubles. It also happens that greed (c) ______ money brings (d) ______ many problems. So, we should be contented (e) ______ what we have.","passage":"","gapAnswers":["after","to","for","about","with"],"options":[],"correctIndex":-1,"parts":[],"marks":5}`;
+    }
+
+    if (isPunctuationType(questionType)) {
+        return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"","options":[],"correctIndex":-1,"parts":[{"key":"a","text":"did people use stamps in those days asked rafiq yes answered mr jamal the first stamps were used in 1840 are they easy to get now asked rafiq they are very difficult to get his uncle replied","marks":5,"answer":"Did people use stamps in those days? asked Rafiq. \\"Yes,\\" answered Mr Jamal. \\"The first stamps were used in 1840.\\" \\"Are they easy to get now?\\" asked Rafiq. \\"They are very difficult to get,\\" his uncle replied.","options":[],"correctIndex":-1}],"marks":5}`;
     }
 
     if (isConnectorType(questionType)) {

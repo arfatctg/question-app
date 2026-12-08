@@ -4,6 +4,7 @@ import {
   CONNECTORS_KEY,
   isWordBoxKey,
   PREPOSITION_KEY,
+  PUNCTUATION_KEY,
   RIGHT_FORM_OF_VERBS_BOX_KEY,
   stableShuffle,
   SUFFIX_PREFIX_KEY,
@@ -133,12 +134,21 @@ export const CONNECTORS_INSTRUCTION =
 export const CONNECTORS_INSTRUCTION_BN =
   "উপযুক্ত connector ব্যবহার করে অনুচ্ছেদটি সম্পূর্ণ করো।";
 
+/** The board's punctuation item: one unpunctuated passage worth five marks. */
+export const PUNCTUATION_INSTRUCTION =
+  "Use capitals and punctuation marks where necessary in the following text.";
+export const PUNCTUATION_INSTRUCTION_BN =
+  "নিচের অনুচ্ছেদে প্রয়োজনীয় বড় হাতের অক্ষর ও বিরাম চিহ্ন বসাও।";
+
 /** The instruction a gap-fill question prints, chosen by its registry key. */
 export function gapFillInstruction(
   questionTypeKey: string | null | undefined,
   bengali: boolean,
 ) {
   const key = questionTypeKey?.trim().toLowerCase();
+  if (key === PUNCTUATION_KEY) {
+    return bengali ? PUNCTUATION_INSTRUCTION_BN : PUNCTUATION_INSTRUCTION;
+  }
   if (key === RIGHT_FORM_OF_VERBS_BOX_KEY) {
     return bengali ? GAP_FILL_VERBS_INSTRUCTION_BN : GAP_FILL_VERBS_INSTRUCTION;
   }
@@ -170,6 +180,15 @@ export function isGapFillGroup(key: string) {
     normalized === CONNECTORS_KEY ||
     isWordBoxKey(normalized)
   );
+}
+
+/**
+ * The punctuation item prints like a gap question — instruction and mark on one
+ * line above the passage — but it is not a gap fill, so it stays out of
+ * `isGapFillGroup` and the editor never opens the gap-answer inputs.
+ */
+export function isPunctuationGroup(key: string) {
+  return key.trim().toLowerCase() === PUNCTUATION_KEY;
 }
 
 /** The instruction printed above a table-completion passage. */

@@ -22,6 +22,7 @@ import {
   isGroupedGroup,
   isMatchingColumnsGroup,
   isPartGroup,
+  isPunctuationGroup,
   isSentenceOrderGroup,
   isTableCompletionGroup,
   partPlacements,
@@ -145,6 +146,7 @@ export function PreviewDialog({
               const showHeading =
                 !group.hideTitle &&
                 ((!isGapFillGroup(group.key) &&
+                  !isPunctuationGroup(group.key) &&
                   !isTableCompletionGroup(group.items) &&
                   !isMatchingColumnsGroup(group.items) &&
                   !isSentenceOrderGroup(group.items)) ||
