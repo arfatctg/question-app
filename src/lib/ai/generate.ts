@@ -183,6 +183,14 @@ function isPrepositionType(type: CurriculumQuestionType | null | undefined) {
     return /^prepositions?$/i.test(type.label.trim());
 }
 
+/** Connector rows may be keyed connectors or connector or only labelled. */
+function isConnectorType(type: CurriculumQuestionType | null | undefined) {
+    if (!type) return false;
+    const key = type.key.trim().toLowerCase().replace(/[\s-]+/g, "_");
+    if (key === "connectors" || key === "connector") return true;
+    return /^connectors?$/i.test(type.label.trim());
+}
+
 function curriculumTypeRules(
     questionType: CurriculumQuestionType | null | undefined,
     type: GenerationType,
@@ -220,6 +228,14 @@ function curriculumTypeRules(
 - Make the statement clearly positive or negative so that exactly one tag fits, and keep it a single short sentence.
 - The part's "answer" is only the tag that fills the blank, for example "isn't it?" or "don't they?" — never the statement itself.
 - Set "marks" and the part's "marks" to ${questionType?.perItemMarks}. Do not add a letter, number or bullet; the paper adds those. Leave "options" empty and set "correctIndex" to -1.`;
+    }
+    if (isConnectorType(questionType)) {
+        return `- This is a "connectors" question: set "passage" to "" and set "stem" to one continuous paragraph of 60 to 100 words.
+- Put exactly five gaps in the paragraph, written in place as "(a) ______", "(b) ______" up to "(e) ______". Each is a six-underscore blank with no word or hint in parentheses.
+- Every gap takes one suitable connector or linking phrase that makes its sentence flow naturally (for example and, but, or, so, because, although, however, therefore, moreover, besides).
+- Choose a different connector for each gap; no two answers may be the same.
+- Set "parts" to empty. Fill "gapAnswers" with exactly five connectors in (a) to (e) order.
+- Set "marks" to 5 (one mark per gap). Leave "options" empty and set "correctIndex" to -1. Do not add the type name, instruction or numbering to the paragraph.`;
     }
     if (isPrepositionType(questionType)) {
         return `- This is a "prepositions" question: set "passage" to "" and set "stem" to one continuous paragraph of 60 to 100 words.
@@ -324,6 +340,10 @@ function curriculumSample(
 
     if (isPrepositionType(questionType)) {
         return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"Money is a must in our life. But one should not run after money because those who hanker (a) ______ money cannot enjoy mental peace. Sometimes, it may lead one (b) ______ some unexpected troubles. It also happens that greed (c) ______ money brings (d) ______ many problems. So, we should be contented (e) ______ what we have.","passage":"","gapAnswers":["after","to","for","about","with"],"options":[],"correctIndex":-1,"parts":[],"marks":5}`;
+    }
+
+    if (isConnectorType(questionType)) {
+        return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"Student life is the best time in life (a) ______ almost every student is free from cares (b) ______ anxieties of life. He has nothing to do (c) ______ study. (d) ______, a student should read novels, magazines, newspapers (e) ______ textbooks.","passage":"","gapAnswers":["because","and","but","Besides","as well as"],"options":[],"correctIndex":-1,"parts":[],"marks":5}`;
     }
 
     if (questionType.key === "gap_fill_words") {

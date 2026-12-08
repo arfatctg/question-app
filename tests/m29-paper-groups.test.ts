@@ -635,6 +635,8 @@ describe("gap fill groups", () => {
     expect(isGapFillGroup(" Suffix_Prefix ")).toBe(true);
     expect(isGapFillGroup("preposition")).toBe(true);
     expect(isGapFillGroup(" Preposition ")).toBe(true);
+    expect(isGapFillGroup("connectors")).toBe(true);
+    expect(isGapFillGroup(" Connectors ")).toBe(true);
     expect(isGapFillGroup("srijonshil")).toBe(false);
     expect(isGapFillGroup("seen_passage")).toBe(false);
   });
@@ -682,6 +684,16 @@ describe("gap fill groups", () => {
       "suitable prepositions",
     );
     expect(gapFillInstruction("preposition", true)).toContain("preposition");
+  });
+
+  it("prints the connectors board instruction for its type", () => {
+    expect(gapFillInstruction("connectors", false)).toBe(
+      "Complete the passage using suitable connectors.",
+    );
+    expect(gapFillInstruction(" Connectors ", false)).toContain(
+      "suitable connectors",
+    );
+    expect(gapFillInstruction("connectors", true)).toContain("connector");
   });
 
   it("prints the per-gap mark formula", () => {

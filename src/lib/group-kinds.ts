@@ -99,6 +99,9 @@ export const SUFFIX_PREFIX_KEY = "suffix_prefix";
 /** The preposition type is stored as TOPIC and prints as one five-gap paragraph. */
 export const PREPOSITION_KEY = "preposition";
 
+/** The connectors type prints as one five-gap paragraph too. */
+export const CONNECTORS_KEY = "connectors";
+
 /** Both gap types whose box prints one ruled cell per entry. */
 export function isWordBoxKey(key: string | null | undefined) {
   const normalized = key?.trim().toLowerCase();

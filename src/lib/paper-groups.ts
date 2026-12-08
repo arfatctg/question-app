@@ -1,6 +1,7 @@
 import type { SectionTypeOption } from "@/lib/group-kinds";
 import {
   groupKindDef,
+  CONNECTORS_KEY,
   isWordBoxKey,
   PREPOSITION_KEY,
   RIGHT_FORM_OF_VERBS_BOX_KEY,
@@ -126,6 +127,12 @@ export const PREPOSITION_INSTRUCTION =
 export const PREPOSITION_INSTRUCTION_BN =
   "উপযুক্ত preposition ব্যবহার করে অনুচ্ছেদটির শূন্যস্থানগুলো পূর্ণ করো।";
 
+/** The connectors variant: one paragraph with five bare blanks. */
+export const CONNECTORS_INSTRUCTION =
+  "Complete the passage using suitable connectors.";
+export const CONNECTORS_INSTRUCTION_BN =
+  "উপযুক্ত connector ব্যবহার করে অনুচ্ছেদটি সম্পূর্ণ করো।";
+
 /** The instruction a gap-fill question prints, chosen by its registry key. */
 export function gapFillInstruction(
   questionTypeKey: string | null | undefined,
@@ -144,6 +151,9 @@ export function gapFillInstruction(
   if (key === PREPOSITION_KEY) {
     return bengali ? PREPOSITION_INSTRUCTION_BN : PREPOSITION_INSTRUCTION;
   }
+  if (key === CONNECTORS_KEY) {
+    return bengali ? CONNECTORS_INSTRUCTION_BN : CONNECTORS_INSTRUCTION;
+  }
   return bengali ? GAP_FILL_INSTRUCTION_BN : GAP_FILL_INSTRUCTION;
 }
 
@@ -157,6 +167,7 @@ export function isGapFillGroup(key: string) {
     normalized === GAP_FILL_GROUP_KEY ||
     normalized === SUFFIX_PREFIX_KEY ||
     normalized === PREPOSITION_KEY ||
+    normalized === CONNECTORS_KEY ||
     isWordBoxKey(normalized)
   );
 }
