@@ -562,7 +562,8 @@ export function PrintSheet({
                 {gapFillPassage ||
                 tableCompletion ||
                 matchingColumns ||
-                sentenceOrder ? (
+                sentenceOrder ||
+                isGapFillGroup(item.snapshot.questionTypeKey ?? "") ? (
                   <>
                     <div className={styles.gapFillHead}>
                       <p className={styles.gapFillInstruction}>

@@ -4,6 +4,7 @@ import {
   isWordBoxKey,
   RIGHT_FORM_OF_VERBS_BOX_KEY,
   stableShuffle,
+  SUFFIX_PREFIX_KEY,
 } from "@/lib/group-kinds";
 import { toBengaliDigits } from "@/lib/pdf/print-options";
 import type {
@@ -112,6 +113,12 @@ export const GAP_FILL_VERBS_INSTRUCTION =
 export const GAP_FILL_VERBS_INSTRUCTION_BN =
   "বক্সে দেওয়া ক্রিয়াগুলোর সঠিক রূপ ব্যবহার করে নিচের অনুচ্ছেদটি সম্পূর্ণ করো।";
 
+/** The 2nd-paper suffix/prefix variant: five roots changed in a paragraph. */
+export const SUFFIX_PREFIX_INSTRUCTION =
+  "Complete the text adding suffixes, prefixes or the both with the root words given in the parenthesis.";
+export const SUFFIX_PREFIX_INSTRUCTION_BN =
+  "বন্ধনীতে দেওয়া মূল শব্দের সাথে suffix, prefix বা উভয় যোগ করে অনুচ্ছেদটির শূন্যস্থানগুলো পূর্ণ করো।";
+
 /** The instruction a gap-fill question prints, chosen by its registry key. */
 export function gapFillInstruction(
   questionTypeKey: string | null | undefined,
@@ -124,6 +131,9 @@ export function gapFillInstruction(
   if (key === GAP_FILL_WORDS_GROUP_KEY) {
     return bengali ? GAP_FILL_WORDS_INSTRUCTION_BN : GAP_FILL_WORDS_INSTRUCTION;
   }
+  if (key === SUFFIX_PREFIX_KEY) {
+    return bengali ? SUFFIX_PREFIX_INSTRUCTION_BN : SUFFIX_PREFIX_INSTRUCTION;
+  }
   return bengali ? GAP_FILL_INSTRUCTION_BN : GAP_FILL_INSTRUCTION;
 }
 
@@ -134,7 +144,9 @@ export function gapFillInstruction(
 export function isGapFillGroup(key: string) {
   const normalized = key.trim().toLowerCase();
   return (
-    normalized === GAP_FILL_GROUP_KEY || isWordBoxKey(normalized)
+    normalized === GAP_FILL_GROUP_KEY ||
+    normalized === SUFFIX_PREFIX_KEY ||
+    isWordBoxKey(normalized)
   );
 }
 

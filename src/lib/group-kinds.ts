@@ -90,6 +90,12 @@ export const GAP_FILL_WORDS_KEY = "gap_fill_words";
 /** The verb-form box prints the same word box and ten gaps. */
 export const RIGHT_FORM_OF_VERBS_BOX_KEY = "right_form_of_verbs_box";
 
+/**
+ * The suffix/prefix type is stored as TOPIC, but prints as one paragraph with
+ * five "(a) ______ (root) ______" gaps under the board instruction.
+ */
+export const SUFFIX_PREFIX_KEY = "suffix_prefix";
+
 /** Both gap types whose box prints one ruled cell per entry. */
 export function isWordBoxKey(key: string | null | undefined) {
   const normalized = key?.trim().toLowerCase();

@@ -20,6 +20,7 @@ import { toBengaliDigits } from "@/lib/pdf/print-options";
 import {
   gapFillInstruction,
   gapFillMarksFormula,
+  isGapFillGroup,
   matchingColumnHeadings,
   matchingColumnLabel,
   matchingColumnOrder,
@@ -386,7 +387,8 @@ export function QuestionBody({
       (stripHtml(payload.passage ?? "") ||
         tableCompletion ||
         matchingColumns ||
-        sentenceOrder) ? (
+        sentenceOrder ||
+        isGapFillGroup(questionTypeKey ?? "")) ? (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
             <p className="min-w-0 flex-1 text-sm font-medium">

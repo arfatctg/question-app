@@ -782,6 +782,7 @@ function QuestionCard({
   const pictures = stemPictures(question.draft.stem);
   const chooses = fixable && !locked;
   const stemText = plain(question.draft.stem);
+  const gapAnswers = question.draft.gapAnswers ?? [];
   // A written registry item is stored as a single part with no stem; the paper
   // prints that part as the question itself, without a letter.
   const lonePart =
@@ -1237,6 +1238,18 @@ function QuestionCard({
                   {plain(lonePart.answer)}
                 </p>
               ) : null
+            ) : gapAnswers.length > 0 ? (
+              <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                <li className="font-medium text-foreground">{t("Answer")}:</li>
+                {gapAnswers.map((answer, index) =>
+                  plain(answer) ? (
+                    <li key={index} className="flex gap-1">
+                      <span>({cqPartKey(index)})</span>
+                      <span className="text-foreground">{plain(answer)}</span>
+                    </li>
+                  ) : null,
+                )}
+              </ul>
             ) : (
               <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
                 {question.draft.parts.map((part) => (

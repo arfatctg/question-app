@@ -213,6 +213,13 @@ function curriculumTypeRules(
 - The part's "answer" is only the tag that fills the blank, for example "isn't it?" or "don't they?" — never the statement itself.
 - Set "marks" and the part's "marks" to ${questionType?.perItemMarks}. Do not add a letter, number or bullet; the paper adds those. Leave "options" empty and set "correctIndex" to -1.`;
     }
+    if (questionType?.key === "suffix_prefix") {
+        return `- This is a "suffix and prefix" question: set "passage" to "" and set "stem" to one continuous paragraph of 60 to 100 words.
+- Put exactly five gaps in the paragraph, written in place as "(a) ______ (root) ______", "(b) ______ (root) ______" up to "(e) ______ (root) ______". Each root is a base word in parentheses, with a six-underscore blank on each side.
+- Choose five different roots that need a suffix, a prefix or both to fit their sentence (for example harm → harmful, just → injustice, comfortable → uncomfortable).
+- Set "parts" to empty. Fill "gapAnswers" with exactly five completed words in (a) to (e) order; each answer is the full derived word, never the root.
+- Set "marks" to 5 (one mark per gap). Leave "options" empty and set "correctIndex" to -1. Do not add the type name, instruction or numbering to the paragraph.`;
+    }
     if (
         questionType?.key === "gap_fill_words" ||
         questionType?.key === "right_form_of_verbs_box"
@@ -293,6 +300,10 @@ function curriculumSample(
 
     if (isTagQuestionType(questionType)) {
         return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"","options":[],"correctIndex":-1,"parts":[{"key":"a","text":"Everyone wants to be successful in life, ______?","marks":${questionType.perItemMarks},"answer":"don't they?","options":[],"correctIndex":-1}],"marks":${questionType.perItemMarks}}`;
+    }
+
+    if (questionType.key === "suffix_prefix") {
+        return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"An honest man is not (a) ______ (harm) ______ to anybody. He never does (b) ______ (just) ______ to others. When he does anything immoral, he feels (c) ______ (comfortable) ______. He is always (d) ______ (response) ______ to his duty. We should follow the path of honesty and reach the path of (e) ______ (proper) ______.","passage":"","gapAnswers":["harmful","injustice","uncomfortable","responsible","prosperity"],"options":[],"correctIndex":-1,"parts":[],"marks":5}`;
     }
 
     if (questionType.key === "gap_fill_words") {

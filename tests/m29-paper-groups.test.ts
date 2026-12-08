@@ -631,6 +631,8 @@ describe("gap fill groups", () => {
     expect(isGapFillGroup(" Gap_Fill_Words ")).toBe(true);
     expect(isGapFillGroup("right_form_of_verbs_box")).toBe(true);
     expect(isGapFillGroup(" Right_Form_Of_Verbs_Box ")).toBe(true);
+    expect(isGapFillGroup("suffix_prefix")).toBe(true);
+    expect(isGapFillGroup(" Suffix_Prefix ")).toBe(true);
     expect(isGapFillGroup("srijonshil")).toBe(false);
     expect(isGapFillGroup("seen_passage")).toBe(false);
   });
@@ -658,6 +660,16 @@ describe("gap fill groups", () => {
     expect(gapFillInstruction("right_form_of_verbs_box", true)).toContain(
       "ক্রিয়াগুলোর",
     );
+  });
+
+  it("prints the suffix/prefix board instruction for its type", () => {
+    expect(gapFillInstruction("suffix_prefix", false)).toBe(
+      "Complete the text adding suffixes, prefixes or the both with the root words given in the parenthesis.",
+    );
+    expect(gapFillInstruction(" Suffix_Prefix ", false)).toContain(
+      "root words given in the parenthesis",
+    );
+    expect(gapFillInstruction("suffix_prefix", true)).toContain("suffix");
   });
 
   it("prints the per-gap mark formula", () => {
