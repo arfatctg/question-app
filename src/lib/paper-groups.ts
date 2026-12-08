@@ -2,6 +2,7 @@ import type { SectionTypeOption } from "@/lib/group-kinds";
 import {
   groupKindDef,
   isWordBoxKey,
+  PREPOSITION_KEY,
   RIGHT_FORM_OF_VERBS_BOX_KEY,
   stableShuffle,
   SUFFIX_PREFIX_KEY,
@@ -119,6 +120,12 @@ export const SUFFIX_PREFIX_INSTRUCTION =
 export const SUFFIX_PREFIX_INSTRUCTION_BN =
   "বন্ধনীতে দেওয়া মূল শব্দের সাথে suffix, prefix বা উভয় যোগ করে অনুচ্ছেদটির শূন্যস্থানগুলো পূর্ণ করো।";
 
+/** The preposition variant: one paragraph with five blanks, no roots shown. */
+export const PREPOSITION_INSTRUCTION =
+  "Complete the text with suitable prepositions.";
+export const PREPOSITION_INSTRUCTION_BN =
+  "উপযুক্ত preposition ব্যবহার করে অনুচ্ছেদটির শূন্যস্থানগুলো পূর্ণ করো।";
+
 /** The instruction a gap-fill question prints, chosen by its registry key. */
 export function gapFillInstruction(
   questionTypeKey: string | null | undefined,
@@ -134,6 +141,9 @@ export function gapFillInstruction(
   if (key === SUFFIX_PREFIX_KEY) {
     return bengali ? SUFFIX_PREFIX_INSTRUCTION_BN : SUFFIX_PREFIX_INSTRUCTION;
   }
+  if (key === PREPOSITION_KEY) {
+    return bengali ? PREPOSITION_INSTRUCTION_BN : PREPOSITION_INSTRUCTION;
+  }
   return bengali ? GAP_FILL_INSTRUCTION_BN : GAP_FILL_INSTRUCTION;
 }
 
@@ -146,6 +156,7 @@ export function isGapFillGroup(key: string) {
   return (
     normalized === GAP_FILL_GROUP_KEY ||
     normalized === SUFFIX_PREFIX_KEY ||
+    normalized === PREPOSITION_KEY ||
     isWordBoxKey(normalized)
   );
 }

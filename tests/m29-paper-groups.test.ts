@@ -633,6 +633,8 @@ describe("gap fill groups", () => {
     expect(isGapFillGroup(" Right_Form_Of_Verbs_Box ")).toBe(true);
     expect(isGapFillGroup("suffix_prefix")).toBe(true);
     expect(isGapFillGroup(" Suffix_Prefix ")).toBe(true);
+    expect(isGapFillGroup("preposition")).toBe(true);
+    expect(isGapFillGroup(" Preposition ")).toBe(true);
     expect(isGapFillGroup("srijonshil")).toBe(false);
     expect(isGapFillGroup("seen_passage")).toBe(false);
   });
@@ -670,6 +672,16 @@ describe("gap fill groups", () => {
       "root words given in the parenthesis",
     );
     expect(gapFillInstruction("suffix_prefix", true)).toContain("suffix");
+  });
+
+  it("prints the preposition board instruction for its type", () => {
+    expect(gapFillInstruction("preposition", false)).toBe(
+      "Complete the text with suitable prepositions.",
+    );
+    expect(gapFillInstruction(" Preposition ", false)).toContain(
+      "suitable prepositions",
+    );
+    expect(gapFillInstruction("preposition", true)).toContain("preposition");
   });
 
   it("prints the per-gap mark formula", () => {

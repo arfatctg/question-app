@@ -96,6 +96,9 @@ export const RIGHT_FORM_OF_VERBS_BOX_KEY = "right_form_of_verbs_box";
  */
 export const SUFFIX_PREFIX_KEY = "suffix_prefix";
 
+/** The preposition type is stored as TOPIC and prints as one five-gap paragraph. */
+export const PREPOSITION_KEY = "preposition";
+
 /** Both gap types whose box prints one ruled cell per entry. */
 export function isWordBoxKey(key: string | null | undefined) {
   const normalized = key?.trim().toLowerCase();

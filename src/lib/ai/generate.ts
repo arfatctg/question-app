@@ -175,6 +175,14 @@ function isTagQuestionType(type: CurriculumQuestionType | null | undefined) {
     );
 }
 
+/** Preposition rows may be keyed preposition, prepositions or only labelled. */
+function isPrepositionType(type: CurriculumQuestionType | null | undefined) {
+    if (!type) return false;
+    const key = type.key.trim().toLowerCase().replace(/[\s-]+/g, "_");
+    if (key === "preposition" || key === "prepositions") return true;
+    return /^prepositions?$/i.test(type.label.trim());
+}
+
 function curriculumTypeRules(
     questionType: CurriculumQuestionType | null | undefined,
     type: GenerationType,
@@ -212,6 +220,14 @@ function curriculumTypeRules(
 - Make the statement clearly positive or negative so that exactly one tag fits, and keep it a single short sentence.
 - The part's "answer" is only the tag that fills the blank, for example "isn't it?" or "don't they?" — never the statement itself.
 - Set "marks" and the part's "marks" to ${questionType?.perItemMarks}. Do not add a letter, number or bullet; the paper adds those. Leave "options" empty and set "correctIndex" to -1.`;
+    }
+    if (isPrepositionType(questionType)) {
+        return `- This is a "prepositions" question: set "passage" to "" and set "stem" to one continuous paragraph of 60 to 100 words.
+- Put exactly five gaps in the paragraph, written in place as "(a) ______", "(b) ______" up to "(e) ______". Each is a six-underscore blank with no word or hint in parentheses.
+- Every gap takes one suitable preposition that makes its sentence grammatically correct and natural (for example in, on, at, of, for, with, without, by, from, to).
+- Choose a different preposition for each gap; no two answers may be the same.
+- Set "parts" to empty. Fill "gapAnswers" with exactly five prepositions in (a) to (e) order.
+- Set "marks" to 5 (one mark per gap). Leave "options" empty and set "correctIndex" to -1. Do not add the type name, instruction or numbering to the paragraph.`;
     }
     if (questionType?.key === "suffix_prefix") {
         return `- This is a "suffix and prefix" question: set "passage" to "" and set "stem" to one continuous paragraph of 60 to 100 words.
@@ -304,6 +320,10 @@ function curriculumSample(
 
     if (questionType.key === "suffix_prefix") {
         return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"An honest man is not (a) ______ (harm) ______ to anybody. He never does (b) ______ (just) ______ to others. When he does anything immoral, he feels (c) ______ (comfortable) ______. He is always (d) ______ (response) ______ to his duty. We should follow the path of honesty and reach the path of (e) ______ (proper) ______.","passage":"","gapAnswers":["harmful","injustice","uncomfortable","responsible","prosperity"],"options":[],"correctIndex":-1,"parts":[],"marks":5}`;
+    }
+
+    if (isPrepositionType(questionType)) {
+        return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"Money is a must in our life. But one should not run after money because those who hanker (a) ______ money cannot enjoy mental peace. Sometimes, it may lead one (b) ______ some unexpected troubles. It also happens that greed (c) ______ money brings (d) ______ many problems. So, we should be contented (e) ______ what we have.","passage":"","gapAnswers":["after","to","for","about","with"],"options":[],"correctIndex":-1,"parts":[],"marks":5}`;
     }
 
     if (questionType.key === "gap_fill_words") {
