@@ -106,8 +106,10 @@
     },
     {
       "key": "letter",
-      "label": "Letter",
-      "labelBn": "পত্র/চিঠি",
+      "label": "Letter/Application",
+      "labelBn": "পত্র/আবেদন",
+      "instruction": "Write a letter or an application:",
+      "instructionBn": "পত্র/আবেদন লিখ:",
       "shape": "TOPIC",
       "perItemMarks": 10,
       "order": 16,

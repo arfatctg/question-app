@@ -793,11 +793,11 @@ describe("curriculum prompt and draft handling", () => {
     webSearch: false,
   };
   const writtenType: CurriculumQuestionType = {
-    key: "letter",
-    label: "Letter",
-    labelBn: "পত্র",
-    instruction: "Write a letter.",
-    instructionBn: "একটি পত্র লেখো।",
+    key: "essay",
+    label: "Essay",
+    labelBn: "প্রবন্ধ",
+    instruction: "Write an essay.",
+    instructionBn: "একটি প্রবন্ধ লেখো।",
     shape: "topic",
     perItemMarks: 10,
     defaultChoose: 5,
@@ -843,8 +843,8 @@ describe("curriculum prompt and draft handling", () => {
       questionType: writtenType,
     });
 
-    expect(prompt).toContain("পত্র (Letter)");
-    expect(prompt).toContain("একটি পত্র লেখো।");
+    expect(prompt).toContain("প্রবন্ধ (Essay)");
+    expect(prompt).toContain("একটি প্রবন্ধ লেখো।");
     expect(prompt).toContain('set "stem" to ""');
     expect(prompt).toContain('"answer":"the model answer or the marking points"');
   });

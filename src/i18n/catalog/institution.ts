@@ -180,6 +180,7 @@ export const institution = {
   "Answer options": "উত্তরের অপশন",
   "Answer set": "উত্তর নির্ধারিত",
   "Answer set to option {letter}.": "উত্তর অপশন {letter}-এ নির্ধারিত হয়েছে।",
+  "Application": "আবেদন",
   "Apply": "প্রয়োগ করুন",
   "Apply a chapter to every question": "প্রতিটি প্রশ্নে একটি অধ্যায় প্রয়োগ করুন",
   "Ask an institution admin if these details need to change.":
@@ -406,6 +407,7 @@ export const institution = {
     "রানটি সর্বোচ্চ {max}টি প্রশ্নে রাখুন।",
   "Last sign-in": "সর্বশেষ সাইন-ইন",
   "Lesson for this question": "এই প্রশ্নের পাঠ",
+  "Letter": "পত্র",
   "Library": "লাইব্রেরি",
   "Limit reached. Renew or upgrade before adding more.":
     "সীমা পূর্ণ। আরও যোগ করার আগে নবায়ন বা আপগ্রেড করুন।",
@@ -865,6 +867,7 @@ export const institution = {
   "Website": "ওয়েবসাইট",
   "What": "কী",
   "What to restore": "কী রিস্টোর করবেন",
+  "What to write": "কী লিখবে",
   "When": "কখন",
   "White": "সাদা",
   "White text on brand": "ব্র্যান্ডের উপর সাদা লেখা",

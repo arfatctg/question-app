@@ -43,6 +43,7 @@ import {
   type CurriculumQuestionType,
   type DifficultyChoice,
   type GenerationType,
+  type LetterMode,
 } from "@/lib/generation-request";
 import { lessonForChapter } from "@/lib/generation-placement";
 import {
@@ -348,6 +349,7 @@ type GenerationPlan = {
   storage: GenerationType;
   questionType: CurriculumQuestionType | null;
   itemCount: number | null;
+  letterMode: LetterMode | null;
   type: SectionTypeOption | null;
 };
 
@@ -413,6 +415,7 @@ async function runCurriculumGeneration(
       key,
       amount: formData.get(`amount.${key}`),
       itemCount: formData.get(`items.${key}`),
+      letterMode: formData.get(`letterMode.${key}`),
     })),
     type: formData.get("type"),
     amount: formData.get("amount"),
@@ -436,6 +439,7 @@ async function runCurriculumGeneration(
         storage: fallback,
         questionType: null,
         itemCount: null,
+        letterMode: null,
         type: null,
       };
     }
@@ -463,6 +467,7 @@ async function runCurriculumGeneration(
         defaultChoose: type.defaultChoose,
       },
       itemCount: selection.itemCount ?? null,
+      letterMode: selection.letterMode ?? null,
       type,
     };
   });
@@ -665,6 +670,7 @@ async function runCurriculumGeneration(
       perChapter: request.amountMode === "perChapter" ? plan.amount : null,
       questionType: plan.questionType,
       itemCount: plan.itemCount,
+      letterMode: plan.letterMode,
     });
     if (!result.ok) {
       firstError ??= result.error;

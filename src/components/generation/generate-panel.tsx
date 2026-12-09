@@ -26,6 +26,7 @@ import type { Translate } from "@/i18n/translate";
 import { emptyActionState, type ActionState } from "@/lib/form-state";
 import {
   BOX_ITEM_COUNTS,
+  LETTER_MODES,
   effectiveGenerationAmount,
   MAX_GENERATION_AMOUNT,
   MAX_GENERATION_TOTAL,
@@ -34,6 +35,7 @@ import {
   type AmountMode,
   type DifficultyChoice,
   type GenerationType,
+  type LetterMode,
 } from "@/lib/generation-request";
 import { cn } from "@/lib/utils";
 
@@ -137,6 +139,16 @@ function isBoxType(key: string) {
   return key === "gap_fill_words" || key === "right_form_of_verbs_box";
 }
 
+/** The letter type writes either an informal letter or a formal application. */
+function isLetterType(key: string) {
+  return key.trim().toLowerCase().replace(/[\s-]+/g, "_") === "letter";
+}
+
+const LETTER_MODE_LABELS = {
+  letter: "Letter",
+  application: "Application",
+} as const satisfies Record<LetterMode, string>;
+
 function labelFor(title: string, titleBn: string | null) {
   return titleBn && titleBn !== title ? `${titleBn} · ${title}` : title;
 }
@@ -205,6 +217,9 @@ export function GeneratePanel({
     {},
   );
   const [typeItems, setTypeItems] = React.useState<Record<string, string>>({});
+  const [typeLetterModes, setTypeLetterModes] = React.useState<
+    Record<string, LetterMode>
+  >({});
   const [amountMode, setAmountMode] = React.useState<AmountMode>("total");
   const [loadingCouncils, setLoadingCouncils] = React.useState(false);
   const [loadingChapters, setLoadingChapters] = React.useState(false);
@@ -257,6 +272,7 @@ export function GeneratePanel({
       setSelectedTypes(new Set());
       setTypeAmounts({});
       setTypeItems({});
+      setTypeLetterModes({});
       return;
     }
     let cancelled = false;
@@ -279,6 +295,11 @@ export function GeneratePanel({
           setTypeItems(
             Object.fromEntries(
               types.map((item) => [item.key, String(BOX_ITEM_COUNTS[1])]),
+            ),
+          );
+          setTypeLetterModes(
+            Object.fromEntries(
+              types.map((item) => [item.key, "letter" as LetterMode]),
             ),
           );
           setTypeAmounts(
@@ -479,6 +500,10 @@ export function GeneratePanel({
 
   function setTypeItemCount(key: string, value: string) {
     setTypeItems((current) => ({ ...current, [key]: value }));
+  }
+
+  function setTypeLetterMode(key: string, value: LetterMode) {
+    setTypeLetterModes((current) => ({ ...current, [key]: value }));
   }
 
   function toggleAllTypes() {
@@ -759,6 +784,8 @@ export function GeneratePanel({
                     const boxed = isBoxType(item.key);
                     const itemCount =
                       typeItems[item.key] ?? String(BOX_ITEM_COUNTS[1]);
+                    const letterMode =
+                      typeLetterModes[item.key] ?? ("letter" as LetterMode);
                     return (
                       <li
                         key={item.key}
@@ -832,6 +859,40 @@ export function GeneratePanel({
                                     )}
                                   >
                                     {count}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ) : null}
+                        {isLetterType(item.key) ? (
+                          <div className="mt-2 flex flex-wrap items-center gap-2 pl-7">
+                            <span className="text-xs text-muted-foreground">
+                              {t("What to write")}
+                            </span>
+                            <div className="inline-flex rounded-full bg-surface p-1">
+                              {LETTER_MODES.map((mode) => {
+                                const active = letterMode === mode;
+                                return (
+                                  <button
+                                    key={mode}
+                                    type="button"
+                                    onClick={() =>
+                                      setTypeLetterMode(item.key, mode)
+                                    }
+                                    disabled={pending || !checked}
+                                    aria-pressed={active}
+                                    aria-label={`${t("What to write")}: ${t(
+                                      LETTER_MODE_LABELS[mode],
+                                    )}`}
+                                    className={cn(
+                                      "rounded-full px-3 py-1 text-xs transition",
+                                      active
+                                        ? "bg-white font-medium text-foreground shadow-sm"
+                                        : "text-muted-foreground hover:text-foreground",
+                                    )}
+                                  >
+                                    {t(LETTER_MODE_LABELS[mode])}
                                   </button>
                                 );
                               })}
@@ -1098,6 +1159,13 @@ export function GeneratePanel({
                       value={
                         typeItems[item.key] ?? String(BOX_ITEM_COUNTS[1])
                       }
+                    />
+                  ) : null}
+                  {isLetterType(item.key) ? (
+                    <input
+                      type="hidden"
+                      name={`letterMode.${item.key}`}
+                      value={typeLetterModes[item.key] ?? "letter"}
                     />
                   ) : null}
                 </React.Fragment>

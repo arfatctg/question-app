@@ -19,6 +19,7 @@ import {
     type CurriculumQuestionType,
     type DifficultyChoice,
     type GenerationType,
+    type LetterMode,
 } from "@/lib/generation-request";
 import type {
     QuestionDifficultyValue,
@@ -155,6 +156,8 @@ export type CurriculumGenerationInput = {
     questionType?: CurriculumQuestionType | null;
     /** Box-style gap questions: how many words and gaps each question carries. */
     itemCount?: number | null;
+    /** The letter type: write an informal letter or a formal application. */
+    letterMode?: LetterMode | null;
 };
 
 /** The type's label as the prompt and the review screen show it. */
@@ -206,10 +209,17 @@ function isEnglishParagraphType(type: CurriculumQuestionType | null | undefined)
     return key === "paragraph_en" || key === "english_paragraph";
 }
 
+/** The letter type writes either an informal letter or a formal application. */
+function isLetterType(type: CurriculumQuestionType | null | undefined) {
+    if (!type) return false;
+    return type.key.trim().toLowerCase().replace(/[\s-]+/g, "_") === "letter";
+}
+
 function curriculumTypeRules(
     questionType: CurriculumQuestionType | null | undefined,
     type: GenerationType,
     itemCount?: number | null,
+    letterMode?: LetterMode | null,
 ) {
     if (questionType?.key === "parts_of_sentences") {
         return `- This is a three-column "parts of sentences" table: set "stem" to "" and "parts" to [].
@@ -256,6 +266,20 @@ function curriculumTypeRules(
 - The part's "text" is exactly two sentences as the board prints it: first one short lead sentence stating a fact about the topic (for example "Load-shedding causes many problems in our daily life."), then the instruction "Write a paragraph in 250 words on 'Topic'." with the topic in single quotes.
 - Never use the "by answering the following questions" hint format and never list questions about the topic.
 - The part's "answer" is one coherent paragraph of 230 to 260 words on the same topic, with a clear beginning, middle and conclusion.
+- Set "marks" and the part's "marks" to ${questionType?.perItemMarks}. Do not add a letter, number or bullet; the paper adds those. Leave "options" empty and set "correctIndex" to -1.`;
+    }
+    if (isLetterType(questionType)) {
+        if (letterMode === "application") {
+            return `- This is a formal application to the Headmaster: set "stem" to "" and put the whole item in exactly one part with key "a".
+- The part's "text" is the board item exactly as it will print, in three sentences: first introduce the pupil with "Imagine, you are a student of <school name>, <place>." (Bangla: "মনে কর, তুমি <বিদ্যালয়ের নাম> স্কুলের একজন ছাত্র/ছাত্রী।"), then state the problem or need in one sentence, then end with "Now, write an application to the Headmaster of your school praying for <what is needed>, <one detail>." (Bangla: "এখন তোমার বিদ্যালয়ের প্রধান শিক্ষকের কাছে ... প্রার্থনা করে একটি আবেদনপত্র লেখ।"). Use a plausible Bangladeshi school, place and class for this chapter and subject, and replace every <...> placeholder with the real name — never leave angle brackets in the text.
+- Never use the "by answering the following questions" hint format and never list questions about the topic.
+- The part's "answer" is the complete application laid out with <br> at the end of every line: the date, "To", "The Headmaster", the school name, the place, one empty line, "Subject: ...", one empty line, "Sir,", the body in one or two short paragraphs (the first states the problem, the second makes the request), one empty line, "Yours obediently,", the writer's name, class and roll. In Bangla use the Bangla layout: তারিখ, বরাবর, প্রধান শিক্ষক, বিদ্যালয়ের নাম, স্থান, বিষয়, জনাব, বিনীত, নাম, শ্রেণি ও রোল.
+- Set "marks" and the part's "marks" to ${questionType?.perItemMarks}. Do not add a letter, number or bullet; the paper adds those. Leave "options" empty and set "correctIndex" to -1.`;
+        }
+        return `- This is an informal letter to a friend: set "stem" to "" and put the whole item in exactly one part with key "a".
+- The part's "text" is the board item exactly as it will print, in three sentences: first introduce the pupil with "Suppose you are <name>, a student of <school>, <place>." (Bangla: "মনে কর, তুমি <নাম>, <বিদ্যালয়ের নাম> স্কুলের একজন শিক্ষার্থী।"), then give the situation in one sentence, then end with "Now, write a letter to your friend <friend's name> describing <topic>." (Bangla: "এখন ... সম্পর্কে জানিয়ে তোমার বন্ধু <নাম>কে একটি পত্র লেখ।"). Use a plausible Bangladeshi name, school and place for this chapter and subject, and replace every <...> placeholder with the real name — never leave angle brackets in the text.
+- Never use the "by answering the following questions" hint format and never list questions about the topic.
+- The part's "answer" is the complete informal letter laid out with <br> at the end of every line: the date, "Dear <friend's name>,", one body paragraph of 70 to 110 words that greets the friend and describes the topic, one empty line, a closing such as "Yours ever," and the writer's name. In Bangla use the Bangla letter layout: তারিখ, প্রিয় <নাম>, সালাম/শুভেচ্ছা, মূল অংশ, তোমার বন্ধু, নাম.
 - Set "marks" and the part's "marks" to ${questionType?.perItemMarks}. Do not add a letter, number or bullet; the paper adds those. Leave "options" empty and set "correctIndex" to -1.`;
     }
     if (isConnectorType(questionType)) {
@@ -337,6 +361,8 @@ function curriculumSample(
     questionType: CurriculumQuestionType | null | undefined,
     type: GenerationType,
     itemCount?: number | null,
+    letterMode?: LetterMode | null,
+    language?: QuestionLanguageValue,
 ) {
     if (!questionType) return type === "MCQ" ? MCQ_SAMPLE : CQ_ANSWER_SAMPLE;
 
@@ -379,6 +405,19 @@ function curriculumSample(
         return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"","options":[],"correctIndex":-1,"parts":[{"key":"a","text":"Load-shedding causes many problems in our daily life. Write a paragraph in 250 words on 'Load-shedding'.","marks":${questionType?.perItemMarks},"answer":"Load-shedding means the deliberate interruption of electricity supply to an area for a certain period. It has become a common occurrence in our country, especially in the summer season. It causes many problems in our daily life. Students cannot study properly at night without light. Housewives face great difficulties in cooking and preserving food. Food gets stale in refrigerators, and shops and markets lose their goods. Offices, banks and factories cannot run their machines, so work is delayed and production falls. Small businessmen lose money every day. Poor and middle-class families suffer most, as they cannot afford generators or alternate power sources. Hospitals also face serious trouble, because operations and the preservation of medicine become difficult without power. The heat of summer makes life unbearable for old people and children. Mills and factories remain closed, and many workers become idle for the time being. Traffic signals stop working, which causes accidents on busy roads. It also hampers the smooth running of educational institutions and offices, as computers, fans and lights cannot be used. Though the government has taken several steps to produce more electricity, the demand is increasing rapidly. People should use electricity honestly and economically by switching off unnecessary lights and fans. The government should set up more power plants and stop illegal connections. Above all, load-shedding creates frustration among people and slows down the progress of the nation. So we must take immediate steps to solve this problem.","options":[],"correctIndex":-1}],"marks":${questionType?.perItemMarks}}`;
     }
 
+    if (isLetterType(questionType)) {
+        const marks = questionType.perItemMarks;
+        const english = language === "EN";
+        if (letterMode === "application") {
+            return english
+                ? `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"","options":[],"correctIndex":-1,"parts":[{"key":"a","text":"Imagine, you are a student of Nurpur High School, Rupganj. There is no canteen on your school campus. Now, write an application to the Headmaster of your school praying for a canteen, providing hygienic tiffin.","marks":${marks},"answer":"12 December 2026<br>To<br>The Headmaster<br>Nurpur High School<br>Rupganj, Narayanganj<br><br>Subject: Prayer for opening a canteen on the school campus.<br><br>Sir,<br>With due respect and humble submission, I beg to state that our school has no canteen on its campus. As a result, the students have to buy stale and unhygienic food from roadside vendors, which often makes them sick.<br>A canteen on the campus would supply fresh and hygienic tiffin at a reasonable price and keep the students healthy. I, therefore, pray and hope that you would kindly take the necessary steps to open a canteen on our school campus.<br><br>Yours obediently,<br>Rahim<br>Class 9, Roll 3<br>Nurpur High School","options":[],"correctIndex":-1}],"marks":${marks}}`
+                : `{"type":"CQ","language":"BN","difficulty":"MEDIUM","stem":"","options":[],"correctIndex":-1,"parts":[{"key":"a","text":"মনে কর, তুমি নূরপুর উচ্চ বিদ্যালয়ের নবম শ্রেণির একজন ছাত্র। তোমার বিদ্যালয় ক্যাম্পাসে কোনো ক্যান্টিন নেই। এখন তোমার বিদ্যালয়ের প্রধান শিক্ষকের কাছে একটি ক্যান্টিন স্থাপন করে স্বাস্থ্যসম্মত টিফিন সরবরাহের অনুমতি চেয়ে একটি আবেদনপত্র লেখ।","marks":${marks},"answer":"১২ ডিসেম্বর ২০২৬<br>বরাবর<br>প্রধান শিক্ষক<br>নূরপুর উচ্চ বিদ্যালয়<br>রূপগঞ্জ, নারায়ণগঞ্জ<br><br>বিষয়: বিদ্যালয় ক্যাম্পাসে একটি ক্যান্টিন স্থাপনের জন্য আবেদন।<br><br>জনাব,<br>সবিনয় নিবেদন এই যে, আমাদের বিদ্যালয় ক্যাম্পাসে কোনো ক্যান্টিন নেই। ফলে ছাত্রছাত্রীরা রাস্তার পাশের দোকান থেকে পুরোনো ও অস্বাস্থ্যকর খাবার কিনে খায় এবং অনেকেই অসুস্থ হয়ে পড়ে।<br>ক্যাম্পাসে একটি ক্যান্টিন থাকলে ছাত্রছাত্রীরা সুলভ মূল্যে টাটকা ও স্বাস্থ্যসম্মত টিফিন পাবে এবং সুস্থ থাকবে। তাই আমি সবিনয়ভাবে প্রার্থনা করি, আপনি বিষয়টি সদয় বিবেচনা করে আমাদের বিদ্যালয় ক্যাম্পাসে একটি ক্যান্টিন স্থাপনের প্রয়োজনীয় ব্যবস্থা গ্রহণ করবেন।<br><br>বিনীত<br>রহিম<br>নবম শ্রেণি, রোল ৩<br>নূরপুর উচ্চ বিদ্যালয়","options":[],"correctIndex":-1}],"marks":${marks}}`;
+        }
+        return english
+            ? `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"","options":[],"correctIndex":-1,"parts":[{"key":"a","text":"Suppose you are Rahim, a student of Nurpur High School, Rupganj. Your annual examination is near. Now, write a letter to your friend Rifat describing how you are preparing for the examination.","marks":${marks},"answer":"12 December 2026<br>Dear Rifat,<br>I received your letter yesterday and was glad to know that you are well. In your letter you wanted to know how I am preparing for the coming annual examination.<br>I have already revised every subject once and am now practising the model questions of each chapter. I study for about four hours every morning and two hours at night, and I never sit with my books after midnight. I take a short walk in the afternoon and try to keep myself free from worry. My teachers are very helpful, and they clear my doubts whenever I go to them. I hope to do well in the examination.<br>Please convey my regards to your parents. More when we meet.<br><br>Yours ever,<br>Rahim","options":[],"correctIndex":-1}],"marks":${marks}}`
+            : `{"type":"CQ","language":"BN","difficulty":"MEDIUM","stem":"","options":[],"correctIndex":-1,"parts":[{"key":"a","text":"মনে কর, তুমি রহিম, নূরপুর উচ্চ বিদ্যালয়ের নবম শ্রেণির একজন শিক্ষার্থী। তোমার বার্ষিক পরীক্ষা নিকটে। এখন পরীক্ষার প্রস্তুতি সম্পর্কে জানিয়ে তোমার বন্ধু রফিককে একটি পত্র লেখ।","marks":${marks},"answer":"১২ ডিসেম্বর ২০২৬<br>প্রিয় রফিক,<br>আমার শুভেচ্ছা নিও। গতকাল তোমার পত্র পেয়ে খুব খুশি হলাম এবং জেনেছি তুমি ভালো আছ।<br>তুমি আমার বার্ষিক পরীক্ষার প্রস্তুতি সম্পর্কে জানতে চেয়েছ। আমি ইতোমধ্যে সব বিষয় একবার পড়া শেষ করেছি এবং এখন প্রতিটি অধ্যায়ের মডেল প্রশ্ন অনুশীলন করছি। প্রতিদিন সকালে প্রায় চার ঘণ্টা এবং রাতে দুই ঘণ্টা পড়ি; মধ্যরাতের পরে আর পড়ি না। বিকেলে কিছুক্ষণ হাঁটি এবং মনকে প্রফুল্ল রাখার চেষ্টা করি। শিক্ষকরা আমার যেকোনো প্রশ্নের উত্তর দিতে সবসময় তৈরি আছেন। আশা করি পরীক্ষায় ভালো ফল করব।<br>তোমার বাবা-মাকে আমার সালাম জানিও। আর দেখা হলে বিস্তারিত কথা হবে।<br><br>তোমার বন্ধু<br>রহিম","options":[],"correctIndex":-1}],"marks":${marks}}`;
+    }
+
     if (isConnectorType(questionType)) {
         return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"Student life is the best time in life (a) ______ almost every student is free from cares (b) ______ anxieties of life. He has nothing to do (c) ______ study. (d) ______, a student should read novels, magazines, newspapers (e) ______ textbooks.","passage":"","gapAnswers":["because","and","but","Besides","as well as"],"options":[],"correctIndex":-1,"parts":[],"marks":5}`;
     }
@@ -416,8 +455,19 @@ export function buildCurriculumPrompt(
     const type = input.type;
     const amount = clampGenerationAmount(input.amount);
     const questionType = input.questionType ?? null;
-    const rules = curriculumTypeRules(questionType, type, input.itemCount);
-    const sample = curriculumSample(questionType, type, input.itemCount);
+    const rules = curriculumTypeRules(
+        questionType,
+        type,
+        input.itemCount,
+        input.letterMode,
+    );
+    const sample = curriculumSample(
+        questionType,
+        type,
+        input.itemCount,
+        input.letterMode,
+        input.language,
+    );
     const typeNames = questionType
         ? curriculumTypeName(questionType)
         : type === "MCQ"

@@ -16,6 +16,21 @@ export function isBoxItemCount(value: number): value is BoxItemCount {
     return (BOX_ITEM_COUNTS as readonly number[]).includes(value);
 }
 
+/** The letter type writes either an informal letter or an application. */
+export const LETTER_MODES = ["letter", "application"] as const;
+export type LetterMode = (typeof LETTER_MODES)[number];
+
+export function isLetterMode(value: unknown): value is LetterMode {
+    return (
+        typeof value === "string" &&
+        (LETTER_MODES as readonly string[]).includes(value)
+    );
+}
+
+function isLetterTypeKey(key: string) {
+    return key.trim().toLowerCase().replace(/[\s-]+/g, "_") === "letter";
+}
+
 /** The registry data the curriculum prompt needs for one question type. */
 export type CurriculumQuestionType = {
     key: string;
@@ -137,6 +152,8 @@ export type GenerationSelection = {
     amount: number;
     /** Box-style gap questions only: how many words and gaps per question. */
     itemCount?: BoxItemCount;
+    /** The letter type only: write an informal letter or a formal application. */
+    letterMode?: LetterMode;
 };
 
 export type CurriculumGenerationRequest = {
@@ -176,7 +193,12 @@ export type CurriculumGenerationRequestInput = {
     /** Keys of the question types the registry offers for this class+subject. */
     availableTypes?: string[];
     /** One entry per checked type; the legacy fields are used when this is empty. */
-    selections?: { key: unknown; amount: unknown; itemCount?: unknown }[];
+    selections?: {
+        key: unknown;
+        amount: unknown;
+        itemCount?: unknown;
+        letterMode?: unknown;
+    }[];
     type?: unknown;
     amount?: unknown;
     /** "perChapter" multiplies every type's amount by the chosen chapter count. */
@@ -253,6 +275,7 @@ export function parseCurriculumGenerationRequest(
             key: typeof entry.key === "string" ? entry.key.trim() : "",
             amount: entry.amount,
             itemCount: entry.itemCount,
+            letterMode: entry.letterMode,
         }))
         .filter((entry) => entry.key.length > 0);
 
@@ -302,10 +325,30 @@ export function parseCurriculumGenerationRequest(
                 }
                 itemCount = parsedItemCount;
             }
+            let letterMode: LetterMode | undefined;
+            if (isLetterTypeKey(selection.key)) {
+                const rawLetterMode =
+                    typeof selection.letterMode === "string"
+                        ? selection.letterMode.trim().toLowerCase()
+                        : "";
+                if (rawLetterMode !== "") {
+                    if (!isLetterMode(rawLetterMode)) {
+                        return {
+                            ok: false,
+                            error: "Choose letter or application.",
+                        };
+                    }
+                    letterMode = rawLetterMode;
+                }
+            }
             types.push(
                 itemCount === undefined
-                    ? { key: selection.key, amount }
-                    : { key: selection.key, amount, itemCount },
+                    ? letterMode === undefined
+                        ? { key: selection.key, amount }
+                        : { key: selection.key, amount, letterMode }
+                    : letterMode === undefined
+                      ? { key: selection.key, amount, itemCount }
+                      : { key: selection.key, amount, itemCount, letterMode },
             );
         }
     } else {
