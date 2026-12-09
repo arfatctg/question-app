@@ -87,7 +87,7 @@ export function PreviewDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-w-3xl gap-0">
         <DialogHeader>
           <DialogTitle>{paper.title || t("Untitled paper")}</DialogTitle>
           <DialogDescription>
@@ -136,7 +136,7 @@ export function PreviewDialog({
             {t("This paper has no questions yet.")}
           </p>
         ) : (
-          <div className="flex flex-col gap-5">
+          <div className="flex flex-col">
             {groups.map((group) => {
               if (isPartGroup(group.key)) {
                 if (placements.has(group.key)) return null;
@@ -162,8 +162,8 @@ export function PreviewDialog({
               if (isGroupedGroup(group)) {
                 const number = numbering.group.get(group.key);
                 return (
-                  <section key={group.key} className="flex flex-col gap-2">
-                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                  <section key={group.key} className="flex flex-col">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0">
                       <span className="shrink-0 text-sm font-semibold tabular-nums text-muted-foreground">
                         {number != null ? `${format(number)}.` : ""}
                       </span>
@@ -177,7 +177,7 @@ export function PreviewDialog({
                         {groupMarksFormula(group, format)}
                       </span>
                     </div>
-                    <ol className="flex flex-col gap-5 pl-6">
+                    <ol className="flex flex-col pl-6">
                       {group.items.map((item) => (
                         <React.Fragment key={item.questionId}>
                           {partsBefore(
@@ -213,9 +213,9 @@ export function PreviewDialog({
               }
 
               return (
-                <section key={group.key} className="flex flex-col gap-2">
+                <section key={group.key} className="flex flex-col">
                   {showHeading || note ? (
-                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0">
                       {showHeading ? (
                         <h3 className="text-sm font-semibold">{headingText}</h3>
                       ) : null}
@@ -226,7 +226,7 @@ export function PreviewDialog({
                       ) : null}
                     </div>
                   ) : null}
-                  <ol className="flex flex-col gap-5">
+                  <ol className="flex flex-col">
                     {group.items.map((item) => (
                       <React.Fragment key={item.questionId}>
                         {partsBefore(

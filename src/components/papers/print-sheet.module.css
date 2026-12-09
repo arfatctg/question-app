@@ -70,7 +70,7 @@
   position: relative;
   border-bottom: 2.5px solid var(--print-brand);
   padding-bottom: 10px;
-  margin-bottom: 14px;
+  margin-bottom: 0;
 }
 
 .brandRow {
@@ -97,7 +97,7 @@
 }
 
 .titleBlock {
-  margin-top: 10px;
+  margin-top: 0;
   text-align: center;
 }
 
@@ -111,13 +111,13 @@
 }
 
 .classLine {
-  margin: 4px 0 0;
+  margin: 0;
   font-size: 11.5pt;
   font-weight: 600;
 }
 
 .subjectLine {
-  margin: 1px 0 0;
+  margin: 0;
   font-size: 11.5pt;
   font-weight: 600;
 }
@@ -135,16 +135,16 @@
 .meta {
   display: flex;
   justify-content: space-between;
-  gap: 2px 20px;
-  margin: 8px 0 0;
+  gap: 0 20px;
+  margin: 0;
   font-size: 9.5pt;
 }
 
 .answerSheet {
   display: grid;
   grid-template-columns: 2fr 1fr;
-  gap: 6px 40px;
-  margin-top: 20px;
+  gap: 0 40px;
+  margin-top: 0;
   padding-top: 12px;
   border-top: 1px dashed #c4c4c4;
   font-size: 10pt;
@@ -168,7 +168,7 @@
   border: 1px solid #d8d8d8;
   border-radius: 6px;
   padding: 8px 12px;
-  margin-bottom: 14px;
+  margin-bottom: 0;
   font-size: 10pt;
 }
 
@@ -189,13 +189,13 @@
 .groups {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 0;
 }
 
 .groupBlock {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 0;
   break-inside: auto;
 }
 
@@ -203,12 +203,12 @@
 .passageBlock {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 0;
 }
 
 /* A board-style part divider, e.g. “Part B : Writing (30 Marks)”. */
 .partBanner {
-  margin: 2px 0 -15px;
+  margin: 0;
   font-size: 11pt;
   font-weight: 700;
   width: fit-content;
@@ -262,7 +262,7 @@
 }
 
 .passageInstruction {
-  margin: 0 0 4px;
+  margin: 0;
   font-size: 11pt;
   font-weight: 700;
   text-align: left;
@@ -274,7 +274,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 6px;
+  margin-bottom: 0;
   break-inside: avoid;
   page-break-inside: avoid;
 }
@@ -295,7 +295,7 @@
 .boxedPassage {
   border: 1px solid #000;
   padding: 8px 12px;
-  margin-bottom: 8px;
+  margin-bottom: 0;
   break-inside: avoid;
   page-break-inside: avoid;
   text-align: justify;
@@ -305,7 +305,7 @@
 .wordBoxTable {
   width: 100%;
   border-collapse: collapse;
-  margin-bottom: 8px;
+  margin-bottom: 0;
   break-inside: avoid;
   page-break-inside: avoid;
   table-layout: auto;
@@ -322,7 +322,7 @@
 .completionTable {
   width: 100%;
   border-collapse: collapse;
-  margin-top: 8px;
+  margin-top: 0;
   break-inside: avoid;
   page-break-inside: avoid;
 }
@@ -346,7 +346,7 @@
 /* The lettered sentences of a story-ordering question. */
 .sentenceOrder {
   list-style: none;
-  margin: 8px 0 0;
+  margin: 0;
   padding: 0;
 }
 
@@ -373,7 +373,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: center;
-  gap: 2px 10px;
+  gap: 0 10px;
 }
 
 .groupTitle {
@@ -426,7 +426,7 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0;
 }
 
 /* Sub questions sit indented under the group's main question number. */
@@ -463,11 +463,11 @@
 
 .options {
   list-style: none;
-  margin: 4px 0 0;
+  margin: 0;
   padding: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 2px 18px;
+  gap: 0 18px;
 }
 
 .option {
@@ -515,10 +515,10 @@
 }
 
 .parts {
-  margin-top: 4px;
+  margin-top: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 0;
 }
 
 .part {
@@ -544,7 +544,7 @@
 }
 
 .partOptions {
-  margin-top: 2px;
+  margin-top: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 2px 20px;
@@ -564,7 +564,7 @@
 .group {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 0;
 }
 
 .groupInstruction {
@@ -591,13 +591,13 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 0;
 }
 
 .groupPairs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 2px 18px;
+  gap: 0 18px;
 }
 
 .groupItem {
@@ -620,7 +620,7 @@
 .groupChoices {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1px 14px;
+  gap: 0 14px;
 }
 
 .groupChoice {
@@ -724,7 +724,7 @@
 }
 
 .answerInline {
-  margin: 6px 0 0 30px;
+  margin: 0 0 0 30px;
   border-left: 3px solid #cfcfcf;
   padding-left: 10px;
   font-size: 10pt;
@@ -750,7 +750,7 @@
 }
 
 .answerKeyTitle {
-  margin: 0 0 14px;
+  margin: 0;
   text-align: center;
   font-size: 14pt;
   font-weight: 700;
@@ -764,7 +764,7 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 0;
 }
 
 .answerItem {
