@@ -16,6 +16,8 @@ import { spreadCorrectOptions } from "@/lib/ai/answer-position";
 import { resolveChapterRef } from "@/lib/generation-placement";
 import {
     clampGenerationAmount,
+    essayTypeMarks,
+    isEssayType,
     type CurriculumQuestionType,
     type DifficultyChoice,
     type GenerationType,
@@ -215,11 +217,23 @@ function isLetterType(type: CurriculumQuestionType | null | undefined) {
     return type.key.trim().toLowerCase().replace(/[\s-]+/g, "_") === "letter";
 }
 
+/**
+ * The English papers print board compositions; the Bangla papers keep the
+ * generic essay rule (a bare রচনা topic with a model answer).
+ */
+function isEnglishEssayType(
+    type: CurriculumQuestionType | null | undefined,
+    subjectName: string,
+) {
+    return isEssayType(type) && /english/i.test(subjectName);
+}
+
 function curriculumTypeRules(
     questionType: CurriculumQuestionType | null | undefined,
     type: GenerationType,
     itemCount?: number | null,
     letterMode?: LetterMode | null,
+    subjectName?: string | null,
 ) {
     if (questionType?.key === "parts_of_sentences") {
         return `- This is a three-column "parts of sentences" table: set "stem" to "" and "parts" to [].
@@ -267,6 +281,14 @@ function curriculumTypeRules(
 - Never use the "by answering the following questions" hint format and never list questions about the topic.
 - The part's "answer" is one coherent paragraph of 230 to 260 words on the same topic, with a clear beginning, middle and conclusion.
 - Set "marks" and the part's "marks" to ${questionType?.perItemMarks}. Do not add a letter, number or bullet; the paper adds those. Leave "options" empty and set "correctIndex" to -1.`;
+    }
+    if (questionType && isEnglishEssayType(questionType, subjectName ?? "")) {
+        const marks = essayTypeMarks(questionType, subjectName ?? "");
+        return `- This is an English board "composition" question: set "stem" to "" and put the whole item in exactly one part with key "a".
+- The part's "text" is the board item as it prints: first one or two short lead sentences stating facts about the topic (for example "Childhood is the most memorable part in every man's life. It is full of many sweet memories."), then the instruction "Write a short composition on 'Topic' narrating <points>, etc." with the topic in single quotes and three or four short hint phrases that tell the student what to cover, joined by commas. In Bangla write the same shape: the lead sentences, then "'বিষয়' শিরোনামে একটি সংক্ষিপ্ত রচনা লেখ, যেখানে <points>, ইত্যাদি বর্ণনা করবে।"
+- The hints are points to narrate, never questions: never use the "by answering the following questions" hint format and never list questions about the topic.
+- The part's "answer" is a complete composition of 250 to 300 words in three or four paragraphs on the same topic, covering every hint in order, with a clear beginning, middle and conclusion.
+- Set "marks" and the part's "marks" to ${marks}. Do not add a letter, number or bullet; the paper adds those. Leave "options" empty and set "correctIndex" to -1.`;
     }
     if (isLetterType(questionType)) {
         if (letterMode === "application") {
@@ -363,6 +385,7 @@ function curriculumSample(
     itemCount?: number | null,
     letterMode?: LetterMode | null,
     language?: QuestionLanguageValue,
+    subjectName?: string | null,
 ) {
     if (!questionType) return type === "MCQ" ? MCQ_SAMPLE : CQ_ANSWER_SAMPLE;
 
@@ -403,6 +426,14 @@ function curriculumSample(
 
     if (isEnglishParagraphType(questionType)) {
         return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"","options":[],"correctIndex":-1,"parts":[{"key":"a","text":"Load-shedding causes many problems in our daily life. Write a paragraph in 250 words on 'Load-shedding'.","marks":${questionType?.perItemMarks},"answer":"Load-shedding means the deliberate interruption of electricity supply to an area for a certain period. It has become a common occurrence in our country, especially in the summer season. It causes many problems in our daily life. Students cannot study properly at night without light. Housewives face great difficulties in cooking and preserving food. Food gets stale in refrigerators, and shops and markets lose their goods. Offices, banks and factories cannot run their machines, so work is delayed and production falls. Small businessmen lose money every day. Poor and middle-class families suffer most, as they cannot afford generators or alternate power sources. Hospitals also face serious trouble, because operations and the preservation of medicine become difficult without power. The heat of summer makes life unbearable for old people and children. Mills and factories remain closed, and many workers become idle for the time being. Traffic signals stop working, which causes accidents on busy roads. It also hampers the smooth running of educational institutions and offices, as computers, fans and lights cannot be used. Though the government has taken several steps to produce more electricity, the demand is increasing rapidly. People should use electricity honestly and economically by switching off unnecessary lights and fans. The government should set up more power plants and stop illegal connections. Above all, load-shedding creates frustration among people and slows down the progress of the nation. So we must take immediate steps to solve this problem.","options":[],"correctIndex":-1}],"marks":${questionType?.perItemMarks}}`;
+    }
+
+    if (questionType && isEnglishEssayType(questionType, subjectName ?? "")) {
+        const marks = essayTypeMarks(questionType, subjectName ?? "");
+        if (language === "EN") {
+            return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"","options":[],"correctIndex":-1,"parts":[{"key":"a","text":"Childhood is the most memorable part in every man's life. It is full of many sweet memories. Write a short composition on 'Your Childhood' narrating how you passed your childhood with your parents, your school experience, any special occasion in your childhood, your village life, etc.","marks":${marks},"answer":"The days of my childhood come back to me like a sweet dream. I was born in a small village called Nurpur, where my childhood was full of love, play and simple joys.<br><br>My parents were the centre of my early life. My mother taught me my first letters, and my father told me stories every night. They never scolded me for my small mistakes, and their affection made me feel safe and happy. I still remember the rainy afternoons when my mother made pitha and my father told us stories of his own childhood.<br><br>My school life was also a happy part of my childhood. My first teacher, Mrs Fatima, was very kind to me. I learned to read and write under her care, and I made many friends. We used to play in the school field during the tiffin break, and I still remember the annual sports day when I won the first prize in the running race.<br><br>One special occasion I can never forget is the Eid festival. My mother bought us new clothes, my father took us to the Eidgah, and the whole village seemed to be smiling. We visited our relatives and ate sweets until we could eat no more.<br><br>My village life was full of natural beauty. I used to catch fish in the pond, fly kites in the winter sky, and listen to the birds in the mango trees. I climbed trees with my friends and picked mangoes in summer. Those days were simple, but they were full of joy.<br><br>Now I am grown up and busy with my studies, but the memories of my childhood still make me happy. Whenever I feel tired, I look back at those days and smile. Truly, childhood is the sweetest part of a person's life.","options":[],"correctIndex":-1}],"marks":${marks}}`;
+        }
+        return `{"type":"CQ","language":"BN","difficulty":"MEDIUM","stem":"","options":[],"correctIndex":-1,"parts":[{"key":"a","text":"শৈশব মানবজীবনের সবচেয়ে স্মরণীয় সময়। এটি অসংখ্য মধুর স্মৃতিতে ভরপুর। 'তোমার শৈশব' শিরোনামে একটি সংক্ষিপ্ত রচনা লেখ, যেখানে বাবা-মায়ের সঙ্গে তোমার শৈশব কীভাবে কেটেছে, বিদ্যালয়ের অভিজ্ঞতা, শৈশবের কোনো বিশেষ অনুষ্ঠান এবং গ্রামীণ জীবন ইত্যাদি বর্ণনা করবে।","marks":${marks},"answer":"শৈশব জীবনের সবচেয়ে মধুর ও স্মরণীয় সময়। আমার শৈশব কেটেছে নূরপুর গ্রামে, বাবা-মায়ের স্নেহ-ভালোবাসায় ঘেরা এক আনন্দময় পরিবেশে।<br><br>আমার বাবা-মা ছিলেন আমার শৈশবের কেন্দ্রবিন্দু। মা আমাকে প্রথম বর্ণমালা শিখিয়েছিলেন, আর বাবা রাতের বেলা গল্প শোনাতেন। আমার ছোট ছোট ভুলের জন্য তারা আমাকে কখনো শাসন করেননি; তাদের ভালোবাসায় আমি নিরাপদ ও সুখী বোধ করতাম। বর্ষার বিকেলে মায়ের হাতে পিঠা খাওয়া আর বাবার মুখে শোনা শৈশবের গল্প আজও আমার মনে দাগ কেটে আছে।<br><br>আমার বিদ্যালয়ের অভিজ্ঞতাও শৈশবের আনন্দময় অংশ। আমার প্রথম শিক্ষিকা ফাতিমা ম্যাডাম আমাকে অত্যন্ত স্নেহ করতেন। তাঁর কাছে আমি পড়তে ও লিখতে শিখি এবং অনেক বন্ধু তৈরি করি। টিফিনের বিরতিতে আমরা বিদ্যালয়ের মাঠে খেলাধুলা করতাম। বার্ষিক ক্রীড়া প্রতিযোগিতায় দৌড়ে প্রথম হয়ে পুরস্কার পাওয়ার দিনটি আমি কখনো ভুলব না।<br><br>শৈশবের একটি বিশেষ অনুষ্ঠান হল ঈদ। ঈদের দিন মা আমাদের নতুন জামা কিনে দিতেন, বাবা আমাদের ঈদগাহে নিয়ে যেতেন, আর গোটা গ্রাম যেন হেসে উঠত। আমরা আত্মীয়দের বাড়িতে বেড়াতে যেতাম এবং মিষ্টি খেয়ে আনন্দ করতাম।<br><br>আমার গ্রামীণ জীবন ছিল প্রকৃতির সৌন্দর্যে ভরপুর। পুকুরে মাছ ধরা, শীতের আকাশে ঘুড়ি ওড়ানো, আমগাছের ডালে পাখির ডাক শোনা—এসব ছিল আমার প্রতিদিনের আনন্দ। বন্ধুদের সঙ্গে গাছে উঠে আম পাড়ার স্মৃতিও আমার মনে আছে।<br><br>এখন আমি বড় হয়েছি এবং পড়াশোনায় ব্যস্ত, তবু শৈশবের স্মৃতি আমাকে আজও সুখ দেয়। ক্লান্ত লাগলে আমি সেই দিনগুলোর কথা ভেবে হাসি। সত্যিই শৈশব মানুষের জীবনের সবচেয়ে মধুর অংশ।","options":[],"correctIndex":-1}],"marks":${marks}}`;
     }
 
     if (isLetterType(questionType)) {
@@ -460,6 +491,7 @@ export function buildCurriculumPrompt(
         type,
         input.itemCount,
         input.letterMode,
+        input.subjectName,
     );
     const sample = curriculumSample(
         questionType,
@@ -467,6 +499,7 @@ export function buildCurriculumPrompt(
         input.itemCount,
         input.letterMode,
         input.language,
+        input.subjectName,
     );
     const typeNames = questionType
         ? curriculumTypeName(questionType)

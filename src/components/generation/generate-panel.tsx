@@ -28,6 +28,7 @@ import {
   BOX_ITEM_COUNTS,
   LETTER_MODES,
   effectiveGenerationAmount,
+  essayTypeMarks,
   MAX_GENERATION_AMOUNT,
   MAX_GENERATION_TOTAL,
   MIN_GENERATION_AMOUNT,
@@ -357,6 +358,9 @@ export function GeneratePanel({
         perChapter ? "perChapter" : "total",
         selectedEnabled.length,
       );
+
+  const selectedSubjectName =
+    subjects.find((item) => item.classSubjectId === classSubjectId)?.name ?? "";
 
   // Curriculum runs with a configured registry pick types and a count each.
   const typedMode = curriculum && questionTypes.length > 0;
@@ -811,7 +815,7 @@ export function GeneratePanel({
                               {labelFor(item.label, item.labelBn)}
                             </span>
                             <span className="text-xs text-muted-foreground">
-                              {t.plural(item.perItemMarks, {
+                              {t.plural(essayTypeMarks(item, selectedSubjectName), {
                                 one: "{count} mark each",
                                 other: "{count} marks each",
                               })}

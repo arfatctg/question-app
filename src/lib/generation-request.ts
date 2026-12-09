@@ -31,6 +31,29 @@ function isLetterTypeKey(key: string) {
     return key.trim().toLowerCase().replace(/[\s-]+/g, "_") === "letter";
 }
 
+/**
+ * The SSC English 2nd Paper composition carries 20 marks; the shared essay
+ * registry row stores the 10 marks the Bangla রচনা prints.
+ */
+export const ENGLISH_COMPOSITION_MARKS = 20;
+
+/** Whether a registry type is the essay/composition written type. */
+export function isEssayType(type: { key: string } | null | undefined) {
+    if (!type) return false;
+    const key = type.key.trim().toLowerCase().replace(/[\s-]+/g, "_");
+    return key === "essay" || key === "composition";
+}
+
+/** The marks an essay/composition type prints for a subject. */
+export function essayTypeMarks(
+    type: { key: string; perItemMarks: number },
+    subjectName: string | null | undefined,
+) {
+    return isEssayType(type) && /english\s*(2nd|second)\s*paper/i.test(subjectName ?? "")
+        ? ENGLISH_COMPOSITION_MARKS
+        : type.perItemMarks;
+}
+
 /** The registry data the curriculum prompt needs for one question type. */
 export type CurriculumQuestionType = {
     key: string;
