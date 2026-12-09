@@ -294,7 +294,7 @@
 /* A gap-fill question prints its reference text inside a ruled box. */
 .boxedPassage {
   border: 1px solid #000;
-  padding: 8px 12px;
+  padding: 5px;
   margin-bottom: 0;
   break-inside: avoid;
   page-break-inside: avoid;
@@ -318,6 +318,11 @@
   overflow-wrap: anywhere;
 }
 
+.completionCaption {
+  text-align: center;
+  font-weight: 700;
+}
+
 /* The ruled table of a table-completion question. */
 .completionTable {
   width: 100%;
@@ -336,6 +341,7 @@
 }
 
 .completionTable th {
+  text-align: center;
   font-weight: 700;
 }
 

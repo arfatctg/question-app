@@ -439,7 +439,7 @@ export function QuestionBody({
                 </table>
               </div>
             ) : (
-              <div className="rounded-2xl border border-border bg-surface/60 px-4 py-3">
+              <div className="rounded-2xl border border-border bg-surface/60 p-[5px]">
                 <Rich
                   html={payload.passage ?? ""}
                   className="text-base leading-relaxed"
@@ -452,13 +452,18 @@ export function QuestionBody({
 
       {tableCompletion && tableRows ? (
         <div className="overflow-x-auto">
+          {tableCompletion.caption?.trim() ? (
+            <div className="text-center text-sm font-semibold">
+              (<Rich html={tableCompletion.caption} inline />)
+            </div>
+          ) : null}
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr>
                 {tableCompletion.columns.map((column, index) => (
                   <th
                     key={index}
-                    className="border border-foreground/40 px-2 py-1 text-left font-semibold"
+                    className="border border-foreground/40 px-2 py-1 text-center font-semibold"
                   >
                     <Rich html={column} inline />
                   </th>
@@ -507,7 +512,7 @@ export function QuestionBody({
                   {matchingColumnHeadings(bengali, matchingColumnCount).map((heading, index) => (
                     <th
                       key={index}
-                      className="border border-foreground/40 px-2 py-1 text-left font-semibold"
+                      className="border border-foreground/40 px-2 py-1 text-center font-semibold"
                     >
                       {heading}
                     </th>

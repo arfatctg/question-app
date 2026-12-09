@@ -631,47 +631,56 @@ export function PrintSheet({
                   </>
                 ) : null}
                 {tableCompletion && tableRows ? (
-                  <table className={styles.completionTable}>
-                    <thead>
-                      <tr>
-                        {tableCompletion.columns.map((column, index) => (
-                          <th key={index}>
-                            <Rich html={column} />
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {tableRows.map((row, rowIndex) => (
-                        <tr key={rowIndex}>
-                          {row.map((cell, cellIndex) => (
-                            <td key={cellIndex}>
-                              {cell.gap ? (
-                                <span className={styles.completionGap}>
-                                  {(() => {
-                                    const { before, after } =
-                                      splitGapCellText(cell.text);
-                                    return (
-                                      <>
-                                        {before ? (
-                                          <Rich html={before} inline />
-                                        ) : null}
-                                        ({cell.label})
-                                        {cell.text ? " ________" : null}
-                                        {after ? <Rich html={after} inline /> : null}
-                                      </>
-                                    );
-                                  })()}
-                                </span>
-                              ) : (
-                                <Rich html={cell.text} />
-                              )}
-                            </td>
+                  <>
+                    {tableCompletion.caption?.trim() ? (
+                      <div className={styles.completionCaption}>
+                        (<Rich html={tableCompletion.caption} inline />)
+                      </div>
+                    ) : null}
+                    <table className={styles.completionTable}>
+                      <thead>
+                        <tr>
+                          {tableCompletion.columns.map((column, index) => (
+                            <th key={index}>
+                              <Rich html={column} />
+                            </th>
                           ))}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {tableRows.map((row, rowIndex) => (
+                          <tr key={rowIndex}>
+                            {row.map((cell, cellIndex) => (
+                              <td key={cellIndex}>
+                                {cell.gap ? (
+                                  <span className={styles.completionGap}>
+                                    {(() => {
+                                      const { before, after } =
+                                        splitGapCellText(cell.text);
+                                      return (
+                                        <>
+                                          {before ? (
+                                            <Rich html={before} inline />
+                                          ) : null}
+                                          ({cell.label})
+                                          {cell.text ? " ________" : null}
+                                          {after ? (
+                                            <Rich html={after} inline />
+                                          ) : null}
+                                        </>
+                                      );
+                                    })()}
+                                  </span>
+                                ) : (
+                                  <Rich html={cell.text} />
+                                )}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </>
                 ) : null}
                 {matchingColumns ? (
                   <table className={styles.completionTable}>
