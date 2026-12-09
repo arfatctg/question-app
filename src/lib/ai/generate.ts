@@ -199,6 +199,13 @@ function isPunctuationType(type: CurriculumQuestionType | null | undefined) {
     return /^punctuations?$/i.test(type.label.trim());
 }
 
+/** The English paragraph type is keyed paragraph_en (the Bangla one is paragraph). */
+function isEnglishParagraphType(type: CurriculumQuestionType | null | undefined) {
+    if (!type) return false;
+    const key = type.key.trim().toLowerCase().replace(/[\s-]+/g, "_");
+    return key === "paragraph_en" || key === "english_paragraph";
+}
+
 function curriculumTypeRules(
     questionType: CurriculumQuestionType | null | undefined,
     type: GenerationType,
@@ -243,6 +250,13 @@ function curriculumTypeRules(
 - The passage must hold 4 to 6 short sentences whose ends a student can tell from the wording alone: include at least one question (starting with did, do, are, was, has …) and at least one reply (yes, no).
 - The part's "answer" is the same passage correctly written with a capital letter at the start of every sentence and the necessary punctuation marks (. , ? ! " ") in place. It must be the same words in the same order, never a different passage.
 - Set "marks" and the part's "marks" to 5. Do not add a letter, number or bullet; the paper adds those. Leave "options" empty and set "correctIndex" to -1.`;
+    }
+    if (isEnglishParagraphType(questionType)) {
+        return `- This is an English "paragraph" question: set "stem" to "" and put the whole item in exactly one part with key "a".
+- The part's "text" is exactly two sentences as the board prints it: first one short lead sentence stating a fact about the topic (for example "Load-shedding causes many problems in our daily life."), then the instruction "Write a paragraph in 250 words on 'Topic'." with the topic in single quotes.
+- Never use the "by answering the following questions" hint format and never list questions about the topic.
+- The part's "answer" is one coherent paragraph of 230 to 260 words on the same topic, with a clear beginning, middle and conclusion.
+- Set "marks" and the part's "marks" to ${questionType?.perItemMarks}. Do not add a letter, number or bullet; the paper adds those. Leave "options" empty and set "correctIndex" to -1.`;
     }
     if (isConnectorType(questionType)) {
         return `- This is a "connectors" question: set "passage" to "" and set "stem" to one continuous paragraph of 60 to 100 words.
@@ -359,6 +373,10 @@ function curriculumSample(
 
     if (isPunctuationType(questionType)) {
         return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"","options":[],"correctIndex":-1,"parts":[{"key":"a","text":"did people use stamps in those days asked rafiq yes answered mr jamal the first stamps were used in 1840 are they easy to get now asked rafiq they are very difficult to get his uncle replied","marks":5,"answer":"Did people use stamps in those days? asked Rafiq. \\"Yes,\\" answered Mr Jamal. \\"The first stamps were used in 1840.\\" \\"Are they easy to get now?\\" asked Rafiq. \\"They are very difficult to get,\\" his uncle replied.","options":[],"correctIndex":-1}],"marks":5}`;
+    }
+
+    if (isEnglishParagraphType(questionType)) {
+        return `{"type":"CQ","language":"EN","difficulty":"MEDIUM","stem":"","options":[],"correctIndex":-1,"parts":[{"key":"a","text":"Load-shedding causes many problems in our daily life. Write a paragraph in 250 words on 'Load-shedding'.","marks":${questionType?.perItemMarks},"answer":"Load-shedding means the deliberate interruption of electricity supply to an area for a certain period. It has become a common occurrence in our country, especially in the summer season. It causes many problems in our daily life. Students cannot study properly at night without light. Housewives face great difficulties in cooking and preserving food. Food gets stale in refrigerators, and shops and markets lose their goods. Offices, banks and factories cannot run their machines, so work is delayed and production falls. Small businessmen lose money every day. Poor and middle-class families suffer most, as they cannot afford generators or alternate power sources. Hospitals also face serious trouble, because operations and the preservation of medicine become difficult without power. The heat of summer makes life unbearable for old people and children. Mills and factories remain closed, and many workers become idle for the time being. Traffic signals stop working, which causes accidents on busy roads. It also hampers the smooth running of educational institutions and offices, as computers, fans and lights cannot be used. Though the government has taken several steps to produce more electricity, the demand is increasing rapidly. People should use electricity honestly and economically by switching off unnecessary lights and fans. The government should set up more power plants and stop illegal connections. Above all, load-shedding creates frustration among people and slows down the progress of the nation. So we must take immediate steps to solve this problem.","options":[],"correctIndex":-1}],"marks":${questionType?.perItemMarks}}`;
     }
 
     if (isConnectorType(questionType)) {
