@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Field } from "@/components/master/form-fields";
 import { AddToPaperDialog } from "@/components/papers/add-to-paper-dialog";
+import { QuestionBody } from "@/components/questions/question-body";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,11 @@ import {
   cqPartKey,
   questionDifficultyLabel,
   romanOptionKey,
+  type CqPayload,
+  type MatchingColumns,
+  type QuestionDraft,
+  type SentenceOrder,
+  type TableCompletion,
 } from "@/lib/questions";
 import { cn } from "@/lib/utils";
 
@@ -671,7 +677,12 @@ export function ExtractionReviewForm({
         open={paperOpen}
         questionIds={[...selected]}
         classId={classId || undefined}
-        scan={{ jobId, classId, classSubjectId }}
+        scan={{
+          jobId,
+          classId,
+          classSubjectId,
+          placements: perQuestionPlacement ? placement : undefined,
+        }}
         onClose={() => setPaperOpen(false)}
         onDone={() => {
           setPaperOpen(false);
@@ -681,6 +692,26 @@ export function ExtractionReviewForm({
     ) : null}
     </>
   );
+}
+
+/** The draft as the library renders it, so the review card matches the bank. */
+function cqPayloadFrom(draft: QuestionDraft): CqPayload {
+  return {
+    stem: draft.stem,
+    parts: draft.parts.map((part) => ({
+      key: part.key,
+      text: part.text,
+      marks: part.marks,
+      ...(part.kind === "mcq"
+        ? { options: part.options, correctIndex: part.correctIndex }
+        : { answer: part.answer }),
+    })),
+    ...(draft.passage !== undefined ? { passage: draft.passage } : {}),
+    ...(draft.gapAnswers !== undefined ? { gapAnswers: draft.gapAnswers } : {}),
+    ...(draft.tableCompletion ? { tableCompletion: draft.tableCompletion } : {}),
+    ...(draft.matchingColumns ? { matchingColumns: draft.matchingColumns } : {}),
+    ...(draft.sentenceOrder ? { sentenceOrder: draft.sentenceOrder } : {}),
+  };
 }
 
 type EditPart = {
@@ -734,6 +765,222 @@ function editPartsFrom(draft: ExtractedQuestion["draft"]): EditPart[] {
   });
 }
 
+/** The structured layout fields of a CQ, so the editor edits what the type uses. */
+type EditLayout = {
+  passage?: string;
+  gapAnswers?: string[];
+  matchingColumns?: MatchingColumns;
+  tableCompletion?: TableCompletion;
+  sentenceOrder?: SentenceOrder;
+};
+
+function editLayoutFrom(draft: ExtractedQuestion["draft"]): EditLayout {
+  const layout: EditLayout = {};
+  if (draft.passage !== undefined) layout.passage = draft.passage;
+  if (Array.isArray(draft.gapAnswers)) layout.gapAnswers = [...draft.gapAnswers];
+  if (draft.matchingColumns) {
+    layout.matchingColumns = {
+      rows: draft.matchingColumns.rows.map((row) => [...row]),
+    };
+  }
+  if (draft.tableCompletion) {
+    layout.tableCompletion = {
+      ...(draft.tableCompletion.caption !== undefined
+        ? { caption: draft.tableCompletion.caption }
+        : {}),
+      columns: [...draft.tableCompletion.columns],
+      rows: draft.tableCompletion.rows.map((row) =>
+        row.map((cell) => ({ ...cell })),
+      ),
+    };
+  }
+  if (draft.sentenceOrder) {
+    layout.sentenceOrder = {
+      sentences: [...draft.sentenceOrder.sentences],
+      positions: [...draft.sentenceOrder.positions],
+    };
+  }
+  return layout;
+}
+
+/** The grid of a columns-matching question, one input per cell. */
+function MatchingGridEditor({
+  columns,
+  onChange,
+}: {
+  columns: MatchingColumns;
+  onChange: (next: MatchingColumns) => void;
+}) {
+  const t = useT();
+  const width = columns.rows.reduce(
+    (max, row) => Math.max(max, row.length),
+    0,
+  );
+
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-xs font-medium text-foreground">
+        {t("Columns and rows")}
+      </span>
+      {columns.rows.map((row, rowIndex) => (
+        <div
+          key={rowIndex}
+          className="grid gap-1.5"
+          style={{ gridTemplateColumns: `repeat(${width}, minmax(0, 1fr))` }}
+        >
+          {Array.from({ length: width }, (_, cellIndex) => (
+            <Input
+              key={cellIndex}
+              value={plain(row[cellIndex] ?? "")}
+              aria-label={t("Row {row}, column {column}", {
+                row: rowIndex + 1,
+                column: cellIndex + 1,
+              })}
+              onChange={(event) => {
+                const next = columns.rows.map((cells) => [...cells]);
+                next[rowIndex][cellIndex] = event.target.value;
+                onChange({ rows: next });
+              }}
+              className="h-9 text-xs"
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** An information-transfer table: caption, headers and cells with gap toggles. */
+function TableCompletionEditor({
+  table,
+  onChange,
+}: {
+  table: TableCompletion;
+  onChange: (next: TableCompletion) => void;
+}) {
+  const t = useT();
+
+  function patchCell(rowIndex: number, cellIndex: number, patch: object) {
+    const rows = table.rows.map((row) => row.map((cell) => ({ ...cell })));
+    rows[rowIndex][cellIndex] = { ...rows[rowIndex][cellIndex], ...patch };
+    onChange({ ...table, rows });
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <label className="flex items-center gap-2 text-xs text-muted-foreground">
+        {t("Table caption")}
+        <Input
+          value={table.caption ?? ""}
+          onChange={(event) =>
+            onChange({ ...table, caption: event.target.value })
+          }
+          className="h-9 flex-1 text-xs"
+        />
+      </label>
+      <div
+        className="grid gap-1.5"
+        style={{
+          gridTemplateColumns: `repeat(${table.columns.length}, minmax(0, 1fr))`,
+        }}
+      >
+        {table.columns.map((column, index) => (
+          <Input
+            key={index}
+            value={plain(column)}
+            aria-label={t("Column {number}", { number: index + 1 })}
+            onChange={(event) => {
+              const columns = [...table.columns];
+              columns[index] = event.target.value;
+              onChange({ ...table, columns });
+            }}
+            className="h-9 text-xs font-medium"
+          />
+        ))}
+      </div>
+      {table.rows.map((row, rowIndex) => (
+        <div
+          key={rowIndex}
+          className="grid gap-1.5"
+          style={{
+            gridTemplateColumns: `repeat(${table.columns.length}, minmax(0, 1fr))`,
+          }}
+        >
+          {row.map((cell, cellIndex) => (
+            <div key={cellIndex} className="flex items-center gap-1.5">
+              <Input
+                value={plain(cell.text)}
+                aria-label={t("Row {row}, column {column}", {
+                  row: rowIndex + 1,
+                  column: cellIndex + 1,
+                })}
+                disabled={cell.gap === true}
+                placeholder={cell.gap ? t("Gap") : undefined}
+                onChange={(event) =>
+                  patchCell(rowIndex, cellIndex, { text: event.target.value })
+                }
+                className="h-9 flex-1 text-xs"
+              />
+              <input
+                type="checkbox"
+                checked={cell.gap === true}
+                aria-label={t("Gap in row {row}, column {column}", {
+                  row: rowIndex + 1,
+                  column: cellIndex + 1,
+                })}
+                onChange={(event) =>
+                  patchCell(rowIndex, cellIndex, {
+                    gap: event.target.checked,
+                  })
+                }
+                className="size-4 shrink-0 accent-[var(--brand)]"
+              />
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Story sentences, printed order one per line; the answer order is kept. */
+function SentenceOrderEditor({
+  order,
+  onChange,
+}: {
+  order: SentenceOrder;
+  onChange: (next: SentenceOrder) => void;
+}) {
+  const t = useT();
+
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-xs font-medium text-foreground">
+        {t("Sentences, one per line")}
+      </span>
+      <textarea
+        defaultValue={order.sentences.map((sentence) => plain(sentence)).join("\n")}
+        aria-label={t("Sentences, one per line")}
+        onChange={(event) => {
+          const sentences = event.target.value
+            .split("\n")
+            .map((line) => line.trim())
+            .filter(Boolean);
+          onChange({
+            sentences,
+            positions:
+              order.positions.length === sentences.length
+                ? [...order.positions]
+                : sentences.map((_, index) => index + 1),
+          });
+        }}
+        rows={Math.max(order.sentences.length, 3)}
+        className="w-full rounded-xl border border-border bg-white px-3 py-2 text-sm outline-none focus-visible:border-border focus-visible:ring-2 focus-visible:ring-ring/25"
+      />
+    </div>
+  );
+}
+
 function QuestionCard({
   question,
   checked,
@@ -782,23 +1029,13 @@ function QuestionCard({
   const pictures = stemPictures(question.draft.stem);
   const chooses = fixable && !locked;
   const stemText = plain(question.draft.stem);
-  const gapAnswers = question.draft.gapAnswers ?? [];
-  // A written registry item is stored as a single part with no stem; the paper
-  // prints that part as the question itself, without a letter.
-  const lonePart =
-    question.draft.type === "CQ" &&
-    question.draft.parts.length === 1 &&
-    !stemText &&
-    !plain(question.draft.passage ?? "") &&
-    question.draft.parts[0].options.every((option) => !plain(option))
-      ? question.draft.parts[0]
-      : null;
 
   const router = useRouter();
   const [editing, setEditing] = React.useState(false);
   const [stem, setStem] = React.useState("");
   const [stemInitial, setStemInitial] = React.useState("");
   const [parts, setParts] = React.useState<EditPart[]>([]);
+  const [layout, setLayout] = React.useState<EditLayout>({});
   const [options, setOptions] = React.useState<string[]>([]);
   const [optionsInitial, setOptionsInitial] = React.useState<string[]>([]);
   const [correctIndex, setCorrectIndex] = React.useState(-1);
@@ -807,11 +1044,13 @@ function QuestionCard({
   const [editError, setEditError] = React.useState<string | null>(null);
 
   const canEdit = editable && !locked && !question.questionId;
+  const layoutGapAnswers = layout.gapAnswers ?? [];
 
   function startEdit() {
     setStemInitial(question.draft.stem);
     setStem(question.draft.stem);
     setParts(editPartsFrom(question.draft));
+    setLayout(editLayoutFrom(question.draft));
     setOptionsInitial([...question.draft.options]);
     setOptions([...question.draft.options]);
     setCorrectIndex(question.draft.correctIndex);
@@ -824,6 +1063,10 @@ function QuestionCard({
     setParts((current) =>
       current.map((part) => (part.id === id ? { ...part, ...patch } : part)),
     );
+  }
+
+  function patchLayout(patch: Partial<EditLayout>) {
+    setLayout((current) => ({ ...current, ...patch }));
   }
 
   function saveEdit() {
@@ -851,6 +1094,21 @@ function QuestionCard({
               options: part.kind === "mcq" ? part.options : [],
               correctIndex: part.kind === "mcq" ? part.correctIndex : -1,
             })),
+            ...(layout.passage !== undefined
+              ? { passage: layout.passage }
+              : {}),
+            ...(layout.gapAnswers !== undefined
+              ? { gapAnswers: layout.gapAnswers }
+              : {}),
+            ...(layout.matchingColumns !== undefined
+              ? { matchingColumns: layout.matchingColumns }
+              : {}),
+            ...(layout.tableCompletion !== undefined
+              ? { tableCompletion: layout.tableCompletion }
+              : {}),
+            ...(layout.sentenceOrder !== undefined
+              ? { sentenceOrder: layout.sentenceOrder }
+              : {}),
           };
 
     React.startTransition(async () => {
@@ -914,28 +1172,32 @@ function QuestionCard({
           ) : null}
         </div>
 
-        {plain(question.draft.passage ?? "") ? (
-          <p className="rounded-lg border border-border/70 bg-surface/50 px-2.5 py-1.5 text-xs text-muted-foreground">
-            {plain(question.draft.passage ?? "")}
-          </p>
-        ) : null}
+        {question.draft.type === "MCQ" ? (
+          <>
+            {plain(question.draft.passage ?? "") ? (
+              <p className="rounded-lg border border-border/70 bg-surface/50 px-2.5 py-1.5 text-xs text-muted-foreground">
+                {plain(question.draft.passage ?? "")}
+              </p>
+            ) : null}
 
-        <p className="text-sm font-medium">
-          {stemText || (lonePart ? plain(lonePart.text) : question.preview)}
-        </p>
+            <p className="text-sm font-medium">
+              {stemText || question.preview}
+            </p>
 
-        {pictures.length > 0 ? (
-          <div className="flex flex-wrap gap-2">
-            {pictures.map((src) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                key={src}
-                src={src}
-                alt={t("Picture in this question")}
-                className="h-16 w-auto max-w-40 rounded-lg border border-border/70 bg-white object-contain"
-              />
-            ))}
-          </div>
+            {pictures.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {pictures.map((src) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={src}
+                    src={src}
+                    alt={t("Picture in this question")}
+                    className="h-16 w-auto max-w-40 rounded-lg border border-border/70 bg-white object-contain"
+                  />
+                ))}
+              </div>
+            ) : null}
+          </>
         ) : null}
 
         {placement && onPlacementChange ? (
@@ -1199,6 +1461,90 @@ function QuestionCard({
               )}
             </div>
 
+            {layout.passage !== undefined ||
+            layout.gapAnswers !== undefined ||
+            layout.matchingColumns !== undefined ||
+            layout.tableCompletion !== undefined ||
+            layout.sentenceOrder !== undefined ? (
+              <div className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-white p-3">
+                <span className="text-xs font-medium text-foreground">
+                  {t("Question layout")}
+                </span>
+                {layout.passage !== undefined ? (
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs text-muted-foreground">
+                      {t("Passage")}
+                    </span>
+                    <RichTextEditor
+                      name={`edit_${question.id}_passage`}
+                      defaultValue={layout.passage}
+                      placeholder={t("Type the passage…")}
+                      minHeight={80}
+                      ariaLabel={t("Passage")}
+                      voiceLanguage={question.draft.language}
+                      onChange={(html) => patchLayout({ passage: html })}
+                      imageUpload={imageUpload}
+                    />
+                  </div>
+                ) : null}
+                {layout.gapAnswers !== undefined ? (
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs text-muted-foreground">
+                      {t("Answers")}
+                    </span>
+                    <div className="grid gap-1.5 sm:grid-cols-2">
+                      {layoutGapAnswers.map((answer, index) => (
+                        <label
+                          key={index}
+                          className="flex items-center gap-1.5 text-xs text-muted-foreground"
+                        >
+                          <span className="shrink-0">
+                            ({cqPartKey(index)})
+                          </span>
+                          <Input
+                            value={plain(answer)}
+                            aria-label={t("Answer for gap {number}", {
+                              number: index + 1,
+                            })}
+                            onChange={(event) => {
+                              const gapAnswers = [...layoutGapAnswers];
+                              gapAnswers[index] = event.target.value;
+                              patchLayout({ gapAnswers });
+                            }}
+                            className="h-9 flex-1 text-xs"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+                {layout.matchingColumns ? (
+                  <MatchingGridEditor
+                    columns={layout.matchingColumns}
+                    onChange={(matchingColumns) =>
+                      patchLayout({ matchingColumns })
+                    }
+                  />
+                ) : null}
+                {layout.tableCompletion ? (
+                  <TableCompletionEditor
+                    table={layout.tableCompletion}
+                    onChange={(tableCompletion) =>
+                      patchLayout({ tableCompletion })
+                    }
+                  />
+                ) : null}
+                {layout.sentenceOrder ? (
+                  <SentenceOrderEditor
+                    order={layout.sentenceOrder}
+                    onChange={(sentenceOrder) =>
+                      patchLayout({ sentenceOrder })
+                    }
+                  />
+                ) : null}
+              </div>
+            ) : null}
+
             {editError ? (
               <p role="alert" className="text-xs text-destructive">
                 {t.text(editError)}
@@ -1229,68 +1575,22 @@ function QuestionCard({
           </div>
         ) : (
           <div className="flex flex-col gap-2">
-            {lonePart ? (
-              plain(lonePart.answer) ? (
-                <p className="text-xs text-muted-foreground">
-                  <span className="font-medium text-foreground">
-                    {t("Answer")}:
-                  </span>{" "}
-                  {plain(lonePart.answer)}
-                </p>
-              ) : null
-            ) : gapAnswers.length > 0 ? (
-              <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                <li className="font-medium text-foreground">{t("Answer")}:</li>
-                {gapAnswers.map((answer, index) =>
-                  plain(answer) ? (
-                    <li key={index} className="flex gap-1">
-                      <span>({cqPartKey(index)})</span>
-                      <span className="text-foreground">{plain(answer)}</span>
-                    </li>
-                  ) : null,
-                )}
-              </ul>
-            ) : (
-              <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
-                {question.draft.parts.map((part) => (
-                  <li key={part.key} className="flex flex-col gap-0.5">
-                    <div className="flex gap-1.5">
-                      <span className="shrink-0">({part.key})</span>
-                      <span>{plain(part.text)}</span>
-                      <span className="ml-auto shrink-0 tabular-nums">
-                        {part.marks}
-                      </span>
-                    </div>
-                    {part.options.some((option) => plain(option)) ? (
-                      <div className="flex flex-wrap gap-x-4 gap-y-0.5 pl-5 text-xs">
-                        {part.options.map((option, index) =>
-                          plain(option) ? (
-                            <span
-                              key={index}
-                              className={cn(
-                                "flex gap-1",
-                                index === part.correctIndex &&
-                                  "font-medium text-foreground",
-                              )}
-                            >
-                              <span>({romanOptionKey(index)})</span>
-                              <span>{plain(option)}</span>
-                            </span>
-                          ) : null,
-                        )}
-                      </div>
-                    ) : null}
-                  </li>
-                ))}
-                {question.draft.parts.length === 0 ? (
-                  <li className="text-xs italic">
-                    {t("No parts — the whole question carries {count} marks.", {
-                      count: marks ?? 1,
-                    })}
-                  </li>
-                ) : null}
-              </ul>
-            )}
+            <QuestionBody
+              payload={cqPayloadFrom(question.draft)}
+              language={question.draft.language}
+              marks={marks ?? undefined}
+              questionTypeKey={question.draft.questionTypeKey}
+              showAnswers
+              className="rounded-xl border border-border/60 bg-white/60 p-3"
+            />
+            {question.draft.parts.length === 0 &&
+            !plain(question.draft.stem) ? (
+              <p className="text-xs italic text-muted-foreground">
+                {t("No parts — the whole question carries {count} marks.", {
+                  count: marks ?? 1,
+                })}
+              </p>
+            ) : null}
             {canEdit ? (
               <Button
                 type="button"

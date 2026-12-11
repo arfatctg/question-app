@@ -20,8 +20,12 @@ import { getT } from "@/i18n/server";
 import type { ActionState } from "@/lib/form-state";
 import { PERMISSIONS } from "@/lib/permissions";
 import { buildFingerprint } from "@/lib/question-fingerprint";
-import { validateQuestionDraft } from "@/lib/questions";
-import { defaultQuestionTypeForShape } from "@/lib/section-types";
+import { stripHtml, validateQuestionDraft } from "@/lib/questions";
+import {
+  defaultQuestionTypeForShape,
+  resolveDraftQuestionTypeKey,
+  sectionTypesForClassSubject,
+} from "@/lib/section-types";
 import { canMaster } from "@/lib/session";
 import { storeUpload } from "@/lib/storage";
 import { resolveClassSubjectForWrite } from "@/lib/taxonomy-alias";
@@ -258,9 +262,10 @@ export async function commitExtraction(
       .map((row) => `${row.type}:${row.fingerprint}`),
   );
 
-  const [mcqType, cqType] = await Promise.all([
+  const [mcqType, cqType, registeredTypes] = await Promise.all([
     defaultQuestionTypeForShape(link.classId, link.subjectId, "mcq"),
     defaultQuestionTypeForShape(link.classId, link.subjectId, "parts"),
+    sectionTypesForClassSubject(link.classId, link.subjectId),
   ]);
 
   const created = new Map<string, string>();
@@ -295,8 +300,11 @@ export async function commitExtraction(
               chapterId: chapterId || null,
               lessonId: lessonId || null,
               type: item.draft.type,
-              questionTypeKey:
-                (item.draft.type === "MCQ" ? mcqType : cqType)?.key ?? null,
+              questionTypeKey: resolveDraftQuestionTypeKey(
+                item.draft,
+                registeredTypes,
+                item.draft.type === "MCQ" ? mcqType : cqType,
+              ),
               language: item.draft.language,
               status: "DRAFT",
               marks: validation.marks,
@@ -456,7 +464,18 @@ export async function updateExtractionQuestion(
   }
 
   const normalized = normalizeExtractionEdit(edit);
-  if (!normalized.stem) return { error: t("The question text is required.") };
+  // Grid, table, story and written types print no stem: their whole question
+  // lives in the layout or in part "a", so an empty stem is not an error there.
+  const hasBody =
+    normalized.parts.length > 0 ||
+    Boolean(normalized.matchingColumns) ||
+    Boolean(normalized.tableCompletion) ||
+    Boolean(normalized.sentenceOrder) ||
+    Boolean(stripHtml(normalized.passage ?? "").trim()) ||
+    (normalized.gapAnswers ?? []).some((answer) => Boolean(stripHtml(answer).trim()));
+  if (!stripHtml(normalized.stem).trim() && !hasBody) {
+    return { error: t("The question text is required.") };
+  }
 
   const updated = toExtractedQuestion({
     id: target.id,

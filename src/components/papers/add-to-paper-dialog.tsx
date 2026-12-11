@@ -41,6 +41,7 @@ import {
 import {
   addExtractionQuestionsToPapers,
   loadExtractionPaperTargets,
+  type ExtractionPlacementInput,
 } from "@/lib/tenant-question-actions";
 import { useLocale, useT } from "@/i18n/client";
 import { formatDate } from "@/i18n/format";
@@ -85,6 +86,8 @@ export type ScanPlacement = {
   jobId: string;
   classId: string;
   classSubjectId: string;
+  /** The chapter each drafted question is filed under, when the review set one. */
+  placements?: ExtractionPlacementInput;
 };
 
 function statusLabel(t: Translate, status: string) {
@@ -269,6 +272,7 @@ export function AddToPaperDialog({
           classSubjectId: scanClassSubjectId,
           targets,
           addToLibrary,
+          placements: scan.placements,
         });
         if (!response.ok) {
           setError(response.error);

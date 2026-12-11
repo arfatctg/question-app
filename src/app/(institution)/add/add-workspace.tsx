@@ -170,7 +170,12 @@ export function AddWorkspace({
             ))}
           </div>
           <div hidden={scanMode !== "senior"}>
-            <ScanPanel configured={scanConfigured} quota={scanQuota} />
+            <ScanPanel
+              classes={classes}
+              sectionTypes={sectionTypes}
+              configured={scanConfigured}
+              quota={scanQuota}
+            />
           </div>
           <div hidden={scanMode !== "primary"}>
             <PrimaryScanPanel

@@ -22,6 +22,7 @@ import {
 import { MAX_AUDIO_BYTES, transcribeAudio } from "@/lib/ai/voice";
 import { recordAudit } from "@/lib/audit";
 import { applyExtractedImages } from "@/lib/extraction-images";
+import { resolveChapterRef } from "@/lib/generation-placement";
 import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import type { ActionState } from "@/lib/form-state";
@@ -35,10 +36,15 @@ import {
 } from "@/lib/question-form";
 import {
   readDraftFromForm,
+  stripHtml,
   type MediaUploadResult,
   validateQuestionDraft,
 } from "@/lib/questions";
-import { defaultQuestionTypeForShape } from "@/lib/section-types";
+import {
+  defaultQuestionTypeForShape,
+  resolveDraftQuestionTypeKey,
+  sectionTypesForClassSubject,
+} from "@/lib/section-types";
 import {
   consumeQuota,
   questionCapacity,
@@ -481,6 +487,8 @@ function scanPageOutput(
 export async function createInstitutionScanBatch(input: {
   files: { name: string; mimeType: string }[];
   captureImages?: boolean;
+  classId?: string;
+  classSubjectId?: string;
 }): Promise<ScanBatchResult> {
   const t = await getT();
   const tenant = await requireTenant();
@@ -489,6 +497,35 @@ export async function createInstitutionScanBatch(input: {
   }
   const write = await requireWriteAccess(tenant.institution.id);
   if (!write.ok) return { ok: false, error: t.text(write.error) };
+
+  const classId = typeof input?.classId === "string" ? input.classId : "";
+  const classSubjectId =
+    typeof input?.classSubjectId === "string" ? input.classSubjectId : "";
+  if (!classId || !classSubjectId) {
+    return { ok: false, error: t("Choose the class and subject for these questions.") };
+  }
+  const resolved = await resolveClassSubjectForWrite(classId, classSubjectId);
+  if (!resolved.ok) return { ok: false, error: t.text(resolved.error) };
+
+  const [classRow, subjectRow, types, chapters] = await Promise.all([
+    db.class.findUnique({
+      where: { id: classId },
+      select: { name: true, nameBn: true },
+    }),
+    db.subject.findUnique({
+      where: { id: resolved.link.subjectId },
+      select: { name: true, nameBn: true },
+    }),
+    sectionTypesForClassSubject(classId, resolved.link.subjectId),
+    db.chapter.findMany({
+      where: { classSubjectId: resolved.link.id },
+      orderBy: { order: "asc" },
+      select: { id: true, title: true, titleBn: true },
+    }),
+  ]);
+  if (!classRow || !subjectRow) {
+    return { ok: false, error: t("That class and subject pairing is not available.") };
+  }
 
   const files = Array.isArray(input?.files) ? input.files : [];
   if (files.length === 0) {
@@ -542,6 +579,19 @@ export async function createInstitutionScanBatch(input: {
             : `${pages.length} scanned pages`,
         questions: [],
         pages,
+        classId,
+        classSubjectId,
+        className: classRow.nameBn || classRow.name,
+        subjectName: subjectRow.nameBn || subjectRow.name,
+        types: types.map((type) => ({
+          key: type.key,
+          label: type.label,
+          labelBn: type.labelBn,
+          instruction: type.instruction,
+          instructionBn: type.instructionBn,
+          shape: type.shape,
+        })),
+        chapters,
         ...(captureImages ? { imageCapture: true } : {}),
       } as unknown as Prisma.InputJsonValue,
     },
@@ -690,7 +740,15 @@ export async function readInstitutionScanPage(
       mimeType: page.mimeType,
       fileName: page.fileName,
     },
-    { captureImages: capture },
+    {
+      captureImages: capture,
+      context: {
+        className: output.className ?? null,
+        subjectName: output.subjectName ?? null,
+        types: output.types ?? [],
+        chapters: output.chapters ?? [],
+      },
+    },
   );
   if (!result.ok) return fail(result.error, true);
   if (result.drafts.length === 0) {
@@ -710,10 +768,12 @@ export async function readInstitutionScanPage(
       ).drafts
     : result.drafts;
 
+  const chapters = Array.isArray(output.chapters) ? output.chapters : [];
   const questions: ExtractedQuestion[] = drafts.map((draft, draftIndex) =>
     toExtractedQuestion({
       id: `p${index + 1}q${draftIndex + 1}`,
       draft,
+      chapterId: resolveChapterRef(chapters, draft.chapterRef),
     }),
   );
 
@@ -761,6 +821,62 @@ export async function readInstitutionScanPage(
   revalidatePath(`/add/extractions/${job.id}`);
   revalidatePath("/add");
   return { ok: true, questions: questions.length };
+}
+
+/**
+ * Resolves the chapter and lesson each scanned question is filed under. Only
+ * chapters of this class+subject are accepted, and only lessons of those
+ * chapters; anything else falls back to "No chapter".
+ */
+async function resolveExtractionPlacements({
+  classSubjectId,
+  questions,
+  placements,
+}: {
+  classSubjectId: string;
+  questions: ExtractedQuestion[];
+  placements?: ExtractionPlacementInput;
+}): Promise<Map<string, { chapterId: string; lessonId: string | null }>> {
+  const wanted = new Map<string, { chapterId: string; lessonId: string }>();
+  for (const question of questions) {
+    const entry = placements?.[question.id];
+    const chapterId = (
+      entry ? (entry.chapterId ?? "") : (question.chapterId ?? "")
+    ).trim();
+    if (!chapterId) continue;
+    const lessonId = (
+      entry ? (entry.lessonId ?? "") : (question.lessonId ?? "")
+    ).trim();
+    wanted.set(question.id, { chapterId, lessonId });
+  }
+
+  const chapterIds = [...new Set([...wanted.values()].map((row) => row.chapterId))];
+  const chapters = chapterIds.length
+    ? await db.chapter.findMany({
+        where: { id: { in: chapterIds }, classSubjectId },
+        select: {
+          id: true,
+          lessons: { select: { id: true } },
+        },
+      })
+    : [];
+  const lessonsByChapter = new Map(
+    chapters.map((chapter) => [
+      chapter.id,
+      new Set(chapter.lessons.map((lesson) => lesson.id)),
+    ]),
+  );
+
+  const resolved = new Map<string, { chapterId: string; lessonId: string | null }>();
+  for (const [questionId, row] of wanted) {
+    const lessons = lessonsByChapter.get(row.chapterId);
+    if (!lessons) continue;
+    resolved.set(questionId, {
+      chapterId: row.chapterId,
+      lessonId: lessons.has(row.lessonId) ? row.lessonId : null,
+    });
+  }
+  return resolved;
 }
 
 export async function commitInstitutionExtraction(
@@ -858,10 +974,24 @@ export async function commitInstitutionExtraction(
       .map((row) => `${row.type}:${row.fingerprint}`),
   );
 
-  const [mcqType, cqType] = await Promise.all([
+  const [mcqType, cqType, registeredTypes] = await Promise.all([
     defaultQuestionTypeForShape(link.classId, link.subjectId, "mcq"),
     defaultQuestionTypeForShape(link.classId, link.subjectId, "parts"),
+    sectionTypesForClassSubject(link.classId, link.subjectId),
   ]);
+
+  const placementInput: ExtractionPlacementInput = {};
+  for (const item of chosen) {
+    placementInput[item.id] = {
+      chapterId: formText(formData, `placement.${item.id}.chapterId`) || chapterId,
+      lessonId: formText(formData, `placement.${item.id}.lessonId`) || lessonId,
+    };
+  }
+  const placements = await resolveExtractionPlacements({
+    classSubjectId,
+    questions: chosen,
+    placements: placementInput,
+  });
 
   const created = new Map<string, string>();
   let skipped = 0;
@@ -892,11 +1022,14 @@ export async function commitInstitutionExtraction(
               classId: link.classId,
               classSubjectId,
               subjectId: link.subjectId,
-              chapterId: chapterId || null,
-              lessonId: lessonId || null,
+              chapterId: placements.get(item.id)?.chapterId ?? null,
+              lessonId: placements.get(item.id)?.lessonId ?? null,
               type: item.draft.type,
-              questionTypeKey:
-                (item.draft.type === "MCQ" ? mcqType : cqType)?.key ?? null,
+              questionTypeKey: resolveDraftQuestionTypeKey(
+                item.draft,
+                registeredTypes,
+                item.draft.type === "MCQ" ? mcqType : cqType,
+              ),
               language: item.draft.language,
               status: "PUBLISHED",
               marks: validation.marks,
@@ -929,7 +1062,15 @@ export async function commitInstitutionExtraction(
 
   const withId = (question: ExtractedQuestion): ExtractedQuestion => {
     const questionId = created.get(question.id);
-    return questionId ? { ...question, questionId, unlisted: false } : question;
+    if (!questionId) return question;
+    const spot = placements.get(question.id);
+    return {
+      ...question,
+      questionId,
+      unlisted: false,
+      chapterId: spot?.chapterId ?? question.chapterId ?? null,
+      lessonId: spot?.lessonId ?? question.lessonId ?? null,
+    };
   };
   const nextOutput: ExtractionOutput = {
     ...output,
@@ -1023,6 +1164,8 @@ export async function setInstitutionExtractionAnswer(
     id: target.id,
     draft: { ...target.draft, correctIndex },
     questionId: target.questionId,
+    chapterId: target.chapterId ?? null,
+    lessonId: target.lessonId ?? null,
   });
 
   const nextOutput = replaceExtractionQuestion(output, updated);
@@ -1069,7 +1212,18 @@ export async function setInstitutionExtractionQuestion(
   if (target.questionId) return { error: t("That question has already been added.") };
 
   const normalized = normalizeExtractionEdit(edit);
-  if (!normalized.stem) return { error: t("The question text is required.") };
+  // Grid, table, story and written types print no stem: their whole question
+  // lives in the layout or in part "a", so an empty stem is not an error there.
+  const hasBody =
+    normalized.parts.length > 0 ||
+    Boolean(normalized.matchingColumns) ||
+    Boolean(normalized.tableCompletion) ||
+    Boolean(normalized.sentenceOrder) ||
+    Boolean(stripHtml(normalized.passage ?? "").trim()) ||
+    (normalized.gapAnswers ?? []).some((answer) => Boolean(stripHtml(answer).trim()));
+  if (!stripHtml(normalized.stem).trim() && !hasBody) {
+    return { error: t("The question text is required.") };
+  }
   if (target.draft.type === "MCQ" && !Array.isArray(edit.options)) {
     return { error: t("Only multiple-choice options can be edited here.") };
   }
@@ -1088,6 +1242,8 @@ export async function setInstitutionExtractionQuestion(
     id: target.id,
     draft,
     questionId: target.questionId,
+    chapterId: target.chapterId ?? null,
+    lessonId: target.lessonId ?? null,
   });
 
   const nextOutput = replaceExtractionQuestion(output, updated);
@@ -1113,7 +1269,15 @@ export type ExtractionPapersInput = {
   targets: AddToPapersTarget[];
   /** False keeps the new questions out of My Library. */
   addToLibrary: boolean;
+  /** The chapter each scanned question is filed under, when the reviewer set one. */
+  placements?: ExtractionPlacementInput;
 };
+
+/** A reviewer's per-question chapter/lesson choice, keyed by extraction id. */
+export type ExtractionPlacementInput = Record<
+  string,
+  { chapterId?: string | null; lessonId?: string | null }
+>;
 
 export type ExtractionPapersSuccess = {
   ok: true;
@@ -1286,10 +1450,17 @@ export async function addExtractionQuestionsToPapers(
     if (row.fingerprint) byFingerprint.set(`${row.type}:${row.fingerprint}`, row);
   }
 
-  const [mcqType, cqType] = await Promise.all([
+  const [mcqType, cqType, registeredTypes] = await Promise.all([
     defaultQuestionTypeForShape(link.classId, link.subjectId, "mcq"),
     defaultQuestionTypeForShape(link.classId, link.subjectId, "parts"),
+    sectionTypesForClassSubject(link.classId, link.subjectId),
   ]);
+
+  const placements = await resolveExtractionPlacements({
+    classSubjectId: input.classSubjectId,
+    questions: chosen,
+    placements: input.placements,
+  });
 
   const placed: PlaceableQuestion[] = [];
   const resolvedIds = new Map<string, string>();
@@ -1337,11 +1508,14 @@ export async function addExtractionQuestionsToPapers(
               classId: link.classId,
               classSubjectId: input.classSubjectId,
               subjectId: link.subjectId,
-              chapterId: null,
-              lessonId: null,
+              chapterId: placements.get(item.id)?.chapterId ?? null,
+              lessonId: placements.get(item.id)?.lessonId ?? null,
               type: item.draft.type,
-              questionTypeKey:
-                (item.draft.type === "MCQ" ? mcqType : cqType)?.key ?? null,
+              questionTypeKey: resolveDraftQuestionTypeKey(
+                item.draft,
+                registeredTypes,
+                item.draft.type === "MCQ" ? mcqType : cqType,
+              ),
               language: item.draft.language,
               status: "PUBLISHED",
               marks: validation.marks,

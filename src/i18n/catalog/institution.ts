@@ -176,10 +176,12 @@ export const institution = {
   "Annual Examination 2026": "বার্ষিক পরীক্ষা 2026",
   "Answer": "উত্তর",
   "Answer (optional)": "উত্তর (ঐচ্ছিক)",
+  "Answer for gap {number}": "{number} নম্বর শূন্যস্থানের উত্তর",
   "Answer for part ({part})": "অংশ ({part})-এর উত্তর",
   "Answer options": "উত্তরের অপশন",
   "Answer set": "উত্তর নির্ধারিত",
   "Answer set to option {letter}.": "উত্তর অপশন {letter}-এ নির্ধারিত হয়েছে।",
+  "Answers": "উত্তরসমূহ",
   "Application": "আবেদন",
   "Apply": "প্রয়োগ করুন",
   "Apply a chapter to every question": "প্রতিটি প্রশ্নে একটি অধ্যায় প্রয়োগ করুন",
@@ -536,6 +538,7 @@ export const institution = {
   "Part ({part}) answer": "অংশ ({part})-এর উত্তর",
   "Part ({part}) option {letter}": "অংশ ({part})-এর অপশন {letter}",
   "Part ({part}) text": "অংশ ({part})-এর লেখা",
+  "Passage": "মূল লেখা",
   "Payment for the {plan} plan is overdue. Renew before {date} to avoid a lapse.":
     "{plan} প্ল্যানের পেমেন্ট বিলম্বিত। মেয়াদ ফুরানোর আগে {date}-এর মধ্যে নবায়ন করুন।",
   "Payment overdue": "পেমেন্ট বিলম্বিত",
@@ -589,6 +592,7 @@ export const institution = {
   "question": "প্রশ্ন",
   "Question added to your library. It is ready to use in a paper.":
     "প্রশ্নটি আপনার লাইব্রেরিতে যোগ হয়েছে। এখনই প্রশ্নপত্রে ব্যবহার করা যাবে।",
+  "Question layout": "প্রশ্নের বিন্যাস",
   "Question marks": "প্রশ্নের নম্বর",
   "Question preview": "প্রশ্নের প্রিভিউ",
   "Question scanning has not been set up by the platform team yet. You can still add questions by hand.":
@@ -836,6 +840,7 @@ export const institution = {
   "Type here…": "এখানে লিখুন…",
   "Type RESTORE to confirm": "নিশ্চিত করতে RESTORE লিখুন",
   "Type the part…": "অংশটি লিখুন…",
+  "Type the passage…": "মূল লেখাটি লিখুন…",
   "Type the question…": "প্রশ্নটি লিখুন…",
   "Type, dictate with Voice, or add a picture inside the text.":
     "লিখুন, ভয়েস দিয়ে ডিক্টেট করুন, বা লেখার ভেতরে একটি ছবি যোগ করুন।",
@@ -1146,6 +1151,19 @@ export const institution = {
   "Whose paper is this?": "এটি কোন শ্রেণির প্রশ্নপত্র?",
   "Choose the class and subject so each item lands in the right Primary section.":
     "শ্রেণি ও বিষয় বেছে নিন, যাতে প্রতিটি আইটেম সঠিক প্রাথমিক সেকশনে যায়।",
+  "Choose the class and subject so the AI recognises each question's type and layout.":
+    "শ্রেণি ও বিষয় বেছে নিন, যাতে AI প্রতিটি প্রশ্নের ধরন ও বিন্যাস চিনতে পারে।",
+  Class: "শ্রেণি",
+  Subject: "বিষয়",
+  "Choose a class and subject first.": "আগে শ্রেণি ও বিষয় বেছে নিন।",
+  "Choose the class and subject for these questions.":
+    "এই প্রশ্নগুলোর জন্য শ্রেণি ও বিষয় বেছে নিন।",
+  "This subject has no question types set up yet.":
+    "এই বিষয়ে এখনো কোনো প্রশ্নের ধরন সেট করা হয়নি।",
+  "2. Read the pages — each question is given its type and layout.":
+    "২. পৃষ্ঠাগুলো পড়ুন — প্রতিটি প্রশ্নের ধরন ও বিন্যাস নির্ধারণ করা হয়।",
+  "3. Check the wording, layout and type of every question.":
+    "৩. প্রতিটি প্রশ্নের শব্দ, বিন্যাস ও ধরন যাচাই করুন।",
   "No subjects": "কোনো বিষয় নেই",
   "Scan a class 1–5 paper": "১–৫ শ্রেণির প্রশ্নপত্র স্ক্যান করুন",
   "Add every page of the paper, put them in order, and the AI files each item into your Primary sections. Nothing is saved until you check it and add it yourself.":
@@ -1168,10 +1186,13 @@ export const institution = {
   "Tick a cell to make it a gap; gaps are numbered (i), (ii), … in reading order.":
     "শূন্যস্থান করতে ঘরটিতে টিক দিন; শূন্যস্থানগুলো পড়ার ক্রমে (i), (ii), … হিসেবে নম্বর পায়।",
   "Column {number}": "{number} নম্বর কলাম",
+  "Columns and rows": "কলাম ও সারি",
   "Remove column {number}": "{number} নম্বর কলাম মুছুন",
   "Add column": "কলাম যোগ করুন",
   "Row {row}, column {column}": "{row} নম্বর সারি, {column} নম্বর কলাম",
   Gap: "শূন্যস্থান",
+  "Gap in row {row}, column {column}":
+    "{row} নম্বর সারি, {column} নম্বর কলামে শূন্যস্থান",
   "Remove row {number}": "{number} নম্বর সারি মুছুন",
   "Add row": "সারি যোগ করুন",
   "Mark at least one table cell as a gap.": "অন্তত একটি ঘর শূন্যস্থান হিসেবে চিহ্নিত করুন।",
@@ -1203,6 +1224,7 @@ export const institution = {
     "প্রতিটি কলামে অংশ আছে এমন অন্তত একটি সারি যোগ করুন।",
   "Answer key, row 1: {sentence}": "উত্তরপত্র, ১ নম্বর সারি: {sentence}",
   Sentences: "বাক্য",
+  "Sentences, one per line": "বাক্যগুলো, প্রতি লাইনে একটি",
   "The paper adds the (a)–(h) labels and the mark line for this instruction.":
     "প্রশ্নপত্র নিজেই (ক)–(ঝ) নম্বর ও নম্বর-সারি যোগ করে।",
   "Write the sentences in the order the paper should print them. The number beside each sentence is its correct place in the story.":

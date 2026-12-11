@@ -57,12 +57,16 @@ export async function GET(request: Request) {
       orderBy: { subject: { name: "asc" } },
       select: {
         id: true,
+        classId: true,
         subject: { select: { id: true, name: true, nameBn: true } },
       },
     });
     return NextResponse.json({
       subjects: links.map((link) => ({
         classSubjectId: link.id,
+        // The class that owns the curriculum these subjects come from, so a
+        // shared class (10 → 9) can match the same section-type targets.
+        classId: link.classId,
         id: link.subject.id,
         name: link.subject.name,
         nameBn: link.subject.nameBn,

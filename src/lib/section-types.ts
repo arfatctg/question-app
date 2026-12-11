@@ -1,7 +1,11 @@
 import { cache } from "react";
 import type { PrimarySectionShape } from "@prisma/client";
 import { db } from "@/lib/db";
-import type { SectionShape, SectionTypeOption } from "@/lib/group-kinds";
+import {
+  SHAPE_STORAGE_TYPE,
+  type SectionShape,
+  type SectionTypeOption,
+} from "@/lib/group-kinds";
 import { curriculumOwnerClassId } from "@/lib/taxonomy-alias";
 
 /**
@@ -162,6 +166,23 @@ export async function questionTypeForClassSubject(
   return (
     types.find((type) => type.id === keyOrId || type.key === keyOrId) ?? null
   );
+}
+
+/**
+ * The registry key a draft should be stored under: the type the scan or the
+ * author picked, when it is offered for this class+subject and its shape stores
+ * the draft's type; otherwise the fallback for that type (MCQ or CQ).
+ */
+export function resolveDraftQuestionTypeKey(
+  draft: { type: "MCQ" | "CQ"; questionTypeKey?: string | null },
+  registeredTypes: readonly SectionTypeOption[],
+  fallback: SectionTypeOption | null,
+): string | null {
+  const typed = draft.questionTypeKey
+    ? registeredTypes.find((type) => type.key === draft.questionTypeKey)
+    : undefined;
+  if (typed && SHAPE_STORAGE_TYPE[typed.shape] === draft.type) return typed.key;
+  return fallback?.key ?? null;
 }
 
 /**

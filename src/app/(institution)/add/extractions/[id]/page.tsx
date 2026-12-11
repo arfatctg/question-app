@@ -101,6 +101,14 @@ export default async function TenantExtractionReviewPage({
         })
       : [];
 
+  const typeLabels = Object.fromEntries(
+    (output.types ?? []).map((type) => [type.key, type.labelBn || type.label]),
+  );
+  const initialTaxonomy =
+    output.classId && output.classSubjectId
+      ? { classId: output.classId, classSubjectId: output.classSubjectId }
+      : undefined;
+
   const committed = Boolean(output.committedAt);
   const ready = questions.filter(
     (question) => question.valid && !question.questionId,
@@ -138,6 +146,9 @@ export default async function TenantExtractionReviewPage({
         title={fileName}
         description={[
           t(isPdf ? "PDF read" : "Image read"),
+          output.className && output.subjectName
+            ? `${output.className} · ${output.subjectName}`
+            : null,
           t.plural(questions.length, {
             one: "{count} question",
             other: "{count} questions",
@@ -367,7 +378,10 @@ export default async function TenantExtractionReviewPage({
           updateQuestion={setInstitutionExtractionQuestion}
           taxonomyUrl="/api/taxonomy"
           submitTarget="library"
+          typeLabels={typeLabels}
+          initialTaxonomy={initialTaxonomy}
           editableTypes={["CQ", "MCQ"]}
+          perQuestionPlacement
           paperPlacement
           uploadImage={uploadInstitutionReviewImage}
         />

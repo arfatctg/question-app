@@ -370,12 +370,15 @@
     },
     {
       "key": "changing_sentences",
-      "label": "Changing Sentences",
-      "labelBn": "Changing Sentences",
+      "label": "Transformation of Sentences",
+      "labelBn": "Transformation of Sentences",
+      "instruction": "Transformation of Sentences",
+      "instructionBn": "Transformation of Sentences",
       "shape": "TOPIC",
       "perItemMarks": 1,
       "order": 34,
       "sourceLabels": [
+        "Transformation of Sentences",
         "Changing Sentences"
       ]
     },

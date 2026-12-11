@@ -46,6 +46,16 @@ import {
 
 export { loadAiConfig };
 
+/** One question type offered for the paper being scanned. */
+export type ExtractionTypeHint = {
+    key: string;
+    label: string;
+    labelBn: string;
+    instruction: string;
+    instructionBn: string;
+    shape: string;
+};
+
 export type ExtractionOutput = {
     fileName: string;
     questions: ExtractedQuestion[];
@@ -56,6 +66,23 @@ export type ExtractionOutput = {
     skipped?: number;
     /** Set when the scan asked the model to mark and crop pictures. */
     imageCapture?: boolean;
+    /** The class and subject the scan was told to read the paper for. */
+    classId?: string;
+    classSubjectId?: string;
+    className?: string;
+    subjectName?: string;
+    /** The registry types the model may detect on this paper's questions. */
+    types?: ExtractionTypeHint[];
+    /** The subject's chapters, in order, so a question can name its own. */
+    chapters?: ChapterLike[];
+};
+
+/** Class, subject and type catalog handed to the extraction prompt. */
+export type ExtractionContext = {
+    className?: string | null;
+    subjectName?: string | null;
+    types?: ExtractionTypeHint[];
+    chapters?: ChapterLike[];
 };
 
 export type ExtractionPage = {
@@ -196,6 +223,12 @@ export type ExtractionQuestionEdit = {
     marks: number | null;
     options?: string[];
     correctIndex?: number;
+    /** The structured layout a type prints; sent only when the card edits it. */
+    passage?: string;
+    gapAnswers?: string[];
+    matchingColumns?: MatchingColumns;
+    tableCompletion?: TableCompletion;
+    sentenceOrder?: SentenceOrder;
 };
 
 function partMarks(value: unknown) {
@@ -211,6 +244,11 @@ export function normalizeExtractionEdit(edit: ExtractionQuestionEdit): {
     marks: number | null;
     options?: string[];
     correctIndex?: number;
+    passage?: string;
+    gapAnswers?: string[];
+    matchingColumns?: MatchingColumns;
+    tableCompletion?: TableCompletion;
+    sentenceOrder?: SentenceOrder;
 } {
     const kept = (Array.isArray(edit.parts) ? edit.parts : [])
         .slice(0, CQ_PART_ALPHABET.length)
@@ -250,6 +288,7 @@ export function normalizeExtractionEdit(edit: ExtractionQuestionEdit): {
             edit.marks > 0
                 ? Math.min(edit.marks, 100)
                 : null,
+        ...normalizeEditLayout(edit),
     };
 
     // MCQ options are only sent by the generation editor; extraction leaves them out.
@@ -269,6 +308,70 @@ export function normalizeExtractionEdit(edit: ExtractionQuestionEdit): {
     }
 
     return normalized;
+}
+
+/** Sanitizes the structured layout fields a reviewer edited on a card. */
+function normalizeEditLayout(edit: ExtractionQuestionEdit): {
+    passage?: string;
+    gapAnswers?: string[];
+    matchingColumns?: MatchingColumns;
+    tableCompletion?: TableCompletion;
+    sentenceOrder?: SentenceOrder;
+} {
+    const layout: ReturnType<typeof normalizeEditLayout> = {};
+    if (edit.passage !== undefined) {
+        layout.passage = sanitizeRichHtml(edit.passage);
+    }
+    if (Array.isArray(edit.gapAnswers)) {
+        const answers = edit.gapAnswers
+            .slice(0, MAX_GAP_ANSWERS)
+            .map((answer) => sanitizeRichHtml(asText(answer)));
+        while (answers.length > 0 && !stripHtml(answers[answers.length - 1])) {
+            answers.pop();
+        }
+        layout.gapAnswers = answers;
+    }
+    // A layout the reviewer broke stays as it was rather than disappearing.
+    const matchingColumns = edit.matchingColumns
+        ? coerceMatchingColumns(edit.matchingColumns)
+        : undefined;
+    if (matchingColumns) layout.matchingColumns = matchingColumns;
+    const tableCompletion = edit.tableCompletion
+        ? coerceTableCompletion(edit.tableCompletion)
+        : undefined;
+    if (tableCompletion) layout.tableCompletion = tableCompletion;
+    const sentenceOrder = edit.sentenceOrder
+        ? normalizeSentenceOrderEdit(edit.sentenceOrder)
+        : undefined;
+    if (sentenceOrder) layout.sentenceOrder = sentenceOrder;
+    return layout;
+}
+
+/**
+ * Keeps a reviewer's sentence list in its printed order. The answer positions
+ * stay as stored while the list length holds; a resized list renumbers 1…n.
+ */
+function normalizeSentenceOrderEdit(raw: SentenceOrder): SentenceOrder | undefined {
+    const sentences = (Array.isArray(raw.sentences) ? raw.sentences : [])
+        .slice(0, SENTENCE_ORDER_MAX)
+        .map((sentence) => sanitizeRichHtml(asText(sentence)).trim());
+    if (sentences.length < SENTENCE_ORDER_MIN) return undefined;
+    const positions = Array.isArray(raw.positions) ? raw.positions : [];
+    const usable =
+        positions.length === sentences.length &&
+        positions.every(
+            (position) =>
+                Number.isInteger(position) &&
+                position >= 1 &&
+                position <= sentences.length,
+        ) &&
+        new Set(positions).size === sentences.length;
+    return {
+        sentences,
+        positions: usable
+            ? positions.map((position) => Number(position))
+            : sentences.map((_, index) => index + 1),
+    };
 }
 
 export type ExtractionRequest = {
@@ -341,10 +444,10 @@ export function toExtractedQuestion({
     };
 }
 
-const PROMPT = `You are reading a scanned question paper or a photographed page for a Bangladeshi school question bank. Extract every question you can see, exactly as written. Never translate, correct or rephrase.
+const BASE_PROMPT = `You are reading a scanned question paper or a photographed page for a Bangladeshi school question bank. Extract every question you can see, exactly as written. Never translate, correct or rephrase.
 
 Return one JSON object and nothing else:
-{"questions":[{"type":"MCQ"|"CQ","language":"BN"|"EN"|"MIXED","stem":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"","parts":[{"key":"a","text":"...","marks":1,"answer":"","options":[],"correctIndex":-1}],"marks":1}]}
+{"questions":[{"type":"MCQ"|"CQ","questionTypeKey":null,"chapter":null,"language":"BN"|"EN"|"MIXED","stem":"...","passage":"","gapAnswers":[],"options":["...","...","...","..."],"correctIndex":0,"explanation":"","tableCompletion":{"caption":"","columns":[],"rows":[]},"matchingColumns":{"rows":[]},"sentenceOrder":{"sentences":[]},"parts":[{"key":"a","text":"...","marks":1,"answer":"","options":[],"correctIndex":-1}],"marks":1}]}
 
 Rules:
 - MCQ questions have exactly four options. If the paper marks the answer (tick, bold, underline, or an answer key), set correctIndex to 0, 1, 2 or 3. If no answer is marked, set correctIndex to -1. Never guess the answer.
@@ -353,15 +456,74 @@ Rules:
 - A CQ with no lettered parts at all (a single instruction or project item with its own marks) has an empty "parts" array and puts its total marks in "marks".
 - Bangla stays in Bangla and English stays in English. Do not transliterate.
 - Keep references to pictures in the text ("Figure 1", "চিত্র-১"). Do not describe the picture.
-- The stem may keep its instruction line ("Read the passage and answer the questions").
+- Never copy the printed instruction into "stem" or a part's "text". The instruction belongs to the question type; the question itself starts after it.
+- When one numbered question carries lettered items (a), (b), (c) … that are each a complete sentence or a stand-alone task, do not merge them: return ONE question per lettered item, each holding only that item's own wording with the printed letter dropped, and leave the shared instruction out of every one. Wording printed inside an item — a direction in parentheses and its trailing blank and question mark — belongs to that item and stays. A paragraph whose lettered blanks sit inside one continuous text, and a passage followed by lettered sub-questions, stay one question.
 - Skip page headers, school names, margin marks, time instructions and section headings.
 - Do not invent, complete or rephrase anything. If a question is cut off, extract what is visible.
 - Use plain text; subscripts and superscripts may be written as <sub>...</sub> and <sup>...</sup>.
+- Leave out every field that does not apply.
 - If the file contains no questions, return {"questions":[]}.`;
+
+/** The layout instructions the model needs to fill the structured fields. */
+const LAYOUT_RULES = `Detecting the question type and layout:
+- Every question is printed under an instruction, usually in bold or italics just before it (for example "Fill in the blanks with the words from the box", "Complete the passage using suitable connectors", "Read the passage and complete the table"). Read that instruction, then look at how the item is laid out. The instruction tells you the type; it is never part of the question text.
+- Set "questionTypeKey" to the key listed for this subject whose printed instruction and layout match. Use the exact lower-case key. Set it to null when nothing in the list fits.
+- A type whose layout is "mcq" is returned with "type":"MCQ"; every other layout is "type":"CQ".
+- Gap-fill paragraph: a paragraph with blanks marked (a) ______, (b) ______ and so on. Put the paragraph in "stem", with every gap kept as (a) ______, and start at its first real sentence: the instruction sentence above it is not part of the paragraph. If the paper prints a separate reference text above the paragraph, put it in "passage"; otherwise leave "passage" empty. Leave "parts" empty. When the paper supplies the answers (for example in an answer key on the same page), put one answer per gap in "gapAnswers" in (a), (b) … order; otherwise leave "gapAnswers" empty.
+- Word box: the instruction says the words, or the right forms of the verbs, are given in a box. Put only the printed box words in "passage", separated by commas with no sentence around them. Put the text with its (a) ______ gaps in "stem", without the instruction sentence. Leave "parts" empty.
+- Information transfer / table completion: a boxed passage followed by a ruled table with blank cells. Put the passage in "passage" and set "stem" to "". Add "tableCompletion": {"caption":"…","columns":["…"],"rows":[["…"]]}. "caption" is the person, place or topic printed above the table, without the instruction sentence; leave it empty when the table prints no caption. "columns" are the table headers in printed order. "rows" holds one array per printed row, left to right: a printed cell is {"text":"the printed text","gap":false} and a blank cell is {"text":"","gap":true}; keep any printed words around a blank inside that cell's "text". Put the answers for the gaps in "gapAnswers", reading the table left to right, top to bottom.
+- Matching or joining columns (Column A with Column B, or a sentence split across numbered parts): add "matchingColumns":{"rows":[[…],…]}. Each row holds one complete correct pairing in the printed order of the first column, and each row has one entry per printed column. A sentence split into parts goes in one row, its parts in the order they read, not the scrambled printed order. Leave "stem" and "parts" empty: the grid is the whole question, and the printed instruction is not copied into it.
+- Jumbled story ("Put the following parts of the story in correct order"): add "sentenceOrder":{"sentences":["…"]} listing the sentences in the correct story order, never the scrambled printed order. Leave "stem" and "parts" empty.
+- Written item with one prompt and no sub-questions (letter, application, paragraph, essay, summary, completing a story, dialogue): leave "stem" empty and put the printed prompt, exactly as written, in a single part "a" with the marks printed for the item. This is how those types print.
+- Lettered complete items under one instruction ("Change the sentences according to directions", "Tag the following sentences", "Transform the following sentences as directed", "Rewrite the following sentences"): follow the rule above and return ONE question per lettered item, each using the written-item layout with only that item's own sentence in part "a", the printed letter dropped and the shared instruction left out. Never merge them into one question. Keep every direction printed inside the item itself, in parentheses or after the sentence, exactly as printed, for example "(Make a complex sentence)", "(Make it interrogative)", "(Change into passive voice)". A tag-question item keeps its printed blank and question mark ("…, ______?"); never drop that tail or replace it with a full stop.
+- A creative question with lettered parts keeps each part's text in "parts" as usual.
+- "questionTypeKey" never changes the wording: extract the text exactly as printed either way.`;
+
+function typeCatalogPrompt(context: ExtractionContext | undefined) {
+    const types = Array.isArray(context?.types) ? context.types : [];
+    const chapters = Array.isArray(context?.chapters) ? context.chapters : [];
+    const where = [context?.className, context?.subjectName]
+        .filter((part) => typeof part === "string" && part.trim())
+        .join(" · ");
+    if (types.length === 0) return "";
+    const lines = types.map((type) => {
+        const instructions = [type.instruction, type.instructionBn]
+            .map((text) => text?.trim())
+            .filter((text): text is string => Boolean(text));
+        const printed = Array.from(new Set(instructions))
+            .map((text) => `"${text}"`)
+            .join(" / ");
+        return `- ${type.key} — ${type.label} — printed instruction: ${printed || "(none)"} — layout: ${type.shape}`;
+    });
+    const chapterLines = chapters.map(
+        (chapter, index) =>
+            `${index + 1}. ${chapter.title}${chapter.titleBn ? ` / ${chapter.titleBn}` : ""}`,
+    );
+    const chapterBlock =
+        chapterLines.length > 0
+            ? `
+
+This subject's chapters, in order:
+${chapterLines.join("\n")}
+
+Set "chapter" on each question to the chapter number (or the printed chapter title) when the paper itself names a chapter for that question. Use null when the paper prints no chapter, and never guess from the topic.`
+            : "";
+    return `${where ? `The paper is for ${where}.` : "This paper is for one class and subject."} These are the question types printed on this subject's papers:
+${lines.join("\n")}
+${chapterBlock}
+
+${LAYOUT_RULES}`;
+}
+
+/** The full extraction prompt, with a type catalog when the paper's class is known. */
+export function buildExtractionPrompt(context?: ExtractionContext) {
+    const catalog = typeCatalogPrompt(context);
+    return catalog ? `${BASE_PROMPT}\n\n${catalog}` : BASE_PROMPT;
+}
 
 export async function extractQuestions(
     request: ExtractionRequest,
-    options: { captureImages?: boolean } = {},
+    options: { captureImages?: boolean; context?: ExtractionContext } = {},
 ): Promise<ExtractionResult> {
     const loaded = await loadAiConfig();
     if (!loaded.ok) return { ok: false, error: loaded.error };
@@ -371,15 +533,16 @@ export async function extractQuestions(
         ? imageCaptureModel(config.provider)
         : null;
     const model = override ?? config.model;
-    const prompt = options.captureImages
-        ? `${PROMPT}\n\n${IMAGE_CAPTURE_PROMPT}`
-        : PROMPT;
+    const prompt = buildExtractionPrompt(options.context);
+    const withImages = options.captureImages
+        ? `${prompt}\n\n${IMAGE_CAPTURE_PROMPT}`
+        : prompt;
 
     let text: string;
     let tokensUsed: number | null;
     try {
         const call = await callProvider(config, {
-            prompt,
+            prompt: withImages,
             attachment: request,
             ...(override ? { model: override } : {}),
         });
@@ -402,7 +565,7 @@ export async function extractQuestions(
         };
     }
 
-    const drafts = readDrafts(text);
+    const drafts = readDrafts(text, "BN", options.context?.types);
     if (!drafts) {
         return {
             ok: false,
@@ -425,9 +588,118 @@ export async function extractQuestions(
 /* Reply parsing                                                       */
 /* ------------------------------------------------------------------ */
 
+type VisibleWord = { text: string; end: number };
+
+/** Words of an HTML string with the index just past each one, tags skipped. */
+function visibleWords(html: string) {
+    const words: VisibleWord[] = [];
+    let current = "";
+    let end = 0;
+    let index = 0;
+    while (index < html.length) {
+        const char = html[index];
+        if (char === "<") {
+            const close = html.indexOf(">", index);
+            index = close === -1 ? html.length : close + 1;
+            continue;
+        }
+        if (/\s/.test(char)) {
+            if (current) {
+                words.push({ text: current, end });
+                current = "";
+            }
+            index += 1;
+            continue;
+        }
+        current += char;
+        index += 1;
+        end = index;
+    }
+    if (current) words.push({ text: current, end });
+    return words;
+}
+
+function comparableWord(word: string) {
+    return word.normalize("NFKC").toLowerCase().replace(/[\p{P}\p{S}]+/gu, "");
+}
+
+const SEPARATOR = /[\s.,:;!?…\-–—"'”“‘’()[\]{}]/;
+const INLINE_TAG =
+    /^<\/?(?:p|div|br|li|ul|ol|span|b|strong|i|em|u|sub|sup|blockquote)\b/;
+
+/**
+ * Drops a printed instruction that a model copied in front of the question.
+ * Only an exact word-for-word match is removed, and only when a real question
+ * is left behind, so text that merely starts with similar words is kept.
+ */
+function stripLeadingInstruction(text: string, instructions: string[]) {
+    if (!text) return text;
+    const words = visibleWords(text);
+    if (words.length === 0) return text;
+
+    for (const instruction of instructions) {
+        const target = visibleWords(stripHtml(instruction))
+            .map((word) => comparableWord(word.text))
+            .filter(Boolean);
+        if (target.length < 2) continue;
+        if (target.join(" ").length < 12) continue;
+        if (words.length <= target.length) continue;
+
+        const matches = target.every(
+            (word, position) =>
+                comparableWord(words[position].text) === word,
+        );
+        if (!matches) continue;
+
+        let start = words[target.length - 1].end;
+        while (start < text.length) {
+            if (SEPARATOR.test(text[start])) {
+                start += 1;
+                continue;
+            }
+            if (text[start] === "<") {
+                const close = text.indexOf(">", start);
+                if (close === -1) break;
+                if (INLINE_TAG.test(text.slice(start, close + 1).toLowerCase())) {
+                    start = close + 1;
+                    continue;
+                }
+            }
+            break;
+        }
+
+        const rest = text.slice(start);
+        if (normalizeForCompare(rest).length < 4) continue;
+        return rest.trim();
+    }
+
+    return text;
+}
+
+/** Removes the type's printed instruction from the stem and every part. */
+function stripDraftInstructions(draft: RawDraft, types: ExtractionTypeHint[]) {
+    if (!draft.questionTypeKey) return draft;
+    const hint = types.find((type) => type.key === draft.questionTypeKey);
+    if (!hint) return draft;
+    const instructions = [hint.instruction, hint.instructionBn].filter(
+        (text): text is string => Boolean(text?.trim()),
+    );
+    if (instructions.length === 0) return draft;
+
+    return {
+        ...draft,
+        stem: stripLeadingInstruction(draft.stem, instructions),
+        parts: draft.parts.map((part) => ({
+            ...part,
+            text: stripLeadingInstruction(part.text, instructions),
+        })),
+    };
+}
+
 export function readDrafts(
     text: string,
     fallbackLanguage: QuestionLanguageValue = "BN",
+    types?: ExtractionTypeHint[],
 ): RawDraft[] | null {
     const parsed = readJson(text);
     if (!parsed) return null;
@@ -441,10 +713,82 @@ export function readDrafts(
           : null;
     if (!list) return null;
 
+    const hints = Array.isArray(types) ? types : [];
     return list
         .map((raw) => coerceDraft(raw, fallbackLanguage))
         .filter((draft): draft is RawDraft => draft !== null)
+        .map((draft) =>
+            hints.length > 0 ? stripDraftInstructions(draft, hints) : draft,
+        )
+        .map((draft) => restoreTagBlank(draft))
+        .flatMap((draft) => splitTopicItems(draft, hints))
         .slice(0, 200);
+}
+
+/**
+ * A printed tag question ends with a blank and a question mark ("…, ______?").
+ * The model often drops that tail and leaves a plain statement, so it is put
+ * back; a tag item without its blank is not a tag question.
+ */
+function restoreTagBlank(draft: RawDraft): RawDraft {
+    if (!draft.questionTypeKey || !/tag/i.test(draft.questionTypeKey)) {
+        return draft;
+    }
+
+    const restore = (text: string) => {
+        const plain = stripHtml(text);
+        if (!plain.trim() || plain.includes("?") || /_{2,}/.test(plain)) {
+            return text;
+        }
+        return `${text.replace(/\.\s*$/, "")}, ______?`;
+    };
+
+    if (draft.parts.length > 0) {
+        return {
+            ...draft,
+            parts: draft.parts.map((part) =>
+                part.kind === "text"
+                    ? { ...part, text: restore(part.text) }
+                    : part,
+            ),
+        };
+    }
+
+    return { ...draft, stem: restore(draft.stem) };
+}
+
+/**
+ * A topic type prints one numbered item per lettered sentence ("Transform the
+ * following sentences", "Tag the following sentences"). Models sometimes merge
+ * them into one CQ with lettered parts anyway, so each part becomes its own
+ * question; a shared stem there is the printed instruction and is dropped.
+ */
+function splitTopicItems(
+    draft: RawDraft,
+    types: ExtractionTypeHint[],
+): RawDraft[] {
+    if (draft.type !== "CQ" || draft.parts.length < 2) return [draft];
+    if (!draft.questionTypeKey) return [draft];
+    const hint = types.find((type) => type.key === draft.questionTypeKey);
+    if (!hint || hint.shape.toLowerCase() !== "topic") return [draft];
+    if (draft.parts.some((part) => part.kind !== "text")) return [draft];
+    if (
+        stripHtml(draft.stem).trim() &&
+        draft.parts.some(
+            (part) => stripHtml(part.text).split(/\s+/).length < 3,
+        )
+    ) {
+        return [draft];
+    }
+
+    return draft.parts.map((part) => ({
+        ...draft,
+        stem: part.text,
+        parts: [],
+        marks: part.marks || draft.marks,
+        options: [],
+        correctIndex: 0,
+    }));
 }
 
 function asText(value: unknown) {
@@ -609,6 +953,14 @@ function coerceDraft(
     const record = raw as Record<string, unknown>;
 
     const stem = asText(record.stem ?? record.question ?? record.text);
+    // The model may name the registry type it recognised; the commit step
+    // checks the key against the class+subject catalog before storing it.
+    const questionTypeKey =
+        asText(record.questionTypeKey ?? record.question_type_key)
+            .trim()
+            .toLowerCase()
+            .replace(/[\s-]+/g, "_")
+            .slice(0, 80) || null;
 
     const chapterRef =
         asText(record.chapter ?? record.chapterNumber ?? record.chapterTitle) ||
@@ -670,6 +1022,7 @@ function coerceDraft(
             marks: rawMarks ?? 1,
             source: "",
             chapterRef,
+            ...(questionTypeKey ? { questionTypeKey } : {}),
             ...(images.length ? { images } : {}),
         };
     }
@@ -784,6 +1137,7 @@ function coerceDraft(
         marks: rawMarks ?? (sentenceOrder ? sentenceOrder.sentences.length : null),
         source: "",
         chapterRef,
+        ...(questionTypeKey ? { questionTypeKey } : {}),
         ...(passage ? { passage } : {}),
         ...(gapAnswers.some(Boolean) ? { gapAnswers } : {}),
         ...(tableCompletion ? { tableCompletion } : {}),
