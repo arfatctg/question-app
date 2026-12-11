@@ -412,6 +412,129 @@ describe("tag question blank repair", () => {
   });
 });
 
+describe("lettered MCQ and short-question splitting", () => {
+  const paperCatalog = [
+    type({
+      key: "bohunirbachoni",
+      label: "Multiple choice",
+      labelBn: "বহুনির্বাচনি প্রশ্ন",
+      instruction: "Multiple choice",
+      instructionBn: "বহুনির্বাচনি প্রশ্ন",
+      shape: "mcq",
+    }),
+    type({
+      key: "short_written",
+      label: "Short written questions",
+      labelBn: "ছোট লিখিত/সংক্ষিপ্ত প্রশ্ন",
+      instruction: "Answer the following questions:",
+      instructionBn: "নিচের প্রশ্নগুলোর উত্তর দাও:",
+      shape: "pair",
+      perItemMarks: 2,
+    }),
+  ];
+
+  it("turns a merged MCQ block into one MCQ per lettered item", () => {
+    const drafts = readDrafts(
+      JSON.stringify({
+        questions: [
+          {
+            type: "CQ",
+            questionTypeKey: "bohunirbachoni",
+            language: "EN",
+            stem: "Choose the correct answer from the following alternatives.",
+            marks: 2,
+            parts: [
+              {
+                key: "a",
+                text: "Meherjan is a victim of —.",
+                marks: 1,
+                options: [
+                  "(i) drought",
+                  "(ii) famine",
+                  "(iii) river erosion",
+                  "(iv) cyclone",
+                ],
+                correctIndex: 2,
+              },
+              {
+                key: "b",
+                text: "The word 'demolish' means —.",
+                marks: 1,
+                options: [
+                  "(i) build",
+                  "(ii) preserve",
+                  "(iii) destroy",
+                  "(iv) support",
+                ],
+                correctIndex: 2,
+              },
+            ],
+          },
+        ],
+      }),
+      "EN",
+      paperCatalog,
+    );
+
+    expect(drafts).toHaveLength(2);
+    expect(drafts?.[0]).toMatchObject({
+      type: "MCQ",
+      stem: "Meherjan is a victim of —.",
+      options: ["drought", "famine", "river erosion", "cyclone"],
+      correctIndex: 2,
+      parts: [],
+      marks: 1,
+      questionTypeKey: "bohunirbachoni",
+    });
+    expect(drafts?.[1]?.stem).toBe("The word 'demolish' means —.");
+  });
+
+  it("splits lettered short questions into one question each", () => {
+    const drafts = readDrafts(
+      JSON.stringify({
+        questions: [
+          {
+            type: "CQ",
+            questionTypeKey: "short_written",
+            language: "EN",
+            stem: "Answer the following questions.",
+            marks: 10,
+            parts: [
+              {
+                key: "a",
+                text: "Why does the author call the Jamuna greedy?",
+                marks: 2,
+              },
+              {
+                key: "b",
+                text: "How can we stop river erosion?",
+                marks: 2,
+              },
+            ],
+          },
+        ],
+      }),
+      "EN",
+      paperCatalog,
+    );
+
+    expect(drafts).toHaveLength(2);
+    expect(drafts?.map((draft) => draft.stem)).toEqual([
+      "Why does the author call the Jamuna greedy?",
+      "How can we stop river erosion?",
+    ]);
+    expect(drafts?.[0]?.marks).toBe(2);
+    expect(drafts?.[0]?.parts).toEqual([]);
+  });
+
+  it("tells the model not to merge MCQ items or print option markers", () => {
+    const prompt = buildExtractionPrompt({ types: paperCatalog });
+
+    expect(prompt).toContain("Never merge the items into one CQ");
+    expect(prompt).toContain('"(i)", "(ii)", "(iii)", "(iv)"');
+  });
+});
+
 describe("commit resolves the scanned type against the class catalog", () => {
   const fallback = type({ key: "gap_fill_passage", shape: "gap_fill" });
 

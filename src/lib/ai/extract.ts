@@ -452,7 +452,7 @@ Return one JSON object and nothing else:
 Rules:
 - MCQ questions have exactly four options. If the paper marks the answer (tick, bold, underline, or an answer key), set correctIndex to 0, 1, 2 or 3. If no answer is marked, set correctIndex to -1. Never guess the answer.
 - CQ (creative or short-answer) questions have a stem (the passage or question) and as many parts as the paper has, labelled a, b, c and so on, each with its own text and marks. Use the marks printed beside each part; if none is printed, use 1.
-- When several MCQs sit under one number and share one instruction (for example "Choose the correct answer" followed by a, b, c with four options each), return ONE CQ whose stem is that instruction and whose parts are those MCQs. Give each such part its text, its four options in "options", and correctIndex 0-3 (or -1 when no answer is marked). Leave "answer" empty for an MCQ part. A written part leaves "options" empty and may use "answer".
+- When several MCQs sit under one number and share one instruction (for example "Choose the correct answer" followed by a, b, c with four options each), return ONE "type":"MCQ" question per lettered item: its stem is that item's own sentence with the printed letter dropped, its four options are that item's options, and correctIndex is 0-3 (or -1 when no answer is marked). Never merge the items into one CQ. Drop the printed option markers ("(i)", "(ii)", "(iii)", "(iv)", "i)", "ii.") and keep only each option's own text. A written part leaves "options" empty and may use "answer".
 - A CQ with no lettered parts at all (a single instruction or project item with its own marks) has an empty "parts" array and puts its total marks in "marks".
 - Bangla stays in Bangla and English stays in English. Do not transliterate.
 - Keep references to pictures in the text ("Figure 1", "চিত্র-১"). Do not describe the picture.
@@ -468,7 +468,8 @@ Rules:
 const LAYOUT_RULES = `Detecting the question type and layout:
 - Every question is printed under an instruction, usually in bold or italics just before it (for example "Fill in the blanks with the words from the box", "Complete the passage using suitable connectors", "Read the passage and complete the table"). Read that instruction, then look at how the item is laid out. The instruction tells you the type; it is never part of the question text.
 - Set "questionTypeKey" to the key listed for this subject whose printed instruction and layout match. Use the exact lower-case key. Set it to null when nothing in the list fits.
-- A type whose layout is "mcq" is returned with "type":"MCQ"; every other layout is "type":"CQ".
+- A type whose layout is "mcq" is returned with "type":"MCQ"; every other layout is "type":"CQ". Each lettered MCQ under one instruction is its own "type":"MCQ" question, with the printed letter and the printable option markers ("(i)", "(ii)", "(iii)", "(iv)") left out; never group them as parts of one CQ.
+- Lettered short questions under one instruction ("Answer the following questions" with (a), (b), (c) …) are each a complete question too: return one question per letter, with only that letter's own question as the stem or part "a", and the shared instruction left out.
 - Gap-fill paragraph: a paragraph with blanks marked (a) ______, (b) ______ and so on. Put the paragraph in "stem", with every gap kept as (a) ______, and start at its first real sentence: the instruction sentence above it is not part of the paragraph. If the paper prints a separate reference text above the paragraph, put it in "passage"; otherwise leave "passage" empty. Leave "parts" empty. When the paper supplies the answers (for example in an answer key on the same page), put one answer per gap in "gapAnswers" in (a), (b) … order; otherwise leave "gapAnswers" empty.
 - Word box: the instruction says the words, or the right forms of the verbs, are given in a box. Put only the printed box words in "passage", separated by commas with no sentence around them. Put the text with its (a) ______ gaps in "stem", without the instruction sentence. Leave "parts" empty.
 - Information transfer / table completion: a boxed passage followed by a ruled table with blank cells. Put the passage in "passage" and set "stem" to "". Add "tableCompletion": {"caption":"…","columns":["…"],"rows":[["…"]]}. "caption" is the person, place or topic printed above the table, without the instruction sentence; leave it empty when the table prints no caption. "columns" are the table headers in printed order. "rows" holds one array per printed row, left to right: a printed cell is {"text":"the printed text","gap":false} and a blank cell is {"text":"","gap":true}; keep any printed words around a blank inside that cell's "text". Put the answers for the gaps in "gapAnswers", reading the table left to right, top to bottom.
@@ -721,8 +722,35 @@ export function readDrafts(
             hints.length > 0 ? stripDraftInstructions(draft, hints) : draft,
         )
         .map((draft) => restoreTagBlank(draft))
+        .flatMap((draft) => splitMcqItems(draft, hints))
         .flatMap((draft) => splitTopicItems(draft, hints))
         .slice(0, 200);
+}
+
+/**
+ * The model sometimes returns lettered MCQs as one CQ with one MCQ part each.
+ * Each part is a complete question of its own, so it becomes a plain MCQ; the
+ * shared stem is the printed instruction and is dropped.
+ */
+function splitMcqItems(
+    draft: RawDraft,
+    types: ExtractionTypeHint[],
+): RawDraft[] {
+    if (draft.type !== "CQ" || draft.parts.length < 2) return [draft];
+    if (!draft.questionTypeKey) return [draft];
+    const hint = types.find((type) => type.key === draft.questionTypeKey);
+    if (!hint || hint.shape.toLowerCase() !== "mcq") return [draft];
+    if (draft.parts.some((part) => part.kind !== "mcq")) return [draft];
+
+    return draft.parts.map((part) => ({
+        ...draft,
+        type: "MCQ" as const,
+        stem: part.text,
+        options: part.options,
+        correctIndex: part.correctIndex,
+        parts: [],
+        marks: part.marks || draft.marks,
+    }));
 }
 
 /**
@@ -757,11 +785,15 @@ function restoreTagBlank(draft: RawDraft): RawDraft {
     return { ...draft, stem: restore(draft.stem) };
 }
 
+/** Layouts that print one numbered item per lettered sentence or question. */
+const SPLIT_ITEM_SHAPES = new Set(["topic", "pair"]);
+
 /**
- * A topic type prints one numbered item per lettered sentence ("Transform the
- * following sentences", "Tag the following sentences"). Models sometimes merge
- * them into one CQ with lettered parts anyway, so each part becomes its own
- * question; a shared stem there is the printed instruction and is dropped.
+ * A topic or pair type prints one numbered item per lettered sentence
+ * ("Transform the following sentences", "Answer the following questions").
+ * Models sometimes merge them into one CQ with lettered parts anyway, so each
+ * part becomes its own question; a shared stem there is the printed instruction
+ * and is dropped.
  */
 function splitTopicItems(
     draft: RawDraft,
@@ -770,7 +802,9 @@ function splitTopicItems(
     if (draft.type !== "CQ" || draft.parts.length < 2) return [draft];
     if (!draft.questionTypeKey) return [draft];
     const hint = types.find((type) => type.key === draft.questionTypeKey);
-    if (!hint || hint.shape.toLowerCase() !== "topic") return [draft];
+    if (!hint || !SPLIT_ITEM_SHAPES.has(hint.shape.toLowerCase())) {
+        return [draft];
+    }
     if (draft.parts.some((part) => part.kind !== "text")) return [draft];
     if (
         stripHtml(draft.stem).trim() &&
@@ -945,6 +979,19 @@ function coerceSentenceOrder(raw: unknown): SentenceOrder | undefined {
     return sentenceOrderFromStory(sentences);
 }
 
+/** Drops the printed option marker ("(i)", "ii)", "iv.") the paper adds. */
+function cleanOption(value: unknown) {
+    let option = asText(value);
+    let previous: string;
+    do {
+        previous = option;
+        option = option
+            .replace(/^\s*\(?(?:[ivx]{1,4}|\d{1,2}|[a-h])\)?[.)]\s*/i, "")
+            .trim();
+    } while (option !== previous);
+    return option;
+}
+
 function coerceDraft(
     raw: unknown,
     fallbackLanguage: QuestionLanguageValue = "BN",
@@ -968,7 +1015,7 @@ function coerceDraft(
     const images = readDraftImages(record.images);
 
     const rawOptions = Array.isArray(record.options)
-        ? record.options.map(asText)
+        ? record.options.map(cleanOption)
         : [];
     const filledOptions = rawOptions.filter((option) => option.length > 0);
 
@@ -1054,7 +1101,7 @@ function coerceDraft(
                 : 1;
 
         const rawOptions = Array.isArray(entry.options)
-            ? entry.options.map(asText)
+            ? entry.options.map(cleanOption)
             : [];
         const hasOptions =
             rawOptions.filter((option) => option.length > 0).length >= 2;
