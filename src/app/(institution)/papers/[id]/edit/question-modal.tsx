@@ -20,6 +20,8 @@ import { useT } from "@/i18n/client";
 import { QuestionBody } from "@/components/questions/question-body";
 import { MatchingColumnsFields } from "@/components/questions/matching-columns-fields";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
+import { SentenceOrderFields } from "@/components/questions/sentence-order-fields";
+import { TableCompletionFields } from "@/components/questions/table-completion-fields";
 import {
   GAP_FILL_COUNT,
   GAP_FILL_WORDS_COUNT,
@@ -118,7 +120,15 @@ export function QuestionModal({
   const cq = isCqPayload(payload) ? payload : null;
   const isMcq = snapshot.type === "MCQ";
   const isWordBox = isWordBoxKey(snapshot.questionTypeKey);
+  const tableCompletion = cq?.tableCompletion ?? null;
+  const isTableCompletion = tableCompletion !== null;
+  const sentenceOrder = cq?.sentenceOrder ?? null;
+  const isSentenceOrder = sentenceOrder !== null;
+  const isMatchingColumns = cq?.matchingColumns != null;
   const isGapFill =
+    !isTableCompletion &&
+    !isSentenceOrder &&
+    !isMatchingColumns &&
     cq !== null &&
     (Boolean(cq.passage?.trim()) ||
       (cq.gapAnswers?.length ?? 0) > 0 ||
@@ -127,7 +137,6 @@ export function QuestionModal({
     isWordBox ? GAP_FILL_WORDS_COUNT : GAP_FILL_COUNT,
     cq?.gapAnswers?.length ?? 0,
   );
-  const isMatchingColumns = cq?.matchingColumns != null;
   const isPartsOfSentences =
     snapshot.questionTypeKey?.trim().toLowerCase() === PARTS_OF_SENTENCES_KEY;
   const storedSource = snapshot.source ?? "";
@@ -178,7 +187,9 @@ export function QuestionModal({
         source: draft.source === visibleSource ? storedSource : draft.source,
         passage: draft.passage,
         gapAnswers: draft.gapAnswers,
+        tableCompletion: draft.tableCompletion,
         matchingColumns: draft.matchingColumns,
+        sentenceOrder: draft.sentenceOrder,
       });
       if (!result.ok) {
         setError(result.error);
@@ -338,7 +349,7 @@ export function QuestionModal({
               />
             ) : null}
             <input type="hidden" name="type" value={snapshot.type} />
-            {canEditInPaper ? (
+            {isTableCompletion || isSentenceOrder || isMatchingColumns ? null : canEditInPaper ? (
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="modal-marks" className="text-xs font-medium">
                   {t("Marks in this paper")}
@@ -436,20 +447,22 @@ export function QuestionModal({
               </div>
             ) : null}
 
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium">
-                {isMcq ? t("Question") : t("Stem")}
-              </span>
-              <RichTextEditor
-                name="stem"
-                defaultValue={isGroupPayload(payload) ? "" : payload.stem}
-                placeholder={t("Write the question…")}
-                minHeight={110}
-                ariaLabel={t("Question text")}
-                voiceLanguage={snapshot.language}
-                imageUpload={uploadInlineImage}
-              />
-            </div>
+            {isTableCompletion || isSentenceOrder || isMatchingColumns ? null : (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium">
+                  {isMcq ? t("Question") : t("Stem")}
+                </span>
+                <RichTextEditor
+                  name="stem"
+                  defaultValue={isGroupPayload(payload) ? "" : payload.stem}
+                  placeholder={t("Write the question…")}
+                  minHeight={110}
+                  ariaLabel={t("Question text")}
+                  voiceLanguage={snapshot.language}
+                  imageUpload={uploadInlineImage}
+                />
+              </div>
+            )}
 
             {isMcq ? (
               <>
@@ -515,6 +528,30 @@ export function QuestionModal({
                   />
                 </div>
               </>
+            ) : isTableCompletion ? (
+              <TableCompletionFields
+                key={questionId}
+                passageDefault={cq?.passage ?? ""}
+                captionDefault={tableCompletion?.caption ?? ""}
+                tableDefault={tableCompletion ?? undefined}
+                marksDefault={question.marks ?? snapshot.marks ?? 5}
+                answerDefaults={cq?.gapAnswers ?? []}
+                voiceLanguage={snapshot.language}
+                imageUpload={uploadInlineImage}
+              />
+            ) : isSentenceOrder ? (
+              <SentenceOrderFields
+                key={questionId}
+                value={sentenceOrder ?? undefined}
+                marksDefault={question.marks ?? snapshot.marks ?? 8}
+              />
+            ) : isMatchingColumns ? (
+              <MatchingColumnsFields
+                key={questionId}
+                rowsDefault={cq?.matchingColumns?.rows}
+                marksDefault={question.marks ?? snapshot.marks ?? 5}
+                partsOfSentences={isPartsOfSentences}
+              />
             ) : isGapFill ? (
               <details open={cq?.gapAnswers?.some(Boolean) ?? false}>
                 <summary className="cursor-pointer text-xs font-medium text-brand">
@@ -539,13 +576,6 @@ export function QuestionModal({
                   })}
                 </div>
               </details>
-            ) : isMatchingColumns ? (
-              <MatchingColumnsFields
-                key={questionId}
-                rowsDefault={cq?.matchingColumns?.rows}
-                marksDefault={snapshot.marks ?? 5}
-                partsOfSentences={isPartsOfSentences}
-              />
             ) : (
               <div className="flex flex-col gap-3">
                 <span className="text-xs font-medium">{t("Parts")}</span>

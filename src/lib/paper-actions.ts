@@ -57,6 +57,8 @@ import {
   type MatchingColumns,
   type QuestionDraft,
   type QuestionDraftPart,
+  type SentenceOrder,
+  type TableCompletion,
 } from "@/lib/questions";
 import { buildFingerprint } from "@/lib/question-fingerprint";
 import {
@@ -900,8 +902,12 @@ export type InstitutionQuestionInput = {
   passage?: string;
   /** Gap-fill answers in (a)–(j) order. */
   gapAnswers?: string[];
+  /** The ruled table of a table-completion question. */
+  tableCompletion?: TableCompletion;
   /** The A/B/C grid of a matching or parts-of-sentences question. */
   matchingColumns?: MatchingColumns;
+  /** The out-of-order sentences of a story-ordering question. */
+  sentenceOrder?: SentenceOrder;
 };
 
 type SaveQuestionResult =
@@ -970,7 +976,9 @@ export async function saveInstitutionQuestion(
     source: input.source,
     passage: input.passage,
     gapAnswers: input.gapAnswers,
+    tableCompletion: input.tableCompletion,
     matchingColumns: input.matchingColumns,
+    sentenceOrder: input.sentenceOrder,
     questionTypeKey: question.questionTypeKey,
   };
   const validation = validateQuestionDraft(draft);
