@@ -3,6 +3,7 @@ import {
   parseQuestionPayload,
   type QuestionDraft,
   type QuestionPayload,
+  type TableCell,
 } from "@/lib/questions";
 
 export type PaperQuestionSnapshot = {
@@ -300,25 +301,34 @@ function parseTableCompletion(
   if (!record) return undefined;
   const caption =
     typeof record.caption === "string" ? record.caption : undefined;
-  const rows = Array.isArray(record.rows)
-    ? record.rows.flatMap((row) =>
-        Array.isArray(row)
-          ? [
-              row.map((cell) => {
-                const entry = asRecord(cell);
-                return {
-                  text: typeof entry?.text === "string" ? entry.text : "",
-                  ...(entry?.gap === true ? { gap: true } : {}),
-                };
-              }),
-            ]
-          : [],
-      )
-    : [];
+  const readRows = (value: unknown) =>
+    Array.isArray(value)
+      ? value.flatMap((row) =>
+          Array.isArray(row)
+            ? [
+                row.map((cell): TableCell => {
+                  const entry = asRecord(cell);
+                  const colSpan = asNumber(entry?.colSpan);
+                  return {
+                    text: typeof entry?.text === "string" ? entry.text : "",
+                    ...(entry?.gap === true ? { gap: true } : {}),
+                    ...(colSpan !== null &&
+                    colSpan !== undefined &&
+                    colSpan > 1
+                      ? { colSpan }
+                      : {}),
+                  };
+                }),
+              ]
+            : [],
+        )
+      : [];
+  const topRows = readRows(record.topRows);
   return {
     ...(caption !== undefined ? { caption } : {}),
     columns: stringList(record.columns),
-    rows,
+    ...(topRows.length ? { topRows } : {}),
+    rows: readRows(record.rows),
   };
 }
 

@@ -92,16 +92,13 @@ export function GroupBlock({
   const count = sectionAnswerCount(payload);
   const marks = sectionMarks(payload);
   const shape = payload.shape ?? groupKindDef(payload.groupKind)?.shape ?? "pair";
-  const number = (value: number) =>
-    bengali ? toBengaliDigits(String(value)) : String(value);
+  const number = (value: number) => (bengali ? toBengaliDigits(String(value)) : String(value));
   const rightColumn = stableShuffle(payload.items, payload.groupKind);
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-        <p className="min-w-0 flex-1 text-sm font-medium">
-          {sectionInstruction(payload, bengali)}
-        </p>
+        <p className="min-w-0 flex-1 text-sm font-medium">{sectionInstruction(payload, bengali)}</p>
         <span className="shrink-0 rounded-full bg-surface px-2.5 py-0.5 text-xs tabular-nums text-muted-foreground">
           {number(payload.perItemMarks)}×{number(count)}={number(marks)}
         </span>
@@ -112,10 +109,7 @@ export function GroupBlock({
           {payload.items.map((item, index) => (
             <span key={index}>
               {index > 0 ? ", " : null}
-              <Rich
-                inline
-                html={`${item.prompt}${item.meta ? ` — ${item.meta}` : ""}`}
-              />
+              <Rich inline html={`${item.prompt}${item.meta ? ` — ${item.meta}` : ""}`} />
               {shape === "mcq" && item.options?.length ? (
                 <span className="ml-1 inline-flex flex-wrap gap-x-3">
                   {item.options.map((option, optionIndex) => (
@@ -163,10 +157,7 @@ export function GroupBlock({
                   <span className="shrink-0 font-medium text-muted-foreground">
                     ({matchingRightLabel(index, bengali)})
                   </span>
-                  <Rich
-                    html={item.answer || item.prompt}
-                    className="min-w-0 flex-1"
-                  />
+                  <Rich html={item.answer || item.prompt} className="min-w-0 flex-1" />
                 </li>
               ))}
             </ol>
@@ -263,20 +254,57 @@ export function QuestionBody({
 }) {
   const t = useT();
   const bengali = language !== "EN";
-  const tableCompletion = isCqPayload(payload)
-    ? payload.tableCompletion
-    : undefined;
+  const tableCompletion = isCqPayload(payload) ? payload.tableCompletion : undefined;
   let gapNumber = 0;
+  const tableTopRows = tableCompletion?.topRows?.map((row) =>
+    row.map((cell) =>
+      cell.gap
+        ? {
+            text: cell.text,
+            gap: true,
+            label: romanOptionKey(gapNumber++),
+            colSpan: cell.colSpan ?? 1,
+          }
+        : {
+            text: cell.text,
+            gap: false,
+            label: "",
+            colSpan: cell.colSpan ?? 1,
+          },
+    ),
+  );
   const tableRows = tableCompletion?.rows.map((row) =>
     row.map((cell) =>
       cell.gap
-        ? { text: cell.text, gap: true, label: romanOptionKey(gapNumber++) }
-        : { text: cell.text, gap: false, label: "" },
+        ? {
+            text: cell.text,
+            gap: true,
+            label: romanOptionKey(gapNumber++),
+            colSpan: cell.colSpan ?? 1,
+          }
+        : {
+            text: cell.text,
+            gap: false,
+            label: "",
+            colSpan: cell.colSpan ?? 1,
+          },
     ),
   );
+
+  function tableCellContent(cell: { text: string; gap: boolean; label: string }) {
+    if (!cell.gap) return <Rich html={cell.text} />;
+    const { before, after } = splitGapCellText(cell.text);
+    return (
+      <span className="text-muted-foreground">
+        {before ? <Rich html={before} inline /> : null}({cell.label}) ________
+        {after ? <Rich html={after} inline /> : null}
+      </span>
+    );
+  }
+
   const isWordBox = isCqPayload(payload) && isWordBoxKey(questionTypeKey);
   const gapCount = tableCompletion
-    ? (tableRows ?? []).reduce(
+    ? [...(tableTopRows ?? []), ...(tableRows ?? [])].reduce(
         (sum, row) => sum + row.filter((cell) => cell.gap).length,
         0,
       )
@@ -285,9 +313,7 @@ export function QuestionBody({
         ? GAP_FILL_WORDS_COUNT
         : (payload.gapAnswers?.length ?? 0)
       : 0;
-  const matchingColumns = isCqPayload(payload)
-    ? payload.matchingColumns
-    : undefined;
+  const matchingColumns = isCqPayload(payload) ? payload.matchingColumns : undefined;
   const matchingRows = matchingColumns?.rows ?? [];
   const matchingColumnCount = matchingRows[0]?.length ?? 0;
   const matchingOrders = matchingColumns
@@ -296,21 +322,14 @@ export function QuestionBody({
       )
     : [];
   const isPartsOfSentences =
-    questionTypeKey?.trim().toLowerCase() === PARTS_OF_SENTENCES_KEY &&
-    Boolean(matchingColumns);
-  const partsColumns = isPartsOfSentences
-    ? partsOfSentencesColumns(matchingRows)
-    : [];
-  const partsCompleteRows = isPartsOfSentences
-    ? matchingCompleteRows(matchingRows)
-    : matchingRows;
+    questionTypeKey?.trim().toLowerCase() === PARTS_OF_SENTENCES_KEY && Boolean(matchingColumns);
+  const partsColumns = isPartsOfSentences ? partsOfSentencesColumns(matchingRows) : [];
+  const partsCompleteRows = isPartsOfSentences ? matchingCompleteRows(matchingRows) : matchingRows;
   const partsRowCount = partsColumns.reduce(
     (max, column) => Math.max(max, column.entries.length),
     0,
   );
-  const sentenceOrder = isCqPayload(payload)
-    ? payload.sentenceOrder
-    : undefined;
+  const sentenceOrder = isCqPayload(payload) ? payload.sentenceOrder : undefined;
   const gapMarkLine = isCqPayload(payload)
     ? isPunctuationGroup(questionTypeKey ?? "")
       ? marks != null && marks > 0
@@ -329,11 +348,7 @@ export function QuestionBody({
   if (isGroupPayload(payload)) {
     return (
       <div className={cn("flex flex-col gap-4", className)}>
-        <GroupBlock
-          payload={payload}
-          showAnswers={showAnswers}
-          bengali={bengali}
-        />
+        <GroupBlock payload={payload} showAnswers={showAnswers} bengali={bengali} />
       </div>
     );
   }
@@ -345,8 +360,7 @@ export function QuestionBody({
         {part.options && part.options.length >= 2 ? (
           <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 pl-7 text-sm">
             {part.options.map((option, index) => {
-              const correct =
-                showAnswers && index === (part.correctIndex ?? -1);
+              const correct = showAnswers && index === (part.correctIndex ?? -1);
               return (
                 <div
                   key={index}
@@ -401,16 +415,12 @@ export function QuestionBody({
               {isPartsOfSentences
                 ? partsOfSentencesInstruction(partsCompleteRows.length, bengali)
                 : matchingColumns
-                ? matchingColumnsInstruction(
-                    matchingRows.length,
-                    matchingColumnCount,
-                    bengali,
-                  )
-                : tableCompletion
-                  ? tableCompletionInstruction(tableCompletion.caption, bengali)
-                  : sentenceOrder
-                    ? sentenceOrderInstruction(bengali)
-                    : gapFillInstruction(questionTypeKey, bengali)}
+                  ? matchingColumnsInstruction(matchingRows.length, matchingColumnCount, bengali)
+                  : tableCompletion
+                    ? tableCompletionInstruction(tableCompletion.caption, bengali)
+                    : sentenceOrder
+                      ? sentenceOrderInstruction(bengali)
+                      : gapFillInstruction(questionTypeKey, bengali)}
             </p>
             {showMarks && gapMarkLine ? (
               <span className="shrink-0 rounded-full bg-surface px-2.5 py-0.5 text-xs tabular-nums text-muted-foreground">
@@ -424,26 +434,21 @@ export function QuestionBody({
                 <table className="w-full border-collapse text-center text-base">
                   <tbody>
                     <tr>
-                      {wordBoxEntries(stripHtml(payload.passage ?? "")).map(
-                        (word, index) => (
-                          <td
-                            key={index}
-                            className="border border-foreground/40 px-2 py-1.5 align-middle"
-                          >
-                            {word}
-                          </td>
-                        ),
-                      )}
+                      {wordBoxEntries(stripHtml(payload.passage ?? "")).map((word, index) => (
+                        <td
+                          key={index}
+                          className="border border-foreground/40 px-2 py-1.5 align-middle"
+                        >
+                          {word}
+                        </td>
+                      ))}
                     </tr>
                   </tbody>
                 </table>
               </div>
             ) : (
               <div className="rounded-2xl border border-border bg-surface/60 p-[5px]">
-                <Rich
-                  html={payload.passage ?? ""}
-                  className="text-base leading-relaxed"
-                />
+                <Rich html={payload.passage ?? ""} className="text-base leading-relaxed" />
               </div>
             )
           ) : null}
@@ -459,6 +464,19 @@ export function QuestionBody({
           ) : null}
           <table className="w-full table-fixed border-collapse text-sm">
             <thead>
+              {tableTopRows?.map((row, rowIndex) => (
+                <tr key={`top-${rowIndex}`}>
+                  {row.map((cell, cellIndex) => (
+                    <td
+                      key={cellIndex}
+                      colSpan={cell.colSpan}
+                      className="border border-foreground/40 px-2 py-1 text-left align-top font-semibold [overflow-wrap:anywhere]"
+                    >
+                      {tableCellContent(cell)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
               <tr>
                 {tableCompletion.columns.map((column, index) => (
                   <th
@@ -476,24 +494,10 @@ export function QuestionBody({
                   {row.map((cell, cellIndex) => (
                     <td
                       key={cellIndex}
+                      colSpan={cell.colSpan}
                       className="border border-foreground/40 px-2 py-1 align-top [overflow-wrap:anywhere]"
                     >
-                      {cell.gap ? (
-                        <span className="text-muted-foreground">
-                          {(() => {
-                            const { before, after } = splitGapCellText(cell.text);
-                            return (
-                              <>
-                                {before ? <Rich html={before} inline /> : null}
-                                ({cell.label}) ________
-                                {after ? <Rich html={after} inline /> : null}
-                              </>
-                            );
-                          })()}
-                        </span>
-                      ) : (
-                        <Rich html={cell.text} />
-                      )}
+                      {tableCellContent(cell)}
                     </td>
                   ))}
                 </tr>
@@ -531,9 +535,7 @@ export function QuestionBody({
                             key={columnIndex}
                             className="border border-foreground/40 px-2 py-1 align-top"
                           >
-                            {entry ? (
-                              <Rich html={entry.text} inline />
-                            ) : null}
+                            {entry ? <Rich html={entry.text} inline /> : null}
                           </td>
                         );
                       })}
@@ -557,7 +559,10 @@ export function QuestionBody({
                             <span className="me-1 text-muted-foreground">
                               {matchingColumnLabel(columnIndex + 1, rowIndex)}
                             </span>
-                            <Rich html={matchingRows[sourceIndex]?.[columnIndex + 1] ?? ""} inline />
+                            <Rich
+                              html={matchingRows[sourceIndex]?.[columnIndex + 1] ?? ""}
+                              inline
+                            />
                           </td>
                         );
                       })}
@@ -588,16 +593,14 @@ export function QuestionBody({
           <span className="text-xs font-medium tracking-wide text-brand uppercase">
             {t("Answers")}
           </span>
-          {(isPartsOfSentences ? partsCompleteRows : matchingRows).map(
-            (row, index) => (
-              <div key={index} className="flex items-baseline gap-1.5">
-                <span className="shrink-0 text-muted-foreground">
-                  ({cqPartLabel(cqPartKey(index), bengali)})
-                </span>
-                <Rich html={matchingColumnSentence(row)} inline />
-              </div>
-            ),
-          )}
+          {(isPartsOfSentences ? partsCompleteRows : matchingRows).map((row, index) => (
+            <div key={index} className="flex items-baseline gap-1.5">
+              <span className="shrink-0 text-muted-foreground">
+                ({cqPartLabel(cqPartKey(index), bengali)})
+              </span>
+              <Rich html={matchingColumnSentence(row)} inline />
+            </div>
+          ))}
         </div>
       ) : null}
 
@@ -606,9 +609,7 @@ export function QuestionBody({
           <span className="text-xs font-medium tracking-wide text-brand uppercase">
             {bengali ? "ক্রম" : "Order"}
           </span>
-          <span className="font-medium">
-            {sentenceOrderAnswer(sentenceOrder.positions)}
-          </span>
+          <span className="font-medium">{sentenceOrderAnswer(sentenceOrder.positions)}</span>
         </div>
       ) : null}
 
@@ -616,9 +617,7 @@ export function QuestionBody({
         <Rich html={payload.stem} className="text-base leading-relaxed" />
       ) : null}
 
-      {showAnswers &&
-      isCqPayload(payload) &&
-      (payload.gapAnswers ?? []).length > 0 ? (
+      {showAnswers && isCqPayload(payload) && (payload.gapAnswers ?? []).length > 0 ? (
         <div className="flex flex-col gap-1 text-sm">
           <span className="text-xs font-medium tracking-wide text-brand uppercase">
             {t("Answers")}
@@ -626,11 +625,7 @@ export function QuestionBody({
           {(payload.gapAnswers ?? []).map((answer, index) => (
             <div key={index} className="flex items-baseline gap-1.5">
               <span className="shrink-0 text-muted-foreground">
-                (
-                {tableCompletion
-                  ? romanOptionKey(index)
-                  : String.fromCharCode(97 + index)}
-                )
+                ({tableCompletion ? romanOptionKey(index) : String.fromCharCode(97 + index)})
               </span>
               <Rich html={answer} />
             </div>
@@ -640,10 +635,7 @@ export function QuestionBody({
 
       {writtenPart ? (
         <div className="flex flex-col gap-1">
-          <Rich
-            html={writtenPart.text}
-            className="text-base leading-relaxed"
-          />
+          <Rich html={writtenPart.text} className="text-base leading-relaxed" />
           {partBody(writtenPart)}
         </div>
       ) : null}
@@ -657,18 +649,14 @@ export function QuestionBody({
                 key={index}
                 className={cn(
                   "flex items-start gap-3 rounded-2xl px-3 py-2 text-sm",
-                  showAnswers && correct
-                    ? "bg-brand-50 text-brand-800"
-                    : "bg-surface/70",
+                  showAnswers && correct ? "bg-brand-50 text-brand-800" : "bg-surface/70",
                 )}
               >
                 <span className="mt-0.5 font-medium text-muted-foreground">
                   {MCQ_OPTION_KEYS[index] ?? index + 1}.
                 </span>
                 <Rich html={option} className="min-w-0 flex-1" />
-                {showAnswers && correct ? (
-                  <Badge variant="success">{t("Correct")}</Badge>
-                ) : null}
+                {showAnswers && correct ? <Badge variant="success">{t("Correct")}</Badge> : null}
               </li>
             );
           })}

@@ -36,9 +36,7 @@ export const QUESTION_DIFFICULTIES: {
   { value: "HARD", label: "Hard" },
 ];
 
-export function questionDifficultyLabel(
-  value: QuestionDifficultyValue | null | undefined,
-) {
+export function questionDifficultyLabel(value: QuestionDifficultyValue | null | undefined) {
   return QUESTION_DIFFICULTIES.find((entry) => entry.value === value)?.label ?? null;
 }
 
@@ -48,9 +46,34 @@ export const CQ_PART_ALPHABET = "abcdefghijklmnopqrstuvwxyz";
 
 /** Bengali letters for CQ parts: (ক), (খ), (গ) … */
 export const CQ_PART_LABELS_BN = [
-  "ক", "খ", "গ", "ঘ", "ঙ", "চ", "ছ", "জ", "ঝ", "ঞ",
-  "ট", "ঠ", "ড", "ঢ", "ণ", "ত", "থ", "দ", "ধ", "ন",
-  "প", "ফ", "ব", "ভ", "ম", "য", "র", "ল",
+  "ক",
+  "খ",
+  "গ",
+  "ঘ",
+  "ঙ",
+  "চ",
+  "ছ",
+  "জ",
+  "ঝ",
+  "ঞ",
+  "ট",
+  "ঠ",
+  "ড",
+  "ঢ",
+  "ণ",
+  "ত",
+  "থ",
+  "দ",
+  "ধ",
+  "ন",
+  "প",
+  "ফ",
+  "ব",
+  "ভ",
+  "ম",
+  "য",
+  "র",
+  "ল",
 ] as const;
 
 export function cqPartKey(index: number) {
@@ -139,12 +162,16 @@ export type CqPayload = {
 export type TableCell = {
   text: string;
   gap?: boolean;
+  /** How many printed columns this cell covers; absent means one. */
+  colSpan?: number;
 };
 
 export type TableCompletion = {
   /** The passage's subject, used in the printed instruction ("Read the passage on …"). */
   caption?: string;
   columns: string[];
+  /** Rows printed above the header, such as a paper's "Known as" band. */
+  topRows?: TableCell[][];
   rows: TableCell[][];
 };
 
@@ -180,15 +207,54 @@ export const MATCHING_COLUMNS_DEFAULT_ROWS = 5;
 /** Clamps a requested width to the columns a matching grid can print. */
 export function matchingGridWidth(rows: readonly (readonly string[])[]) {
   const widest = rows.reduce((max, row) => Math.max(max, row.length), 0);
-  return Math.min(
-    Math.max(widest, MATCHING_COLUMNS_MIN_COLUMNS),
-    MATCHING_COLUMNS_MAX_COLUMNS,
-  );
+  return Math.min(Math.max(widest, MATCHING_COLUMNS_MIN_COLUMNS), MATCHING_COLUMNS_MAX_COLUMNS);
 }
 export const TABLE_COMPLETION_MAX_COLUMNS = 8;
 export const TABLE_COMPLETION_MAX_ROWS = 20;
 /** Gap answers kept on any CQ payload; both layouts use the same field. */
 export const MAX_GAP_ANSWERS = 10;
+
+/**
+ * Clamps every cell's span to the columns it has left and pads the row with
+ * blank single cells, so a scanned or edited table always covers `width`
+ * columns exactly and every renderer can walk it cell by cell.
+ */
+export function normalizeTableRow(
+  row: readonly TableCell[] | undefined,
+  width: number,
+): TableCell[] {
+  const cells: TableCell[] = [];
+  let used = 0;
+  for (const cell of row ?? []) {
+    const remaining = width - used;
+    if (remaining <= 0) break;
+    const requested = Math.trunc(Number(cell?.colSpan ?? 1));
+    const span = Math.min(Math.max(Number.isFinite(requested) ? requested : 1, 1), remaining);
+    const normalized: TableCell = { text: cell?.text ?? "" };
+    if (cell?.gap) normalized.gap = true;
+    if (span > 1) normalized.colSpan = span;
+    cells.push(normalized);
+    used += span;
+  }
+  while (used < width) {
+    cells.push({ text: "" });
+    used += 1;
+  }
+  return cells;
+}
+
+/** Reads one stored or posted table cell, keeping its gap flag and span. */
+export function tableCellFromUnknown(value: unknown): TableCell {
+  const record = value && typeof value === "object" ? (value as Record<string, unknown>) : null;
+  const text =
+    typeof record?.text === "string" ? record.text : typeof value === "string" ? value : "";
+  const colSpan = Number(record?.colSpan);
+  return {
+    text,
+    ...(record?.gap === true ? { gap: true } : {}),
+    ...(Number.isFinite(colSpan) && colSpan > 1 ? { colSpan } : {}),
+  };
+}
 
 /** Drops the unused slots the composer posts after the last gap's answer. */
 function trimTrailingBlankAnswers(answers: string[]) {
@@ -262,19 +328,13 @@ const IMAGE_SRC = /^\/uploads\/questions\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:png|jpe
 
 export function escapeText(text: string) {
   return text
-    .replace(
-      /&(?!(?:[a-zA-Z][a-zA-Z0-9]{1,31}|#\d{1,7}|#x[0-9a-fA-F]{1,6});)/g,
-      "&amp;",
-    )
+    .replace(/&(?!(?:[a-zA-Z][a-zA-Z0-9]{1,31}|#\d{1,7}|#x[0-9a-fA-F]{1,6});)/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
 }
 
 function attribute(raw: string, name: string) {
-  const match = new RegExp(
-    `\\s${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`,
-    "i",
-  ).exec(raw);
+  const match = new RegExp(`\\s${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(raw);
   return match ? (match[2] ?? match[3] ?? match[4] ?? "") : "";
 }
 
@@ -282,9 +342,7 @@ function attribute(raw: string, name: string) {
 function questionImage(raw: string) {
   const src = attribute(raw, "src");
   if (!IMAGE_SRC.test(src) || src.includes("..")) return "";
-  const alt = escapeText(attribute(raw, "alt"))
-    .replace(/"/g, "&quot;")
-    .slice(0, 200);
+  const alt = escapeText(attribute(raw, "alt")).replace(/"/g, "&quot;").slice(0, 200);
   return `<img src="${src}" alt="${alt}">`;
 }
 
@@ -350,9 +408,7 @@ const ADJACENT_IMAGES = /<img\b[^>]*>(?:(?:\s|<br\s*\/?>)*<img\b[^>]*>)+/gi;
 export function groupRichImages(html: string) {
   return html.replace(ADJACENT_IMAGES, (run) => {
     const images = run.match(/<img\b[^>]*>/gi) ?? [];
-    return images.length > 1
-      ? `<span class="rich-img-row">${images.join(" ")}</span>`
-      : run;
+    return images.length > 1 ? `<span class="rich-img-row">${images.join(" ")}</span>` : run;
   });
 }
 
@@ -370,9 +426,7 @@ export function stripHtml(input: string) {
   return input
     .replace(/<[^>]*>/g, " ")
     .replace(/&(?:nbsp|amp|lt|gt|quot|apos|#39);/g, (entity) => ENTITY_MAP[entity] ?? " ")
-    .replace(/&#(\d{1,7});/g, (_, code: string) =>
-      String.fromCodePoint(Number.parseInt(code, 10)),
-    )
+    .replace(/&#(\d{1,7});/g, (_, code: string) => String.fromCodePoint(Number.parseInt(code, 10)))
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -399,13 +453,9 @@ export function isCqPayload(payload: QuestionPayload): payload is CqPayload {
   return Array.isArray((payload as CqPayload).parts);
 }
 
-export function isGroupPayload(
-  payload: QuestionPayload,
-): payload is GroupPayload {
+export function isGroupPayload(payload: QuestionPayload): payload is GroupPayload {
   const candidate = payload as GroupPayload;
-  return (
-    typeof candidate.groupKind === "string" && Array.isArray(candidate.items)
-  );
+  return typeof candidate.groupKind === "string" && Array.isArray(candidate.items);
 }
 
 /** One-line summary for lists, where a GROUP question has no stem of its own. */
@@ -416,10 +466,7 @@ export function payloadExcerpt(payload: QuestionPayload, length = 120) {
       payload.label?.trim() ||
       groupKindDef(payload.groupKind)?.labelBn ||
       payload.groupKind;
-    return questionExcerpt(
-      `${label} — ${sectionInstruction(payload, true)}`,
-      length,
-    );
+    return questionExcerpt(`${label} — ${sectionInstruction(payload, true)}`, length);
   }
   const stem = questionExcerpt(payload.stem ?? "", length);
   if (stem) return stem;
@@ -438,7 +485,10 @@ export function payloadExcerpt(payload: QuestionPayload, length = 120) {
     if (table) {
       const label =
         table.caption?.trim() ||
-        table.columns.map((column) => column.trim()).filter(Boolean).join(" · ");
+        table.columns
+          .map((column) => column.trim())
+          .filter(Boolean)
+          .join(" · ");
       const text = questionExcerpt(label, length);
       if (text) return text;
     }
@@ -463,8 +513,7 @@ function parseGroupItems(value: unknown): GroupItem[] | null {
   for (const raw of value.slice(0, MAX_GROUP_ITEMS)) {
     if (!raw || typeof raw !== "object") continue;
     const record = raw as Record<string, unknown>;
-    const prompt =
-      typeof record.prompt === "string" ? sanitizeRichHtml(record.prompt) : "";
+    const prompt = typeof record.prompt === "string" ? sanitizeRichHtml(record.prompt) : "";
     if (!stripHtml(prompt)) continue;
     const item: GroupItem = { prompt };
     if (typeof record.answer === "string" && record.answer.trim()) {
@@ -502,9 +551,7 @@ const GROUP_KIND_KEY = /^[a-z][a-z0-9_]{0,63}$/;
 
 function optionalHtml(record: Record<string, unknown>, key: string) {
   const value = record[key];
-  return typeof value === "string" && value.trim()
-    ? sanitizeRichHtml(value)
-    : undefined;
+  return typeof value === "string" && value.trim() ? sanitizeRichHtml(value) : undefined;
 }
 
 function parseGroupPayload(record: Record<string, unknown>): GroupPayload | null {
@@ -522,9 +569,7 @@ function parseGroupPayload(record: Record<string, unknown>): GroupPayload | null
       : (builtin?.perItemMarks ?? 1);
 
   const choose =
-    typeof record.choose === "number" &&
-    Number.isInteger(record.choose) &&
-    record.choose >= 1
+    typeof record.choose === "number" && Number.isInteger(record.choose) && record.choose >= 1
       ? Math.min(record.choose, items.length)
       : null;
 
@@ -561,9 +606,7 @@ export function parseQuestionPayload(value: unknown): QuestionPayload | null {
   }
 
   if (Array.isArray(record.options)) {
-    const options = record.options.filter(
-      (option): option is string => typeof option === "string",
-    );
+    const options = record.options.filter((option): option is string => typeof option === "string");
     if (options.length < 2) return null;
     const correctIndex =
       typeof record.correctIndex === "number" &&
@@ -578,16 +621,13 @@ export function parseQuestionPayload(value: unknown): QuestionPayload | null {
       stem,
       options,
       correctIndex,
-      explanation:
-        typeof record.explanation === "string" ? record.explanation : undefined,
+      explanation: typeof record.explanation === "string" ? record.explanation : undefined,
     };
   }
 
   if (Array.isArray(record.parts)) {
     const passage =
-      typeof record.passage === "string" && record.passage.trim()
-        ? record.passage
-        : undefined;
+      typeof record.passage === "string" && record.passage.trim() ? record.passage : undefined;
     const gapAnswers = Array.isArray(record.gapAnswers)
       ? record.gapAnswers
           .filter((answer): answer is string => typeof answer === "string")
@@ -597,36 +637,25 @@ export function parseQuestionPayload(value: unknown): QuestionPayload | null {
     if (record.tableCompletion && typeof record.tableCompletion === "object") {
       const entry = record.tableCompletion as Record<string, unknown>;
       const columns = Array.isArray(entry.columns)
-        ? entry.columns.filter(
-            (column): column is string => typeof column === "string",
-          )
+        ? entry.columns.filter((column): column is string => typeof column === "string")
         : [];
-      const rows = Array.isArray(entry.rows)
-        ? entry.rows
-            .filter((row): row is unknown[] => Array.isArray(row))
-            .map((row) =>
-              columns.map((_, index): TableCell => {
-                const cell = row[index];
-                const cellRecord =
-                  cell && typeof cell === "object"
-                    ? (cell as Record<string, unknown>)
-                    : null;
-                const text =
-                  typeof cellRecord?.text === "string"
-                    ? cellRecord.text
-                    : typeof cell === "string"
-                      ? cell
-                      : "";
-                return cellRecord?.gap === true ? { text, gap: true } : { text };
-              }),
-            )
-        : [];
-      if (columns.length >= 2 && rows.length > 0) {
+      const readRows = (source: unknown) =>
+        (Array.isArray(source) ? source : [])
+          .slice(0, TABLE_COMPLETION_MAX_ROWS)
+          .filter((row): row is unknown[] => Array.isArray(row))
+          .map((row) => normalizeTableRow(row.map(tableCellFromUnknown), columns.length))
+          .filter((row) => row.some((cell) => cell.gap || cell.text.trim()));
+      const topRows = readRows(entry.topRows);
+      const rows = readRows(entry.rows);
+      if (columns.length >= 2 && (rows.length > 0 || topRows.length > 0)) {
         const caption =
-          typeof entry.caption === "string" && entry.caption.trim()
-            ? entry.caption
-            : undefined;
-        tableCompletion = { columns, rows, ...(caption ? { caption } : {}) };
+          typeof entry.caption === "string" && entry.caption.trim() ? entry.caption : undefined;
+        tableCompletion = {
+          columns,
+          rows,
+          ...(topRows.length > 0 ? { topRows } : {}),
+          ...(caption ? { caption } : {}),
+        };
         trimTrailingBlankAnswers(gapAnswers);
       }
     }
@@ -639,11 +668,8 @@ export function parseQuestionPayload(value: unknown): QuestionPayload | null {
             .map((row) =>
               row.map((cell): string => {
                 const cellRecord =
-                  cell && typeof cell === "object"
-                    ? (cell as Record<string, unknown>)
-                    : null;
-                if (typeof cellRecord?.text === "string")
-                  return cellRecord.text;
+                  cell && typeof cell === "object" ? (cell as Record<string, unknown>) : null;
+                if (typeof cellRecord?.text === "string") return cellRecord.text;
                 return typeof cell === "string" ? cell : "";
               }),
             )
@@ -660,14 +686,10 @@ export function parseQuestionPayload(value: unknown): QuestionPayload | null {
     if (record.sentenceOrder && typeof record.sentenceOrder === "object") {
       const entry = record.sentenceOrder as Record<string, unknown>;
       const sentences = Array.isArray(entry.sentences)
-        ? entry.sentences.map((sentence) =>
-            typeof sentence === "string" ? sentence : "",
-          )
+        ? entry.sentences.map((sentence) => (typeof sentence === "string" ? sentence : ""))
         : [];
       const positions = Array.isArray(entry.positions)
-        ? entry.positions.map((position) =>
-            typeof position === "number" ? position : Number.NaN,
-          )
+        ? entry.positions.map((position) => (typeof position === "number" ? position : Number.NaN))
         : [];
       const cleaned = cleanSentenceOrder({ sentences, positions });
       if (cleaned.ok) sentenceOrder = cleaned.value;
@@ -683,9 +705,7 @@ export function parseQuestionPayload(value: unknown): QuestionPayload | null {
         answer: typeof entry.answer === "string" ? entry.answer : undefined,
       };
       const options = Array.isArray(entry.options)
-        ? entry.options.filter(
-            (option): option is string => typeof option === "string",
-          )
+        ? entry.options.filter((option): option is string => typeof option === "string")
         : [];
       if (options.length >= 2) {
         parsed.options = options;
@@ -732,10 +752,7 @@ export function buildGroupSearchText(payload: GroupPayload) {
     .slice(0, 4000);
 }
 
-export function buildSearchText(
-  type: QuestionTypeValue | "GROUP",
-  payload: QuestionPayload,
-) {
+export function buildSearchText(type: QuestionTypeValue | "GROUP", payload: QuestionPayload) {
   if (isGroupPayload(payload)) return buildGroupSearchText(payload);
   const pieces: string[] = [stripHtml(payload.stem)];
 
@@ -757,7 +774,7 @@ export function buildSearchText(
       const table = payload.tableCompletion;
       if (table.caption) pieces.push(table.caption);
       pieces.push(...table.columns.map((column) => stripHtml(column)));
-      for (const row of table.rows) {
+      for (const row of [...(table.topRows ?? []), ...table.rows]) {
         pieces.push(...row.map((cell) => stripHtml(cell.text)));
       }
     }
@@ -771,12 +788,7 @@ export function buildSearchText(
     }
   }
 
-  return pieces
-    .filter(Boolean)
-    .join(" | ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 4000);
+  return pieces.filter(Boolean).join(" | ").replace(/\s+/g, " ").trim().slice(0, 4000);
 }
 
 export type QuestionValidation =
@@ -787,60 +799,76 @@ function cleanText(value: string, label: string, max = 8000) {
   const html = sanitizeRichHtml(typeof value === "string" ? value : "");
   const plain = stripHtml(html);
   if (plain.length < 1) return { ok: false as const, error: `${label} is required.` };
-  if (plain.length > max)
-    return { ok: false as const, error: `${label} is too long.` };
+  if (plain.length > max) return { ok: false as const, error: `${label} is too long.` };
   return { ok: true as const, html };
 }
 
 function cleanTableCompletion(
   raw: TableCompletion,
-):
-  | { ok: true; value: TableCompletion }
-  | { ok: false; error: string } {
+): { ok: true; value: TableCompletion } | { ok: false; error: string } {
   const columns = (raw.columns ?? [])
     .map((column) => sanitizeRichHtml(column ?? "").trim())
     .filter((column) => stripHtml(column).length > 0)
     .slice(0, TABLE_COMPLETION_MAX_COLUMNS);
-  if (columns.length < 2)
-    return { ok: false, error: "The table needs at least two columns." };
+  if (columns.length < 2) return { ok: false, error: "The table needs at least two columns." };
 
-  const rows = (raw.rows ?? [])
-    .slice(0, TABLE_COMPLETION_MAX_ROWS)
-    .map((row) =>
-      columns.map((_, index) => {
-        const cell = row?.[index];
-        const text = sanitizeRichHtml(cell?.text ?? "").trim();
-        return cell?.gap ? { text, gap: true } : { text };
-      }),
-    )
-    .filter((row) => row.some((cell) => cell.gap || stripHtml(cell.text)));
-  if (rows.length === 0)
+  const width = columns.length;
+  const cleanRows = (source: TableCell[][] | undefined) =>
+    (Array.isArray(source) ? source : [])
+      .slice(0, TABLE_COMPLETION_MAX_ROWS)
+      .map((row) =>
+        normalizeTableRow(
+          (Array.isArray(row) ? row : []).map((cell) => ({
+            text: sanitizeRichHtml(cell?.text ?? "").trim(),
+            ...(cell?.gap ? { gap: true } : {}),
+            ...(cell?.colSpan ? { colSpan: cell.colSpan } : {}),
+          })),
+          width,
+        ),
+      )
+      .filter((row) => row.some((cell) => cell.gap || stripHtml(cell.text)));
+
+  const topRows = cleanRows(raw.topRows);
+  const rows = cleanRows(raw.rows);
+  if (rows.length === 0 && topRows.length === 0)
     return { ok: false, error: "Add at least one row to the table." };
-  if (!rows.some((row) => row.some((cell) => cell.gap)))
+  if (
+    !topRows.some((row) => row.some((cell) => cell.gap)) &&
+    !rows.some((row) => row.some((cell) => cell.gap))
+  )
     return { ok: false, error: "Mark at least one table cell as a gap." };
 
   const caption = stripHtml(sanitizeRichHtml(raw.caption ?? "")).slice(0, 200);
   return {
     ok: true,
-    value: { columns, rows, ...(caption ? { caption } : {}) },
+    value: {
+      columns,
+      rows,
+      ...(topRows.length > 0 ? { topRows } : {}),
+      ...(caption ? { caption } : {}),
+    },
   };
 }
 
 function cleanMatchingColumns(
   raw: MatchingColumns,
   options: { allowPartial?: boolean } = {},
-):
-  | { ok: true; value: MatchingColumns }
-  | { ok: false; error: string } {
+): { ok: true; value: MatchingColumns } | { ok: false; error: string } {
   const rows = (raw.rows ?? [])
     .slice(0, MATCHING_COLUMNS_MAX_ROWS)
     .map((row) => (row ?? []).map((cell) => sanitizeRichHtml(cell ?? "").trim()))
     .filter((row) => row.some((cell) => stripHtml(cell).length > 0));
   if (rows.length === 0)
-    return { ok: false, error: "Add at least one row to the matching table." };
+    return {
+      ok: false,
+      error: "Add at least one row to the matching table.",
+    };
   const width = rows.reduce((max, row) => Math.max(max, row.length), 0);
   if (width < MATCHING_COLUMNS_MIN_COLUMNS)
-    return { ok: false, error: "Each matching row needs at least two parts." };
+    return {
+      ok: false,
+      error: "Each matching row needs at least two parts.",
+    };
   if (width > MATCHING_COLUMNS_MAX_COLUMNS)
     return {
       ok: false,
@@ -852,11 +880,7 @@ function cleanMatchingColumns(
   if (options.allowPartial) {
     // Parts of sentences: a blank cell is a distractor, so only a row that fills
     // every column is a sentence; every column must still offer at least a part.
-    if (
-      !normalized.some((row) =>
-        row.every((cell) => stripHtml(cell).length > 0),
-      )
-    )
+    if (!normalized.some((row) => row.every((cell) => stripHtml(cell).length > 0)))
       return {
         ok: false,
         error: "Add at least one row with a part in every column.",
@@ -864,15 +888,16 @@ function cleanMatchingColumns(
     return { ok: true, value: { rows: normalized } };
   }
   if (normalized.some((row) => row.some((cell) => !stripHtml(cell).length)))
-    return { ok: false, error: "Each matching row needs a part in every column." };
+    return {
+      ok: false,
+      error: "Each matching row needs a part in every column.",
+    };
   return { ok: true, value: { rows: normalized } };
 }
 
 function cleanSentenceOrder(
   raw: SentenceOrder,
-):
-  | { ok: true; value: SentenceOrder }
-  | { ok: false; error: string } {
+): { ok: true; value: SentenceOrder } | { ok: false; error: string } {
   const entries: { text: string; position: unknown }[] = [];
   (raw.sentences ?? []).forEach((sentence, index) => {
     if (stripHtml(sanitizeRichHtml(sentence ?? ""))) {
@@ -885,17 +910,16 @@ function cleanSentenceOrder(
       error: `A story can have at most ${SENTENCE_ORDER_MAX} sentences.`,
     };
   if (entries.length < SENTENCE_ORDER_MIN)
-    return { ok: false, error: `Add at least ${SENTENCE_ORDER_MIN} sentences.` };
+    return {
+      ok: false,
+      error: `Add at least ${SENTENCE_ORDER_MIN} sentences.`,
+    };
 
   const sentences: string[] = [];
   const positions: number[] = [];
   for (let index = 0; index < entries.length; index += 1) {
     const entry = entries[index];
-    const cleaned = cleanText(
-      entry.text,
-      `Sentence (${String.fromCharCode(97 + index)})`,
-      2000,
-    );
+    const cleaned = cleanText(entry.text, `Sentence (${String.fromCharCode(97 + index)})`, 2000);
     if (!cleaned.ok) return cleaned;
     sentences.push(cleaned.html);
     positions.push(entry.position as number);
@@ -919,8 +943,7 @@ function cleanSentenceOrder(
   if (positions.every((position, index) => position === index + 1))
     return {
       ok: false,
-      error:
-        "The sentences are already in the correct order. Change the order they print in.",
+      error: "The sentences are already in the correct order. Change the order they print in.",
     };
   return { ok: true, value: { sentences, positions } };
 }
@@ -1004,8 +1027,7 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation 
   let matchingColumns: MatchingColumns | undefined;
   if (draft.matchingColumns) {
     const parsed = cleanMatchingColumns(draft.matchingColumns, {
-      allowPartial:
-        draft.questionTypeKey?.trim().toLowerCase() === PARTS_OF_SENTENCES_KEY,
+      allowPartial: draft.questionTypeKey?.trim().toLowerCase() === PARTS_OF_SENTENCES_KEY,
     });
     if (!parsed.ok) return parsed;
     matchingColumns = parsed.value;
@@ -1039,9 +1061,7 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation 
     if (!part.ok) return part;
 
     const marks =
-      Number.isFinite(rawPart.marks) && rawPart.marks > 0
-        ? Math.min(rawPart.marks, 100)
-        : 1;
+      Number.isFinite(rawPart.marks) && rawPart.marks > 0 ? Math.min(rawPart.marks, 100) : 1;
 
     const entry: CqPart = { key, text: part.html, marks };
 
@@ -1124,9 +1144,7 @@ export function readDraftFromForm(formData: FormData): QuestionDraft {
   };
   const type: QuestionTypeValue = text("type") === "CQ" ? "CQ" : "MCQ";
   const languageValue = text("language");
-  const language: QuestionLanguageValue = ["BN", "EN", "MIXED"].includes(
-    languageValue,
-  )
+  const language: QuestionLanguageValue = ["BN", "EN", "MIXED"].includes(languageValue)
     ? (languageValue as QuestionLanguageValue)
     : "BN";
   const marks = Number.parseFloat(text("marks"));
@@ -1155,9 +1173,7 @@ export function readDraftFromForm(formData: FormData): QuestionDraft {
         marks: Number.parseFloat(text(`part_${key}_marks`)) || 1,
         answer: text(`part_${key}_answer`),
         kind: text(`part_${key}_kind`) === "mcq" ? "mcq" : "text",
-        options: MCQ_OPTION_KEYS.map((_, optionIndex) =>
-          text(`part_${key}_option_${optionIndex}`),
-        ),
+        options: MCQ_OPTION_KEYS.map((_, optionIndex) => text(`part_${key}_option_${optionIndex}`)),
         correctIndex: index(`part_${key}_correctIndex`),
       })),
     marks: Number.isFinite(marks) ? marks : null,
@@ -1166,9 +1182,7 @@ export function readDraftFromForm(formData: FormData): QuestionDraft {
     gapAnswers: Array.from({ length: MAX_GAP_ANSWERS }, (_, gapIndex) =>
       text(`gap_answer_${gapIndex}`),
     ),
-    ...(text("questionTypeKey")
-      ? { questionTypeKey: text("questionTypeKey") }
-      : {}),
+    ...(text("questionTypeKey") ? { questionTypeKey: text("questionTypeKey") } : {}),
     ...(readTableFromForm(text) ?? {}),
     ...(readMatchingColumnsFromForm(text) ?? {}),
     ...(readSentenceOrderFromForm(text) ?? {}),
@@ -1196,10 +1210,7 @@ function readMatchingColumnsFromForm(text: (key: string) => string) {
   if (text("mc_present") !== "1") return null;
   const parsedColumns = Number.parseInt(text("mc_col_count"), 10);
   const columnCount = Number.isInteger(parsedColumns)
-    ? Math.min(
-        Math.max(parsedColumns, MATCHING_COLUMNS_MIN_COLUMNS),
-        MATCHING_COLUMNS_MAX_COLUMNS,
-      )
+    ? Math.min(Math.max(parsedColumns, MATCHING_COLUMNS_MIN_COLUMNS), MATCHING_COLUMNS_MAX_COLUMNS)
     : MATCHING_COLUMNS_DEFAULT_COLUMNS;
   const rowCount = Number.parseInt(text("mc_row_count"), 10);
   const rows =
@@ -1214,6 +1225,39 @@ function readMatchingColumnsFromForm(text: (key: string) => string) {
 }
 
 function readTableFromForm(text: (key: string) => string) {
+  const readRows = (source: unknown, width: number) =>
+    (Array.isArray(source) ? source : [])
+      .slice(0, TABLE_COMPLETION_MAX_ROWS)
+      .filter((row): row is unknown[] => Array.isArray(row))
+      .map((row) => normalizeTableRow(row.map(tableCellFromUnknown), width))
+      .filter((row) => row.some((cell) => cell.gap || cell.text.trim()));
+
+  const posted = text("tc_json");
+  if (posted) {
+    try {
+      const parsed = JSON.parse(posted) as Partial<TableCompletion>;
+      const columns = Array.isArray(parsed.columns)
+        ? parsed.columns
+            .filter((column): column is string => typeof column === "string")
+            .slice(0, TABLE_COMPLETION_MAX_COLUMNS)
+        : [];
+      if (columns.length >= 2) {
+        const topRows = readRows(parsed.topRows, columns.length);
+        const rows = readRows(parsed.rows, columns.length);
+        return {
+          tableCompletion: {
+            caption: text("tc_caption"),
+            columns,
+            rows,
+            ...(topRows.length > 0 ? { topRows } : {}),
+          },
+        };
+      }
+    } catch {
+      // A broken hidden field falls back to the individual inputs.
+    }
+  }
+
   const colCount = Number.parseInt(text("tc_col_count"), 10);
   if (!Number.isInteger(colCount) || colCount < 2) return null;
   const rowCount = Number.parseInt(text("tc_row_count"), 10);

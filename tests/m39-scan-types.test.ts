@@ -72,6 +72,15 @@ describe("extraction prompt type catalog", () => {
     expect(prompt).toContain("tableCompletion");
   });
 
+  it("describes the printed table grid with band rows and spans", () => {
+    const prompt = buildExtractionPrompt({ types: catalog });
+
+    expect(prompt).toContain('"topRows"');
+    expect(prompt).toContain('"colSpan"');
+    expect(prompt).toContain("Rows printed above the header row");
+    expect(prompt).toContain("never invent a gap, a column or text");
+  });
+
   it("teaches the model to recognise the printed layouts", () => {
     const prompt = buildExtractionPrompt({ types: catalog });
 
@@ -105,10 +114,14 @@ describe("extraction prompt across pages", () => {
     });
 
     expect(prompt).toContain("This image is page 2 of 3 of one scanned question paper.");
-    expect(prompt).toContain("The next page is attached as a second image");
-    expect(prompt).toContain("finish it from the next image and return it whole");
+    expect(prompt).toContain("The second image is the start of the next page");
+    expect(prompt).toContain(
+      "finish a question that is visibly cut off at the bottom of this page",
+    );
     expect(prompt).toContain("Never extract a question that begins on the next page.");
     expect(prompt).toContain("do not return that fragment as a question");
+    expect(prompt).toContain("prints only a reading passage and no numbered question");
+    expect(prompt).toContain("seen_passage or unseen_passage");
     expect(prompt).toContain(
       'The previous page ended with this question, already read: "Read the following passage and answer the questions."',
     );
@@ -123,7 +136,7 @@ describe("extraction prompt across pages", () => {
 
     expect(prompt).toContain("This image is page 3 of 3 of one scanned question paper.");
     expect(prompt).toContain("Nothing follows this page in the scan.");
-    expect(prompt).not.toContain("The next page is attached as a second image");
+    expect(prompt).not.toContain("The second image is the start of the next page");
     expect(prompt).not.toContain("The previous page ended with");
   });
 

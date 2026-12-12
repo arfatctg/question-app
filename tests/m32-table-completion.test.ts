@@ -75,6 +75,7 @@ describe("table-completion questions", () => {
       text: "",
       gap: true,
     });
+    expect(result.payload.tableCompletion?.rows[0][3]).toEqual({ text: "" });
     expect(result.payload.passage).toContain("Armstrong");
     expect(result.payload.gapAnswers).toEqual(["1930", "joined NASA"]);
   });
@@ -158,6 +159,116 @@ describe("table-completion questions", () => {
     expect(parsed.tableCompletion).toEqual(result.payload.tableCompletion);
   });
 
+  it("keeps band rows above the header and their spans", () => {
+    const banded: TableCompletion = {
+      columns: [
+        "Who",
+        "What",
+        "Event/activity",
+        "Time",
+        "Place",
+        "Speciality",
+      ],
+      topRows: [
+        [{ text: "Known as" }, { text: "President of the USA", colSpan: 5 }],
+        [
+          { text: "Lifespan" },
+          { text: "From 1809 to " },
+          { text: "", gap: true, colSpan: 4 },
+        ],
+      ],
+      rows: [
+        [
+          { text: "Abraham Lincoln", colSpan: 2 },
+          { text: "President" },
+          { text: "1861–1865" },
+          { text: "Washington, D.C." },
+          { text: "Politics" },
+        ],
+      ],
+    };
+    const result = validateQuestionDraft({ ...draft, tableCompletion: banded });
+    expect(result.ok).toBe(true);
+    if (!result.ok || !isCqPayload(result.payload)) return;
+    expect(result.payload.tableCompletion?.topRows).toHaveLength(2);
+    expect(result.payload.tableCompletion?.topRows?.[0][1]).toEqual({
+      text: "President of the USA",
+      colSpan: 5,
+    });
+    expect(result.payload.tableCompletion?.topRows?.[1][2]).toEqual({
+      text: "",
+      gap: true,
+      colSpan: 4,
+    });
+    expect(result.payload.tableCompletion?.rows[0][0]).toEqual({
+      text: "Abraham Lincoln",
+      colSpan: 2,
+    });
+  });
+
+  it("round-trips band rows and spans through the stored payload", () => {
+    const result = validateQuestionDraft({
+      ...draft,
+      tableCompletion: {
+        columns: ["Who", "What", "Event/activity"],
+        topRows: [
+          [{ text: "Known as" }, { text: "President of the USA", colSpan: 2 }],
+        ],
+        rows: [
+          [{ text: "Was born" }, { text: "" }, { text: "", gap: true }],
+        ],
+      },
+    });
+    if (!result.ok || !isCqPayload(result.payload)) {
+      throw new Error("draft should validate");
+    }
+    const parsed = parseQuestionPayload(
+      JSON.parse(JSON.stringify(result.payload)),
+    );
+    if (!parsed || !isCqPayload(parsed)) throw new Error("expected a CQ payload");
+    expect(parsed.tableCompletion).toEqual(result.payload.tableCompletion);
+  });
+
+  it("reads a span grid from the editor's tc_json field", () => {
+    const form = new FormData();
+    form.set("type", "CQ");
+    form.set("language", "EN");
+    form.set("stem", "");
+    form.set("marks", "5");
+    form.set("tc_caption", "Abraham Lincoln");
+    form.set(
+      "tc_json",
+      JSON.stringify({
+        columns: ["Who", "What", "Event/activity"],
+        topRows: [
+          [{ text: "Known as" }, { text: "President of the USA", colSpan: 2 }],
+        ],
+        rows: [
+          [{ text: "Abraham Lincoln", colSpan: 2 }, { text: "", gap: true }],
+          [{ text: "Born" }, { text: "" }, { text: "1809" }],
+        ],
+      }),
+    );
+    form.set("gap_answer_0", "1861");
+
+    const parsed = readDraftFromForm(form);
+    expect(parsed.tableCompletion?.caption).toBe("Abraham Lincoln");
+    expect(parsed.tableCompletion?.topRows?.[0][1]).toEqual({
+      text: "President of the USA",
+      colSpan: 2,
+    });
+    expect(parsed.tableCompletion?.rows[0][0]).toEqual({
+      text: "Abraham Lincoln",
+      colSpan: 2,
+    });
+    expect(parsed.tableCompletion?.rows[0][1]).toEqual({
+      text: "",
+      gap: true,
+    });
+    expect(parsed.tableCompletion?.rows[1][1]).toEqual({ text: "" });
+    expect(parsed.gapAnswers?.[0]).toBe("1861");
+  });
+
   it("reads the composer's table fields from the form", () => {
     const form = new FormData();
     form.set("type", "CQ");
@@ -232,6 +343,45 @@ describe("table-completion questions", () => {
     const question = toExtractedQuestion({ id: "q1", draft: read });
     expect(question.valid).toBe(true);
     expect(question.preview).toContain("Neil A. Armstrong");
+  });
+
+  it("keeps the spans and band rows the model returns", () => {
+    const drafts = readDrafts(
+      JSON.stringify({
+        questions: [
+          {
+            type: "CQ",
+            language: "EN",
+            passage: "Abraham Lincoln was the 16th president.",
+            tableCompletion: {
+              columns: ["Who", "What", "Event/activity"],
+              topRows: [
+                [
+                  { text: "Known as" },
+                  { text: "President of the USA", colSpan: 2 },
+                ],
+              ],
+              rows: [
+                [{ text: "Was born" }, { text: "" }, { text: "", gap: true }],
+              ],
+            },
+            gapAnswers: ["1861"],
+            parts: [],
+            marks: 5,
+          },
+        ],
+      }),
+    );
+    expect(drafts).toHaveLength(1);
+    expect(drafts?.[0].tableCompletion?.topRows?.[0][1]).toEqual({
+      text: "President of the USA",
+      colSpan: 2,
+    });
+    expect(drafts?.[0].tableCompletion?.rows[0][1]).toEqual({ text: "" });
+    expect(drafts?.[0].tableCompletion?.rows[0][2]).toEqual({
+      text: "",
+      gap: true,
+    });
   });
 
   it("drops a table with no gaps instead of failing the draft", () => {

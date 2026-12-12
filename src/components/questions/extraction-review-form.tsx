@@ -36,6 +36,7 @@ import type { ActionState } from "@/lib/form-state";
 import {
   cqPartKey,
   questionDifficultyLabel,
+  normalizeTableRow,
   romanOptionKey,
   TABLE_COMPLETION_MAX_COLUMNS,
   TABLE_COMPLETION_MAX_ROWS,
@@ -43,6 +44,7 @@ import {
   type MatchingColumns,
   type QuestionDraft,
   type SentenceOrder,
+  type TableCell,
   type TableCompletion,
 } from "@/lib/questions";
 import { cn } from "@/lib/utils";
@@ -792,6 +794,13 @@ function editLayoutFrom(draft: ExtractedQuestion["draft"]): EditLayout {
         ? { caption: draft.tableCompletion.caption }
         : {}),
       columns: [...draft.tableCompletion.columns],
+      ...(draft.tableCompletion.topRows
+        ? {
+              topRows: draft.tableCompletion.topRows.map((row) =>
+                  row.map((cell) => ({ ...cell })),
+              ),
+          }
+        : {}),
       rows: draft.tableCompletion.rows.map((row) =>
         row.map((cell) => ({ ...cell })),
       ),
@@ -853,6 +862,36 @@ function MatchingGridEditor({
   );
 }
 
+type ReviewCell = { text: string; gap: boolean; colSpan: number };
+type ReviewRowSection = "top" | "body";
+
+function toReviewRow(row: TableCell[], width: number): ReviewCell[] {
+  return normalizeTableRow(row, width).map((cell) => ({
+    text: cell.text,
+    gap: cell.gap === true,
+    colSpan: cell.colSpan ?? 1,
+  }));
+}
+
+function rewriteReviewRow(row: ReviewCell[], width: number): ReviewCell[] {
+  return toReviewRow(
+    row.map((cell) => ({
+      text: cell.text,
+      ...(cell.gap ? { gap: true } : {}),
+      ...(cell.colSpan > 1 ? { colSpan: cell.colSpan } : {}),
+    })),
+    width,
+  );
+}
+
+function serializeReviewRow(row: ReviewCell[]): TableCell[] {
+  return row.map((cell) => ({
+    text: cell.text,
+    ...(cell.gap ? { gap: true } : {}),
+    ...(cell.colSpan > 1 ? { colSpan: cell.colSpan } : {}),
+  }));
+}
+
 /** An information-transfer table: caption, headers and cells with gap toggles. */
 function TableCompletionEditor({
   table,
@@ -863,30 +902,85 @@ function TableCompletionEditor({
 }) {
   const t = useT();
   const columnCount = Math.max(table.columns.length, 1);
+  const topRows = (table.topRows ?? []).map((row) =>
+    toReviewRow(row, columnCount),
+  );
+  const bodyRows = table.rows.map((row) => toReviewRow(row, columnCount));
 
-  const cells = table.rows.map((row) =>
-    Array.from({ length: columnCount }, (_, index) => ({
-      text: row[index]?.text ?? "",
-      gap: row[index]?.gap === true,
-    })),
-  );
-  const gapCount = cells.reduce(
-    (sum, row) => sum + row.filter((cell) => cell.gap).length,
-    0,
-  );
+  const gapNumbers = new Map<string, number>();
   let gapCounter = 0;
-  const gapLabels = cells.map((row) =>
-    row.map((cell) => (cell.gap ? romanOptionKey(gapCounter++) : "")),
-  );
+  for (const [section, list] of [
+    ["top", topRows],
+    ["body", bodyRows],
+  ] as const) {
+    list.forEach((row, rowIndex) =>
+      row.forEach((cell, cellIndex) => {
+        if (!cell.gap) return;
+        gapNumbers.set(`${section}-${rowIndex}-${cellIndex}`, gapCounter);
+        gapCounter += 1;
+      }),
+    );
+  }
+  const gapCount = gapCounter;
 
-  function commitRows(rows: TableCompletion["rows"]) {
-    onChange({ ...table, rows });
+  function blankRow(width: number): ReviewCell[] {
+    return Array.from({ length: width }, () => ({
+      text: "",
+      gap: false,
+      colSpan: 1,
+    }));
   }
 
-  function patchCell(rowIndex: number, cellIndex: number, patch: object) {
-    const rows = cells.map((row) => row.map((cell) => ({ ...cell })));
-    rows[rowIndex][cellIndex] = { ...rows[rowIndex][cellIndex], ...patch };
-    commitRows(rows);
+  function write(
+    top: ReviewCell[][],
+    body: ReviewCell[][],
+    columns: string[] = table.columns,
+  ) {
+    onChange({
+      ...table,
+      columns,
+      topRows: top.map(serializeReviewRow),
+      rows: body.map(serializeReviewRow),
+    });
+  }
+
+  function patchCell(
+    section: ReviewRowSection,
+    rowIndex: number,
+    cellIndex: number,
+    patch: Partial<ReviewCell>,
+  ) {
+    const apply = (rows: ReviewCell[][]) =>
+      rows.map((row, index) =>
+        index === rowIndex
+          ? row.map((cell, position) =>
+                position === cellIndex ? { ...cell, ...patch } : cell,
+            )
+          : row,
+      );
+    if (section === "top") write(apply(topRows), bodyRows);
+    else write(topRows, apply(bodyRows));
+  }
+
+  function changeSpan(
+    section: ReviewRowSection,
+    rowIndex: number,
+    cellIndex: number,
+    colSpan: number,
+  ) {
+    const apply = (rows: ReviewCell[][]) =>
+      rows.map((row, index) =>
+        index === rowIndex
+          ? rewriteReviewRow(
+                row.map((cell, position) =>
+                    position === cellIndex ? { ...cell, colSpan } : cell,
+                ),
+                columnCount,
+            )
+          : row,
+      );
+    if (section === "top") write(apply(topRows), bodyRows);
+    else write(topRows, apply(bodyRows));
   }
 
   function changeColumn(index: number, value: string) {
@@ -897,35 +991,189 @@ function TableCompletionEditor({
 
   function addColumn() {
     if (table.columns.length >= TABLE_COMPLETION_MAX_COLUMNS) return;
-    onChange({
-      ...table,
-      columns: [...table.columns, ""],
-      rows: cells.map((row) => [...row, { text: "", gap: false }]),
-    });
+    const nextWidth = columnCount + 1;
+    const blank: ReviewCell = { text: "", gap: false, colSpan: 1 };
+    write(
+      topRows.map((row) => rewriteReviewRow([...row, blank], nextWidth)),
+      bodyRows.map((row) => rewriteReviewRow([...row, blank], nextWidth)),
+      [...table.columns, ""],
+    );
   }
 
   function removeColumn(index: number) {
     if (table.columns.length <= 2) return;
-    onChange({
-      ...table,
-      columns: table.columns.filter((_, columnIndex) => columnIndex !== index),
-      rows: cells.map((row) =>
-        row.filter((_, columnIndex) => columnIndex !== index),
-      ),
-    });
+    const shrink = (row: ReviewCell[]) => {
+      let used = 0;
+      const kept: ReviewCell[] = [];
+      for (const cell of row) {
+        const span = Math.max(cell.colSpan, 1);
+        const start = used;
+        const end = used + span;
+        used = end;
+        if (index < start || index >= end) {
+          kept.push(cell);
+        } else if (span > 1) {
+          kept.push({ ...cell, colSpan: span - 1 });
+        }
+      }
+      return rewriteReviewRow(kept, columnCount - 1);
+    };
+    write(
+      topRows.map(shrink),
+      bodyRows.map(shrink),
+      table.columns.filter((_, columnIndex) => columnIndex !== index),
+    );
   }
 
-  function addRow() {
-    if (cells.length >= TABLE_COMPLETION_MAX_ROWS) return;
-    commitRows([
-      ...cells,
-      Array.from({ length: columnCount }, () => ({ text: "", gap: false })),
-    ]);
+  function addRow(section: ReviewRowSection) {
+    if (section === "top") {
+      if (topRows.length >= TABLE_COMPLETION_MAX_ROWS) return;
+      write([...topRows, blankRow(columnCount)], bodyRows);
+      return;
+    }
+    if (bodyRows.length >= TABLE_COMPLETION_MAX_ROWS) return;
+    write(topRows, [...bodyRows, blankRow(columnCount)]);
   }
 
-  function removeRow(index: number) {
-    if (cells.length <= 1) return;
-    commitRows(cells.filter((_, rowIndex) => rowIndex !== index));
+  function removeRow(section: ReviewRowSection, index: number) {
+    if (section === "top") {
+      write(
+        topRows.filter((_, rowIndex) => rowIndex !== index),
+        bodyRows,
+      );
+      return;
+    }
+    if (bodyRows.length <= 1) return;
+    write(
+      topRows,
+      bodyRows.filter((_, rowIndex) => rowIndex !== index),
+    );
+  }
+
+  function renderRow(
+    section: ReviewRowSection,
+    row: ReviewCell[],
+    rowIndex: number,
+  ) {
+    let columnStart = 1;
+    return (
+      <div
+        key={`${section}-${rowIndex}`}
+        className="min-w-0 space-y-3 rounded-2xl border border-border bg-white p-3"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-muted-foreground">
+            {t("Row {number}", { number: rowIndex + 1 })}
+          </span>
+          <button
+            type="button"
+            onClick={() => removeRow(section, rowIndex)}
+            disabled={section === "body" && bodyRows.length <= 1}
+            aria-label={t("Remove row {number}", {
+              number: rowIndex + 1,
+            })}
+            className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground transition hover:text-destructive disabled:opacity-40"
+          >
+            <Trash2 className="size-3.5" />
+            {t("Remove row {number}", { number: rowIndex + 1 })}
+          </button>
+        </div>
+
+        <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
+          {row.map((cell, cellIndex) => {
+            const span = Math.min(
+              Math.max(cell.colSpan, 1),
+              columnCount - (columnStart - 1),
+            );
+            const from = columnStart;
+            const to = columnStart + span - 1;
+            columnStart = to + 1;
+            const remaining = columnCount - (from - 1);
+            const gapNumber = gapNumbers.get(
+              `${section}-${rowIndex}-${cellIndex}`,
+            );
+            const label =
+              span > 1
+                ? t("Cols {from}–{to}", { from, to })
+                : plain(table.columns[from - 1] ?? "") ||
+                  t("Column {number}", { number: from });
+            return (
+              <div
+                key={cellIndex}
+                className={
+                  cell.gap
+                    ? "min-w-0 rounded-xl border border-brand/40 bg-brand/5 p-2.5"
+                    : "min-w-0 rounded-xl border border-border/70 bg-surface/40 p-2.5"
+                }
+              >
+                <div className="mb-1.5 flex items-center justify-between gap-1">
+                  <span className="truncate text-[11px] font-semibold text-muted-foreground">
+                    {label}
+                  </span>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-foreground">
+                      {t("Span")}
+                      <select
+                        value={span}
+                        aria-label={t("Span")}
+                        onChange={(event) =>
+                          changeSpan(
+                            section,
+                            rowIndex,
+                            cellIndex,
+                            Number(event.target.value),
+                          )
+                        }
+                        className="h-6 rounded-md border border-border bg-white px-1 text-[11px] text-foreground"
+                      >
+                        {Array.from({ length: remaining }, (_, i) => i + 1).map(
+                          (value) => (
+                            <option key={value} value={value}>
+                              {value}
+                            </option>
+                          ),
+                        )}
+                      </select>
+                    </label>
+                    <label className="inline-flex shrink-0 cursor-pointer select-none items-center gap-1 text-[11px] font-semibold text-foreground">
+                      <input
+                        type="checkbox"
+                        checked={cell.gap}
+                        aria-label={t("Gap in row {row}, column {column}", {
+                          row: rowIndex + 1,
+                          column: from,
+                        })}
+                        onChange={(event) =>
+                          patchCell(section, rowIndex, cellIndex, {
+                            gap: event.target.checked,
+                          })
+                        }
+                        className="size-3.5 rounded accent-[var(--brand)]"
+                      />
+                      {t("Gap")}
+                    </label>
+                  </div>
+                </div>
+                <Input
+                  value={plain(cell.text)}
+                  aria-label={t("Row {row}, column {column}", {
+                    row: rowIndex + 1,
+                    column: from,
+                  })}
+                  placeholder={cell.gap ? `(${romanOptionKey(gapNumber ?? 0)})` : undefined}
+                  onChange={(event) =>
+                    patchCell(section, rowIndex, cellIndex, {
+                      text: event.target.value,
+                    })
+                  }
+                  className="h-8 rounded-lg bg-white px-2.5 text-xs"
+                />
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -962,8 +1210,8 @@ function TableCompletionEditor({
             type="button"
             variant="outline"
             size="sm"
-            onClick={addRow}
-            disabled={cells.length >= TABLE_COMPLETION_MAX_ROWS}
+            onClick={() => addRow("body")}
+            disabled={bodyRows.length >= TABLE_COMPLETION_MAX_ROWS}
           >
             <Plus />
             {t("Add row")}
@@ -1001,84 +1249,36 @@ function TableCompletionEditor({
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-3">
-        {cells.map((row, rowIndex) => (
-          <div
-            key={rowIndex}
-            className="min-w-0 space-y-3 rounded-2xl border border-border bg-white p-3"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-muted-foreground">
-                {t("Row {number}", { number: rowIndex + 1 })}
-              </span>
-              <button
-                type="button"
-                onClick={() => removeRow(rowIndex)}
-                disabled={cells.length <= 1}
-                aria-label={t("Remove row {number}", {
-                  number: rowIndex + 1,
-                })}
-                className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground transition hover:text-destructive disabled:opacity-40"
-              >
-                <Trash2 className="size-3.5" />
-                {t("Remove row {number}", { number: rowIndex + 1 })}
-              </button>
-            </div>
-
-            <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
-              {row.map((cell, cellIndex) => (
-                <div
-                  key={cellIndex}
-                  className={
-                    cell.gap
-                      ? "min-w-0 rounded-xl border border-brand/40 bg-brand/5 p-2.5"
-                      : "min-w-0 rounded-xl border border-border/70 bg-surface/40 p-2.5"
-                  }
-                >
-                  <div className="mb-1.5 flex items-center justify-between gap-1">
-                    <span className="truncate text-[11px] font-semibold text-muted-foreground">
-                      {plain(table.columns[cellIndex] ?? "") ||
-                        t("Column {number}", { number: cellIndex + 1 })}
-                    </span>
-                    <label className="inline-flex shrink-0 cursor-pointer select-none items-center gap-1 text-[11px] font-semibold text-foreground">
-                      <input
-                        type="checkbox"
-                        checked={cell.gap}
-                        aria-label={t("Gap in row {row}, column {column}", {
-                          row: rowIndex + 1,
-                          column: cellIndex + 1,
-                        })}
-                        onChange={(event) =>
-                          patchCell(rowIndex, cellIndex, {
-                            gap: event.target.checked,
-                          })
-                        }
-                        className="size-3.5 rounded accent-[var(--brand)]"
-                      />
-                      {t("Gap")}
-                    </label>
-                  </div>
-                  <Input
-                    value={plain(cell.text)}
-                    aria-label={t("Row {row}, column {column}", {
-                      row: rowIndex + 1,
-                      column: cellIndex + 1,
-                    })}
-                    placeholder={
-                      cell.gap ? `(${gapLabels[rowIndex][cellIndex]})` : undefined
-                    }
-                    onChange={(event) =>
-                      patchCell(rowIndex, cellIndex, {
-                        text: event.target.value,
-                      })
-                    }
-                    className="h-8 rounded-lg bg-white px-2.5 text-xs"
-                  />
-                </div>
-              ))}
-            </div>
+      <div className="min-w-0 space-y-2 rounded-2xl border border-dashed border-border bg-surface/40 p-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-foreground">
+              {t("Rows above the header")}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {t(
+                "Rows printed above the column headers, like a band across the table.",
+              )}
+            </p>
           </div>
-        ))}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => addRow("top")}
+            disabled={topRows.length >= TABLE_COMPLETION_MAX_ROWS}
+          >
+            <Plus />
+            {t("Add band row")}
+          </Button>
+        </div>
+        {topRows.length > 0
+          ? topRows.map((row, rowIndex) => renderRow("top", row, rowIndex))
+          : null}
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-3">
+        {bodyRows.map((row, rowIndex) => renderRow("body", row, rowIndex))}
       </div>
     </div>
   );

@@ -17,6 +17,7 @@ import {
     TABLE_COMPLETION_MAX_ROWS,
     cqPartKey,
     normalizeForCompare,
+    normalizeTableRow,
     sanitizeRichHtml,
     stripHtml,
     validateQuestionDraft,
@@ -135,6 +136,41 @@ export function extractionQuestions(
             ? { ...question, ...toExtractedQuestion(question) }
             : question,
     );
+}
+
+/**
+ * A stable key for the same question read twice. The stored fingerprint is the
+ * bank's own duplicate check; a draft that failed validation falls back to its
+ * preview text, and an empty preview is never deduplicated.
+ */
+export function scanQuestionKey(question: ExtractedQuestion): string {
+    if (question.fingerprint) {
+        return `${question.draft.type}:${question.fingerprint}`;
+    }
+    const preview = normalizeForCompare(question.preview);
+    return preview ? `${question.draft.type}:${preview}` : "";
+}
+
+/**
+ * Drops questions already stored for another page of this scan, or repeated
+ * earlier on this page, and renumbers the ids of what is kept.
+ */
+export function filterDuplicateQuestions(
+    questions: ExtractedQuestion[],
+    seen: Set<string>,
+    idPrefix: string,
+): ExtractedQuestion[] {
+    const kept: ExtractedQuestion[] = [];
+    for (const question of questions) {
+        const key = scanQuestionKey(question);
+        if (key && seen.has(key)) continue;
+        if (key) seen.add(key);
+        kept.push(question);
+    }
+    return kept.map((question, index) => ({
+        ...question,
+        id: `${idPrefix}${index + 1}`,
+    }));
 }
 
 /** Finds a question and the page that owns it (null for legacy extractions). */
@@ -352,7 +388,9 @@ function normalizeEditLayout(edit: ExtractionQuestionEdit): {
  * Keeps a reviewer's sentence list in its printed order. The answer positions
  * stay as stored while the list length holds; a resized list renumbers 1…n.
  */
-function normalizeSentenceOrderEdit(raw: SentenceOrder): SentenceOrder | undefined {
+function normalizeSentenceOrderEdit(
+    raw: SentenceOrder,
+): SentenceOrder | undefined {
     const sentences = (Array.isArray(raw.sentences) ? raw.sentences : [])
         .slice(0, SENTENCE_ORDER_MAX)
         .map((sentence) => sanitizeRichHtml(asText(sentence)).trim());
@@ -448,7 +486,7 @@ export function toExtractedQuestion({
 const BASE_PROMPT = `You are reading a scanned question paper or a photographed page for a Bangladeshi school question bank. Extract every question you can see, exactly as written. Never translate, correct or rephrase.
 
 Return one JSON object and nothing else:
-{"questions":[{"type":"MCQ"|"CQ","questionTypeKey":null,"chapter":null,"language":"BN"|"EN"|"MIXED","stem":"...","passage":"","gapAnswers":[],"options":["...","...","...","..."],"correctIndex":0,"explanation":"","tableCompletion":{"caption":"","columns":[],"rows":[]},"matchingColumns":{"rows":[]},"sentenceOrder":{"sentences":[]},"parts":[{"key":"a","text":"...","marks":1,"answer":"","options":[],"correctIndex":-1}],"marks":1}]}
+{"questions":[{"type":"MCQ"|"CQ","questionTypeKey":null,"chapter":null,"language":"BN"|"EN"|"MIXED","stem":"...","passage":"","gapAnswers":[],"options":["...","...","...","..."],"correctIndex":0,"explanation":"","tableCompletion":{"caption":"","columns":[],"topRows":[],"rows":[]},"matchingColumns":{"rows":[]},"sentenceOrder":{"sentences":[]},"parts":[{"key":"a","text":"...","marks":1,"answer":"","options":[],"correctIndex":-1}],"marks":1}]}
 
 Rules:
 - MCQ questions have exactly four options. If the paper marks the answer (tick, bold, underline, or an answer key), set correctIndex to 0, 1, 2 or 3. If no answer is marked, set correctIndex to -1. Never guess the answer.
@@ -473,7 +511,7 @@ const LAYOUT_RULES = `Detecting the question type and layout:
 - Lettered short questions under one instruction ("Answer the following questions" with (a), (b), (c) …) are each a complete question too: return one question per letter, with only that letter's own question as the stem or part "a", and the shared instruction left out.
 - Gap-fill paragraph: a paragraph with blanks marked (a) ______, (b) ______ and so on. Put the paragraph in "stem", with every gap kept as (a) ______, and start at its first real sentence: the instruction sentence above it is not part of the paragraph. If the paper prints a separate reference text above the paragraph, put it in "passage"; otherwise leave "passage" empty. Leave "parts" empty. When the paper supplies the answers (for example in an answer key on the same page), put one answer per gap in "gapAnswers" in (a), (b) … order; otherwise leave "gapAnswers" empty.
 - Word box: the instruction says the words, or the right forms of the verbs, are given in a box. Put only the printed box words in "passage", separated by commas with no sentence around them. Put the text with its (a) ______ gaps in "stem", without the instruction sentence. Leave "parts" empty.
-- Information transfer / table completion: a boxed passage followed by a ruled table with blank cells. Put the passage in "passage" and set "stem" to "". Add "tableCompletion": {"caption":"…","columns":["…"],"rows":[["…"]]}. "caption" is the person, place or topic printed above the table, without the instruction sentence; leave it empty when the table prints no caption. "columns" are the table headers in printed order. "rows" holds one array per printed row, left to right: a printed cell is {"text":"the printed text","gap":false} and a blank cell is {"text":"","gap":true}; keep any printed words around a blank inside that cell's "text". Put the answers for the gaps in "gapAnswers", reading the table left to right, top to bottom.
+- Information transfer / table completion: a boxed passage followed by a ruled table, with some answer blanks. Put the passage in "passage" and set "stem" to "". Add "tableCompletion": {"caption":"…","columns":["…"],"topRows":[],"rows":[]}. "caption" is the person, place or topic printed above the table, without the instruction sentence; leave it empty when the table prints no caption. "columns" are the printed column headers in order, one string per printed column: count the header cells themselves, never the number of body cells or blanks. Rows printed above the header row (a "Known as" or "Lifespan" band, for example) go in "topRows"; rows printed below the header go in "rows". Each row is an array of that row's cells, left to right, and each cell is {"text":"the printed text","gap":false,"colSpan":1}. Set "colSpan" to the number of printed columns the cell covers — a label that runs across the whole width has "colSpan" equal to the column count — and make each row's spans add up to that count. Set "gap":true only where the paper prints a numbered blank or a ruled answer line, and keep any printed words around that blank inside the cell's "text". A genuinely empty cell is {"text":"","gap":false}: never invent a gap, a column or text that is not printed. Put the answers for the gaps in "gapAnswers", reading the table top to bottom ("topRows" first), then left to right.
 - Matching or joining columns (Column A with Column B, or a sentence split across numbered parts): add "matchingColumns":{"rows":[[…],…]}. Each row holds one complete correct pairing in the printed order of the first column, and each row has one entry per printed column. A sentence split into parts goes in one row, its parts in the order they read, not the scrambled printed order. Leave "stem" and "parts" empty: the grid is the whole question, and the printed instruction is not copied into it.
 - Jumbled story ("Put the following parts of the story in correct order"): add "sentenceOrder":{"sentences":["…"]} listing the sentences in the correct story order, never the scrambled printed order. Leave "stem" and "parts" empty.
 - Written item with one prompt and no sub-questions (letter, application, paragraph, essay, summary, completing a story, dialogue): leave "stem" empty and put the printed prompt, exactly as written, in a single part "a" with the marks printed for the item. This is how those types print.
@@ -536,11 +574,14 @@ export function buildPagePrompt(page: ExtractionPageContext): string {
     ];
     if (page.hasNextPage) {
         lines.push(
-            `- The next page is attached as a second image, for context only. If the last question on this page is cut off — its passage, sentence, options, table or parts carry on past the bottom — and that same question continues at the top of the next image, finish it from the next image and return it whole, as one question. This overrides the rule about extracting only what is visible.`,
+            `- The second image is the start of the next page. Use it only to finish a question that is visibly cut off at the bottom of this page and carries on at the top of the next image; return that question once, whole. Everything else on the second image belongs to the next page: never list a question, option, part, table or passage whose number or heading starts there, and never use the second image to decide what this page contains.`,
         );
     } else {
         lines.push("- Nothing follows this page in the scan.");
     }
+    lines.push(
+        `- If this page prints only a reading passage and no numbered question of its own, return one question for that passage: "type":"CQ", "questionTypeKey" set to the passage type offered for this paper (seen_passage or unseen_passage) when the list has one, "stem" set to the passage text, "parts":[], and "marks" as printed, or 1 when none is printed. Never return the next page's numbered questions from this page.`,
+    );
     if (page.pageNumber > 1) {
         lines.push(
             "- If the top of this page continues something from the previous page — a passage that starts mid-sentence, table rows with no numbered heading above them, or options with no question — do not return that fragment as a question: it was already read from the previous page. Start from the first numbered question that begins here.",
@@ -682,7 +723,10 @@ function visibleWords(html: string) {
 }
 
 function comparableWord(word: string) {
-    return word.normalize("NFKC").toLowerCase().replace(/[\p{P}\p{S}]+/gu, "");
+    return word
+        .normalize("NFKC")
+        .toLowerCase()
+        .replace(/[\p{P}\p{S}]+/gu, "");
 }
 
 const SEPARATOR = /[\s.,:;!?…\-–—"'”“‘’()[\]{}]/;
@@ -708,8 +752,7 @@ function stripLeadingInstruction(text: string, instructions: string[]) {
         if (words.length <= target.length) continue;
 
         const matches = target.every(
-            (word, position) =>
-                comparableWord(words[position].text) === word,
+            (word, position) => comparableWord(words[position].text) === word,
         );
         if (!matches) continue;
 
@@ -722,7 +765,9 @@ function stripLeadingInstruction(text: string, instructions: string[]) {
             if (text[start] === "<") {
                 const close = text.indexOf(">", start);
                 if (close === -1) break;
-                if (INLINE_TAG.test(text.slice(start, close + 1).toLowerCase())) {
+                if (
+                    INLINE_TAG.test(text.slice(start, close + 1).toLowerCase())
+                ) {
                     start = close + 1;
                     continue;
                 }
@@ -869,9 +914,7 @@ function splitTopicItems(
     if (draft.parts.some((part) => part.kind !== "text")) return [draft];
     if (
         stripHtml(draft.stem).trim() &&
-        draft.parts.some(
-            (part) => stripHtml(part.text).split(/\s+/).length < 3,
-        )
+        draft.parts.some((part) => stripHtml(part.text).split(/\s+/).length < 3)
     ) {
         return [draft];
     }
@@ -908,28 +951,51 @@ function parseDifficulty(value: unknown): QuestionDifficultyValue | null {
     return null;
 }
 
-/** A blank cell: an object with `gap`, or a string of only underscores/dashes. */
+/**
+ * A blank cell: an object with an explicit gap flag, or a string of only
+ * underscores/dashes. A genuinely empty cell is not a gap, so a printed table
+ * with empty cells keeps them empty instead of inventing answer blanks.
+ */
 function asTableGap(value: unknown): boolean {
     if (value && typeof value === "object" && !Array.isArray(value)) {
         const record = value as Record<string, unknown>;
-        return record.gap === true || record.blank === true || record.empty === true;
+        return (
+            record.gap === true ||
+            record.blank === true ||
+            record.empty === true
+        );
     }
     const text = asText(value);
-    if (!stripHtml(text)) return true;
+    if (!stripHtml(text)) return false;
     return /^[_—–\-\s.]+$/.test(stripHtml(text));
 }
 
-function asTableCell(value: unknown): TableCell {
-    if (value && typeof value === "object" && !Array.isArray(value)) {
-        const record = value as Record<string, unknown>;
-        if (asTableGap(record)) return { text: "", gap: true };
-        return {
-            text: sanitizeRichHtml(asText(record.text ?? record.value)),
-            gap: false,
-        };
+function asTableSpan(value: unknown): number | undefined {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+        return undefined;
     }
-    if (asTableGap(value)) return { text: "", gap: true };
-    return { text: sanitizeRichHtml(asText(value)), gap: false };
+    const record = value as Record<string, unknown>;
+    const span = Math.trunc(Number(record.colSpan ?? record.colspan));
+    return Number.isFinite(span) && span > 1 ? span : undefined;
+}
+
+function asTableCell(value: unknown): TableCell {
+    const span = asTableSpan(value);
+    const gap = asTableGap(value);
+    const object =
+        value && typeof value === "object" && !Array.isArray(value)
+            ? (value as Record<string, unknown>)
+            : null;
+    // A gap cell may still carry the printed words around its blank.
+    const text = object
+        ? sanitizeRichHtml(asText(object.text ?? object.value))
+        : gap
+          ? ""
+          : sanitizeRichHtml(asText(value));
+    const cell: TableCell = { text };
+    if (gap) cell.gap = true;
+    if (span) cell.colSpan = span;
+    return cell;
 }
 
 /**
@@ -952,30 +1018,47 @@ function coerceTableCompletion(raw: unknown): TableCompletion | undefined {
     const width = columns.length;
     if (width < 2) return undefined;
 
-    const rawRows = Array.isArray(record.rows) ? record.rows : [];
-    const rows: TableCell[][] = [];
-    for (const rawRow of rawRows.slice(0, TABLE_COMPLETION_MAX_ROWS)) {
-        const cells = Array.isArray(rawRow)
-            ? rawRow
-            : rawRow &&
-                typeof rawRow === "object" &&
-                Array.isArray((rawRow as { cells?: unknown }).cells)
-              ? ((rawRow as { cells: unknown[] }).cells)
-              : [];
-        if (cells.length === 0) continue;
-        const row = Array.from({ length: width }, (_, index) =>
-            cells[index] === undefined
-                ? { text: "", gap: false }
-                : asTableCell(cells[index]),
-        );
-        if (row.every((cell) => !cell.gap && !stripHtml(cell.text))) continue;
-        rows.push(row);
-    }
-    if (rows.length === 0) return undefined;
-    if (!rows.some((row) => row.some((cell) => cell.gap))) return undefined;
+    const readRows = (source: unknown) => {
+        const rows: TableCell[][] = [];
+        for (const rawRow of (Array.isArray(source) ? source : []).slice(
+            0,
+            TABLE_COMPLETION_MAX_ROWS,
+        )) {
+            const cells = Array.isArray(rawRow)
+                ? rawRow
+                : rawRow &&
+                    typeof rawRow === "object" &&
+                    Array.isArray((rawRow as { cells?: unknown }).cells)
+                  ? (rawRow as { cells: unknown[] }).cells
+                  : [];
+            if (cells.length === 0) continue;
+            const row = normalizeTableRow(cells.map(asTableCell), width);
+            if (row.every((cell) => !cell.gap && !stripHtml(cell.text)))
+                continue;
+            rows.push(row);
+        }
+        return rows;
+    };
 
-    const caption = stripHtml(sanitizeRichHtml(asText(record.caption))).slice(0, 200);
-    return { columns, rows, ...(caption ? { caption } : {}) };
+    const topRows = readRows(record.topRows);
+    const rows = readRows(record.rows);
+    if (rows.length === 0 && topRows.length === 0) return undefined;
+    if (
+        !topRows.some((row) => row.some((cell) => cell.gap)) &&
+        !rows.some((row) => row.some((cell) => cell.gap))
+    )
+        return undefined;
+
+    const caption = stripHtml(sanitizeRichHtml(asText(record.caption))).slice(
+        0,
+        200,
+    );
+    return {
+        columns,
+        rows,
+        ...(topRows.length > 0 ? { topRows } : {}),
+        ...(caption ? { caption } : {}),
+    };
 }
 
 /**
@@ -986,7 +1069,7 @@ function coerceTableCompletion(raw: unknown): TableCompletion | undefined {
 function coerceMatchingColumns(raw: unknown): MatchingColumns | undefined {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
     const rawRows = Array.isArray((raw as { rows?: unknown }).rows)
-        ? ((raw as { rows: unknown[] }).rows)
+        ? (raw as { rows: unknown[] }).rows
         : [];
 
     const rows: string[][] = [];
@@ -1002,8 +1085,7 @@ function coerceMatchingColumns(raw: unknown): MatchingColumns | undefined {
     if (
         !rows.some(
             (row) =>
-                row.length >= width &&
-                row.every((cell) => stripHtml(cell)),
+                row.length >= width && row.every((cell) => stripHtml(cell)),
         )
     ) {
         return undefined;
@@ -1023,8 +1105,10 @@ function coerceMatchingColumns(raw: unknown): MatchingColumns | undefined {
 function coerceSentenceOrder(raw: unknown): SentenceOrder | undefined {
     const list = Array.isArray(raw)
         ? raw
-        : raw && typeof raw === "object" && Array.isArray((raw as { sentences?: unknown }).sentences)
-          ? ((raw as { sentences: unknown[] }).sentences)
+        : raw &&
+            typeof raw === "object" &&
+            Array.isArray((raw as { sentences?: unknown }).sentences)
+          ? (raw as { sentences: unknown[] }).sentences
           : [];
     const seen = new Set<string>();
     const sentences: string[] = [];
@@ -1242,7 +1326,8 @@ function coerceDraft(
         correctIndex: 0,
         explanation: "",
         parts,
-        marks: rawMarks ?? (sentenceOrder ? sentenceOrder.sentences.length : null),
+        marks:
+            rawMarks ?? (sentenceOrder ? sentenceOrder.sentences.length : null),
         source: "",
         chapterRef,
         ...(questionTypeKey ? { questionTypeKey } : {}),
@@ -1275,8 +1360,10 @@ export function readGroupItems(
 ): GroupItem[] {
     const list = Array.isArray(value)
         ? value
-        : value && typeof value === "object" && Array.isArray((value as { items?: unknown }).items)
-          ? ((value as { items: unknown[] }).items)
+        : value &&
+            typeof value === "object" &&
+            Array.isArray((value as { items?: unknown }).items)
+          ? (value as { items: unknown[] }).items
           : [];
     if (list.length === 0) return [];
 
@@ -1288,10 +1375,9 @@ export function readGroupItems(
         if (!raw || typeof raw !== "object") continue;
         const record = raw as Record<string, unknown>;
         const prompt = sanitizeRichHtml(
-            asText(record.prompt ?? record.question ?? record.word ?? record.item).replace(
-                /^(?:[-–—•*]|\d+[.)]|[ক-৯]+[.)])\s*/u,
-                "",
-            ),
+            asText(
+                record.prompt ?? record.question ?? record.word ?? record.item,
+            ).replace(/^(?:[-–—•*]|\d+[.)]|[ক-৯]+[.)])\s*/u, ""),
         );
         if (!stripHtml(prompt)) continue;
         const key = normalizeForCompare(prompt);
@@ -1299,15 +1385,20 @@ export function readGroupItems(
         seen.add(key);
 
         const answer = sanitizeRichHtml(
-            asText(record.answer ?? record.meaning ?? record.right ?? record.value),
+            asText(
+                record.answer ?? record.meaning ?? record.right ?? record.value,
+            ),
         );
         const item: GroupItem = { prompt };
         if (answer) item.answer = answer;
         const chapterId = chapters
             ? resolveChapterRef(
                   chapters,
-                  asText(record.chapter ?? record.chapterNumber ?? record.chapterTitle) ||
-                      null,
+                  asText(
+                      record.chapter ??
+                          record.chapterNumber ??
+                          record.chapterTitle,
+                  ) || null,
               )
             : null;
         if (chapterId) item.chapterId = chapterId;

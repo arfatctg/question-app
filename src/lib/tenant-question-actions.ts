@@ -9,10 +9,12 @@ import {
   deriveExtractionJobStatus,
   extractQuestions,
   extractionQuestions,
+  filterDuplicateQuestions,
   findExtractionQuestion,
   loadAiConfig,
   normalizeExtractionEdit,
   replaceExtractionQuestion,
+  scanQuestionKey,
   toExtractedQuestion,
   type ExtractedQuestion,
   type ExtractionOutput,
@@ -834,12 +836,26 @@ export async function readInstitutionScanPage(
     : result.drafts;
 
   const chapters = Array.isArray(output.chapters) ? output.chapters : [];
-  const questions: ExtractedQuestion[] = drafts.map((draft, draftIndex) =>
+  const readQuestions: ExtractedQuestion[] = drafts.map((draft, draftIndex) =>
     toExtractedQuestion({
       id: `p${index + 1}q${draftIndex + 1}`,
       draft,
       chapterId: resolveChapterRef(chapters, draft.chapterRef),
     }),
+  );
+  // The model can see the next page while finishing a cut-off question, and can
+  // repeat it on the page that owns it. Keep the first stored copy only.
+  const seen = new Set<string>();
+  for (const storedPage of pages) {
+    for (const stored of storedPage.questions ?? []) {
+      const key = scanQuestionKey(stored);
+      if (key) seen.add(key);
+    }
+  }
+  const questions = filterDuplicateQuestions(
+    readQuestions,
+    seen,
+    `p${index + 1}q`,
   );
 
   const donePages: ExtractionPage[] = pages.map((row, rowIndex) => {

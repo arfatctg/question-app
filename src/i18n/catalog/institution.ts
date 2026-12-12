@@ -1,7 +1,7 @@
 /** Institution workspace: dashboard, exams, create, add, profile and settings. */
 export const institution = {
-  "Dashboard": "ড্যাশবোর্ড",
-  "Save": "সংরক্ষণ করুন",
+  Dashboard: "ড্যাশবোর্ড",
+  Save: "সংরক্ষণ করুন",
   " · backup": " · ব্যাকআপ",
   " · restore": " · রিস্টোর",
   " · web": " · ওয়েব",
@@ -14,10 +14,8 @@ export const institution = {
   "{count} chapters selected": "{count}টি অধ্যায় নির্বাচিত",
   "{count} class": "{count}টি শ্রেণি",
   "{count} classes": "{count}টি শ্রেণি",
-  "{count} class and subject combination selected":
-    "{count}টি শ্রেণি ও বিষয় সমন্বয় নির্বাচিত",
-  "{count} class and subject combinations selected":
-    "{count}টি শ্রেণি ও বিষয় সমন্বয় নির্বাচিত",
+  "{count} class and subject combination selected": "{count}টি শ্রেণি ও বিষয় সমন্বয় নির্বাচিত",
+  "{count} class and subject combinations selected": "{count}টি শ্রেণি ও বিষয় সমন্বয় নির্বাচিত",
   "{count} day": "{count} দিন",
   "{count} day of grace": "{count} দিনের গ্রেস",
   "{count} days": "{count} দিন",
@@ -59,14 +57,12 @@ export const institution = {
   "{count} tokens": "{count} টোকেন",
   "{count} type": "{count}টি ধরন",
   "{count} types": "{count}টি ধরন",
-  "{days}-day yearly package · plan {plan}":
-    "{days} দিনের বার্ষিক প্যাকেজ · প্ল্যান {plan}",
+  "{days}-day yearly package · plan {plan}": "{days} দিনের বার্ষিক প্যাকেজ · প্ল্যান {plan}",
   "{done} of {total} steps · {percent}%": "{total}টি ধাপের {done}টি · {percent}%",
   "{done} of {total} steps done": "{total}টি ধাপের {done}টি সম্পন্ন",
   "{done} of {total} steps done. Finish these to get your first paper out the door.":
     "{total}টি ধাপের {done}টি সম্পন্ন। এগুলো শেষ করলেই আপনার প্রথম প্রশ্নপত্র তৈরি হয়ে যাবে।",
-  "{exam} will be removed from this institution.":
-    "{exam} এই প্রতিষ্ঠান থেকে মুছে ফেলা হবে।",
+  "{exam} will be removed from this institution.": "{exam} এই প্রতিষ্ঠান থেকে মুছে ফেলা হবে।",
   "{institution} at a glance — questions, exams and paper progress.":
     "{institution}-এর এক নজরে — প্রশ্ন, পরীক্ষা ও প্রশ্নপত্রের অগ্রগতি।",
   "{institution} does not have an active subscription. The platform team can start a trial or a yearly package — quote institution ID {code}.":
@@ -86,8 +82,7 @@ export const institution = {
     "{total}টি প্রস্তুত প্রশ্নের মধ্যে {selected}টি নির্বাচিত",
   "{selected}/{target} added": "{selected}/{target} যোগ হয়েছে",
   "{subject} for {class}": "{class}-এর {subject}",
-  "{ticked} of {total} categories ticked.":
-    "{total}টি ক্যাটাগরির মধ্যে {ticked}টি টিক করা হয়েছে।",
+  "{ticked} of {total} categories ticked.": "{total}টি ক্যাটাগরির মধ্যে {ticked}টি টিক করা হয়েছে।",
   "{type} paper": "{type} প্রশ্নপত্র",
   "{used} of {limit}": "{limit}-এর মধ্যে {used}",
   "{used} of {limit} questions": "{limit}টি প্রশ্নের মধ্যে {used}টি",
@@ -107,22 +102,19 @@ export const institution = {
   "A {extension} file made by this app": "এই অ্যাপে তৈরি একটি {extension} ফাইল",
   "A long run can take a minute. Keep this page open.":
     "একটি দীর্ঘ রান এক মিনিট সময় নিতে পারে। পেজটি খোলা রাখুন।",
-  "Also delete the papers built under this exam":
-    "এই পরীক্ষার অধীনে তৈরি প্রশ্নপত্রগুলোও মুছুন",
+  "Also delete the papers built under this exam": "এই পরীক্ষার অধীনে তৈরি প্রশ্নপত্রগুলোও মুছুন",
   "A paper already exists for a slot you removed. Delete or finish those papers first.":
     "আপনি যে স্লটটি সরিয়েছেন তার জন্য একটি প্রশ্নপত্র ইতিমধ্যে আছে। আগে সেই প্রশ্নপত্রগুলো মুছুন বা শেষ করুন।",
   "AA large": "AA বড়",
   "Academic year": "শিক্ষাবর্ষ",
-  "Account": "অ্যাকাউন্ট",
-  "Action": "পদক্ষেপ",
+  Account: "অ্যাকাউন্ট",
+  Action: "পদক্ষেপ",
   "Add {count} question as drafts": "{count}টি প্রশ্ন খসড়া হিসেবে যোগ করুন",
   "Add {count} question as published": "{count}টি প্রশ্ন প্রকাশিত হিসেবে যোগ করুন",
   "Add {count} question to my library": "{count}টি প্রশ্ন আমার লাইব্রেরিতে যোগ করুন",
   "Add {count} questions as drafts": "{count}টি প্রশ্ন খসড়া হিসেবে যোগ করুন",
-  "Add {count} questions as published":
-    "{count}টি প্রশ্ন প্রকাশিত হিসেবে যোগ করুন",
-  "Add {count} questions to my library":
-    "{count}টি প্রশ্ন আমার লাইব্রেরিতে যোগ করুন",
+  "Add {count} questions as published": "{count}টি প্রশ্ন প্রকাশিত হিসেবে যোগ করুন",
+  "Add {count} questions to my library": "{count}টি প্রশ্ন আমার লাইব্রেরিতে যোগ করুন",
   "Add as many parts as the paper has. Total marks appear on the right.{cap}":
     "প্রশ্নপত্রে যতগুলো অংশ আছে ততগুলো যোগ করুন। মোট নম্বর ডান পাশে দেখা যাবে।{cap}",
   "Add part": "অংশ যোগ করুন",
@@ -133,62 +125,56 @@ export const institution = {
   "Add this question": "এই প্রশ্নটি যোগ করুন",
   "Add to library": "লাইব্রেরিতে যোগ করুন",
   "Add your first question": "আপনার প্রথম প্রশ্ন যোগ করুন",
-  "Added": "যোগ হয়েছে",
+  Added: "যোগ হয়েছে",
   "Adding questions…": "প্রশ্ন যোগ হচ্ছে…",
-  "Address": "ঠিকানা",
+  Address: "ঠিকানা",
   "AI generated": "এআই-উৎপন্ন",
   "AI generation is not set up on this platform yet. Ask the platform team to add an AI provider key.":
     "এই প্ল্যাটফর্মে এখনো এআই জেনারেশন চালু হয়নি। প্ল্যাটফর্ম টিমকে একটি এআই প্রোভাইডার কী যোগ করতে বলুন।",
-  "AI is not set up on this platform yet.":
-    "এই প্ল্যাটফর্মে এখনো এআই চালু হয়নি।",
+  "AI is not set up on this platform yet.": "এই প্ল্যাটফর্মে এখনো এআই চালু হয়নি।",
   "OpenAI web search needs a different API, so the questions come from the model's own knowledge.":
     "OpenAI-এর ওয়েব সার্চের জন্য ভিন্ন API দরকার, তাই প্রশ্নগুলো মডেলের নিজস্ব জ্ঞান থেকে আসে।",
   "DeepSeek has no web search, so the questions come from the model's own knowledge.":
     "DeepSeek-এ ওয়েব সার্চ নেই, তাই প্রশ্নগুলো মডেলের নিজস্ব জ্ঞান থেকে আসে।",
   "Enter an exam name.": "পরীক্ষার নাম লিখুন।",
   "Choose at least one paper type.": "কমপক্ষে একটি প্রশ্নপত্রের ধরন বেছে নিন।",
-  "Choose at least one question type.":
-    "কমপক্ষে একটি প্রশ্নের ধরন বেছে নিন।",
-  "Choose up to {max} question types.":
-    "সর্বোচ্চ {max}টি প্রশ্নের ধরন বেছে নিন।",
+  "Choose at least one question type.": "কমপক্ষে একটি প্রশ্নের ধরন বেছে নিন।",
+  "Choose up to {max} question types.": "সর্বোচ্চ {max}টি প্রশ্নের ধরন বেছে নিন।",
   "Primary papers are only for classes 1 to 5. Select a primary class or another paper type.":
     "প্রাথমিক প্রশ্নপত্র কেবল ১ম থেকে ৫ম শ্রেণির জন্য। একটি প্রাথমিক শ্রেণি অথবা অন্য প্রশ্নপত্রের ধরন বেছে নিন।",
   "Primary (class 1–5)": "প্রাথমিক (১ম–৫ম শ্রেণি)",
   Primary: "প্রাথমিক",
-  "Select at least one class and subject.":
-    "কমপক্ষে একটি শ্রেণি ও বিষয় নির্বাচন করুন।",
-  "Question count must be a whole number.":
-    "প্রশ্নসংখ্যা একটি পূর্ণসংখ্যা হতে হবে।",
+  "Select at least one class and subject.": "কমপক্ষে একটি শ্রেণি ও বিষয় নির্বাচন করুন।",
+  "Question count must be a whole number.": "প্রশ্নসংখ্যা একটি পূর্ণসংখ্যা হতে হবে।",
   "At least one question.": "কমপক্ষে একটি প্রশ্ন।",
   "Total marks must be positive.": "মোট নম্বর ধনাত্মক হতে হবে।",
   "Brand colour must be a hex value like #276500.":
     "ব্র্যান্ড রঙ #276500-এর মতো একটি হেক্স মান হতে হবে।",
   "Enter the institution name.": "প্রতিষ্ঠানের নাম লিখুন।",
   "Enter a valid email address.": "সঠিক ইমেইল ঠিকানা দিন।",
-  "all": "সব",
+  all: "সব",
   "All exams": "সব পরীক্ষা",
   "All four options are required. Mark the correct one, or leave it unmarked.":
     "চারটি অপশনই প্রয়োজন। সঠিকটি চিহ্নিত করুন, অথবা চিহ্নিত না করে রাখুন।",
   "All statuses": "সব স্ট্যাটাস",
   "All types": "সব ধরন",
-  "Amount": "পরিমাণ",
+  Amount: "পরিমাণ",
   "and {count} more.": "এবং আরও {count}টি।",
   "Annual Examination 2026": "বার্ষিক পরীক্ষা 2026",
-  "Answer": "উত্তর",
+  Answer: "উত্তর",
   "Answer (optional)": "উত্তর (ঐচ্ছিক)",
   "Answer for gap {number}": "{number} নম্বর শূন্যস্থানের উত্তর",
   "Answer for part ({part})": "অংশ ({part})-এর উত্তর",
   "Answer options": "উত্তরের অপশন",
   "Answer set": "উত্তর নির্ধারিত",
   "Answer set to option {letter}.": "উত্তর অপশন {letter}-এ নির্ধারিত হয়েছে।",
-  "Answers": "উত্তরসমূহ",
-  "Application": "আবেদন",
-  "Apply": "প্রয়োগ করুন",
+  Answers: "উত্তরসমূহ",
+  Application: "আবেদন",
+  Apply: "প্রয়োগ করুন",
   "Apply a chapter to every question": "প্রতিটি প্রশ্নে একটি অধ্যায় প্রয়োগ করুন",
   "Ask an institution admin if these details need to change.":
     "এই তথ্য পরিবর্তন করতে হলে প্রতিষ্ঠানের একজন অ্যাডমিনের সাথে যোগাযোগ করুন।",
-  "Assign classes and subjects to {name}":
-    "{name}-কে শ্রেণি ও বিষয় নির্ধারণ করুন",
+  "Assign classes and subjects to {name}": "{name}-কে শ্রেণি ও বিষয় নির্ধারণ করুন",
   "Assigned {count} class and subject combination.":
     "{count}টি শ্রেণি ও বিষয় সমন্বয় নির্ধারণ করা হয়েছে।",
   "Assigned {count} class and subject combinations.":
@@ -198,8 +184,7 @@ export const institution = {
     "অটো পুরো সেটে সহজ, মাঝারি ও কঠিন প্রশ্ন মিশিয়ে দেয়।",
   "Auto-renews": "স্বয়ংক্রিয়ভাবে নবায়ন হয়",
   "Automatic (from dates)": "স্বয়ংক্রিয় (তারিখ থেকে)",
-  "Automatic follows the start and end dates.":
-    "স্বয়ংক্রিয় শুরুর ও শেষের তারিখ অনুসরণ করে।",
+  "Automatic follows the start and end dates.": "স্বয়ংক্রিয় শুরুর ও শেষের তারিখ অনুসরণ করে।",
   "Back to Add": "যোগ করার পাতায় ফিরুন",
   "Back to Backup & restore": "ব্যাকআপ ও রিস্টোরে ফিরুন",
   "Back up your data": "আপনার ডেটা ব্যাকআপ করুন",
@@ -224,14 +209,13 @@ export const institution = {
   "Build the question bank your teachers will draw from — with text, images or both.":
     "শিক্ষকেরা যে প্রশ্নব্যাংক থেকে প্রশ্ন নেবেন সেটি গড়ে তুলুন — লেখা, ছবি বা দুটোই দিয়ে।",
   "Button text the app will use": "অ্যাপ যে বোতামের লেখা ব্যবহার করবে",
-  "Cancellation": "বাতিলকরণ",
-  "Categories": "ক্যাটাগরি",
+  Cancellation: "বাতিলকরণ",
+  Categories: "ক্যাটাগরি",
   "Changing your password here is coming soon. If you need to reset it now, sign out and use “Forgot password” on the sign-in page.":
     "এখান থেকে পাসওয়ার্ড পরিবর্তন শিগগিরই আসছে। এখনই রিসেট করতে চাইলে সাইন আউট করে সাইন-ইন পাতার “পাসওয়ার্ড ভুলে গেছেন” ব্যবহার করুন।",
   "Chapter for this question": "এই প্রশ্নের অধ্যায়",
-  "Chapters": "অধ্যায়সমূহ",
-  "Choose a backup file or drop it here":
-    "একটি ব্যাকআপ ফাইল বেছে নিন বা এখানে ছেড়ে দিন",
+  Chapters: "অধ্যায়সমূহ",
+  "Choose a backup file or drop it here": "একটি ব্যাকআপ ফাইল বেছে নিন বা এখানে ছেড়ে দিন",
   "Choose a chapter for all…": "সবার জন্য একটি অধ্যায় বেছে নিন…",
   "Choose a logo image.": "একটি লোগো ছবি বেছে নিন।",
   "Choose a photo or PDF": "একটি ছবি বা PDF বেছে নিন",
@@ -241,10 +225,8 @@ export const institution = {
   "Choose a valid timezone.": "একটি বৈধ টাইমজোন বেছে নিন।",
   "Choose an exam": "একটি পরীক্ষা বেছে নিন",
   "Choose another file": "অন্য ফাইল বেছে নিন",
-  "Choose at least one class and subject.":
-    "কমপক্ষে একটি শ্রেণি ও বিষয় বেছে নিন।",
-  "Choose classes and subjects to assign.":
-    "নির্ধারণ করার জন্য শ্রেণি ও বিষয় বেছে নিন।",
+  "Choose at least one class and subject.": "কমপক্ষে একটি শ্রেণি ও বিষয় বেছে নিন।",
+  "Choose classes and subjects to assign.": "নির্ধারণ করার জন্য শ্রেণি ও বিষয় বেছে নিন।",
   "Choose the correct option": "সঠিক অপশনটি বেছে নিন",
   "Choose the correct option on each card below and they can be added. Nothing else is missing.":
     "নিচের প্রতিটি কার্ডে সঠিক অপশন বেছে নিন, তাহলেই সেগুলো যোগ করা যাবে। আর কিছুই বাকি নেই।",
@@ -253,8 +235,8 @@ export const institution = {
   "Choose what to include. The backup is one file you can keep, move to another server, or restore here later.":
     "কী অন্তর্ভুক্ত করবেন তা বেছে নিন। ব্যাকআপ একটি ফাইল, যা আপনি রাখতে পারেন, অন্য সার্ভারে নিতে পারেন বা পরে এখানে রিস্টোর করতে পারেন।",
   "Class 1–5": "শ্রেণি ১–৫",
-  "class": "শ্রেণি",
-  "Classes": "শ্রেণিসমূহ",
+  class: "শ্রেণি",
+  Classes: "শ্রেণিসমূহ",
   "Classes & subjects": "শ্রেণি ও বিষয়",
   "Clear all": "সব মুছুন",
   "Clear formatting": "ফরম্যাটিং মুছুন",
@@ -264,20 +246,18 @@ export const institution = {
   "Coaching centre": "কোচিং সেন্টার",
   "Compare each extracted question with this file before adding it. Extracted text can be wrong, so check the wording, marks and correct answer. Only ticked questions are saved.":
     "যোগ করার আগে প্রতিটি নিষ্কাশিত প্রশ্ন এই ফাইলের সাথে মিলিয়ে দেখুন। নিষ্কাশিত লেখা ভুল হতে পারে, তাই শব্দ, নম্বর ও সঠিক উত্তর যাচাই করুন। কেবল টিক দেওয়া প্রশ্নগুলোই সংরক্ষিত হবে।",
-  "Completed": "সম্পন্ন",
+  Completed: "সম্পন্ন",
   "Completed exams": "সম্পন্ন পরীক্ষা",
   "Confirm your password": "আপনার পাসওয়ার্ড নিশ্চিত করুন",
   "Contact email": "যোগাযোগের ইমেইল",
   "Copy link": "লিংক কপি করুন",
-  "Correct": "সঠিক",
+  Correct: "সঠিক",
   "Correct answer": "সঠিক উত্তর",
   "Correct option": "সঠিক অপশন",
   "Could not copy the link. Select it and copy manually.":
     "লিংক কপি করা যায়নি। এটি নির্বাচন করে নিজে কপি করুন।",
-  "Could not load chapters for that subject.":
-    "ওই বিষয়ের অধ্যায়গুলো লোড করা যায়নি।",
-  "Could not load subjects for that class.":
-    "ওই শ্রেণির বিষয়গুলো লোড করা যায়নি।",
+  "Could not load chapters for that subject.": "ওই বিষয়ের অধ্যায়গুলো লোড করা যায়নি।",
+  "Could not load subjects for that class.": "ওই শ্রেণির বিষয়গুলো লোড করা যায়নি।",
   "Could not start setup. Try again.": "সেটআপ শুরু করা যায়নি। আবার চেষ্টা করুন।",
   "CQ parts": "CQ অংশ",
   "Create an exam": "একটি পরীক্ষা তৈরি করুন",
@@ -288,12 +268,12 @@ export const institution = {
   "Create question set": "প্রশ্ন সেট তৈরি করুন",
   "Create your first exam to start building papers.":
     "প্রশ্নপত্র তৈরি শুরু করতে আপনার প্রথম পরীক্ষা তৈরি করুন।",
-  "Created": "তৈরি হয়েছে",
+  Created: "তৈরি হয়েছে",
   "Current brand {colour}": "বর্তমান ব্র্যান্ড {colour}",
   "Current brand {colour} · using the name mark":
     "বর্তমান ব্র্যান্ড {colour} · নাম-চিহ্ন ব্যবহার হচ্ছে",
-  "curriculum": "কারিকুলাম",
-  "Curriculum": "কারিকুলাম",
+  curriculum: "কারিকুলাম",
+  Curriculum: "কারিকুলাম",
   "Custom colour": "কাস্টম রঙ",
   "Days remaining": "বাকি দিন",
   "Defaults to 1 mark.": "ডিফল্ট 1 নম্বর।",
@@ -302,19 +282,19 @@ export const institution = {
   "Delete this job and its file? The data itself is not touched.":
     "এই কাজটি ও এর ফাইল মুছে ফেলবেন? ডেটা নিজে কিন্তু অক্ষত থাকবে।",
   "Deleting…": "মুছে ফেলা হচ্ছে…",
-  "Description": "বিবরণ",
-  "Dictate": "ডিক্টেট করুন",
+  Description: "বিবরণ",
+  Dictate: "ডিক্টেট করুন",
   "Dictate in {language}": "{language}-এ ডিক্টেট করুন",
   "Dictate in Bangla or English": "বাংলা বা ইংরেজিতে ডিক্টেট করুন",
   "Disable two-factor": "টু-ফ্যাক্টর বন্ধ করুন",
-  "Dismiss": "বন্ধ করুন",
-  "Download": "ডাউনলোড",
+  Dismiss: "বন্ধ করুন",
+  Download: "ডাউনলোড",
   "Download this backup": "এই ব্যাকআপ ডাউনলোড করুন",
-  "Due": "দেয়",
+  Due: "দেয়",
   "e.g. NCTB 2024, Dhaka Board": "যেমন NCTB 2024, ঢাকা বোর্ড",
   "Each question keeps the chapter it came from. Pick a class and subject, then change any question's chapter on its card.":
     "প্রতিটি প্রশ্ন তার নিজের অধ্যায়েই থাকবে। একটি শ্রেণি ও বিষয় বেছে নিন, তারপর কার্ডে যে কোনো প্রশ্নের অধ্যায় বদলান।",
-  "easy": "সহজ",
+  easy: "সহজ",
   "Edit exam": "পরীক্ষা সম্পাদনা করুন",
   "Edit Exam": "পরীক্ষা সম্পাদনা করুন",
   "Edit institution profile": "প্রতিষ্ঠানের প্রোফাইল সম্পাদনা করুন",
@@ -323,7 +303,7 @@ export const institution = {
   "Edit this exam to add classes, subjects and paper types.":
     "শ্রেণি, বিষয় ও প্রশ্নপত্রের ধরন যোগ করতে এই পরীক্ষা সম্পাদনা করুন।",
   "Email address": "ইমেইল ঠিকানা",
-  "Enabled": "সক্রিয়",
+  Enabled: "সক্রিয়",
   "End date": "শেষ তারিখ",
   "Ends at the current period": "বর্তমান মেয়াদ শেষে সমাপ্ত হবে",
   "Enjoy the {plan} plan until {date}, then choose a yearly package to continue.":
@@ -333,11 +313,10 @@ export const institution = {
     "প্রতিটি পরীক্ষা শ্রেণি-বিষয় স্লটে বিভক্ত। এর প্রশ্নপত্র তৈরি চালিয়ে যেতে একটি পরীক্ষা বেছে নিন।",
   "Every question in this run is added to the same class, subject and chapter bank.":
     "এই রানের প্রতিটি প্রশ্ন একই শ্রেণি, বিষয় ও অধ্যায়ের ব্যাংকে যোগ হবে।",
-  "Every question is written at the {level} level.":
-    "প্রতিটি প্রশ্ন {level} স্তরে লেখা হবে।",
+  "Every question is written at the {level} level.": "প্রতিটি প্রশ্ন {level} স্তরে লেখা হবে।",
   "Every run is kept so you can review or re-read its questions.":
     "প্রতিটি রান সংরক্ষিত থাকে, যাতে আপনি এর প্রশ্নগুলো আবার দেখতে বা পড়তে পারেন।",
-  "Everything": "সবকিছু",
+  Everything: "সবকিছু",
   "Exam created.": "পরীক্ষা তৈরি হয়েছে।",
   "Exam deleted.": "পরীক্ষা মুছে ফেলা হয়েছে।",
   "Exam name": "পরীক্ষার নাম",
@@ -349,20 +328,19 @@ export const institution = {
   "Exam updated.": "পরীক্ষা হালনাগাদ হয়েছে।",
   "Exclude CQ and MCQ for class 1–5": "শ্রেণি ১–৫-এর জন্য CQ ও MCQ বাদ দিন",
   "Examination Center": "পরীক্ষা কেন্দ্র",
-  "Exams": "পরীক্ষাসমূহ",
-  "Expires": "মেয়াদ শেষ",
-  "Fail": "ব্যর্থ",
-  "file": "ফাইল",
+  Exams: "পরীক্ষাসমূহ",
+  Expires: "মেয়াদ শেষ",
+  Fail: "ব্যর্থ",
+  file: "ফাইল",
   "File this question under one class, subject and chapter in your library.":
     "এই প্রশ্নটি আপনার লাইব্রেরিতে একটি শ্রেণি, বিষয় ও অধ্যায়ের অধীনে রাখুন।",
   "Filter by exam type": "পরীক্ষার ধরন অনুযায়ী ফিল্টার করুন",
   "Filter by status": "স্ট্যাটাস অনুযায়ী ফিল্টার করুন",
-  "Finalised": "চূড়ান্ত হয়েছে",
+  Finalised: "চূড়ান্ত হয়েছে",
   "From curriculum": "কারিকুলাম থেকে",
   "From textbooks": "পাঠ্যবই থেকে",
   "From:": "যা থেকে:",
-  "Generate {amount} {type} {questions}":
-    "{amount} {type} {questions} তৈরি করুন",
+  "Generate {amount} {type} {questions}": "{amount} {type} {questions} তৈরি করুন",
   "Generate {count} questions": "{count}টি প্রশ্ন তৈরি করুন",
   "Generate from a textbook": "পাঠ্যবই থেকে তৈরি করুন",
   "Generate from the curriculum": "কারিকুলাম থেকে তৈরি করুন",
@@ -374,19 +352,18 @@ export const institution = {
   "Grace period · {days} left": "গ্রেস পিরিয়ড · আর {days} বাকি",
   "Group your papers under one exam so progress is tracked in one place.":
     "একটি পরীক্ষার অধীনে আপনার প্রশ্নপত্রগুলো রাখুন, যাতে অগ্রগতি এক জায়গায় দেখা যায়।",
-  "hard": "কঠিন",
+  hard: "কঠিন",
   "Hex value": "হেক্স মান",
   "How many questions": "কতটি প্রশ্ন",
   "How review works": "রিভিউ কীভাবে কাজ করে",
-  "How this question reads with its answers shown.":
-    "উত্তরসহ এই প্রশ্নটি কেমন দেখাবে।",
+  "How this question reads with its answers shown.": "উত্তরসহ এই প্রশ্নটি কেমন দেখাবে।",
   "How to add a question": "প্রশ্ন যোগ করার নিয়ম",
   "https://…": "https://…",
   "I understand this replaces the selected data for {institution} and cannot be undone.":
     "আমি বুঝেছি এটি {institution}-এর নির্বাচিত ডেটা প্রতিস্থাপন করবে এবং ফেরানো যাবে না।",
   "Image read": "ছবি পড়া হয়েছে",
   "Images:": "ছবি:",
-  "Ink": "কালো",
+  Ink: "কালো",
   "Ink text on brand": "ব্র্যান্ডের উপর কালো লেখা",
   "Insert image": "ছবি যোগ করুন",
   "Institution details": "প্রতিষ্ঠানের তথ্য",
@@ -401,19 +378,18 @@ export const institution = {
     "অ্যাক্সেস দিতে একজন অ্যাডমিন বা শিক্ষককে আমন্ত্রণ জানান।",
   "Invite staff": "স্টাফ আমন্ত্রণ করুন",
   "Invite your team": "আপনার টিমকে আমন্ত্রণ জানান",
-  "Invoice": "ইনভয়েস",
+  Invoice: "ইনভয়েস",
   "Invoices & payments": "ইনভয়েস ও পেমেন্ট",
-  "Issued": "ইস্যু হয়েছে",
+  Issued: "ইস্যু হয়েছে",
   "its renewal date": "এর নবায়নের তারিখ",
-  "Keep the run at {max} questions or fewer.":
-    "রানটি সর্বোচ্চ {max}টি প্রশ্নে রাখুন।",
+  "Keep the run at {max} questions or fewer.": "রানটি সর্বোচ্চ {max}টি প্রশ্নে রাখুন।",
   "Last sign-in": "সর্বশেষ সাইন-ইন",
   "Lesson for this question": "এই প্রশ্নের পাঠ",
-  "Letter": "পত্র",
-  "Library": "লাইব্রেরি",
+  Letter: "পত্র",
+  Library: "লাইব্রেরি",
   "Limit reached. Renew or upgrade before adding more.":
     "সীমা পূর্ণ। আরও যোগ করার আগে নবায়ন বা আপগ্রেড করুন।",
-  "Listening": "শুনছে",
+  Listening: "শুনছে",
   "Listening… speak naturally, then tap Stop.":
     "শোনা হচ্ছে… স্বাভাবিকভাবে বলুন, তারপর থামান চাপুন।",
   "Loading chapters…": "অধ্যায় লোড হচ্ছে…",
@@ -421,20 +397,18 @@ export const institution = {
   "Logo image": "লোগো ছবি",
   "Logo removed.": "লোগো সরানো হয়েছে।",
   "Logo updated.": "লোগো হালনাগাদ হয়েছে।",
-  "Low contrast — pick a darker or lighter shade.":
-    "কম কনট্রাস্ট — গাঢ় বা হালকা শেড বেছে নিন।",
+  "Low contrast — pick a darker or lighter shade.": "কম কনট্রাস্ট — গাঢ় বা হালকা শেড বেছে নিন।",
   "Manage in team settings": "টিম সেটিংসে পরিচালনা করুন",
-  "Mark option {letter} as the answer":
-    "অপশন {letter}-কে উত্তর হিসেবে চিহ্নিত করুন",
+  "Mark option {letter} as the answer": "অপশন {letter}-কে উত্তর হিসেবে চিহ্নিত করুন",
   "Mark option {letter} as the answer for part ({part})":
     "অংশ ({part})-এর জন্য অপশন {letter}-কে উত্তর হিসেবে চিহ্নিত করুন",
-  "Marks": "নম্বর",
+  Marks: "নম্বর",
   "Marks are capped at 100.": "নম্বর সর্বোচ্চ 100 পর্যন্ত।",
   "Marks for part ({part})": "অংশ ({part})-এর নম্বর",
-  "medium": "মাঝারি",
+  medium: "মাঝারি",
   "Member since": "সদস্য হয়েছেন",
-  "Members": "সদস্য",
-  "Method": "পদ্ধতি",
+  Members: "সদস্য",
+  Method: "পদ্ধতি",
   "Microphone access is blocked. Allow the microphone for this site in your browser settings.":
     "মাইক্রোফোনে অ্যাক্সেস বন্ধ আছে। ব্রাউজার সেটিংসে এই সাইটের জন্য মাইক্রোফোন চালু করুন।",
   "Model answer (optional)": "আদর্শ উত্তর (ঐচ্ছিক)",
@@ -442,7 +416,7 @@ export const institution = {
   "Name the set, then add questions and finalise it like any other paper.":
     "সেটের নাম দিন, তারপর প্রশ্ন যোগ করে অন্য প্রশ্নপত্রের মতোই এটি চূড়ান্ত করুন।",
   "Needs fixing": "সংশোধন প্রয়োজন",
-  "Never": "কখনো না",
+  Never: "কখনো না",
   "New Exam Create": "নতুন পরীক্ষা তৈরি",
   "New question set": "নতুন প্রশ্ন সেট",
   "New set": "নতুন সেট",
@@ -476,27 +450,24 @@ export const institution = {
   "No pending invitations. Invited people appear here until they join or the link expires.":
     "কোনো অপেক্ষমাণ আমন্ত্রণ নেই। আমন্ত্রিত ব্যক্তিরা যোগদান বা লিংকের মেয়াদ শেষ হওয়া পর্যন্ত এখানে দেখা যায়।",
   "No plan on record": "কোনো প্ল্যানের তথ্য নেই",
-  "No questions in your library yet.":
-    "আপনার লাইব্রেরিতে এখনো কোনো প্রশ্ন নেই।",
+  "No questions in your library yet.": "আপনার লাইব্রেরিতে এখনো কোনো প্রশ্ন নেই।",
   "No questions were generated": "কোনো প্রশ্ন তৈরি হয়নি",
   "No role": "কোনো ভূমিকা নেই",
-  "No set yet. Create the first one below.":
-    "এখনো কোনো সেট নেই। নিচে প্রথমটি তৈরি করুন।",
+  "No set yet. Create the first one below.": "এখনো কোনো সেট নেই। নিচে প্রথমটি তৈরি করুন।",
   "No slots yet": "এখনো কোনো স্লট নেই",
   "No start": "শুরু নেই",
   "No subjects in this exam yet.": "এই পরীক্ষায় এখনো কোনো বিষয় নেই।",
-  "No subjects match your search.":
-    "আপনার অনুসন্ধানের সাথে মিলে যাওয়া কোনো বিষয় নেই।",
+  "No subjects match your search.": "আপনার অনুসন্ধানের সাথে মিলে যাওয়া কোনো বিষয় নেই।",
   "No teacher assigned": "কোনো শিক্ষক নির্ধারিত নেই",
   "No text yet": "এখনো কোনো লেখা নেই",
   "None of the extracted questions are complete enough to add. Try a clearer photo or scan, or type the questions in by hand.":
     "নিষ্কাশিত কোনো প্রশ্নই যোগ করার মতো সম্পূর্ণ নয়। আরও স্পষ্ট ছবি বা স্ক্যান চেষ্টা করুন, অথবা প্রশ্নগুলো হাতে লিখুন।",
   "Not added": "যোগ করা হয়নি",
   "Not started": "শুরু হয়নি",
-  "Notes": "নোট",
+  Notes: "নোট",
   "Notes for staff": "স্টাফের জন্য নোট",
   "Nothing was extracted": "কিছুই নিষ্কাশিত হয়নি",
-  "Off": "বন্ধ",
+  Off: "বন্ধ",
   "On receipt": "প্রাপ্তির পর",
   "Onboarding progress": "অনবোর্ডিং অগ্রগতি",
   "One exam slot can have several sets — Set A, Set B and so on — each built separately.":
@@ -524,29 +495,28 @@ export const institution = {
   "Or enter this key": "অথবা এই কী-টি লিখুন",
   "Original file": "মূল ফাইল",
   "Original scanned page": "মূল স্ক্যান করা পৃষ্ঠা",
-  "Outlined": "আউটলাইন",
+  Outlined: "আউটলাইন",
   "Outlined#button": "আউটলাইন",
   "Overwrites the chapter on each card.": "প্রতিটি কার্ডের অধ্যায় প্রতিস্থাপন করে।",
-  "Paper": "প্রশ্নপত্র",
+  Paper: "প্রশ্নপত্র",
   "Paper blueprint": "প্রশ্নপত্রের ব্লুপ্রিন্ট",
   "Paper slots": "প্রশ্নপত্রের স্লট",
   "Paper status": "প্রশ্নপত্রের স্ট্যাটাস",
   "Paper Status": "প্রশ্নপত্রের স্ট্যাটাস",
-  "Papers": "প্রশ্নপত্রসমূহ",
+  Papers: "প্রশ্নপত্রসমূহ",
   "Papers built": "তৈরি প্রশ্নপত্র",
   "Papers started": "শুরু করা প্রশ্নপত্র",
   "Part ({part}) answer": "অংশ ({part})-এর উত্তর",
   "Part ({part}) option {letter}": "অংশ ({part})-এর অপশন {letter}",
   "Part ({part}) text": "অংশ ({part})-এর লেখা",
-  "Passage": "মূল লেখা",
+  Passage: "মূল লেখা",
   "Payment for the {plan} plan is overdue. Renew before {date} to avoid a lapse.":
     "{plan} প্ল্যানের পেমেন্ট বিলম্বিত। মেয়াদ ফুরানোর আগে {date}-এর মধ্যে নবায়ন করুন।",
   "Payment overdue": "পেমেন্ট বিলম্বিত",
-  "Payment overdue · {days} of grace left":
-    "পেমেন্ট বিলম্বিত · আর {days} গ্রেস বাকি",
-  "Payments": "পেমেন্ট",
+  "Payment overdue · {days} of grace left": "পেমেন্ট বিলম্বিত · আর {days} গ্রেস বাকি",
+  Payments: "পেমেন্ট",
   "PDF read": "PDF পড়া হয়েছে",
-  "Pending": "অপেক্ষমাণ",
+  Pending: "অপেক্ষমাণ",
   "Pending invitations": "অপেক্ষমাণ আমন্ত্রণ",
   "People with access to {institution}. Role changes apply the next time a teammate signs in.":
     "{institution}-এ অ্যাক্সেস আছে এমন ব্যক্তিরা। ভূমিকার পরিবর্তন সতীর্থ পরবর্তীবার সাইন-ইন করলে কার্যকর হবে।",
@@ -562,9 +532,9 @@ export const institution = {
     "লাইব্রেরি থেকে প্রশ্ন বেছে নিন, বিভাগগুলো সাজান এবং প্রশ্নপত্র চূড়ান্ত করুন।",
   "Pick the classes and subjects this exam covers. Each checked subject creates paper slots based on selected paper types.":
     "এই পরীক্ষা যে শ্রেণি ও বিষয়গুলো কভার করবে সেগুলো বেছে নিন। প্রতিটি টিক দেওয়া বিষয় নির্বাচিত প্রশ্নপত্রের ধরন অনুযায়ী স্লট তৈরি করে।",
-  "Placement": "স্থান নির্ধারণ",
-  "plan": "প্ল্যান",
-  "Plan": "প্ল্যান",
+  Placement: "স্থান নির্ধারণ",
+  plan: "প্ল্যান",
+  Plan: "প্ল্যান",
   "Plan ends in {count} day": "প্ল্যান {count} দিনে শেষ হবে",
   "Plan ends in {count} days": "প্ল্যান {count} দিনে শেষ হবে",
   "Plan ends today": "প্ল্যান আজ শেষ",
@@ -574,22 +544,21 @@ export const institution = {
   "Plan, renewal date and limits for {institution}.":
     "{institution}-এর প্ল্যান, নবায়নের তারিখ ও সীমা।",
   "Platform admin (support)": "প্ল্যাটফর্ম অ্যাডমিন (সাপোর্ট)",
-  "Please check the values and try again.":
-    "মানগুলো যাচাই করে আবার চেষ্টা করুন।",
+  "Please check the values and try again.": "মানগুলো যাচাই করে আবার চেষ্টা করুন।",
   "PNG, JPEG, WebP or GIF, up to 2 MB. A square image works best.":
     "PNG, JPEG, WebP বা GIF, সর্বোচ্চ 2 MB। বর্গাকার ছবি সবচেয়ে ভালো কাজ করে।",
   "PNG, JPEG, WebP or PDF · up to 10 MB. Reading usually takes up to a minute.":
     "PNG, JPEG, WebP বা PDF · সর্বোচ্চ 10 MB। পড়তে সাধারণত এক মিনিট পর্যন্ত লাগে।",
   "Preparing…": "প্রস্তুত হচ্ছে…",
-  "Presets": "প্রিসেট",
-  "Price": "মূল্য",
+  Presets: "প্রিসেট",
+  Price: "মূল্য",
   "Primary action": "প্রধান বোতাম",
-  "Principal": "প্রধান শিক্ষক",
+  Principal: "প্রধান শিক্ষক",
   "Principal / head": "প্রধান শিক্ষক / প্রধান",
   "Print invoice": "ইনভয়েস প্রিন্ট করুন",
-  "Progress": "অগ্রগতি",
+  Progress: "অগ্রগতি",
   "Publish now": "এখনই প্রকাশ করুন",
-  "question": "প্রশ্ন",
+  question: "প্রশ্ন",
   "Question added to your library. It is ready to use in a paper.":
     "প্রশ্নটি আপনার লাইব্রেরিতে যোগ হয়েছে। এখনই প্রশ্নপত্রে ব্যবহার করা যাবে।",
   "Question layout": "প্রশ্নের বিন্যাস",
@@ -600,23 +569,21 @@ export const institution = {
   "Question sets": "প্রশ্ন সেট",
   "Question settings": "প্রশ্নের সেটিংস",
   "Question target": "প্রশ্নের লক্ষ্যমাত্রা",
-  "questions": "প্রশ্ন",
+  questions: "প্রশ্ন",
   "Questions added to papers": "প্রশ্নপত্রে যোগ করা প্রশ্ন",
   "Questions created": "তৈরি করা প্রশ্ন",
-  "Queued": "সারিতে আছে",
+  Queued: "সারিতে আছে",
   "Read the paper": "প্রশ্নপত্রটি পড়ুন",
   "Read-only mode": "রিড-অনলি মোড",
-  "Reading the chapters and writing questions…":
-    "অধ্যায়গুলো পড়ে প্রশ্ন লেখা হচ্ছে…",
+  "Reading the chapters and writing questions…": "অধ্যায়গুলো পড়ে প্রশ্ন লেখা হচ্ছে…",
   "Reading the paper…": "প্রশ্নপত্র পড়া হচ্ছে…",
   "Recent Questions": "সাম্প্রতিক প্রশ্ন",
   "Recent runs": "সাম্প্রতিক রান",
   "Recorded by the platform team. Online payment is coming soon.":
     "প্ল্যাটফর্ম টিম রেকর্ড করেছে। অনলাইন পেমেন্ট শিগগিরই আসছে।",
-  "Reference": "রেফারেন্স",
-  "Reference book or board paper. Optional.":
-    "রেফারেন্স বই বা বোর্ডের প্রশ্নপত্র। ঐচ্ছিক।",
-  "Remaining": "বাকি",
+  Reference: "রেফারেন্স",
+  "Reference book or board paper. Optional.": "রেফারেন্স বই বা বোর্ডের প্রশ্নপত্র। ঐচ্ছিক।",
+  Remaining: "বাকি",
   "Remove part ({part})": "অংশ ({part}) সরান",
   "Remove the institution logo?": "প্রতিষ্ঠানের লোগো সরাবেন?",
   "Renewals are approved by the platform team after payment. Contact them with your institution ID when you are ready to renew — online payment will be available soon.":
@@ -630,15 +597,15 @@ export const institution = {
   "Resets {date}.": "{date}-এ রিসেট হয়।",
   "Restore from a backup": "ব্যাকআপ থেকে রিস্টোর করুন",
   "Restore now": "এখনই রিস্টোর করুন",
-  "Resume": "চালিয়ে যান",
+  Resume: "চালিয়ে যান",
   "Review scanned questions": "স্ক্যান করা প্রশ্ন রিভিউ করুন",
-  "Revoke": "প্রত্যাহার করুন",
-  "Role": "ভূমিকা",
+  Revoke: "প্রত্যাহার করুন",
+  Role: "ভূমিকা",
   "Role at {institution}": "{institution}-এ ভূমিকা",
   "Rows:": "সারি:",
-  "Running": "চলছে",
+  Running: "চলছে",
   "Running exams": "চলমান পরীক্ষা",
-  "runs": "রান",
+  runs: "রান",
   "Save assignments": "অ্যাসাইনমেন্ট সংরক্ষণ করুন",
   "Save brand colour": "ব্র্যান্ড রঙ সংরক্ষণ করুন",
   "Save profile": "প্রোফাইল সংরক্ষণ করুন",
@@ -653,13 +620,12 @@ export const institution = {
   "Scanned paper.pdf": "স্ক্যান করা প্রশ্নপত্র.pdf",
   "Scans are counted per institution and reset every month.":
     "স্ক্যান প্রতিষ্ঠানভিত্তিক গণনা করা হয় এবং প্রতি মাসে রিসেট হয়।",
-  "Scheduled": "নির্ধারিত",
-  "School": "স্কুল",
+  Scheduled: "নির্ধারিত",
+  School: "স্কুল",
   "Search exams by name": "নাম দিয়ে পরীক্ষা খুঁজুন",
   "Search subject…": "বিষয় খুঁজুন…",
   "Search subjects by name": "নাম দিয়ে বিষয় খুঁজুন",
-  "Select {subject} for every class":
-    "প্রতিটি শ্রেণির জন্য {subject} নির্বাচন করুন",
+  "Select {subject} for every class": "প্রতিটি শ্রেণির জন্য {subject} নির্বাচন করুন",
   "Select a class": "একটি শ্রেণি বেছে নিন",
   "Select a subject": "একটি বিষয় বেছে নিন",
   "Select all": "সব নির্বাচন করুন",
@@ -668,8 +634,7 @@ export const institution = {
   "Select all ready": "সব প্রস্তুত প্রশ্ন নির্বাচন করুন",
   "Select at least one class to load its subjects.":
     "এর বিষয়গুলো লোড করতে কমপক্ষে একটি শ্রেণি নির্বাচন করুন।",
-  "Selected classes become the matrix columns.":
-    "নির্বাচিত শ্রেণিগুলো ম্যাট্রিক্সের কলাম হবে।",
+  "Selected classes become the matrix columns.": "নির্বাচিত শ্রেণিগুলো ম্যাট্রিক্সের কলাম হবে।",
   "Send invitation": "আমন্ত্রণ পাঠান",
   "Set A": "সেট এ",
   "Set how many questions and marks {label} should contain.":
@@ -679,11 +644,10 @@ export const institution = {
   "Set up two-factor": "টু-ফ্যাক্টর সেট আপ করুন",
   "SI No": "ক্রমিক",
   "Six-digit authenticator code": "6 সংখ্যার অথেনটিকেটর কোড",
-  "Six-digit hex, for example #276500.":
-    "ছয় সংখ্যার হেক্স, যেমন #276500।",
-  "Size": "আকার",
+  "Six-digit hex, for example #276500.": "ছয় সংখ্যার হেক্স, যেমন #276500।",
+  Size: "আকার",
   "Slot not found.": "স্লট পাওয়া যায়নি।",
-  "Slots": "স্লট",
+  Slots: "স্লট",
   "Slots complete": "স্লট সম্পন্ন",
   "Speech recognition needs an internet connection. Check your connection and try again.":
     "স্পিচ রিকগনিশনের জন্য ইন্টারনেট সংযোগ প্রয়োজন। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
@@ -695,35 +659,33 @@ export const institution = {
   "Started {date} for {institution}. You can leave this page — the job keeps going and is listed under History.":
     "{institution}-এর জন্য {date}-এ শুরু হয়েছে। আপনি এই পেজ ছেড়ে যেতে পারেন — কাজটি চলতে থাকবে এবং হিস্টরিতে তালিকাভুক্ত হবে।",
   "Starting…": "শুরু হচ্ছে…",
-  "Stop": "থামান",
+  Stop: "থামান",
   "Stop and transcribe": "থামিয়ে ট্রান্সক্রাইব করুন",
   "Stop dictating": "ডিক্টেশন থামান",
   "Stop recording": "রেকর্ডিং থামান",
-  "Stopped": "থামানো হয়েছে",
+  Stopped: "থামানো হয়েছে",
   "Subject chip": "বিষয় চিপ",
   "Subject teachers": "বিষয় শিক্ষক",
   "Subjects for:": "বিষয়সমূহ:",
-  "subscription": "সাবস্ক্রিপশন",
+  subscription: "সাবস্ক্রিপশন",
   "Subscription cancelled": "সাবস্ক্রিপশন বাতিল হয়েছে",
-  "Summary": "সারসংক্ষেপ",
+  Summary: "সারসংক্ষেপ",
   "Take a copy of your questions, exams, papers, templates, staff and settings in one file — then restore it here later, or on another server.":
     "আপনার প্রশ্ন, পরীক্ষা, প্রশ্নপত্র, টেমপ্লেট, স্টাফ ও সেটিংসের একটি কপি এক ফাইলে নিন — পরে এখানে বা অন্য সার্ভারে রিস্টোর করুন।",
   "Taken:": "নেওয়া হয়েছে:",
-  "Target": "লক্ষ্যমাত্রা",
-  "Target {count} questions · {marks} marks":
-    "লক্ষ্যমাত্রা {count}টি প্রশ্ন · {marks} নম্বর",
+  Target: "লক্ষ্যমাত্রা",
+  "Target {count} questions · {marks} marks": "লক্ষ্যমাত্রা {count}টি প্রশ্ন · {marks} নম্বর",
   "teacher@school.edu": "teacher@school.edu",
   "Teachers see and build the papers for the classes and subjects assigned to them in team settings.":
     "শিক্ষকেরা টিম সেটিংসে তাঁদের জন্য নির্ধারিত শ্রেণি ও বিষয়ের প্রশ্নপত্রগুলো দেখতে ও তৈরি করতে পারেন।",
-  "Team": "টিম",
-  "Term": "মেয়াদ",
+  Team: "টিম",
+  Term: "মেয়াদ",
   "Text-based PDFs read best. For photos, keep the page flat and evenly lit.":
     "টেক্সট-ভিত্তিক PDF সবচেয়ে ভালো পড়া যায়। ছবির ক্ষেত্রে পৃষ্ঠা সমান ও সমান আলোতে রাখুন।",
-  "Textbook": "পাঠ্যবই",
+  Textbook: "পাঠ্যবই",
   "That file is too large for the server to accept.":
     "ফাইলটি সার্ভারের গ্রহণ করার সীমার চেয়ে বড়।",
-  "That generation could not be read.":
-    "ওই জেনারেশনটি পড়া যায়নি।",
+  "That generation could not be read.": "ওই জেনারেশনটি পড়া যায়নি।",
   "That paper slot is unavailable": "ওই প্রশ্নপত্র স্লটটি উপলভ্য নয়",
   "That staff member is unavailable.": "ওই স্টাফ সদস্য উপলভ্য নন।",
   "The {plan} {term} ended on {date} and the grace period is over. Existing papers can still be viewed, printed and exported; contact the platform team to renew.":
@@ -736,8 +698,7 @@ export const institution = {
     "{plan} প্ল্যান {date}-এ শেষ হয়েছে। {until} পর্যন্ত আপনি তৈরি ও সম্পাদনা করতে পারবেন, এরপর ওয়ার্কস্পেস রিড-অনলি হয়ে যাবে।",
   "The {plan} plan has been cancelled, so the workspace is read-only. Existing papers can still be viewed and exported.":
     "{plan} প্ল্যান বাতিল হয়েছে, তাই ওয়ার্কস্পেস রিড-অনলি। বিদ্যমান প্রশ্নপত্রগুলো এখনো দেখা ও এক্সপোর্ট করা যাবে।",
-  "The {plan} plan is due for renewal on {date}.":
-    "{plan} প্ল্যান {date}-এ নবায়নযোগ্য।",
+  "The {plan} plan is due for renewal on {date}.": "{plan} প্ল্যান {date}-এ নবায়নযোগ্য।",
   "The {plan} plan was cancelled on {date}, so the workspace is read-only. Existing papers can still be viewed, printed and exported.":
     "{plan} প্ল্যান {date}-এ বাতিল হয়েছে, তাই ওয়ার্কস্পেস রিড-অনলি। বিদ্যমান প্রশ্নপত্রগুলো এখনো দেখা, প্রিন্ট ও এক্সপোর্ট করা যাবে।",
   "The AI checks current facts online before writing. Slower, and uses a little more of the provider's quota.":
@@ -754,8 +715,7 @@ export const institution = {
     "সংখ্যাটি নির্বাচিত অধ্যায়গুলোর মধ্যে ভাগ করে দেওয়া হয়।",
   "The end date must be on or after the start date.":
     "শেষ তারিখ শুরুর তারিখের সমান বা পরে হতে হবে।",
-  "The file could not be uploaded. Try again.":
-    "ফাইলটি আপলোড করা যায়নি। আবার চেষ্টা করুন।",
+  "The file could not be uploaded. Try again.": "ফাইলটি আপলোড করা যায়নি। আবার চেষ্টা করুন।",
   "The image could not be uploaded.": "ছবিটি আপলোড করা যায়নি।",
   "The microphone could not be started. Check your browser's microphone permission.":
     "মাইক্রোফোন চালু করা যায়নি। ব্রাউজারের মাইক্রোফোন অনুমতি দেখুন।",
@@ -808,11 +768,10 @@ export const institution = {
   "This subject has no published book chapters yet.":
     "এই বিষয়ে এখনো কোনো প্রকাশিত বইয়ের অধ্যায় নেই।",
   "Tick at least one category.": "কমপক্ষে একটি ক্যাটাগরিতে টিক দিন।",
-  "Tick or untick every category below at once.":
-    "নিচের সব ক্যাটাগরি একসাথে টিক বা আনটিক করুন।",
+  "Tick or untick every category below at once.": "নিচের সব ক্যাটাগরি একসাথে টিক বা আনটিক করুন।",
   "Tick the classes and subjects this person teaches. They can then see and build every paper of those subjects in every exam, without changing anything for other teachers.":
     "এই ব্যক্তি যে শ্রেণি ও বিষয় পড়ান সেগুলোতে টিক দিন। এরপর তিনি প্রতিটি পরীক্ষায় ওই বিষয়গুলোর সব প্রশ্নপত্র দেখতে ও তৈরি করতে পারবেন, অন্য শিক্ষকদের জন্য কিছু না বদলেই।",
-  "Timezone": "টাইমজোন",
+  Timezone: "টাইমজোন",
   "to upload it again and start it.": "আবার আপলোড করে শুরু করতে।",
   "Toggle all": "সব টগল করুন",
   "Toggle every subject of {class}": "{class}-এর সব বিষয় টগল করুন",
@@ -820,7 +779,7 @@ export const institution = {
   "Total marks": "মোট নম্বর",
   "Total papers": "মোট প্রশ্নপত্র",
   "Transcribing…": "ট্রান্সক্রাইব হচ্ছে…",
-  "trial": "ট্রায়াল",
+  trial: "ট্রায়াল",
   "Trial ends": "ট্রায়াল শেষ",
   "Trial ends in {count} day": "ট্রায়াল {count} দিনে শেষ হবে",
   "Trial ends in {count} days": "ট্রায়াল {count} দিনে শেষ হবে",
@@ -836,7 +795,7 @@ export const institution = {
   "Turn on two-factor": "টু-ফ্যাক্টর চালু করুন",
   "Two-factor authentication": "টু-ফ্যাক্টর প্রমাণীকরণ",
   "Two-factor authentication QR code": "টু-ফ্যাক্টর প্রমাণীকরণের QR কোড",
-  "Type": "ধরন",
+  Type: "ধরন",
   "Type here…": "এখানে লিখুন…",
   "Type RESTORE to confirm": "নিশ্চিত করতে RESTORE লিখুন",
   "Type the part…": "অংশটি লিখুন…",
@@ -844,7 +803,7 @@ export const institution = {
   "Type the question…": "প্রশ্নটি লিখুন…",
   "Type, dictate with Voice, or add a picture inside the text.":
     "লিখুন, ভয়েস দিয়ে ডিক্টেট করুন, বা লেখার ভেতরে একটি ছবি যোগ করুন।",
-  "unlimited": "সীমাহীন",
+  unlimited: "সীমাহীন",
   "Unlimited {unit}": "সীমাহীন {unit}",
   "Until {date}": "{date} পর্যন্ত",
   "Upload a photo or PDF of a printed paper. The AI reads it and fills a review form — nothing is saved until you check each question and submit it yourself.":
@@ -857,24 +816,24 @@ export const institution = {
   "Use web search": "ওয়েব সার্চ ব্যবহার করুন",
   "Used this month": "এই মাসে ব্যবহৃত",
   "Valid until": "বৈধ যতক্ষণ",
-  "Voice": "ভয়েস",
+  Voice: "ভয়েস",
   "Voice typing could not start. Reload the page and try again.":
     "ভয়েস টাইপিং শুরু করা যায়নি। পেজ রিলোড করে আবার চেষ্টা করুন।",
   "Voice typing language": "ভয়েস টাইপিং ভাষা",
   "Voice typing stopped unexpectedly. Try again.":
     "ভয়েস টাইপিং অপ্রত্যাশিতভাবে থেমে গেছে। আবার চেষ্টা করুন।",
   "Waiting for the first step": "প্রথম ধাপের অপেক্ষায়",
-  "Warnings": "সতর্কবার্তা",
+  Warnings: "সতর্কবার্তা",
   "Warnings from the file": "ফাইল থেকে সতর্কবার্তা",
   "We didn't hear anything. Tap Voice and try again.":
     "কিছু শোনা যায়নি। ভয়েস চেপে আবার চেষ্টা করুন।",
   "web search": "ওয়েব সার্চ",
-  "Website": "ওয়েবসাইট",
-  "What": "কী",
+  Website: "ওয়েবসাইট",
+  What: "কী",
   "What to restore": "কী রিস্টোর করবেন",
   "What to write": "কী লিখবে",
-  "When": "কখন",
-  "White": "সাদা",
+  When: "কখন",
+  White: "সাদা",
   "White text on brand": "ব্র্যান্ডের উপর সাদা লেখা",
   "Why is this answer correct?": "এই উত্তরটি কেন সঠিক?",
   "Words in the box": "বাক্সের শব্দ",
@@ -893,36 +852,33 @@ export const institution = {
   "You cannot edit this exam.": "আপনি এই পরীক্ষা সম্পাদনা করতে পারবেন না।",
   "You do not have access to that page. Ask an institution admin if you need it.":
     "আপনার ওই পেজে অ্যাক্সেস নেই। প্রয়োজন হলে প্রতিষ্ঠানের একজন অ্যাডমিনকে বলুন।",
-  "You do not have permission to change assignments.":
-    "অ্যাসাইনমেন্ট পরিবর্তনের অনুমতি আপনার নেই।",
-  "You do not have permission to create exams.":
-    "পরীক্ষা তৈরির অনুমতি আপনার নেই।",
+  "You do not have permission to change assignments.": "অ্যাসাইনমেন্ট পরিবর্তনের অনুমতি আপনার নেই।",
+  "You do not have permission to create exams.": "পরীক্ষা তৈরির অনুমতি আপনার নেই।",
   "You do not have permission to create papers for this exam.":
     "এই পরীক্ষার প্রশ্নপত্র তৈরির অনুমতি আপনার নেই।",
   "You have used every scan for this month. Ask the platform team for a larger plan, or add questions by hand.":
     "এই মাসের সব স্ক্যান আপনি ব্যবহার করে ফেলেছেন। প্ল্যাটফর্ম টিমকে বড় প্ল্যানের জন্য বলুন, অথবা হাতে প্রশ্ন যোগ করুন।",
   "You will scan a QR code with your authenticator app, then confirm a code from it.":
     "আপনি অথেনটিকেটর অ্যাপ দিয়ে একটি QR কোড স্ক্যান করবেন, তারপর তা থেকে একটি কোড নিশ্চিত করবেন।",
-  "Your account details and sign-in security.":
-    "আপনার অ্যাকাউন্টের তথ্য ও সাইন-ইন নিরাপত্তা।",
+  "Your account details and sign-in security.": "আপনার অ্যাকাউন্টের তথ্য ও সাইন-ইন নিরাপত্তা।",
   "Your institution ID identifies this workspace in support requests. Status changes are handled by platform staff.":
     "সাপোর্ট অনুরোধে আপনার প্রতিষ্ঠান ID এই ওয়ার্কস্পেস শনাক্ত করে। স্ট্যাটাস পরিবর্তন প্ল্যাটফর্ম স্টাফেরা করেন।",
   "Your institution profile, logo, brand colour and printed paper header.":
     "আপনার প্রতিষ্ঠানের প্রোফাইল, লোগো, ব্র্যান্ড রঙ ও মুদ্রিত প্রশ্নপত্রের হেডার।",
   "Your scan allowance": "আপনার স্ক্যান ভাতা",
-  "Forest": "ফরেস্ট",
-  "Ocean": "ওশান",
-  "Teal": "টিল",
-  "Indigo": "ইন্ডিগো",
-  "Plum": "প্লাম",
-  "Maroon": "মেরুন",
-  "Terracotta": "টেরাকোটা",
-  "Slate": "স্লেট",
+  Forest: "ফরেস্ট",
+  Ocean: "ওশান",
+  Teal: "টিল",
+  Indigo: "ইন্ডিগো",
+  Plum: "প্লাম",
+  Maroon: "মেরুন",
+  Terracotta: "টেরাকোটা",
+  Slate: "স্লেট",
   "Question content": "প্রশ্নের বিষয়বস্তু",
-  "People": "ব্যক্তিরা",
+  People: "ব্যক্তিরা",
   "Institute settings": "প্রতিষ্ঠানের সেটিংস",
   "Platform content": "প্ল্যাটফর্মের বিষয়বস্তু",
-  "Institutes": "প্রতিষ্ঠানসমূহ",
+  Institutes: "প্রতিষ্ঠানসমূহ",
   "Question papers": "প্রশ্নপত্র",
   "Paper templates": "প্রশ্নপত্রের টেমপ্লেট",
   "Staff & roles": "স্টাফ ও ভূমিকা",
@@ -962,23 +918,23 @@ export const institution = {
   "Copying images and files": "ছবি ও ফাইল কপি করা হচ্ছে",
   "Writing rows": "সারি লেখা হচ্ছে",
   "Finishing up": "শেষ করা হচ্ছে",
-  "Uploaded": "আপলোড হয়েছে",
-  "Reading": "পড়া হচ্ছে",
-  "Read": "পড়া হয়েছে",
-  "Writing": "লেখা হচ্ছে",
-  "Failed": "ব্যর্থ",
+  Uploaded: "আপলোড হয়েছে",
+  Reading: "পড়া হচ্ছে",
+  Read: "পড়া হয়েছে",
+  Writing: "লেখা হচ্ছে",
+  Failed: "ব্যর্থ",
   "Ready to review": "রিভিউয়ের জন্য প্রস্তুত",
-  "Succeeded": "সফল",
-  "Refunded": "ফেরত দেওয়া হয়েছে",
-  "Auto": "অটো",
+  Succeeded: "সফল",
+  Refunded: "ফেরত দেওয়া হয়েছে",
+  Auto: "অটো",
   "Per chapter": "প্রতি অধ্যায়",
-  "বাংলা": "বাংলা",
+  বাংলা: "বাংলা",
   "নমুনা প্রশ্নপত্র · Sample question paper": "নমুনা প্রশ্নপত্র",
-  "Bold": "বোল্ড",
-  "Italic": "ইটালিক",
-  "Underline": "আন্ডারলাইন",
-  "Superscript": "সুপারস্ক্রিপ্ট",
-  "Subscript": "সাবস্ক্রিপ্ট",
+  Bold: "বোল্ড",
+  Italic: "ইটালিক",
+  Underline: "আন্ডারলাইন",
+  Superscript: "সুপারস্ক্রিপ্ট",
+  Subscript: "সাবস্ক্রিপ্ট",
   "Bulleted list": "বুলেট তালিকা",
   "Numbered list": "সংখ্যাযুক্ত তালিকা",
 
@@ -986,8 +942,7 @@ export const institution = {
   "Add every page of the paper, put them in order, and the AI reads each page in turn. Nothing is saved until you check each question and submit it yourself.":
     "প্রশ্নপত্রের প্রতিটি পৃষ্ঠা যোগ করুন, ক্রমে সাজান, আর AI একে একে প্রতিটি পৃষ্ঠা পড়বে। প্রতিটি প্রশ্ন যাচাই করে নিজে জমা না দেওয়া পর্যন্ত কিছুই সংরক্ষিত হয় না।",
   "Drop pages here, or choose files": "এখানে পৃষ্ঠা ফেলুন, বা ফাইল বেছে নিন",
-  "PNG, JPEG, WebP or PDF · up to 10 MB each.":
-    "PNG, JPEG, WebP বা PDF · প্রতিটি সর্বোচ্চ ১০ MB।",
+  "PNG, JPEG, WebP or PDF · up to 10 MB each.": "PNG, JPEG, WebP বা PDF · প্রতিটি সর্বোচ্চ ১০ MB।",
   "Have image": "ছবি আছে",
   "Pictures are cropped from each page and placed inside their question. Photos only — no PDFs.":
     "প্রতিটি পৃষ্ঠা থেকে ছবি কেটে সংশ্লিষ্ট প্রশ্নের ভেতরে বসানো হবে। শুধু ছবি — PDF নয়।",
@@ -995,23 +950,18 @@ export const institution = {
     "PNG, JPEG, WebP বা GIF ছবি · প্রতিটি সর্বোচ্চ ১০ MB।",
   "Have image needs a photo of each page, not a PDF. Remove the PDF pages or turn off Have image.":
     "ছবি আছে চালু থাকলে প্রতিটি পৃষ্ঠার ছবি লাগবে, PDF নয়। PDF পৃষ্ঠাগুলো সরান বা ছবি আছে বন্ধ করুন।",
-  "Remove the PDF pages or turn off Have image.":
-    "PDF পৃষ্ঠাগুলো সরান বা ছবি আছে বন্ধ করুন।",
+  "Remove the PDF pages or turn off Have image.": "PDF পৃষ্ঠাগুলো সরান বা ছবি আছে বন্ধ করুন।",
   "Pictures were cropped from each page and placed inside their question. Open a question to check them.":
     "প্রতিটি পৃষ্ঠা থেকে ছবি কেটে সংশ্লিষ্ট প্রশ্নের ভেতরে বসানো হয়েছে। যাচাই করতে প্রশ্নটি খুলুন।",
   "Picture in this question": "এই প্রশ্নের ছবি",
   "Add pages": "পৃষ্ঠা যোগ করুন",
-  "A scan can hold up to {count} pages.":
-    "একটি স্ক্যানে সর্বোচ্চ {count}টি পৃষ্ঠা রাখা যায়।",
-  "Upload a PNG, JPEG, WebP, GIF or PDF file.":
-    "PNG, JPEG, WebP, GIF বা PDF ফাইল আপলোড করুন।",
+  "A scan can hold up to {count} pages.": "একটি স্ক্যানে সর্বোচ্চ {count}টি পৃষ্ঠা রাখা যায়।",
+  "Upload a PNG, JPEG, WebP, GIF or PDF file.": "PNG, JPEG, WebP, GIF বা PDF ফাইল আপলোড করুন।",
   "{name} is larger than 10 MB.": "{name} ১০ MB-এর চেয়ে বড়।",
   "Each page counts as one scan. A page that fails to read is refunded.":
     "প্রতিটি পৃষ্ঠা একটি স্ক্যান হিসেবে গণ্য হয়। যে পৃষ্ঠা পড়া যায়নি তার স্ক্যান ফেরত দেওয়া হয়।",
-  "Uploading page {current} of {total}…":
-    "{total}টির মধ্যে {current} নম্বর পৃষ্ঠা আপলোড হচ্ছে…",
-  "Reading page {current} of {total}…":
-    "{total}টির মধ্যে {current} নম্বর পৃষ্ঠা পড়া হচ্ছে…",
+  "Uploading page {current} of {total}…": "{total}টির মধ্যে {current} নম্বর পৃষ্ঠা আপলোড হচ্ছে…",
+  "Reading page {current} of {total}…": "{total}টির মধ্যে {current} নম্বর পৃষ্ঠা পড়া হচ্ছে…",
   "Reading pages…": "পৃষ্ঠাগুলো পড়া হচ্ছে…",
   "Read {count} page": "{count}টি পৃষ্ঠা পড়ুন",
   "Read {count} pages": "{count}টি পৃষ্ঠা পড়ুন",
@@ -1023,8 +973,8 @@ export const institution = {
     "{count}টি পৃষ্ঠা পড়া যায়নি। এখন বাকিগুলো রিভিউ করে এটি আবার স্ক্যান করতে পারেন।",
   "{count} pages could not be read. You can review the rest now and scan them again.":
     "{count}টি পৃষ্ঠা পড়া যায়নি। এখন বাকিগুলো রিভিউ করে সেগুলো আবার স্ক্যান করতে পারেন।",
-  "Ready": "প্রস্তুত",
-  "Waiting": "অপেক্ষমাণ",
+  Ready: "প্রস্তুত",
+  Waiting: "অপেক্ষমাণ",
   "Scans are counted per page and reset every month.":
     "স্ক্যান প্রতিটি পৃষ্ঠা হিসেবে গণনা হয় এবং প্রতি মাসে রিসেট হয়।",
   "1. Add every page and drag them into reading order.":
@@ -1055,33 +1005,26 @@ export const institution = {
     "এই প্রশ্নগুলো আমার লাইব্রেরির বাইরে থাকবে। কোনো প্রশ্নপত্র ব্যবহার না করলে ৩০ দিন পরে প্রশ্নগুলো মুছে যাবে।",
   "That scan could not be found.": "ওই স্ক্যানটি পাওয়া যায়নি।",
   "That page is not part of this scan.": "ওই পৃষ্ঠাটি এই স্ক্যানের অংশ নয়।",
-  "Upload this page before reading it.":
-    "পড়ার আগে এই পৃষ্ঠাটি আপলোড করুন।",
+  "Upload this page before reading it.": "পড়ার আগে এই পৃষ্ঠাটি আপলোড করুন।",
   "That page could not be read.": "ওই পৃষ্ঠাটি পড়া যায়নি।",
   "Only multiple-choice options can be edited here.":
     "এখানে শুধু বহুনির্বাচনী অপশন সম্পাদনা করা যায়।",
   "That class or subject is unavailable.": "ওই শ্রেণি বা বিষয়টি পাওয়া যাচ্ছে না।",
-  "These questions are already in your library.":
-    "এই প্রশ্নগুলো ইতিমধ্যে আপনার লাইব্রেরিতে আছে।",
+  "These questions are already in your library.": "এই প্রশ্নগুলো ইতিমধ্যে আপনার লাইব্রেরিতে আছে।",
   "Primary sections are not set up for this class and subject yet.":
     "এই শ্রেণি ও বিষয়ের জন্য এখনো প্রাথমিক সেকশন সেট করা হয়নি।",
   "That scan could not be read.": "ওই স্ক্যানটি পড়া যায়নি।",
-  "Choose at least one section to add.":
-    "যোগ করার জন্য অন্তত একটি সেকশন বেছে নিন।",
-  "Some sections could not be saved.":
-    "কিছু সেকশন সংরক্ষণ করা যায়নি।",
+  "Choose at least one section to add.": "যোগ করার জন্য অন্তত একটি সেকশন বেছে নিন।",
+  "Some sections could not be saved.": "কিছু সেকশন সংরক্ষণ করা যায়নি।",
 
   // Primary paper scanning
   "Primary scan": "প্রাথমিক স্ক্যান",
   "Scanned primary paper": "স্ক্যান করা প্রাথমিক প্রশ্নপত্র",
-  "Review scanned primary paper":
-    "স্ক্যান করা প্রাথমিক প্রশ্নপত্র রিভিউ করুন",
-  "Scan another primary paper":
-    "আরেকটি প্রাথমিক প্রশ্নপত্র স্ক্যান করুন",
+  "Review scanned primary paper": "স্ক্যান করা প্রাথমিক প্রশ্নপত্র রিভিউ করুন",
+  "Scan another primary paper": "আরেকটি প্রাথমিক প্রশ্নপত্র স্ক্যান করুন",
   "Open Primary sections": "প্রাথমিক সেকশন খুলুন",
   "Nothing was found in this paper": "এই প্রশ্নপত্রে কিছু পাওয়া যায়নি",
-  "No items were found in this paper.":
-    "এই প্রশ্নপত্রে কোনো আইটেম পাওয়া যায়নি।",
+  "No items were found in this paper.": "এই প্রশ্নপত্রে কোনো আইটেম পাওয়া যায়নি।",
   "Try a clearer photo, read the remaining pages, or add the items by hand in Primary sections.":
     "আরও স্পষ্ট ছবি ব্যবহার করুন, বাকি পৃষ্ঠা পড়ুন, বা প্রাথমিক সেকশনে হাতে আইটেম যোগ করুন।",
   "This paper has been added to your Primary sections.":
@@ -1105,10 +1048,8 @@ export const institution = {
     "শুধু টিক দেওয়া আইটেম যোগ হয়। প্রাথমিক সেকশনে সবকিছু আবার সম্পাদনা করতে পারবেন।",
   "Each item can have its own chapter. Leave it on All chapters when you are unsure.":
     "প্রতিটি আইটেমের নিজস্ব অধ্যায় থাকতে পারে। নিশ্চিত না হলে সব অধ্যায় রাখুন।",
-  "Pick the paper these sections go into.":
-    "যে প্রশ্নপত্রে এই সেকশনগুলো যাবে সেটি বেছে নিন।",
-  "Your sections are in the paper below.":
-    "আপনার সেকশনগুলো নিচের প্রশ্নপত্রে যোগ হয়েছে।",
+  "Pick the paper these sections go into.": "যে প্রশ্নপত্রে এই সেকশনগুলো যাবে সেটি বেছে নিন।",
+  "Your sections are in the paper below.": "আপনার সেকশনগুলো নিচের প্রশ্নপত্রে যোগ হয়েছে।",
   "Primary paper": "প্রাথমিক প্রশ্নপত্র",
   "No paper has been created for this exam yet. Create one now.":
     "এই পরীক্ষার জন্য এখনো কোনো প্রশ্নপত্র তৈরি হয়নি। এখনই একটি তৈরি করুন।",
@@ -1116,19 +1057,16 @@ export const institution = {
   "Choose a paper to add these sections to.":
     "এই সেকশনগুলো যে প্রশ্নপত্রে যোগ করবেন সেটি বেছে নিন।",
   "Some sections could not be added.": "কিছু সেকশন যোগ করা যায়নি।",
-  "These sections are already in the paper.":
-    "এই সেকশনগুলো ইতিমধ্যেই প্রশ্নপত্রে আছে।",
+  "These sections are already in the paper.": "এই সেকশনগুলো ইতিমধ্যেই প্রশ্নপত্রে আছে।",
   "Also save to Primary sections": "প্রাথমিক সেকশনেও সংরক্ষণ করুন",
   "Untick to keep these sections only in the paper. Sections no paper uses are removed after 30 days.":
     "শুধু প্রশ্নপত্রে রাখতে টিক তুলে দিন। কোনো প্রশ্নপত্র ব্যবহার না করলে সেকশনগুলো ৩০ দিন পর মুছে যাবে।",
-  "These sections are also in your Primary sections.":
-    "এই সেকশনগুলো আপনার প্রাথমিক সেকশনেও আছে।",
+  "These sections are also in your Primary sections.": "এই সেকশনগুলো আপনার প্রাথমিক সেকশনেও আছে।",
   "These sections stay out of Primary sections. Sections no paper uses are removed after 30 days.":
     "এই সেকশনগুলো প্রাথমিক সেকশনে যাবে না। কোনো প্রশ্নপত্র ব্যবহার না করলে সেকশনগুলো ৩০ দিন পর মুছে যাবে।",
   "No sections were added.": "কোনো সেকশন যোগ হয়নি।",
   "No sections selected.": "কোনো সেকশন বাছাই করা হয়নি।",
-  "Could not add the sections. Try again.":
-    "সেকশনগুলো যোগ করা যায়নি। আবার চেষ্টা করুন।",
+  "Could not add the sections. Try again.": "সেকশনগুলো যোগ করা যায়নি। আবার চেষ্টা করুন।",
   "No open exam includes this class and subject.":
     "এই শ্রেণি ও বিষয়ের জন্য কোনো চলমান পরীক্ষা নেই।",
   "Add {count} item to a paper": "প্রশ্নপত্রে {count}টি আইটেম যোগ করুন",
@@ -1142,10 +1080,8 @@ export const institution = {
     "{count}টি বহুনির্বাচনী আইটেমের উত্তর চিহ্নিত নেই। এখন চিহ্নিত করতে পারেন, বা উত্তর ছাড়াই যোগ করে পরে পূরণ করতে পারেন।",
   "{count} multiple-choice items have no marked answer. You can mark them now, or add them unmarked and fill them in later.":
     "{count}টি বহুনির্বাচনী আইটেমের উত্তর চিহ্নিত নেই। এখন চিহ্নিত করতে পারেন, বা উত্তর ছাড়াই যোগ করে পরে পূরণ করতে পারেন।",
-  "Add {count} item to Primary sections":
-    "প্রাথমিক সেকশনে {count}টি আইটেম যোগ করুন",
-  "Add {count} items to Primary sections":
-    "প্রাথমিক সেকশনে {count}টি আইটেম যোগ করুন",
+  "Add {count} item to Primary sections": "প্রাথমিক সেকশনে {count}টি আইটেম যোগ করুন",
+  "Add {count} items to Primary sections": "প্রাথমিক সেকশনে {count}টি আইটেম যোগ করুন",
   "Classes 6–12": "৬–১২ শ্রেণি",
   "Classes 1–5": "১–৫ শ্রেণি",
   "Whose paper is this?": "এটি কোন শ্রেণির প্রশ্নপত্র?",
@@ -1176,26 +1112,33 @@ export const institution = {
     "৩. প্রতিটি আইটেমের শব্দ, উত্তর ও সেকশন যাচাই করুন।",
   "4. Add the ticked items to your Primary sections.":
     "৪. টিক দেওয়া আইটেমগুলো আপনার প্রাথমিক সেকশনে যোগ করুন।",
-  "The reference text printed in a box above the table.":
-    "সারণির উপরে বাক্সে ছাপা মূল লেখাটি।",
+  "The reference text printed in a box above the table.": "সারণির উপরে বাক্সে ছাপা মূল লেখাটি।",
   "Table caption": "সারণির শিরোনাম",
   'Printed as "Read the passage on …". Leave empty to print a general instruction.':
     '"… সম্পর্কিত অনুচ্ছেদটি পড়ো" হিসেবে ছাপা হয়। খালি রাখলে সাধারণ নির্দেশনা ছাপা হবে।',
   "e.g. Neil A. Armstrong": "যেমন: নিল আর্মস্ট্রং",
-  "Table": "সারণি",
+  Table: "সারণি",
   "Tick a cell to make it a gap; gaps are numbered (i), (ii), … in reading order.":
     "শূন্যস্থান করতে ঘরটিতে টিক দিন; শূন্যস্থানগুলো পড়ার ক্রমে (i), (ii), … হিসেবে নম্বর পায়।",
   "Column {number}": "{number} নম্বর কলাম",
+  Span: "স্প্যান",
+  "Cols {from}–{to}": "{from}–{to} নম্বর কলাম",
+  "Rows above the header": "হেডারের উপরের সারি",
+  "Rows printed above the column headers, like a band across the table.":
+    "কলাম হেডারের উপরে ছাপা সারি, যেমন সারণির উপর একটি ব্যান্ড।",
+  "Add band row": "ব্যান্ড সারি যোগ করুন",
   "Columns and rows": "কলাম ও সারি",
   "Remove column {number}": "{number} নম্বর কলাম মুছুন",
   "Add column": "কলাম যোগ করুন",
   "Row {number}": "{number} নম্বর সারি",
   "Row {row}, column {column}": "{row} নম্বর সারি, {column} নম্বর কলাম",
   Gap: "শূন্যস্থান",
-  "Gap in row {row}, column {column}":
-    "{row} নম্বর সারি, {column} নম্বর কলামে শূন্যস্থান",
+  "Gap in row {row}, column {column}": "{row} নম্বর সারি, {column} নম্বর কলামে শূন্যস্থান",
   "Remove row {number}": "{number} নম্বর সারি মুছুন",
   "Add row": "সারি যোগ করুন",
+  "Label row (value spans the rest of the row)": "লেবেল সারি (মান পুরো সারি জুড়ে বিস্তৃত)",
+  Label: "লেবেল",
+  "Value (spans the rest of the row)": "মান (সারির বাকি অংশ জুড়ে)",
   "Mark at least one table cell as a gap.": "অন্তত একটি ঘর শূন্যস্থান হিসেবে চিহ্নিত করুন।",
   "{count} gaps in this table.": "এই সারণিতে {count}টি শূন্যস্থান আছে।",
   Instruction: "নির্দেশনা",
@@ -1207,16 +1150,13 @@ export const institution = {
   "Matching table": "মিলকরণ সারণি",
   "Write each complete sentence across its row: the first part in the first column and the remaining parts in the following columns, in order.":
     "প্রতিটি সম্পূর্ণ বাক্য একই সারিতে লিখুন: প্রথম অংশ প্রথম কলামে এবং বাকি অংশগুলো পরের কলামগুলোতে ক্রমানুসারে।",
-  "Add at least one row to the matching table.":
-    "মিলকরণ সারণিতে অন্তত একটি সারি যোগ করুন।",
+  "Add at least one row to the matching table.": "মিলকরণ সারণিতে অন্তত একটি সারি যোগ করুন।",
   "Each matching row needs a part in every column.":
     "মিলকরণের প্রতিটি সারিতে প্রতিটি কলামের অংশ থাকতে হবে।",
   "Each matching row needs at least two parts.":
     "মিলকরণের প্রতিটি সারিতে অন্তত দুটি অংশ থাকতে হবে।",
-  "A matching table can have at most 6 columns.":
-    "মিলকরণ সারণিতে সর্বোচ্চ ৬টি কলাম থাকতে পারে।",
-  "{count} complete sentences in this question.":
-    "এই প্রশ্নে {count}টি সম্পূর্ণ বাক্য আছে।",
+  "A matching table can have at most 6 columns.": "মিলকরণ সারণিতে সর্বোচ্চ ৬টি কলাম থাকতে পারে।",
+  "{count} complete sentences in this question.": "এই প্রশ্নে {count}টি সম্পূর্ণ বাক্য আছে।",
   "The paper adds the column headings, the part labels and this sentence.":
     "প্রশ্নপত্র নিজেই কলামের শিরোনাম, অংশের নম্বর এবং এই বাক্যটি যোগ করে।",
   "Write each complete sentence across its row. A part with no sentence of its own goes in a row on its own, leaving the other columns blank.":
@@ -1231,8 +1171,7 @@ export const institution = {
   "Write the sentences in the order the paper should print them. The number beside each sentence is its correct place in the story.":
     "প্রশ্নপত্রে যে ক্রমে বাক্যগুলো ছাপা হবে সেই ক্রমে লিখুন। প্রতিটি বাক্যের পাশের সংখ্যাটি গল্পে তার সঠিক স্থান।",
   "Sentence {number}": "{number} নম্বর বাক্য",
-  "Correct position of sentence {number}":
-    "{number} নম্বর বাক্যের সঠিক অবস্থান",
+  "Correct position of sentence {number}": "{number} নম্বর বাক্যের সঠিক অবস্থান",
   "Remove sentence {number}": "{number} নম্বর বাক্য মুছুন",
   "Add sentence": "বাক্য যোগ করুন",
   "Shuffle printed order": "ছাপার ক্রম এলোমেলো করুন",
@@ -1243,8 +1182,7 @@ export const institution = {
     "বাক্যগুলো যাতে ইতোমধ্যে গল্পের ক্রমে না থাকে, সে জন্য ছাপার ক্রম এলোমেলো করুন।",
   "Answer key: {sequence}": "উত্তরপত্র: {sequence}",
   "{count} sentences in this question.": "এই প্রশ্নে {count}টি বাক্য আছে।",
-  "A story can have at most {count} sentences.":
-    "একটি গল্পে সর্বোচ্চ {count}টি বাক্য থাকতে পারে।",
+  "A story can have at most {count} sentences.": "একটি গল্পে সর্বোচ্চ {count}টি বাক্য থাকতে পারে।",
   "Each sentence needs a different position from 1 to {count}.":
     "প্রতিটি বাক্যের জন্য ১ থেকে {count} পর্যন্ত আলাদা অবস্থান প্রয়োজন।",
   "The sentences are already in the correct order. Change the order they print in.":

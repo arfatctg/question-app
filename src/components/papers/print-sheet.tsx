@@ -92,18 +92,12 @@ function partAnswer(part: CqPart, bengali: boolean) {
   if (part.options && part.options.length >= 2) {
     const index = part.correctIndex ?? -1;
     const option = index >= 0 ? part.options[index] : undefined;
-    return option
-      ? { label: `(${label}) (${romanOptionKey(index)})`, html: option }
-      : null;
+    return option ? { label: `(${label}) (${romanOptionKey(index)})`, html: option } : null;
   }
   return part.answer ? { label: `(${label})`, html: part.answer } : null;
 }
 
-function cqAnswers(
-  payload: QuestionPayload,
-  bengali: boolean,
-  questionTypeKey?: string | null,
-) {
+function cqAnswers(payload: QuestionPayload, bengali: boolean, questionTypeKey?: string | null) {
   if (!isCqPayload(payload)) return [];
   // A story-ordering answer key is the printed letters in story order.
   if (payload.sentenceOrder?.sentences.length) {
@@ -124,7 +118,11 @@ function cqAnswers(
         : payload.matchingColumns.rows;
     return rows.map((row, index) => {
       const key = String.fromCharCode(97 + index);
-      return { key, label: `(${key})`, html: matchingColumnSentence(row) };
+      return {
+        key,
+        label: `(${key})`,
+        html: matchingColumnSentence(row),
+      };
     });
   }
   const partAnswers = payload.parts.flatMap((part) => {
@@ -192,9 +190,7 @@ function GroupPrint({
                   ))}
                 </span>
               ) : null}
-              {shape === "table" ? (
-                <span className={styles.groupBlank} aria-hidden />
-              ) : null}
+              {shape === "table" ? <span className={styles.groupBlank} aria-hidden /> : null}
             </Fragment>
           ))}
         </div>
@@ -203,9 +199,7 @@ function GroupPrint({
           <ol className={styles.groupItems}>
             {payload.items.map((item, index) => (
               <li key={index} className={styles.groupItem}>
-                <span className={styles.groupKey}>
-                  ({groupItemLabel(index, bengali)})
-                </span>
+                <span className={styles.groupKey}>({groupItemLabel(index, bengali)})</span>
                 <Rich html={item.prompt} />
               </li>
             ))}
@@ -213,9 +207,7 @@ function GroupPrint({
           <ol className={styles.groupItems}>
             {rightColumn.map((item, index) => (
               <li key={index} className={styles.groupItem}>
-                <span className={styles.groupKey}>
-                  ({matchingRightLabel(index, bengali)})
-                </span>
+                <span className={styles.groupKey}>({matchingRightLabel(index, bengali)})</span>
                 <Rich html={item.answer || item.prompt} />
               </li>
             ))}
@@ -229,9 +221,7 @@ function GroupPrint({
         >
           {payload.items.map((item, index) => (
             <li key={index} className={styles.groupItem}>
-              <span className={styles.groupKey}>
-                ({groupItemLabel(index, bengali)})
-              </span>
+              <span className={styles.groupKey}>({groupItemLabel(index, bengali)})</span>
               <div className={styles.groupItemBody}>
                 <Rich html={item.prompt} />
                 {shape === "mcq" && item.options?.length ? (
@@ -244,9 +234,7 @@ function GroupPrint({
                     ))}
                   </div>
                 ) : null}
-                {shape === "table" ? (
-                  <span className={styles.groupBlank} aria-hidden />
-                ) : null}
+                {shape === "table" ? <span className={styles.groupBlank} aria-hidden /> : null}
               </div>
             </li>
           ))}
@@ -331,8 +319,8 @@ function AnswerEntry({
     const option = payload.options[payload.correctIndex];
     return (
       <li className={styles.answerItem}>
-        <span className={styles.answerItemHead}>{format(index + 1)}.</span>{" "}
-        <strong>{key}.</strong> {option ? <Rich html={option} /> : null}
+        <span className={styles.answerItemHead}>{format(index + 1)}.</span> <strong>{key}.</strong>{" "}
+        {option ? <Rich html={option} /> : null}
         {payload.explanation ? (
           <div className={styles.answerInline}>
             <span className={styles.answerLabel}>{labels.explanation}</span>
@@ -370,28 +358,17 @@ export function PrintSheet({
 }) {
   const labels = PRINT_LABELS[options.labels];
   const bengali = options.labels === "bn";
-  const format = (value: string | number) =>
-    formatPrintNumber(value, options.numerals);
+  const format = (value: string | number) => formatPrintNumber(value, options.numerals);
   const optionKeys = PRINT_OPTION_KEYS[options.labels];
   const optionKey = (index: number) =>
     optionKeys[index] ?? formatPrintNumber(index + 1, options.numerals);
 
-  const institutionName =
-    (bengali && paper.institution.nameBn) || paper.institution.name;
-  const examName = bengali
-    ? paper.examNameBn || paper.examName
-    : paper.examName;
-  const className = bengali
-    ? paper.classNameBn || paper.className
-    : paper.className;
-  const subjectName = bengali
-    ? paper.subjectNameBn || paper.subjectName
-    : paper.subjectName;
-  const setLabel = bengali
-    ? paper.setNameBn || paper.setName
-    : paper.setName || paper.setNameBn;
-  const showAnswerSheet =
-    options.answerSheet && paper.paperType === "MCQ";
+  const institutionName = (bengali && paper.institution.nameBn) || paper.institution.name;
+  const examName = bengali ? paper.examNameBn || paper.examName : paper.examName;
+  const className = bengali ? paper.classNameBn || paper.className : paper.className;
+  const subjectName = bengali ? paper.subjectNameBn || paper.subjectName : paper.subjectName;
+  const setLabel = bengali ? paper.setNameBn || paper.setName : paper.setName || paper.setNameBn;
+  const showAnswerSheet = options.answerSheet && paper.paperType === "MCQ";
 
   const answerKeyItems =
     options.answers === "separate"
@@ -403,11 +380,7 @@ export function PrintSheet({
             if (isGroupPayload(payload)) {
               return groupAnswers(payload, bengali).length > 0;
             }
-            return cqAnswers(
-              payload,
-              bengali,
-              item.snapshot.questionTypeKey,
-            ).length > 0;
+            return cqAnswers(payload, bengali, item.snapshot.questionTypeKey).length > 0;
           })
       : [];
 
@@ -422,9 +395,7 @@ export function PrintSheet({
   // Saved groups print with the type names captured when they were saved.
   const printGroups = paper.sections
     ? groupPaperItems(paper.items, paper.sections).map((group) => {
-        const saved = paper.sections?.find(
-          (section) => section.key === group.key,
-        );
+        const saved = paper.sections?.find((section) => section.key === group.key);
         return saved
           ? {
               ...group,
@@ -435,15 +406,9 @@ export function PrintSheet({
           : group;
       })
     : null;
-  const headerMarks = printGroups
-    ? effectivePaperMarks(printGroups)
-    : paper.totalMarks;
-  const numbering = printGroups
-    ? groupNumbering(printGroups, bengali)
-    : null;
-  const placements = printGroups
-    ? partPlacements(printGroups)
-    : new Map<string, never>();
+  const headerMarks = printGroups ? effectivePaperMarks(printGroups) : paper.totalMarks;
+  const numbering = printGroups ? groupNumbering(printGroups, bengali) : null;
+  const placements = printGroups ? partPlacements(printGroups) : new Map<string, never>();
 
   const partBanner = (group: PaperGroup) => {
     const text = group.title.trim();
@@ -475,26 +440,13 @@ export function PrintSheet({
     ) : null;
   };
 
-  const renderQuestion = (
-    item: PaperBuilderItem,
-    label: string,
-    sub = false,
-    showMarks = true,
-  ) => {
+  const renderQuestion = (item: PaperBuilderItem, label: string, sub = false, showMarks = true) => {
     const payload = item.snapshot.payload;
     const gapFillPassage =
-      isCqPayload(payload) && stripHtml(payload.passage ?? "")
-        ? (payload.passage ?? "")
-        : "";
-    const tableCompletion = isCqPayload(payload)
-      ? payload.tableCompletion
-      : undefined;
-    const matchingColumns = isCqPayload(payload)
-      ? payload.matchingColumns
-      : undefined;
-    const sentenceOrder = isCqPayload(payload)
-      ? payload.sentenceOrder
-      : undefined;
+      isCqPayload(payload) && stripHtml(payload.passage ?? "") ? (payload.passage ?? "") : "";
+    const tableCompletion = isCqPayload(payload) ? payload.tableCompletion : undefined;
+    const matchingColumns = isCqPayload(payload) ? payload.matchingColumns : undefined;
+    const sentenceOrder = isCqPayload(payload) ? payload.sentenceOrder : undefined;
     const matchingRows = matchingColumns?.rows ?? [];
     const matchingColumnCount = matchingRows[0]?.length ?? 0;
     const matchingOrders = matchingColumns
@@ -503,11 +455,8 @@ export function PrintSheet({
         )
       : [];
     const isPartsOfSentences =
-      item.snapshot.questionTypeKey?.trim().toLowerCase() ===
-      PARTS_OF_SENTENCES_KEY;
-    const partsColumns = isPartsOfSentences
-      ? partsOfSentencesColumns(matchingRows)
-      : [];
+      item.snapshot.questionTypeKey?.trim().toLowerCase() === PARTS_OF_SENTENCES_KEY;
+    const partsColumns = isPartsOfSentences ? partsOfSentencesColumns(matchingRows) : [];
     const partsCompleteRows = isPartsOfSentences
       ? matchingCompleteRows(matchingRows)
       : matchingRows;
@@ -516,21 +465,58 @@ export function PrintSheet({
       0,
     );
     let tableGapNumber = 0;
+    const tableTopRows = tableCompletion?.topRows?.map((row) =>
+      row.map((cell) =>
+        cell.gap
+          ? {
+              text: cell.text,
+              gap: true,
+              label: romanOptionKey(tableGapNumber++),
+              colSpan: cell.colSpan ?? 1,
+            }
+          : {
+              text: cell.text,
+              gap: false,
+              label: "",
+              colSpan: cell.colSpan ?? 1,
+            },
+      ),
+    );
     const tableRows = tableCompletion?.rows.map((row) =>
       row.map((cell) =>
         cell.gap
-          ? { text: cell.text, gap: true, label: romanOptionKey(tableGapNumber++) }
-          : { text: cell.text, gap: false, label: "" },
+          ? {
+              text: cell.text,
+              gap: true,
+              label: romanOptionKey(tableGapNumber++),
+              colSpan: cell.colSpan ?? 1,
+            }
+          : {
+              text: cell.text,
+              gap: false,
+              label: "",
+              colSpan: cell.colSpan ?? 1,
+            },
       ),
     );
-    const tableGapCount = (tableRows ?? []).reduce(
+    const tableGapCount = [...(tableTopRows ?? []), ...(tableRows ?? [])].reduce(
       (sum, row) => sum + row.filter((cell) => cell.gap).length,
       0,
     );
+
+    function tableCellContent(cell: { text: string; gap: boolean; label: string }) {
+      if (!cell.gap) return <Rich html={cell.text} />;
+      const { before, after } = splitGapCellText(cell.text);
+      return (
+        <span className={styles.completionGap}>
+          {before ? <Rich html={before} inline /> : null}({cell.label})
+          {cell.text ? " ________" : null}
+          {after ? <Rich html={after} inline /> : null}
+        </span>
+      );
+    }
     const isWordBox = isWordBoxKey(item.snapshot.questionTypeKey);
-    const punctuationGroup = isPunctuationGroup(
-      item.snapshot.questionTypeKey ?? "",
-    );
+    const punctuationGroup = isPunctuationGroup(item.snapshot.questionTypeKey ?? "");
     const gapCount = matchingColumns
       ? partsCompleteRows.length
       : tableCompletion
@@ -578,34 +564,25 @@ export function PrintSheet({
                               item.snapshot.language !== "EN",
                             )
                           : matchingColumns
-                          ? matchingColumnsInstruction(
-                              matchingRows.length,
-                              matchingColumnCount,
-                              item.snapshot.language !== "EN",
-                            )
-                          : tableCompletion
-                            ? tableCompletionInstruction(
-                                tableCompletion.caption,
+                            ? matchingColumnsInstruction(
+                                matchingRows.length,
+                                matchingColumnCount,
                                 item.snapshot.language !== "EN",
                               )
-                            : sentenceOrder
-                              ? sentenceOrderInstruction(
+                            : tableCompletion
+                              ? tableCompletionInstruction(
+                                  tableCompletion.caption,
                                   item.snapshot.language !== "EN",
                                 )
-                              : gapFillInstruction(
-                                  item.snapshot.questionTypeKey,
-                                  bengali,
-                                )}
+                              : sentenceOrder
+                                ? sentenceOrderInstruction(item.snapshot.language !== "EN")
+                                : gapFillInstruction(item.snapshot.questionTypeKey, bengali)}
                       </p>
                       {showMarks ? (
                         <span className={styles.gapFillFormula}>
                           {punctuationGroup
                             ? format(item.marks)
-                            : gapFillMarksFormula(
-                                item.marks,
-                                gapCount,
-                                format,
-                              )}
+                            : gapFillMarksFormula(item.marks, gapCount, format)}
                         </span>
                       ) : null}
                     </div>
@@ -614,11 +591,9 @@ export function PrintSheet({
                         <table className={styles.wordBoxTable}>
                           <tbody>
                             <tr>
-                              {wordBoxEntries(stripHtml(gapFillPassage)).map(
-                                (word, index) => (
-                                  <td key={index}>{word}</td>
-                                ),
-                              )}
+                              {wordBoxEntries(stripHtml(gapFillPassage)).map((word, index) => (
+                                <td key={index}>{word}</td>
+                              ))}
                             </tr>
                           </tbody>
                         </table>
@@ -634,11 +609,25 @@ export function PrintSheet({
                   <>
                     {tableCompletion.caption?.trim() ? (
                       <div className={styles.completionCaption}>
-                        (<Rich html={tableCompletion.caption} inline />)
+                        (
+                        <Rich html={tableCompletion.caption} inline />)
                       </div>
                     ) : null}
                     <table className={styles.completionTable}>
                       <thead>
+                        {tableTopRows?.map((row, rowIndex) => (
+                          <tr key={`top-${rowIndex}`}>
+                            {row.map((cell, cellIndex) => (
+                              <td
+                                key={cellIndex}
+                                colSpan={cell.colSpan}
+                                className={styles.completionBandCell}
+                              >
+                                {tableCellContent(cell)}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
                         <tr>
                           {tableCompletion.columns.map((column, index) => (
                             <th key={index}>
@@ -651,29 +640,8 @@ export function PrintSheet({
                         {tableRows.map((row, rowIndex) => (
                           <tr key={rowIndex}>
                             {row.map((cell, cellIndex) => (
-                              <td key={cellIndex}>
-                                {cell.gap ? (
-                                  <span className={styles.completionGap}>
-                                    {(() => {
-                                      const { before, after } =
-                                        splitGapCellText(cell.text);
-                                      return (
-                                        <>
-                                          {before ? (
-                                            <Rich html={before} inline />
-                                          ) : null}
-                                          ({cell.label})
-                                          {cell.text ? " ________" : null}
-                                          {after ? (
-                                            <Rich html={after} inline />
-                                          ) : null}
-                                        </>
-                                      );
-                                    })()}
-                                  </span>
-                                ) : (
-                                  <Rich html={cell.text} />
-                                )}
+                              <td key={cellIndex} colSpan={cell.colSpan}>
+                                {tableCellContent(cell)}
                               </td>
                             ))}
                           </tr>
@@ -704,9 +672,7 @@ export function PrintSheet({
                                 const entry = column.entries[rowIndex];
                                 return (
                                   <td key={columnIndex}>
-                                    {entry ? (
-                                      <Rich html={entry.text} inline />
-                                    ) : null}
+                                    {entry ? <Rich html={entry.text} inline /> : null}
                                   </td>
                                 );
                               })}
@@ -720,25 +686,20 @@ export function PrintSheet({
                                 </span>
                                 <Rich html={row[0]} inline />
                               </td>
-                              {matchingOrders.map(
-                                (order, columnIndex) => {
-                                  const sourceIndex = order[rowIndex] ?? rowIndex;
-                                  return (
-                                    <td key={columnIndex}>
-                                      <span className={styles.completionGap}>
-                                        {matchingColumnLabel(columnIndex + 1, rowIndex)}{" "}
-                                      </span>
-                                      <Rich
-                                        html={
-                                          matchingRows[sourceIndex]?.[columnIndex + 1] ??
-                                          ""
-                                        }
-                                        inline
-                                      />
-                                    </td>
-                                  );
-                                },
-                              )}
+                              {matchingOrders.map((order, columnIndex) => {
+                                const sourceIndex = order[rowIndex] ?? rowIndex;
+                                return (
+                                  <td key={columnIndex}>
+                                    <span className={styles.completionGap}>
+                                      {matchingColumnLabel(columnIndex + 1, rowIndex)}{" "}
+                                    </span>
+                                    <Rich
+                                      html={matchingRows[sourceIndex]?.[columnIndex + 1] ?? ""}
+                                      inline
+                                    />
+                                  </td>
+                                );
+                              })}
                             </tr>
                           ))}
                     </tbody>
@@ -766,9 +727,7 @@ export function PrintSheet({
               <ol className={styles.options}>
                 {payload.options.map((option, optionIndex) => (
                   <li key={optionIndex} className={styles.option}>
-                    <span className={styles.optionKey}>
-                      {optionKey(optionIndex)}
-                    </span>
+                    <span className={styles.optionKey}>{optionKey(optionIndex)}</span>
                     <Rich html={option} />
                   </li>
                 ))}
@@ -782,9 +741,7 @@ export function PrintSheet({
                   return (
                     <div key={part.key} className={styles.part}>
                       {written ? null : (
-                        <span className={styles.partKey}>
-                          ({cqPartLabel(part.key, bengali)})
-                        </span>
+                        <span className={styles.partKey}>({cqPartLabel(part.key, bengali)})</span>
                       )}
                       <div className={styles.partText}>
                         <Rich html={part.text} />
@@ -879,36 +836,24 @@ export function PrintSheet({
               <div className={styles.brandRow}>
                 {paper.institution.logoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={paper.institution.logoUrl}
-                    alt=""
-                    className={styles.logo}
-                  />
+                  <img src={paper.institution.logoUrl} alt="" className={styles.logo} />
                 ) : null}
                 <div>
                   <h1 className={styles.institution}>{institutionName}</h1>
                 </div>
               </div>
 
-              {setLabel ? (
-                <p className={styles.setName}>{setLabel}</p>
-              ) : null}
+              {setLabel ? <p className={styles.setName}>{setLabel}</p> : null}
 
               <div className={styles.titleBlock}>
-                {examName ? (
-                  <p className={styles.examName}>{examName}</p>
-                ) : null}
+                {examName ? <p className={styles.examName}>{examName}</p> : null}
                 <p className={styles.classLine}>{className}</p>
                 <p className={styles.subjectLine}>{subjectName}</p>
                 <div className={styles.meta}>
                   {paper.durationMin ? (
                     <span>
                       {labels.time}—{" "}
-                      {formatPrintDuration(
-                        paper.durationMin,
-                        options.labels,
-                        options.numerals,
-                      )}
+                      {formatPrintDuration(paper.durationMin, options.labels, options.numerals)}
                     </span>
                   ) : (
                     <span />
@@ -954,9 +899,7 @@ export function PrintSheet({
                       Boolean(group.title.trim()));
                   // The "answer any N" pick belongs to the title; when the title
                   // is hidden it prints beside the instruction instead.
-                  const pick = showHeading
-                    ? groupPickNote(group, bengali, format)
-                    : "";
+                  const pick = showHeading ? groupPickNote(group, bengali, format) : "";
                   const headingText = pick ? `${heading} ${pick}` : heading;
                   const note = showHeading
                     ? group.instruction.trim()
@@ -964,31 +907,21 @@ export function PrintSheet({
 
                   if (isPartGroup(group.key)) {
                     if (placements.has(group.key)) return null;
-                    return (
-                      <Fragment key={group.key}>
-                        {partBanner(group)}
-                      </Fragment>
-                    );
+                    return <Fragment key={group.key}>{partBanner(group)}</Fragment>;
                   }
 
                   if (isPassageGroup(group.key)) {
-                    const instruction =
-                      group.instruction.trim() || PASSAGE_INSTRUCTION;
+                    const instruction = group.instruction.trim() || PASSAGE_INSTRUCTION;
                     return (
                       <section key={group.key} className={styles.passageBlock}>
                         {group.items.map((item) => (
                           <Fragment key={item.questionId}>
-                            {partsBefore(
-                              printGroups,
-                              placements,
-                              group.key,
-                              item.questionId,
-                            ).map((part) => {
-                              const banner = partBanner(part);
-                              return banner ? (
-                                <div key={part.key}>{banner}</div>
-                              ) : null;
-                            })}
+                            {partsBefore(printGroups, placements, group.key, item.questionId).map(
+                              (part) => {
+                                const banner = partBanner(part);
+                                return banner ? <div key={part.key}>{banner}</div> : null;
+                              },
+                            )}
                             {renderPassage(item, instruction)}
                           </Fragment>
                         ))}
@@ -1002,30 +935,21 @@ export function PrintSheet({
                     return (
                       <section key={group.key} className={styles.groupBlock}>
                         <div className={styles.groupHeadStart}>
-                          <span className={styles.number}>
-                            {format(number)}.
-                          </span>
+                          <span className={styles.number}>{format(number)}.</span>
                           {showHeading ? (
                             <h3 className={styles.groupTitleInline}>{headingText}</h3>
                           ) : null}
-                          {note ? (
-                            <span className={styles.groupNoteInline}>{note}</span>
-                          ) : null}
+                          {note ? <span className={styles.groupNoteInline}>{note}</span> : null}
                           {formula ? (
-                            <span className={styles.groupFormulaInline}>
-                              {formula}
-                            </span>
+                            <span className={styles.groupFormulaInline}>{formula}</span>
                           ) : null}
                         </div>
                         <ol className={styles.subQuestions}>
                           {group.items.map((item) => (
                             <Fragment key={item.questionId}>
-                              {partsBefore(
-                                printGroups,
-                                placements,
-                                group.key,
-                                item.questionId,
-                              ).map(partItem)}
+                              {partsBefore(printGroups, placements, group.key, item.questionId).map(
+                                partItem,
+                              )}
                               {renderQuestion(
                                 item,
                                 `(${numbering.sub.get(item.questionId) ?? ""})`,
@@ -1046,20 +970,15 @@ export function PrintSheet({
                           {showHeading ? (
                             <h3 className={styles.groupTitle}>{headingText}</h3>
                           ) : null}
-                          {note ? (
-                            <span className={styles.groupNoteInline}>{note}</span>
-                          ) : null}
+                          {note ? <span className={styles.groupNoteInline}>{note}</span> : null}
                         </div>
                       ) : null}
                       <ol className={styles.questions}>
                         {group.items.map((item) => (
                           <Fragment key={item.questionId}>
-                            {partsBefore(
-                              printGroups,
-                              placements,
-                              group.key,
-                              item.questionId,
-                            ).map(partItem)}
+                            {partsBefore(printGroups, placements, group.key, item.questionId).map(
+                              partItem,
+                            )}
                             {renderQuestion(
                               item,
                               `${format(numbering.question.get(item.questionId) ?? 0)}.`,
@@ -1075,9 +994,7 @@ export function PrintSheet({
               </div>
             ) : (
               <ol className={styles.questions}>
-                {paper.items.map((item, index) =>
-                  renderQuestion(item, `${format(index + 1)}.`),
-                )}
+                {paper.items.map((item, index) => renderQuestion(item, `${format(index + 1)}.`))}
               </ol>
             )}
 
