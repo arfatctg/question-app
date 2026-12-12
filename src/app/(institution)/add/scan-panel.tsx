@@ -126,17 +126,24 @@ export function ScanPanel({
 
     let readCount = 0;
     let failed = 0;
+    const uploaded: boolean[] = [];
 
+    // Upload every page before reading any: when a question runs across a page
+    // break, reading page N needs page N+1 already on disk as context.
     for (let index = 0; index < files.length; index += 1) {
       report.uploading(index);
       const form = new FormData();
       form.append("file", files[index]);
-      const uploaded = await uploadInstitutionScanPage(batch.jobId, index, form);
-      if (!uploaded.ok) {
+      const result = await uploadInstitutionScanPage(batch.jobId, index, form);
+      uploaded[index] = result.ok;
+      if (!result.ok) {
         failed += 1;
-        report.failed(index, uploaded.error);
-        continue;
+        report.failed(index, result.error);
       }
+    }
+
+    for (let index = 0; index < files.length; index += 1) {
+      if (!uploaded[index]) continue;
 
       report.reading(index);
       const read = await readInstitutionScanPage(batch.jobId, index);

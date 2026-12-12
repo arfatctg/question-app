@@ -95,6 +95,54 @@ describe("extraction prompt type catalog", () => {
   });
 });
 
+describe("extraction prompt across pages", () => {
+  it("positions a middle page and asks it to finish a cut-off question", () => {
+    const prompt = buildExtractionPrompt(undefined, {
+      pageNumber: 2,
+      pageCount: 3,
+      hasNextPage: true,
+      previousQuestion: "Read the following passage and answer the questions.",
+    });
+
+    expect(prompt).toContain("This image is page 2 of 3 of one scanned question paper.");
+    expect(prompt).toContain("The next page is attached as a second image");
+    expect(prompt).toContain("finish it from the next image and return it whole");
+    expect(prompt).toContain("Never extract a question that begins on the next page.");
+    expect(prompt).toContain("do not return that fragment as a question");
+    expect(prompt).toContain(
+      'The previous page ended with this question, already read: "Read the following passage and answer the questions."',
+    );
+  });
+
+  it("marks the last page as the end of the scan", () => {
+    const prompt = buildExtractionPrompt(undefined, {
+      pageNumber: 3,
+      pageCount: 3,
+      hasNextPage: false,
+    });
+
+    expect(prompt).toContain("This image is page 3 of 3 of one scanned question paper.");
+    expect(prompt).toContain("Nothing follows this page in the scan.");
+    expect(prompt).not.toContain("The next page is attached as a second image");
+    expect(prompt).not.toContain("The previous page ended with");
+  });
+
+  it("keeps the first page free of previous-page rules", () => {
+    const prompt = buildExtractionPrompt(undefined, {
+      pageNumber: 1,
+      pageCount: 2,
+      hasNextPage: true,
+    });
+
+    expect(prompt).toContain("This image is page 1 of 2");
+    expect(prompt).not.toContain("continues something from the previous page");
+  });
+
+  it("adds no page rules to a single-image scan", () => {
+    expect(buildExtractionPrompt()).not.toContain("one scanned question paper");
+  });
+});
+
 describe("extraction reply keeps the detected type", () => {
   it("normalises the key the model returns", () => {
     const drafts = readDrafts(

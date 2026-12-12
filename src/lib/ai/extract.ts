@@ -36,6 +36,7 @@ import {
     describeTransportError,
     loadAiConfig,
     readJson,
+    type ProviderAttachment,
 } from "@/lib/ai/provider";
 import {
     IMAGE_CAPTURE_PROMPT,
@@ -459,7 +460,7 @@ Rules:
 - Never copy the printed instruction into "stem" or a part's "text". The instruction belongs to the question type; the question itself starts after it.
 - When one numbered question carries lettered items (a), (b), (c) … that are each a complete sentence or a stand-alone task, do not merge them: return ONE question per lettered item, each holding only that item's own wording with the printed letter dropped, and leave the shared instruction out of every one. Wording printed inside an item — a direction in parentheses and its trailing blank and question mark — belongs to that item and stays. A paragraph whose lettered blanks sit inside one continuous text, and a passage followed by lettered sub-questions, stay one question.
 - Skip page headers, school names, margin marks, time instructions and section headings.
-- Do not invent, complete or rephrase anything. If a question is cut off, extract what is visible.
+- Do not invent, complete or rephrase anything. If a question is cut off at the edge of the image, extract what is visible.
 - Use plain text; subscripts and superscripts may be written as <sub>...</sub> and <sup>...</sup>.
 - Leave out every field that does not apply.
 - If the file contains no questions, return {"questions":[]}.`;
@@ -516,15 +517,68 @@ ${chapterBlock}
 ${LAYOUT_RULES}`;
 }
 
+export type ExtractionPageContext = {
+    /** 1-based position of this page in the scanned paper. */
+    pageNumber: number;
+    pageCount: number;
+    /** The next page's image is attached, so a question can be finished on it. */
+    hasNextPage: boolean;
+    /** The last question already read from the previous page, as plain text. */
+    previousQuestion?: string;
+};
+
+/** Tells the model where the page sits in the paper and how to stitch across pages. */
+export function buildPagePrompt(page: ExtractionPageContext): string {
+    const total = Math.max(page.pageCount, page.pageNumber);
+    const lines = [
+        `This image is page ${page.pageNumber} of ${total} of one scanned question paper.`,
+        `- Return only the questions that start on page ${page.pageNumber}. Never extract a question that begins on the next page.`,
+    ];
+    if (page.hasNextPage) {
+        lines.push(
+            `- The next page is attached as a second image, for context only. If the last question on this page is cut off — its passage, sentence, options, table or parts carry on past the bottom — and that same question continues at the top of the next image, finish it from the next image and return it whole, as one question. This overrides the rule about extracting only what is visible.`,
+        );
+    } else {
+        lines.push("- Nothing follows this page in the scan.");
+    }
+    if (page.pageNumber > 1) {
+        lines.push(
+            "- If the top of this page continues something from the previous page — a passage that starts mid-sentence, table rows with no numbered heading above them, or options with no question — do not return that fragment as a question: it was already read from the previous page. Start from the first numbered question that begins here.",
+        );
+    }
+    const previous = page.previousQuestion
+        ?.replace(/\s+/g, " ")
+        .replace(/"/g, "'")
+        .trim()
+        .slice(-400);
+    if (previous) {
+        lines.push(
+            `- The previous page ended with this question, already read: "${previous}". Do not extract it again from this page.`,
+        );
+    }
+    return `Reading a paper across pages:\n${lines.join("\n")}`;
+}
+
 /** The full extraction prompt, with a type catalog when the paper's class is known. */
-export function buildExtractionPrompt(context?: ExtractionContext) {
+export function buildExtractionPrompt(
+    context?: ExtractionContext,
+    page?: ExtractionPageContext,
+) {
     const catalog = typeCatalogPrompt(context);
-    return catalog ? `${BASE_PROMPT}\n\n${catalog}` : BASE_PROMPT;
+    return [catalog ? `${BASE_PROMPT}\n\n${catalog}` : BASE_PROMPT]
+        .concat(page ? [buildPagePrompt(page)] : [])
+        .join("\n\n");
 }
 
 export async function extractQuestions(
     request: ExtractionRequest,
-    options: { captureImages?: boolean; context?: ExtractionContext } = {},
+    options: {
+        captureImages?: boolean;
+        context?: ExtractionContext;
+        page?: ExtractionPageContext;
+        /** The page after this one, attached only so a cut-off question can finish. */
+        nextPage?: ProviderAttachment | null;
+    } = {},
 ): Promise<ExtractionResult> {
     const loaded = await loadAiConfig();
     if (!loaded.ok) return { ok: false, error: loaded.error };
@@ -534,9 +588,13 @@ export async function extractQuestions(
         ? imageCaptureModel(config.provider)
         : null;
     const model = override ?? config.model;
-    const prompt = buildExtractionPrompt(options.context);
+    const prompt = buildExtractionPrompt(options.context, options.page);
     const withImages = options.captureImages
-        ? `${prompt}\n\n${IMAGE_CAPTURE_PROMPT}`
+        ? `${prompt}\n\n${IMAGE_CAPTURE_PROMPT}${
+              options.nextPage
+                  ? "\n- The second image is the next page, given only so a cut-off question can finish. Take picture markers and boxes only from the first image, and only for pictures printed on it."
+                  : ""
+          }`
         : prompt;
 
     let text: string;
@@ -545,6 +603,9 @@ export async function extractQuestions(
         const call = await callProvider(config, {
             prompt: withImages,
             attachment: request,
+            ...(options.nextPage
+                ? { attachments: [request, options.nextPage] }
+                : {}),
             ...(override ? { model: override } : {}),
         });
         if (!call.ok) {

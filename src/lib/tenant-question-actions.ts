@@ -733,6 +733,34 @@ export async function readInstitutionScanPage(
     return fail("That page's file is no longer available. Upload it again.", true);
   }
 
+  // A question can start at the foot of one page and finish on the next, so a
+  // multi-page batch hands the next page to the model as context.
+  const batched = pages.length > 1;
+  const nextPage = batched ? pages[index + 1] : undefined;
+  let nextImage: { bytes: Buffer; mimeType: string; fileName: string } | null =
+    null;
+  if (
+    nextPage?.key &&
+    nextPage.mimeType.startsWith("image/") &&
+    nextPage.key.startsWith("uploads/extractions/") &&
+    !nextPage.key.includes("..")
+  ) {
+    try {
+      nextImage = {
+        bytes: await readFile(
+          path.join(process.cwd(), "public", ...nextPage.key.split("/")),
+        ),
+        mimeType: nextPage.mimeType,
+        fileName: nextPage.fileName,
+      };
+    } catch {
+      nextImage = null;
+    }
+  }
+  const previousQuestions = pages[index - 1]?.questions ?? [];
+  const previousQuestion =
+    previousQuestions[previousQuestions.length - 1]?.preview;
+
   const capture = output.imageCapture === true;
   const result = await extractQuestions(
     {
@@ -748,10 +776,47 @@ export async function readInstitutionScanPage(
         types: output.types ?? [],
         chapters: output.chapters ?? [],
       },
+      ...(batched
+        ? {
+            page: {
+              pageNumber: index + 1,
+              pageCount: pages.length,
+              hasNextPage: nextImage !== null,
+              previousQuestion,
+            },
+            nextPage: nextImage,
+          }
+        : {}),
     },
   );
   if (!result.ok) return fail(result.error, true);
   if (result.drafts.length === 0) {
+    // A later page can hold only the tail of a question already read from the
+    // page before it; that is a finished page, not a failed one.
+    if (batched && index > 0) {
+      const emptyPages: ExtractionPage[] = pages.map((row, rowIndex) =>
+        rowIndex === index
+          ? {
+              ...row,
+              status: "done",
+              questions: [],
+              provider: result.provider,
+              model: result.model,
+              tokensUsed: result.tokensUsed,
+            }
+          : row,
+      );
+      await db.aiJob.update({
+        where: { id: job.id },
+        data: {
+          status: deriveExtractionJobStatus(emptyPages),
+          output: scanPageOutput(output, emptyPages) as unknown as Prisma.InputJsonValue,
+        },
+      });
+      revalidatePath(`/add/extractions/${job.id}`);
+      revalidatePath("/add");
+      return { ok: true, questions: 0 };
+    }
     return fail("No questions were found on that page.", true);
   }
 
