@@ -269,7 +269,9 @@ export function parseEditDraft(value: unknown): PaperItemEdit | null {
       gapAnswers: Array.isArray(draft.gapAnswers)
         ? stringList(draft.gapAnswers)
         : undefined,
+      tableCompletion: parseTableCompletion(draft.tableCompletion),
       matchingColumns: parseMatchingColumns(draft.matchingColumns),
+      sentenceOrder: parseSentenceOrder(draft.sentenceOrder),
       questionTypeKey:
         typeof draft.questionTypeKey === "string"
           ? draft.questionTypeKey
@@ -288,6 +290,52 @@ function parseMatchingColumns(
     Array.isArray(row) ? [stringList(row)] : [],
   );
   return rows.length ? { rows } : undefined;
+}
+
+/** A table-completion grid as the builder submitted it. */
+function parseTableCompletion(
+  value: unknown,
+): QuestionDraft["tableCompletion"] {
+  const record = asRecord(value);
+  if (!record) return undefined;
+  const caption =
+    typeof record.caption === "string" ? record.caption : undefined;
+  const rows = Array.isArray(record.rows)
+    ? record.rows.flatMap((row) =>
+        Array.isArray(row)
+          ? [
+              row.map((cell) => {
+                const entry = asRecord(cell);
+                return {
+                  text: typeof entry?.text === "string" ? entry.text : "",
+                  ...(entry?.gap === true ? { gap: true } : {}),
+                };
+              }),
+            ]
+          : [],
+      )
+    : [];
+  return {
+    ...(caption !== undefined ? { caption } : {}),
+    columns: stringList(record.columns),
+    rows,
+  };
+}
+
+/** Story sentences as the builder submitted them. */
+function parseSentenceOrder(
+  value: unknown,
+): QuestionDraft["sentenceOrder"] {
+  const record = asRecord(value);
+  if (!record) return undefined;
+  return {
+    sentences: stringList(record.sentences),
+    positions: Array.isArray(record.positions)
+      ? record.positions.filter(
+          (position): position is number => typeof position === "number",
+        )
+      : [],
+  };
 }
 
 export function parseBuilderItems(value: unknown): PaperBuilderItem[] {

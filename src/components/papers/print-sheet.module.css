@@ -323,9 +323,11 @@
   font-weight: 700;
 }
 
-/* The ruled table of a table-completion question. */
+/* The ruled table of a table-completion question. Fixed layout keeps every
+   column inside the page, however many columns and however long the text. */
 .completionTable {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   margin-top: 0;
   break-inside: avoid;
@@ -338,6 +340,8 @@
   padding: 4px 6px;
   text-align: left;
   vertical-align: top;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .completionTable th {
@@ -346,7 +350,8 @@
 }
 
 .completionGap {
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* The lettered sentences of a story-ordering question. */

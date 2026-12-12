@@ -1189,6 +1189,7 @@ export const institution = {
   "Columns and rows": "কলাম ও সারি",
   "Remove column {number}": "{number} নম্বর কলাম মুছুন",
   "Add column": "কলাম যোগ করুন",
+  "Row {number}": "{number} নম্বর সারি",
   "Row {row}, column {column}": "{row} নম্বর সারি, {column} নম্বর কলাম",
   Gap: "শূন্যস্থান",
   "Gap in row {row}, column {column}":

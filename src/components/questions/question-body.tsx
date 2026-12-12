@@ -457,13 +457,13 @@ export function QuestionBody({
               (<Rich html={tableCompletion.caption} inline />)
             </div>
           ) : null}
-          <table className="w-full border-collapse text-sm">
+          <table className="w-full table-fixed border-collapse text-sm">
             <thead>
               <tr>
                 {tableCompletion.columns.map((column, index) => (
                   <th
                     key={index}
-                    className="border border-foreground/40 px-2 py-1 text-center font-semibold"
+                    className="border border-foreground/40 px-2 py-1 text-center font-semibold [overflow-wrap:anywhere]"
                   >
                     <Rich html={column} inline />
                   </th>
@@ -476,7 +476,7 @@ export function QuestionBody({
                   {row.map((cell, cellIndex) => (
                     <td
                       key={cellIndex}
-                      className="border border-foreground/40 px-2 py-1 align-top"
+                      className="border border-foreground/40 px-2 py-1 align-top [overflow-wrap:anywhere]"
                     >
                       {cell.gap ? (
                         <span className="text-muted-foreground">
