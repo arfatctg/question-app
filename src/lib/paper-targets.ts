@@ -315,7 +315,8 @@ export async function placeQuestionsInPapers(input: {
           deletedAt: null,
           classId: groupClassId,
           subjectId: first.subjectId,
-          paperType: first.type,
+          // A CQ paper may hold MCQ questions, printed under their own heading.
+          paperType: first.type === "MCQ" ? { in: ["MCQ", "CQ"] } : first.type,
           OR: [{ examId: null }, { exam: { deletedAt: null } }],
         },
         select: {
@@ -352,7 +353,8 @@ export async function placeQuestionsInPapers(input: {
           id: target.slotId as string,
           classId: groupClassId,
           subjectId: first.subjectId,
-          paperType: first.type,
+          // A CQ paper may hold MCQ questions, printed under their own heading.
+          paperType: first.type === "MCQ" ? { in: ["MCQ", "CQ"] } : first.type,
           exam: {
             institutionId: tenant.institution.id,
             deletedAt: null,

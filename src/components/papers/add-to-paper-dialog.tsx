@@ -97,13 +97,36 @@ function statusLabel(t: Translate, status: string) {
   return key ? t(key) : status;
 }
 
-function slotForGroup(exam: LibraryExamTarget | undefined, group: LibraryTargetGroup) {
-  return exam?.slots.find(
+/**
+ * The slots a group's questions may go into. MCQ questions can also be filed
+ * under a CQ paper, which prints them under their own MCQ heading.
+ */
+function slotsForGroup(
+  exam: LibraryExamTarget | undefined,
+  group: LibraryTargetGroup,
+) {
+  if (!exam) return [];
+  const same = exam.slots.filter(
     (slot) =>
       slot.classId === group.classId &&
       slot.subjectId === group.subjectId &&
       slot.paperType === group.type,
   );
+  if (group.type !== "MCQ") return same;
+  return [
+    ...same,
+    ...exam.slots.filter(
+      (slot) =>
+        slot.classId === group.classId &&
+        slot.subjectId === group.subjectId &&
+        slot.paperType === "CQ",
+    ),
+  ];
+}
+
+/** The slot a new paper is created in; the group's own type comes first. */
+function slotForGroup(exam: LibraryExamTarget | undefined, group: LibraryTargetGroup) {
+  return slotsForGroup(exam, group)[0];
 }
 
 export function AddToPaperDialog({
@@ -200,12 +223,12 @@ export function AddToPaperDialog({
   function chooseExam(next: LibraryExamTarget) {
     const initial: Record<string, Choice> = {};
     for (const group of groups) {
-      const slot = slotForGroup(next, group);
-      if (!slot) {
+      const slots = slotsForGroup(next, group);
+      if (slots.length === 0) {
         initial[group.key] = { mode: "skip", paperId: null, setName: "" };
         continue;
       }
-      const paper = slot.papers[0];
+      const paper = slots.flatMap((slot) => slot.papers)[0];
       initial[group.key] = paper
         ? { mode: "paper", paperId: paper.id, setName: "" }
         : { mode: "create", paperId: null, setName: "" };
@@ -393,9 +416,10 @@ export function AddToPaperDialog({
             ) : null}
 
             {groups.map((group) => {
-              const slot = slotForGroup(exam, group);
+              const slots = slotsForGroup(exam, group);
+              const papers = slots.flatMap((slot) => slot.papers);
               const choice = choices[group.key];
-              const selectedPaper = slot?.papers.find(
+              const selectedPaper = papers.find(
                 (paper) => paper.id === choice?.paperId,
               );
               return (
@@ -436,7 +460,7 @@ export function AddToPaperDialog({
                     ) : null}
                   </ul>
 
-                  {!slot ? (
+                  {slots.length === 0 ? (
                     <div className="rounded-xl bg-[#fbf0dc] px-3 py-2 text-xs text-[#7a4a00]">
                       {t(
                         "This exam has no {type} slot for {subject} — these questions will be skipped.",
@@ -449,7 +473,7 @@ export function AddToPaperDialog({
                         },
                       )}
                     </div>
-                  ) : slot.papers.length > 0 ? (
+                  ) : papers.length > 0 ? (
                     <div className="flex flex-col gap-1.5">
                       <span className="text-xs font-medium">
                         {t("Destination")}
@@ -474,7 +498,7 @@ export function AddToPaperDialog({
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {slot.papers.map((paper) => (
+                          {papers.map((paper) => (
                             <SelectItem key={paper.id} value={paper.id}>
                               {paper.title} · {statusLabel(t, paper.status)} (
                               {paper.itemCount})
