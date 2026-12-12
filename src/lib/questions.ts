@@ -86,9 +86,33 @@ export function cqPartLabel(key: string, bengali: boolean) {
   return CQ_PART_LABELS_BN[index] ?? key;
 }
 
+const ROMAN_PLACES: [number, string][] = [
+  [1000, "m"],
+  [900, "cm"],
+  [500, "d"],
+  [400, "cd"],
+  [100, "c"],
+  [90, "xc"],
+  [50, "l"],
+  [40, "xl"],
+  [10, "x"],
+  [9, "ix"],
+  [5, "v"],
+  [4, "iv"],
+  [1, "i"],
+];
+
+/** The label for the option or gap at `index`: (i), (ii) … past any count. */
 export function romanOptionKey(index: number) {
-  const keys = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii"];
-  return keys[index] ?? String(index + 1);
+  let value = Math.max(Math.trunc(index), 0) + 1;
+  let key = "";
+  for (const [place, numeral] of ROMAN_PLACES) {
+    while (value >= place) {
+      key += numeral;
+      value -= place;
+    }
+  }
+  return key;
 }
 
 export const QUESTION_STATUS_META = {

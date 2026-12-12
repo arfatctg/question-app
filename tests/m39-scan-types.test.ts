@@ -79,6 +79,7 @@ describe("extraction prompt type catalog", () => {
     expect(prompt).toContain('"colSpan"');
     expect(prompt).toContain("Rows printed above the header row");
     expect(prompt).toContain("never invent a gap, a column or text");
+    expect(prompt).toContain("never the paper's own gap number or letter");
   });
 
   it("teaches the model to recognise the printed layouts", () => {

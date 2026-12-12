@@ -436,8 +436,20 @@ export function isSentenceOrderGroup(items: PaperBuilderItem[]) {
   );
 }
 
+/**
+ * A printed blank: the paper's own number or letter ("1)", "(ii)", "iii.") and
+ * its ruled or dotted answer line. Scans often keep both, so the renderer must
+ * drop them and print only its own (i), (ii) label.
+ */
 const GAP_MARKER =
-  /\(?(?:x{0,2}(?:ix|iv|vi{0,3}|i{1,3}|v))(?:\s*\))?\s*_+/i;
+  /(?:(?<![\w])(?:\(\s*(?:\d{1,2}|x{0,2}(?:ix|iv|vi{0,3}|i{1,3}|v))\s*\)|(?:\d{1,2}|x{0,2}(?:ix|iv|vi{0,3}|i{1,3}|v))[).])\s*(?:_{2,}|…+|\.{3,}|·{2,})|_{2,})/i;
+
+/** A printed number or letter with no answer line after it, at the cell's end. */
+const TRAILING_GAP_LABEL =
+  /(^|\s)(?:\(\s*(?:\d{1,2}|x{0,2}(?:ix|iv|vi{0,3}|i{1,3}|v))\s*\)|(?:\d{1,2}|x{0,2}(?:ix|iv|vi{0,3}|i{1,3}|v))[).])\s*$/i;
+
+/** A cell that holds nothing but the printed answer line. */
+const LEADER_ONLY = /^\s*(?:_{2,}|…{2,}|\.{3,}|·{2,})\s*$/i;
 
 /**
  * A table gap cell usually holds only the blank, but imported questions can
@@ -445,12 +457,22 @@ const GAP_MARKER =
  * text so the renderer can put the computed gap label in the marker's place.
  */
 export function splitGapCellText(text: string) {
+  if (LEADER_ONLY.test(text)) return { before: "", after: "" };
   const match = GAP_MARKER.exec(text);
-  if (!match) return { before: text, after: "" };
-  return {
-    before: text.slice(0, match.index),
-    after: text.slice(match.index + match[0].length),
-  };
+  if (match) {
+    return {
+      before: text.slice(0, match.index),
+      after: text.slice(match.index + match[0].length),
+    };
+  }
+  const trailing = TRAILING_GAP_LABEL.exec(text);
+  if (trailing) {
+    return {
+      before: text.slice(0, trailing.index) + trailing[1],
+      after: "",
+    };
+  }
+  return { before: text, after: "" };
 }
 
 /** The mark line of a gap-fill question, e.g. 1×5=5. */

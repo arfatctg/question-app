@@ -509,8 +509,7 @@ export function PrintSheet({
       const { before, after } = splitGapCellText(cell.text);
       return (
         <span className={styles.completionGap}>
-          {before ? <Rich html={before} inline /> : null}({cell.label})
-          {cell.text ? " ________" : null}
+          {before ? <Rich html={before} inline /> : null}({cell.label}) ________
           {after ? <Rich html={after} inline /> : null}
         </span>
       );

@@ -14,6 +14,7 @@ import {
   parseQuestionPayload,
   payloadExcerpt,
   readDraftFromForm,
+  romanOptionKey,
   validateQuestionDraft,
   type QuestionDraft,
   type TableCompletion,
@@ -407,6 +408,17 @@ describe("table-completion questions", () => {
   });
 });
 
+describe("gap labels", () => {
+  it("numbers every gap with a roman numeral and never falls back to arabic", () => {
+    expect(romanOptionKey(0)).toBe("i");
+    expect(romanOptionKey(7)).toBe("viii");
+    expect(romanOptionKey(8)).toBe("ix");
+    expect(romanOptionKey(9)).toBe("x");
+    expect(romanOptionKey(13)).toBe("xiv");
+    expect(romanOptionKey(27)).toBe("xxviii");
+  });
+});
+
 describe("gap cells that carry prose", () => {
   it("splits a cell around its roman-numbered blank", () => {
     expect(
@@ -423,6 +435,26 @@ describe("gap cells that carry prose", () => {
     });
     expect(splitGapCellText("no blank here")).toEqual({
       before: "no blank here",
+      after: "",
+    });
+  });
+
+  it("drops the paper's printed number and dotted line instead of printing both", () => {
+    expect(splitGapCellText("From 1809 to 1)………")).toEqual({
+      before: "From 1809 to ",
+      after: "",
+    });
+    expect(splitGapCellText("(3) ..........")).toEqual({
+      before: "",
+      after: "",
+    });
+    expect(splitGapCellText("Born in 1809 ______ and died 1865")).toEqual({
+      before: "Born in 1809 ",
+      after: " and died 1865",
+    });
+    expect(splitGapCellText("………")).toEqual({ before: "", after: "" });
+    expect(splitGapCellText("Lifespan (ii)")).toEqual({
+      before: "Lifespan ",
       after: "",
     });
   });
