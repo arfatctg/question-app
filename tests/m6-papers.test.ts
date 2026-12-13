@@ -13,6 +13,7 @@ import {
   parseVersionSnapshot,
 } from "@/lib/paper-types";
 import { clampItemMarks, findDuplicateQuestionIds, MAX_PAPER_ITEMS } from "@/lib/paper-utils";
+import { draftFromPayload, validateQuestionDraft } from "@/lib/questions";
 import { PERMISSIONS } from "@/lib/permissions";
 import { tenantWhere } from "@/lib/tenant-scope";
 
@@ -79,6 +80,52 @@ describe("findDuplicateQuestionIds", () => {
 describe("paper limits", () => {
   it("caps a paper at 200 questions", () => {
     expect(MAX_PAPER_ITEMS).toBe(200);
+  });
+});
+
+describe("draftFromPayload", () => {
+  it("round-trips a sheet edit through draft validation", () => {
+    const payload = {
+      stem: "<p>Fill in the gaps.</p>",
+      parts: [],
+      passage: "<p><strong>Pritilata</strong> was born in 1) ………</p>",
+      gapAnswers: ["Chittagong"],
+    };
+    const draft = draftFromPayload(payload);
+    expect(draft?.type).toBe("CQ");
+    const validated = draft ? validateQuestionDraft(draft) : null;
+    expect(validated?.ok).toBe(true);
+    if (validated?.ok && "passage" in validated.payload) {
+      expect(validated.payload.passage).toBe(payload.passage);
+      expect(validated.payload.stem).toBe(payload.stem);
+    }
+  });
+
+  it("keeps every MCQ option and the marked answer", () => {
+    const payload = {
+      stem: "Pick one",
+      options: ["a", "b", "c", "d"],
+      correctIndex: 2,
+      explanation: "because",
+    };
+    const draft = draftFromPayload(payload);
+    const validated = draft ? validateQuestionDraft(draft) : null;
+    expect(validated?.ok).toBe(true);
+    if (validated?.ok && "options" in validated.payload) {
+      expect(validated.payload.options).toEqual(payload.options);
+      expect(validated.payload.correctIndex).toBe(2);
+    }
+  });
+
+  it("leaves group payloads to their own editor", () => {
+    expect(
+      draftFromPayload({
+        groupKind: "mcq",
+        items: [],
+        perItemMarks: 1,
+        choose: null,
+      }),
+    ).toBeNull();
   });
 });
 

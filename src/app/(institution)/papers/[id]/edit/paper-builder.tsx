@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { PaperType } from "@prisma/client";
 import {
@@ -43,12 +42,14 @@ import {
 } from "@/lib/group-kinds";
 import { toBengaliDigits } from "@/lib/pdf/print-options";
 import {
+  draftFromPayload,
   isGroupPayload,
   normalizeForCompare,
   QUESTION_LANGUAGES,
   payloadExcerpt,
   stripHtml,
   validateQuestionDraft,
+  type QuestionPayload,
 } from "@/lib/questions";
 import { PaperGroupHeading } from "@/components/papers/paper-group-heading";
 import { autosavePaper, finalizePaper } from "@/lib/paper-actions";
@@ -97,6 +98,7 @@ import { PartSettingsDialog } from "./part-settings-dialog";
 import { PreviewDialog } from "./preview-dialog";
 import { QuestionModal } from "./question-modal";
 import { VersionsDialog } from "./versions-dialog";
+import { VisualSheetEditor } from "./visual-sheet-editor";
 
 export type BuilderPaper = {
   id: string;
@@ -285,6 +287,7 @@ export function PaperBuilder({
   );
   const [settingsKey, setSettingsKey] = React.useState<string | null>(null);
   const [partDialogKey, setPartDialogKey] = React.useState<string | null>(null);
+  const [viewMode, setViewMode] = React.useState<"cards" | "visual">("cards");
   const groups = React.useMemo(
     () => groupPaperItems(items, sections, sectionTypes),
     [items, sections, sectionTypes],
@@ -721,6 +724,32 @@ export function PaperBuilder({
     );
   }
 
+  function updateQuestionPayload(questionId: string, nextPayload: QuestionPayload) {
+    if (!editable) return;
+    const draft = draftFromPayload(nextPayload);
+    const savable = draft !== null && validateQuestionDraft(draft).ok;
+    setItems((prev) =>
+      prev.map((item) =>
+        item.questionId === questionId
+          ? {
+              ...item,
+              snapshot: {
+                ...item.snapshot,
+                payload: nextPayload,
+                editedInPaper: true,
+                capturedAt: new Date().toISOString(),
+              },
+              // The autosave action only carries drafts and re-validates them,
+              // so a sheet edit is sent the same way as a modal edit.
+              ...(savable && draft
+                ? { edit: { language: item.snapshot.language, draft } }
+                : {}),
+            }
+          : item,
+      ),
+    );
+  }
+
   function moveQuestion(groupKey: string, index: number, direction: -1 | 1) {
     const group = groups.find((entry) => entry.key === groupKey);
     if (!group) return;
@@ -1083,11 +1112,26 @@ export function PaperBuilder({
             <Eye />
             {t("Preview")}
           </Button>
-          <Button asChild variant="outline" size="sm">
-            <Link href={`/papers/${paper.id}/preview`} target="_blank">
-              <Printer />
-              {t("Print")}
-            </Link>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={async () => {
+              // Open first so the popup block rule sees a click, then send the
+              // tab to preview only once the latest edit has been saved.
+              const preview = window.open("about:blank", "_blank");
+              const flushed = await flush();
+              if (!flushed) {
+                preview?.close();
+                toast.error(t("Your latest changes could not be saved. Try again."));
+                return;
+              }
+              const href = `/papers/${paper.id}/preview`;
+              if (preview) preview.location.replace(href);
+              else window.location.assign(href);
+            }}
+          >
+            <Printer />
+            {t("Print")}
           </Button>
           <Button
             variant="outline"
@@ -1314,18 +1358,58 @@ export function PaperBuilder({
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">
-              {t("Questions")}
-              <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">
-                {items.length}
-              </span>
-            </h2>
-            {editable ? (
-              <span className="text-xs text-muted-foreground">
-                {t("Drag questions and parts anywhere")}
-              </span>
-            ) : null}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <h2 className="text-sm font-semibold">
+                {t("Questions")}
+                <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">
+                  {items.length}
+                </span>
+              </h2>
+              {editable && viewMode === "cards" ? (
+                <span className="hidden text-xs text-muted-foreground sm:inline">
+                  {t("Drag questions and parts anywhere")}
+                </span>
+              ) : null}
+            </div>
+
+            <div
+              role="radiogroup"
+              aria-label={t("Builder view")}
+              className="inline-flex rounded-xl border border-border/80 bg-surface p-1"
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={viewMode === "cards"}
+                onClick={() => setViewMode("cards")}
+                className={cn(
+                  "rounded-lg px-3 py-1 text-xs font-semibold transition-colors",
+                  viewMode === "cards"
+                    ? "bg-white text-foreground shadow-2xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {t("Cards")}
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={viewMode === "visual"}
+                onClick={() => setViewMode("visual")}
+                className={cn(
+                  "flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-colors",
+                  viewMode === "visual"
+                    ? "bg-white text-foreground shadow-2xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <span>{t("Visual Editor")}</span>
+                <span className="rounded bg-brand/10 px-1.5 py-0.5 text-[10px] font-semibold text-brand">
+                  {t("Sheet")}
+                </span>
+              </button>
+            </div>
           </div>
 
           {duplicateIds.length > 0 ? (
@@ -1353,6 +1437,34 @@ export function PaperBuilder({
                 }
               />
             </Card>
+          ) : viewMode === "visual" ? (
+            <VisualSheetEditor
+              paperTitle={title}
+              examName={paper.examName}
+              className={paper.className}
+              subjectName={paper.subjectName}
+              totalMarks={totalMarks}
+              groups={groups}
+              numbering={numbering}
+              placements={placements}
+              bengali={bengali}
+              editable={editable}
+              onChangeTitle={setTitle}
+              onUpdatePayload={updateQuestionPayload}
+              onOpenQuestionModal={(questionId) => {
+                const found = items.find((i) => i.questionId === questionId);
+                if (found) {
+                  setModal({
+                    snapshot: found.snapshot,
+                    inPaper: true,
+                    marks: found.marks,
+                  });
+                }
+              }}
+              onRemoveQuestion={removeQuestion}
+              onOpenGroupSettings={(groupKey) => setSettingsKey(groupKey)}
+              onOpenPartSettings={(partKey) => setPartDialogKey(partKey)}
+            />
           ) : (
             <div className="flex flex-col gap-3">
               {groups.map((group, groupIndex) => {

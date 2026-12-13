@@ -31,6 +31,84 @@ const MARGIN_NUM_MM = {
   wide: { top: 22, right: 20, bottom: 24, left: 20 },
 } as const;
 
+function isAtomicBlock(el: HTMLElement): boolean {
+  if (
+    el.tagName === "TABLE" ||
+    el.tagName === "IMG" ||
+    el.classList.contains(styles.header) ||
+    el.classList.contains(styles.partBanner) ||
+    el.classList.contains(styles.partBannerItem) ||
+    el.classList.contains(styles.boxedPassage) ||
+    el.classList.contains(styles.wordBoxTable) ||
+    el.classList.contains(styles.completionTable)
+  ) {
+    return true;
+  }
+  return Boolean(
+    el.querySelector(
+      `table, img, .${styles.boxedPassage}, .${styles.wordBoxTable}, .${styles.completionTable}`,
+    ),
+  );
+}
+
+function findLineBreakInBlock(
+  block: HTMLElement,
+  rootTop: number,
+  minTop: number,
+  maxBottom: number,
+): { fitBottom: number; nextTop: number } | null {
+  if (isAtomicBlock(block)) return null;
+
+  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+  const rawRects: { top: number; bottom: number }[] = [];
+  let node = walker.nextNode();
+  while (node) {
+    if (node.textContent && node.textContent.trim().length > 0) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const rect of Array.from(range.getClientRects())) {
+        if (rect.height > 0 && rect.width > 0) {
+          const top = rect.top - rootTop;
+          const bottom = rect.bottom - rootTop;
+          if (bottom > minTop + 1) {
+            rawRects.push({ top, bottom });
+          }
+        }
+      }
+    }
+    node = walker.nextNode();
+  }
+
+  if (rawRects.length === 0) return null;
+  rawRects.sort((a, b) => a.top - b.top);
+
+  const lines: { top: number; bottom: number }[] = [];
+  for (const r of rawRects) {
+    const last = lines[lines.length - 1];
+    if (last && Math.abs(r.top - last.top) < 4) {
+      last.top = Math.min(last.top, r.top);
+      last.bottom = Math.max(last.bottom, r.bottom);
+    } else {
+      lines.push({ top: r.top, bottom: r.bottom });
+    }
+  }
+
+  let lastFitting = -1;
+  for (let i = 0; i < lines.length; i += 1) {
+    if (lines[i].bottom <= maxBottom) {
+      lastFitting = i;
+    } else {
+      break;
+    }
+  }
+
+  if (lastFitting < 0 || lastFitting + 1 >= lines.length) return null;
+  return {
+    fitBottom: lines[lastFitting].bottom,
+    nextTop: lines[lastFitting + 1].top,
+  };
+}
+
 function collectQuestionSubBlocks(questionEl: HTMLElement): HTMLElement[] {
   const body = questionEl.querySelector(`:scope > .${styles.questionHead} > .${styles.questionBody}`);
   if (!body) return [questionEl];
@@ -247,13 +325,34 @@ export function PrintImposition({
         const top = Math.max(0, rect.top - rootRect.top);
         const bottom = Math.max(top, rect.bottom - rootRect.top);
 
-        if (bottom - pageStart > pageMaxH && top > pageStart + 8) {
-          const endY = Math.min(
+        while (bottom - pageStart > pageMaxH) {
+          const lineBreak = findLineBreakInBlock(
+            block,
+            rootRect.top,
+            pageStart,
             pageStart + pageMaxH,
-            Math.max(pageStart + 1, Math.ceil(prevBottom) + 1),
           );
-          nextSlices.push({ startY: pageStart, endY });
-          pageStart = Math.floor(top);
+          if (lineBreak) {
+            const endY = Math.min(
+              pageStart + pageMaxH,
+              Math.max(pageStart + 1, Math.ceil(lineBreak.fitBottom) + 1),
+            );
+            nextSlices.push({ startY: pageStart, endY });
+            pageStart = Math.floor(lineBreak.nextTop);
+            prevBottom = pageStart;
+            continue;
+          }
+
+          if (top > pageStart + 8) {
+            const endY = Math.min(
+              pageStart + pageMaxH,
+              Math.max(pageStart + 1, Math.ceil(prevBottom) + 1),
+            );
+            nextSlices.push({ startY: pageStart, endY });
+            pageStart = Math.floor(top);
+          } else {
+            break;
+          }
         }
         prevBottom = Math.max(prevBottom, bottom);
       }

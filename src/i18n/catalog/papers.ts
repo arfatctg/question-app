@@ -276,6 +276,13 @@ export const papers = {
   "Decrease font size": "ফন্ট ছোট করুন",
   "Increase font size": "ফন্ট বড় করুন",
   "Cutting guide": "কাটার দাগ",
+  "Builder view": "তৈরির ধরন",
+  "Cards": "কার্ড",
+  "Visual Editor": "ভিজ্যুয়াল এডিটর",
+  "Sheet": "শিট",
+  "Click any text or table cell to edit directly":
+    "সরাসরি সম্পাদনা করতে যেকোনো লেখা বা টেবিল ঘরে ক্লিক করুন",
+  "Full marks": "পূর্ণমান",
   "finalised version": "চূড়ান্ত সংস্করণ",
   "Answers": "উত্তর",
   "No answers": "উত্তর নেই",

@@ -972,6 +972,52 @@ function cleanSentenceOrder(
   return { ok: true, value: { sentences, positions } };
 }
 
+/**
+ * Reads an in-paper payload edit back into the draft shape the question modal
+ * submits, so a sheet edit is sanitised and saved like any other builder edit.
+ * Group payloads are never edited as a single sheet block, so they map to null.
+ */
+export function draftFromPayload(payload: QuestionPayload): QuestionDraft | null {
+  if (isGroupPayload(payload)) return null;
+  if (isMcqPayload(payload)) {
+    return {
+      type: "MCQ",
+      language: "EN",
+      stem: payload.stem,
+      options: payload.options,
+      correctIndex: payload.correctIndex,
+      explanation: payload.explanation ?? "",
+      parts: [],
+      marks: null,
+      source: "",
+    };
+  }
+  return {
+    type: "CQ",
+    language: "EN",
+    stem: payload.stem,
+    options: [],
+    correctIndex: -1,
+    explanation: "",
+    parts: payload.parts.map((part) => ({
+      key: part.key,
+      text: part.text,
+      marks: part.marks,
+      answer: part.answer ?? "",
+      kind: part.options ? "mcq" : "text",
+      options: part.options ?? [],
+      correctIndex: part.correctIndex ?? -1,
+    })),
+    marks: null,
+    source: "",
+    passage: payload.passage,
+    gapAnswers: payload.gapAnswers,
+    tableCompletion: payload.tableCompletion,
+    matchingColumns: payload.matchingColumns,
+    sentenceOrder: payload.sentenceOrder,
+  };
+}
+
 export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation {
   // A single written question stores its prompt as part (a), a table-completion
   // question stores it in the table, and a matching question stores it in its
