@@ -31,6 +31,31 @@ const MARGIN_NUM_MM = {
   wide: { top: 22, right: 20, bottom: 24, left: 20 },
 } as const;
 
+function collectQuestionSubBlocks(questionEl: HTMLElement): HTMLElement[] {
+  const body = questionEl.querySelector(`:scope > .${styles.questionHead} > .${styles.questionBody}`);
+  if (!body) return [questionEl];
+
+  const subBlocks: HTMLElement[] = [];
+  for (const child of Array.from(body.children) as HTMLElement[]) {
+    if (child.classList.contains(styles.parts)) {
+      const parts = Array.from(child.children) as HTMLElement[];
+      if (parts.length > 1) {
+        subBlocks.push(...parts);
+        continue;
+      }
+    } else if (child.classList.contains(styles.sentenceOrder)) {
+      const items = Array.from(child.children) as HTMLElement[];
+      if (items.length > 1) {
+        subBlocks.push(...items);
+        continue;
+      }
+    }
+    subBlocks.push(child);
+  }
+
+  return subBlocks.length > 1 ? subBlocks : [questionEl];
+}
+
 function collectBreakableBlocks(root: HTMLElement): HTMLElement[] {
   const blocks: HTMLElement[] = [];
   const children = Array.from(root.children) as HTMLElement[];
@@ -45,7 +70,9 @@ function collectBreakableBlocks(root: HTMLElement): HTMLElement[] {
           if (list) {
             const listItems = Array.from(list.children) as HTMLElement[];
             if (listItems.length > 0) {
-              blocks.push(...listItems);
+              for (const item of listItems) {
+                blocks.push(...collectQuestionSubBlocks(item));
+              }
               continue;
             }
           }
@@ -62,7 +89,9 @@ function collectBreakableBlocks(root: HTMLElement): HTMLElement[] {
         }
       }
     } else if (child.classList.contains(styles.questions)) {
-      blocks.push(...(Array.from(child.children) as HTMLElement[]));
+      for (const item of Array.from(child.children) as HTMLElement[]) {
+        blocks.push(...collectQuestionSubBlocks(item));
+      }
     } else if (child.classList.contains(styles.answerKey)) {
       const list = child.querySelector(`:scope > .${styles.answerList}`);
       if (list) {
@@ -211,6 +240,7 @@ export function PrintImposition({
 
       const nextSlices: PageSlice[] = [];
       let pageStart = 0;
+      let prevBottom = 0;
 
       for (const block of blocks) {
         const rect = block.getBoundingClientRect();
@@ -218,15 +248,20 @@ export function PrintImposition({
         const bottom = Math.max(top, rect.bottom - rootRect.top);
 
         if (bottom - pageStart > pageMaxH && top > pageStart + 8) {
-          nextSlices.push({ startY: pageStart, endY: top });
-          pageStart = top;
+          const endY = Math.min(
+            pageStart + pageMaxH,
+            Math.max(pageStart + 1, Math.ceil(prevBottom) + 1),
+          );
+          nextSlices.push({ startY: pageStart, endY });
+          pageStart = Math.floor(top);
         }
+        prevBottom = Math.max(prevBottom, bottom);
       }
 
       if (totalH > pageStart || nextSlices.length === 0) {
         nextSlices.push({
           startY: pageStart,
-          endY: Math.max(pageStart + 1, totalH),
+          endY: Math.max(pageStart + 1, Math.ceil(totalH) + 1),
         });
       }
 
