@@ -334,6 +334,7 @@ export function PaperBuilder({
           hideMarks,
           display,
           partBackground,
+          partBold,
           partAlign,
           anchorQuestionId,
         }) => {
@@ -348,6 +349,7 @@ export function PaperBuilder({
             ...(hideMarks ? { hideMarks: true } : {}),
             ...(display === "grouped" ? { display } : {}),
             ...(part && partBackground === false ? { partBackground: false } : {}),
+            ...(part && partBold === false ? { partBold: false } : {}),
             ...(part && partAlign ? { partAlign } : {}),
             ...(part && anchorQuestionId ? { anchorQuestionId } : {}),
           };
@@ -519,6 +521,7 @@ export function PaperBuilder({
         hideMarks,
         display,
         partBackground,
+        partBold,
         partAlign,
         anchorQuestionId,
       }: PaperGroup) => ({
@@ -530,6 +533,7 @@ export function PaperBuilder({
         ...(hideMarks ? { hideMarks: true } : {}),
         ...(display === "grouped" ? { display } : {}),
         ...(partBackground === false ? { partBackground: false } : {}),
+        ...(partBold === false ? { partBold: false } : {}),
         ...(partAlign ? { partAlign } : {}),
         ...(anchorQuestionId ? { anchorQuestionId } : {}),
       }),
@@ -575,7 +579,7 @@ export function PaperBuilder({
     const key = newPartGroupKey();
     setSections((prev) => [
       ...prev,
-      { key, title: "", partBackground: true, partAlign: "left" },
+      { key, title: "", partBackground: true, partBold: true, partAlign: "left" },
     ]);
     setPartDialogKey(key);
   }
@@ -585,6 +589,7 @@ export function PaperBuilder({
     settings: {
       title: string;
       partBackground: boolean;
+      partBold: boolean;
       partAlign: PaperPartAlign;
     },
   ) {
@@ -972,6 +977,7 @@ export function PaperBuilder({
   /** A part divider row; the anchor question (if any) lives in `placements`. */
   function renderPart(group: PaperGroup, groupIndex: number) {
     const filled = group.partBackground !== false;
+    const bold = group.partBold !== false;
     const align = group.partAlign ?? "left";
     const placed = placements.has(group.key);
     return (
@@ -999,7 +1005,8 @@ export function PaperBuilder({
         ) : null}
         <div
           className={cn(
-            "min-w-0 flex-1 rounded-xl border px-4 py-2.5 text-sm font-semibold",
+            "min-w-0 flex-1 rounded-xl border px-4 py-2.5 text-sm",
+            bold ? "font-bold" : "font-normal",
             filled
               ? "border-neutral-900 bg-neutral-900 text-white"
               : "border-border/60 bg-card text-foreground",

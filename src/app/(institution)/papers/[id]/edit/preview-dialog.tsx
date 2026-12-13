@@ -70,7 +70,8 @@ export function PreviewDialog({
   const partBanner = (group: PaperGroup) => (
     <div
       className={cn(
-        "rounded-md border px-4 py-2.5 text-sm font-semibold",
+        "rounded-md border px-4 py-2.5 text-sm",
+        group.partBold !== false ? "font-bold" : "font-normal",
         group.partBackground !== false
           ? "border-neutral-900 bg-neutral-900 text-white"
           : "border-border/60 bg-card text-foreground",
@@ -173,7 +174,7 @@ export function PreviewDialog({
                       {note ? (
                         <span className="text-xs text-muted-foreground">{note}</span>
                       ) : null}
-                      <span className="ml-auto shrink-0 text-xs font-medium">
+                      <span className="ml-auto shrink-0 text-xs font-bold">
                         {groupMarksFormula(group, format)}
                       </span>
                     </div>

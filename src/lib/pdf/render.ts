@@ -2,6 +2,11 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import puppeteer, { type Browser } from "puppeteer-core";
 import { logger } from "@/lib/logger";
+import {
+  PRINT_MARGIN_BOX,
+  type PrintMargin,
+  type PrintPaperSize,
+} from "@/lib/pdf/print-options";
 
 const WINDOWS_CHROME = [
   process.env.CHROME_PATH,
@@ -73,7 +78,11 @@ const FOOTER_TEMPLATE = `<div style="width:100%;padding:0 14mm;font-family:Arial
 
 export async function renderPaperPdf(
   url: string,
-  options: { landscape?: boolean } = {},
+  options: {
+    landscape?: boolean;
+    paperSize?: PrintPaperSize;
+    margin?: PrintMargin;
+  } = {},
 ): Promise<Uint8Array> {
   const browser = await getBrowser();
   const page = await browser.newPage();
@@ -99,15 +108,20 @@ export async function renderPaperPdf(
     await page.emulateMediaType("print");
     await page.evaluate(() => document.fonts.ready.then(() => true));
 
+    const marginBox = PRINT_MARGIN_BOX[options.margin ?? "normal"];
     const pdf = await page.pdf({
-      format: "A4",
+      format: options.paperSize ?? "A4",
       landscape: options.landscape === true,
       printBackground: true,
       displayHeaderFooter: true,
       headerTemplate: "<div></div>",
       footerTemplate: FOOTER_TEMPLATE,
-      // Keep in step with PRINT_PAGE_MARGIN in print-options.ts.
-      margin: { top: "16mm", bottom: "18mm", left: "14mm", right: "14mm" },
+      margin: {
+        top: marginBox.top,
+        bottom: marginBox.bottom,
+        left: marginBox.left,
+        right: marginBox.right,
+      },
       timeout: 60_000,
     });
 

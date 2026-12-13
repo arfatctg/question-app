@@ -363,6 +363,7 @@ export async function autosavePaper(
       hideMarks: boolean;
       display: "list" | "grouped";
       partBackground?: boolean;
+      partBold?: boolean;
       partAlign?: "left" | "center" | "right";
       anchorQuestionId?: string;
     }
@@ -394,6 +395,7 @@ export async function autosavePaper(
       display: section.display === "grouped" ? "grouped" : "list",
       partBackground:
         part && section.partBackground === false ? false : undefined,
+      partBold: part && section.partBold === false ? false : undefined,
       partAlign:
         part &&
         (section.partAlign === "left" ||
@@ -438,6 +440,7 @@ export async function autosavePaper(
       ...(meta?.hideMarks ? { hideMarks: true } : {}),
       ...(meta?.display === "grouped" ? { display: "grouped" as const } : {}),
       ...(meta?.partBackground === false ? { partBackground: false } : {}),
+      ...(meta?.partBold === false ? { partBold: false } : {}),
       ...(meta?.partAlign ? { partAlign: meta.partAlign } : {}),
       ...(meta?.anchorQuestionId
         ? { anchorQuestionId: meta.anchorQuestionId }
@@ -511,6 +514,7 @@ export async function autosavePaper(
             ...(meta?.hideMarks ? { hideMarks: true } : {}),
             ...(meta?.display === "grouped" ? { display: "grouped" } : {}),
             ...(meta?.partBackground === false ? { partBackground: false } : {}),
+            ...(meta?.partBold === false ? { partBold: false } : {}),
             ...(meta?.partAlign ? { partAlign: meta.partAlign } : {}),
             ...(meta?.anchorQuestionId
               ? { anchorQuestionId: meta.anchorQuestionId }
@@ -1226,6 +1230,7 @@ export async function copyPaperContent(input: {
             ...(section.partBackground === false
               ? { partBackground: false }
               : {}),
+            ...(section.partBold === false ? { partBold: false } : {}),
             ...(section.partAlign ? { partAlign: section.partAlign } : {}),
             ...(section.anchorQuestionId
               ? { anchorQuestionId: section.anchorQuestionId }

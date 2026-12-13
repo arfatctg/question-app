@@ -6,6 +6,7 @@ import {
 } from "@/lib/pdf/file-name";
 import {
   defaultPrintOptions,
+  effectivePrintOrientation,
   normalizePrintOptions,
   printOptionsToQuery,
 } from "@/lib/pdf/print-options";
@@ -70,7 +71,9 @@ export async function GET(
     const url = `${await resolveBaseUrl()}/papers/${paper.id}/preview?pdf=1&t=${encodeURIComponent(printToken)}&${printOptionsToQuery(options)}`;
 
     const pdf = await renderPaperPdf(url, {
-      landscape: options.orientation === "landscape",
+      landscape: effectivePrintOrientation(options) === "landscape",
+      paperSize: options.paperSize,
+      margin: options.margin,
     });
 
     return new Response(new Uint8Array(pdf), {

@@ -42,6 +42,8 @@ export type PaperGroup = {
   display: "list" | "grouped";
   /** Part dividers: whether the black banner prints behind the title. */
   partBackground?: boolean;
+  /** Part dividers: false prints the title in normal weight instead of bold. */
+  partBold?: boolean;
   /** Part dividers: how the title sits inside the banner. */
   partAlign?: PaperPartAlign;
   /** Part dividers: the question the banner prints before, when it sits
@@ -582,6 +584,7 @@ export function groupPaperItems(
       hideMarks: boolean;
       display: "list" | "grouped";
       partBackground?: boolean;
+      partBold?: boolean;
       partAlign?: PaperPartAlign;
       anchorQuestionId?: string;
     }
@@ -603,6 +606,7 @@ export function groupPaperItems(
       hideMarks: section.hideMarks === true,
       display: section.display === "grouped" ? "grouped" : "list",
       partBackground: section.partBackground,
+      partBold: section.partBold,
       partAlign: section.partAlign,
       anchorQuestionId: section.anchorQuestionId,
     });
@@ -637,6 +641,7 @@ export function groupPaperItems(
         hideMarks: false,
         display: "list" as const,
         partBackground: meta.partBackground,
+        partBold: meta.partBold,
         partAlign: meta.partAlign,
         anchorQuestionId: meta.anchorQuestionId,
         items: groupItems,
@@ -685,6 +690,7 @@ export function sectionRowsFromGroups(
       hideMarks,
       display,
       partBackground,
+      partBold,
       partAlign,
       anchorQuestionId,
     }) => ({
@@ -698,6 +704,7 @@ export function sectionRowsFromGroups(
       ...(hideMarks ? { hideMarks } : {}),
       ...(display === "grouped" ? { display } : {}),
       ...(partBackground === false ? { partBackground: false } : {}),
+      ...(partBold === false ? { partBold: false } : {}),
       ...(partAlign ? { partAlign } : {}),
       ...(anchorQuestionId ? { anchorQuestionId } : {}),
     }),

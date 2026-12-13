@@ -60,6 +60,8 @@ export type PaperSectionSettings = {
   display?: "list" | "grouped";
   /** Part dividers: false prints the title without the black banner. */
   partBackground?: boolean;
+  /** Part dividers: false prints the title in normal weight instead of bold. */
+  partBold?: boolean;
   /** Part dividers: how the title sits inside the banner. */
   partAlign?: "left" | "center" | "right";
   /**
@@ -376,6 +378,8 @@ export function parseSectionSettings(value: unknown): PaperSectionSettings {
   if (record.display === "grouped") settings.display = "grouped";
   if (record.partBackground === false) settings.partBackground = false;
   if (record.partBackground === true) settings.partBackground = true;
+  if (record.partBold === false) settings.partBold = false;
+  if (record.partBold === true) settings.partBold = true;
   if (
     record.partAlign === "left" ||
     record.partAlign === "center" ||

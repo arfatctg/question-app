@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 export type PartSettings = {
   title: string;
   partBackground: boolean;
+  partBold: boolean;
   partAlign: PaperPartAlign;
 };
 
@@ -45,6 +46,7 @@ export function PartSettingsDialog({
   const [background, setBackground] = React.useState(
     group.partBackground !== false,
   );
+  const [bold, setBold] = React.useState(group.partBold !== false);
   const [align, setAlign] = React.useState<PaperPartAlign>(
     group.partAlign ?? "left",
   );
@@ -61,6 +63,7 @@ export function PartSettingsDialog({
     onSave({
       title: title.trim().slice(0, 120),
       partBackground: background,
+      partBold: bold,
       partAlign: align,
     });
     onOpenChange(false);
@@ -104,6 +107,14 @@ export function PartSettingsDialog({
             <span className="text-sm">{t("Show black background")}</span>
           </label>
 
+          <label className="flex cursor-pointer items-center gap-2.5">
+            <Checkbox
+              checked={bold}
+              onCheckedChange={(checked) => setBold(checked === true)}
+            />
+            <span className="text-sm">{t("Bold text")}</span>
+          </label>
+
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 text-sm font-medium">
               {t("Text alignment")}
@@ -137,7 +148,8 @@ export function PartSettingsDialog({
             </p>
             <div
               className={cn(
-                "mt-2 rounded-md border px-4 py-2.5 text-sm font-semibold",
+                "mt-2 rounded-md border px-4 py-2.5 text-sm",
+                bold ? "font-bold" : "font-normal",
                 background
                   ? "border-neutral-900 bg-neutral-900 text-white"
                   : "border-border/60 bg-card text-foreground",

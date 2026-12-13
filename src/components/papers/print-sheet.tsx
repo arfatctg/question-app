@@ -65,14 +65,18 @@ import {
 } from "@/lib/paper-groups";
 import type { PaperBuilderItem } from "@/lib/paper-types";
 import {
+  PAPER_DIMENSIONS_MM,
   PRINT_LABELS,
+  PRINT_MARGIN_BOX,
   PRINT_OPTION_KEYS,
+  effectivePrintOrientation,
   formatPrintDuration,
   formatPrintNumber,
   type PaperPrintOptions,
 } from "@/lib/pdf/print-options";
 import type { PaperPrintData } from "@/lib/paper-print";
 import { PrintFit } from "./print-fit";
+import { PrintImposition } from "./print-imposition";
 import styles from "./print-sheet.module.css";
 
 type PrintLabels = (typeof PRINT_LABELS)[keyof typeof PRINT_LABELS];
@@ -384,10 +388,19 @@ export function PrintSheet({
           })
       : [];
 
+  const effectiveOrientation = effectivePrintOrientation(options);
+  const paperDims = PAPER_DIMENSIONS_MM[options.paperSize];
+  const sheetWmm =
+    effectiveOrientation === "landscape" ? paperDims.height : paperDims.width;
+  const sheetHmm =
+    effectiveOrientation === "landscape" ? paperDims.width : paperDims.height;
+  const marginBox = PRINT_MARGIN_BOX[options.margin];
+
   const sheetClass = [
     styles.sheet,
-    options.orientation === "landscape" ? styles.landscape : "",
+    effectiveOrientation === "landscape" ? styles.landscape : "",
     options.columns > 1 ? styles[`col${options.columns}`] : "",
+    options.boldQuestionTitles ? styles.boldQuestionTitles : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -418,6 +431,7 @@ export function PrintSheet({
         className={[
           styles.partBanner,
           group.partBackground !== false ? styles.partBannerFilled : "",
+          group.partBold === false ? styles.partBannerNormal : "",
           group.partAlign === "center"
             ? styles.partAlignCenter
             : group.partAlign === "right"
@@ -536,6 +550,14 @@ export function PrintSheet({
       stripHtml(payload.parts[0].text ?? "")
         ? payload.parts[0]
         : null;
+    const hasTitleBlock = Boolean(
+      gapFillPassage ||
+        tableCompletion ||
+        matchingColumns ||
+        sentenceOrder ||
+        punctuationGroup ||
+        isGapFillGroup(item.snapshot.questionTypeKey ?? ""),
+    );
     return (
       <li
         key={`${item.questionId}-${label}`}
@@ -548,12 +570,7 @@ export function PrintSheet({
               <GroupPrint payload={payload} bengali={bengali} format={format} />
             ) : (
               <>
-                {gapFillPassage ||
-                tableCompletion ||
-                matchingColumns ||
-                sentenceOrder ||
-                punctuationGroup ||
-                isGapFillGroup(item.snapshot.questionTypeKey ?? "") ? (
+                {hasTitleBlock ? (
                   <>
                     <div className={styles.gapFillHead}>
                       <p className={styles.gapFillInstruction}>
@@ -718,7 +735,9 @@ export function PrintSheet({
                     ))}
                   </ol>
                 ) : null}
-                <Rich html={payload.stem} />
+                <div className={hasTitleBlock ? undefined : styles.questionStem}>
+                  <Rich html={payload.stem} />
+                </div>
               </>
             )}
 
@@ -743,7 +762,9 @@ export function PrintSheet({
                         <span className={styles.partKey}>({cqPartLabel(part.key, bengali)})</span>
                       )}
                       <div className={styles.partText}>
-                        <Rich html={part.text} />
+                        <div className={written ? styles.writtenPartText : undefined}>
+                          <Rich html={part.text} />
+                        </div>
                         {part.options && part.options.length >= 2 ? (
                           <div className={styles.partOptions}>
                             {part.options.map((option, optionIndex) => (
@@ -813,25 +834,9 @@ export function PrintSheet({
     );
   };
 
-  return (
-    <div className={styles.canvas}>
-      <article
-        className={sheetClass}
-        style={
-          {
-            "--print-brand": paper.institution.brandColor,
-          } as CSSProperties
-        }
-      >
-        {options.watermark ? (
-          <div className={styles.watermark} aria-hidden>
-            <span>{labels.draft}</span>
-          </div>
-        ) : null}
-
-        <PrintFit pages={options.pages}>
-          <div className={styles.content}>
-            <header className={styles.header}>
+  const paperContent = (
+    <>
+      <header className={styles.header}>
               <div className={styles.brandRow}>
                 {paper.institution.logoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -1015,7 +1020,44 @@ export function PrintSheet({
                 </ol>
               </section>
             ) : null}
+    </>
+  );
+
+  if (options.printType !== "general" || options.pagesPerSheet > 1) {
+    return (
+      <PrintImposition
+        options={options}
+        brandColor={paper.institution.brandColor}
+        watermarkLabel={labels.draft}
+      >
+        {paperContent}
+      </PrintImposition>
+    );
+  }
+
+  return (
+    <div className={styles.canvas}>
+      <article
+        className={sheetClass}
+        style={
+          {
+            "--print-brand": paper.institution.brandColor,
+            "--question-font-size": `${options.fontSize}pt`,
+            "--sheet-w": `${sheetWmm}mm`,
+            "--sheet-h": `${sheetHmm}mm`,
+            "--sheet-pad": marginBox.css,
+            "--page-content-h": `${Math.max(100, sheetHmm - 36)}mm`,
+          } as CSSProperties
+        }
+      >
+        {options.watermark ? (
+          <div className={styles.watermark} aria-hidden>
+            <span>{labels.draft}</span>
           </div>
+        ) : null}
+
+        <PrintFit pages={options.pages}>
+          <div className={styles.content}>{paperContent}</div>
         </PrintFit>
       </article>
     </div>

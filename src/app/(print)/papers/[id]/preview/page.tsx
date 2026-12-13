@@ -135,9 +135,12 @@ export default async function PaperPrintPreviewPage({
           canShare={canShare}
           share={share}
           version={paper.version}
-        />
-      ) : null}
-      <PrintSheet paper={paper} options={options} />
+        >
+          <PrintSheet paper={paper} options={options} />
+        </PrintToolbar>
+      ) : (
+        <PrintSheet paper={paper} options={options} />
+      )}
     </>
   );
 }

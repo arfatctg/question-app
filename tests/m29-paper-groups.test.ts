@@ -498,15 +498,15 @@ describe("part dividers", () => {
       parsePaperSectionRows([
         {
           title: "Part B",
-          payload: { typeKey: "part:p1", partBackground: false, partAlign: "right" },
+          payload: { typeKey: "part:p1", partBackground: false, partBold: false, partAlign: "right" },
         },
         {
           title: "Part C",
-          payload: { typeKey: "part:p2", partBackground: "no", partAlign: "middle" },
+          payload: { typeKey: "part:p2", partBackground: "no", partBold: "no", partAlign: "middle" },
         },
       ]),
     ).toEqual([
-      { key: "part:p1", title: "Part B", partBackground: false, partAlign: "right" },
+      { key: "part:p1", title: "Part B", partBackground: false, partBold: false, partAlign: "right" },
       { key: "part:p2", title: "Part C" },
     ]);
     expect(
@@ -517,6 +517,7 @@ describe("part dividers", () => {
           label: "Part",
           labelBn: "অংশ",
           partBackground: false,
+          partBold: false,
           partAlign: "center",
         },
       ]),
@@ -527,6 +528,7 @@ describe("part dividers", () => {
         label: "Part",
         labelBn: "অংশ",
         partBackground: false,
+        partBold: false,
         partAlign: "center",
       },
     ]);

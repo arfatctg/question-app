@@ -163,10 +163,17 @@ describe("print options", () => {
       labels: "en",
       numerals: "en",
       watermark: true,
+      boldQuestionTitles: false,
       columns: 1,
       answerSheet: false,
       orientation: "portrait",
       pages: 0,
+      printType: "general",
+      pagesPerSheet: 1,
+      paperSize: "A4",
+      margin: "normal",
+      fontSize: 11,
+      cuttingGuide: false,
     });
   });
 
@@ -177,21 +184,41 @@ describe("print options", () => {
         labels: "bn",
         numerals: "bn",
         watermark: "0",
+        boldQuestionTitles: "1",
         columns: "2",
         answerSheet: "1",
         orientation: "landscape",
         pages: "2",
+        printType: "booklet",
+        pagesPerSheet: "2",
+        paperSize: "Legal",
+        margin: "narrow",
+        fontSize: "14",
+        cuttingGuide: "1",
       }),
     ).toEqual({
       answers: "separate",
       labels: "bn",
       numerals: "bn",
       watermark: false,
+      boldQuestionTitles: true,
       columns: 2,
       answerSheet: true,
       orientation: "landscape",
       pages: 2,
+      printType: "booklet",
+      pagesPerSheet: 2,
+      paperSize: "Legal",
+      margin: "narrow",
+      fontSize: 14,
+      cuttingGuide: true,
     });
+  });
+
+  it("clamps font size between 8 and 20", () => {
+    expect(parsePrintOptions({ fontSize: "4" }).fontSize).toBe(8);
+    expect(parsePrintOptions({ fontSize: "32" }).fontSize).toBe(20);
+    expect(parsePrintOptions({ fontSize: "abc" }).fontSize).toBe(11);
   });
 
   it("rejects out-of-range layout values", () => {
@@ -238,10 +265,17 @@ describe("print options", () => {
       labels: "bn" as const,
       numerals: "bn" as const,
       watermark: false,
+      boldQuestionTitles: true,
       columns: 3 as const,
       answerSheet: true,
       orientation: "landscape" as const,
       pages: 1 as const,
+      printType: "divided" as const,
+      pagesPerSheet: 4 as const,
+      paperSize: "Letter" as const,
+      margin: "wide" as const,
+      fontSize: 16,
+      cuttingGuide: true,
     };
     const params = new URLSearchParams(printOptionsToQuery(options));
     expect(parsePrintOptions(Object.fromEntries(params))).toEqual(options);
