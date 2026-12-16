@@ -52,6 +52,7 @@ import {
   type QuestionPayload,
 } from "@/lib/questions";
 import { cn } from "@/lib/utils";
+import { renderMathInHtml } from "@/lib/math";
 
 function Rich({
   html,
@@ -63,7 +64,7 @@ function Rich({
   inline?: boolean;
 }) {
   const content = {
-    __html: groupRichImages(sanitizeRichHtml(html)),
+    __html: renderMathInHtml(groupRichImages(sanitizeRichHtml(html))),
   };
   if (inline) {
     return (

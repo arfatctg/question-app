@@ -512,22 +512,13 @@ async function main() {
         timeout: 60000,
       });
 
-      const createSelector =
-        '[data-slot-paper-type="MCQ"] a[href^="/create?slot="]';
-      await page.waitForSelector(createSelector, {
+      const newSetBtnSelector =
+        '[data-subject-card]:has([data-slot-paper-type="MCQ"]) button';
+      await page.waitForSelector(newSetBtnSelector, {
         timeout: 60000,
       });
-
-      const createHref = await page.evaluate((selector) => {
-        const anchor = document.querySelector(selector);
-        return anchor ? anchor.getAttribute("href") : null;
-      }, createSelector);
-      if (!createHref) throw new Error("No unstarted MCQ slot found.");
-
-      await page.goto(`${BASE_URL}${createHref}`, {
-        waitUntil: "domcontentloaded",
-        timeout: 60000,
-      });
+      await page.click(newSetBtnSelector);
+      await clickByText(page, '[role="radio"]', "MCQ");
       // A slot now opens the builder by creating its first question set.
       await clickByText(page, "button", "Create question set");
       await page.waitForFunction(

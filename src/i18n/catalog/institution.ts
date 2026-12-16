@@ -420,6 +420,9 @@ export const institution = {
   "New Exam Create": "নতুন পরীক্ষা তৈরি",
   "New question set": "নতুন প্রশ্ন সেট",
   "New set": "নতুন সেট",
+  "Paper type": "প্রশ্নপত্রের ধরন",
+  "Math": "গণিত",
+  "Math preview": "গণিত প্রিভিউ",
   "No active plan is on record for this institution yet.":
     "এই প্রতিষ্ঠানের জন্য এখনো কোনো সক্রিয় প্ল্যানের তথ্য নেই।",
   "No answer marked (optional)": "কোনো উত্তর চিহ্নিত নেই (ঐচ্ছিক)",

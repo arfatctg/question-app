@@ -500,6 +500,7 @@ Rules:
 - Skip page headers, school names, margin marks, time instructions and section headings.
 - Do not invent, complete or rephrase anything. If a question is cut off at the edge of the image, extract what is visible.
 - Use plain text; subscripts and superscripts may be written as <sub>...</sub> and <sup>...</sup>.
+- For mathematical expressions (fractions, powers/exponents, roots, Greek letters like π, geometry symbols like △ and ∠, and operators), wrap them in inline LaTeX delimiters $...$ — for example $\frac{3}{8}$, $\frac{x-y}{xy} + \frac{y-z}{yz}$, $p^2 - \sqrt{5}p + 1 = A$, $p^3 - \frac{1}{p^3} = 4$, $\sqrt{2}$, $\sqrt[3]{8}$, $\pi$, $\triangle ABC$, $\angle ABC = 90^\circ$. Keep Bangla or English digits and wording exact.
 - Leave out every field that does not apply.
 - If the file contains no questions, return {"questions":[]}.`;
 
@@ -580,7 +581,7 @@ export function buildPagePrompt(page: ExtractionPageContext): string {
         lines.push("- Nothing follows this page in the scan.");
     }
     lines.push(
-        `- If this page prints only a reading passage and no numbered question of its own, return one question for that passage: "type":"CQ", "questionTypeKey" set to the passage type offered for this paper (seen_passage or unseen_passage) when the list has one, "stem" set to the passage text, "parts":[], and "marks" as printed, or 1 when none is printed. Never return the next page's numbered questions from this page.`,
+        `- If this page prints only a reading passage and no numbered question of its own, return one question for that passage: "type":"CQ", "questionTypeKey" set to the passage type offered for this paper (such as seen_passage or unseen_passage) when the list has one, "stem" set to the passage text, "parts":[], and "marks" as printed, or 1 when none is printed. Never return the next page's numbered questions from this page.`,
     );
     if (page.pageNumber > 1) {
         lines.push(

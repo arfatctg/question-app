@@ -75,6 +75,7 @@ import {
   type PaperPrintOptions,
 } from "@/lib/pdf/print-options";
 import type { PaperPrintData } from "@/lib/paper-print";
+import { renderMathInHtml } from "@/lib/math";
 import { PrintFit } from "./print-fit";
 import { PrintImposition } from "./print-imposition";
 import styles from "./print-sheet.module.css";
@@ -83,7 +84,7 @@ type PrintLabels = (typeof PRINT_LABELS)[keyof typeof PRINT_LABELS];
 
 function Rich({ html, inline = false }: { html: string; inline?: boolean }) {
   const content = {
-    __html: groupRichImages(sanitizeRichHtml(html)),
+    __html: renderMathInHtml(groupRichImages(sanitizeRichHtml(html))),
   };
   if (inline) {
     return <span className={styles.richInline} dangerouslySetInnerHTML={content} />;

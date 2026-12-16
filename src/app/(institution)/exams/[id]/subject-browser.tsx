@@ -3,12 +3,24 @@
 import * as React from "react";
 import Link from "next/link";
 import type { PaperStatus } from "@prisma/client";
-import { Plus, Search } from "lucide-react";
+import { Loader2, Plus, Search } from "lucide-react";
+import { Field } from "@/components/master/form-fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n/client";
 import { PAPER_STATUS_LABEL } from "@/lib/exam-status";
+import { emptyActionState } from "@/lib/form-state";
+import { createPaperFromSlot } from "@/lib/paper-actions";
+import { cn } from "@/lib/utils";
 
 const paperStatusBadge = {
   DRAFT: "muted",
@@ -40,6 +52,130 @@ export type SubjectCardData = {
   slots: SubjectSlot[];
 };
 
+function NewSetDialog({
+  subject,
+  onClose,
+}: {
+  subject: SubjectCardData | null;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const [selectedSlotId, setSelectedSlotId] = React.useState("");
+  const [state, formAction, pending] = React.useActionState(
+    createPaperFromSlot,
+    emptyActionState,
+  );
+
+  React.useEffect(() => {
+    if (!subject) return;
+    setSelectedSlotId(subject.slots[0]?.id ?? "");
+  }, [subject]);
+
+  return (
+    <Dialog open={subject !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{t("New question set")}</DialogTitle>
+          <DialogDescription>
+            {subject ? `${subject.subjectName} — ${t("Name the set, then add questions and finalise it like any other paper.")}` : ""}
+          </DialogDescription>
+        </DialogHeader>
+
+        {subject ? (
+          <form action={formAction} className="flex flex-col gap-4">
+            <input type="hidden" name="slotId" value={selectedSlotId} />
+
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-foreground">
+                {t("Paper type")}
+              </p>
+              <div
+                role="radiogroup"
+                aria-label={t("Paper type")}
+                className="grid gap-1.5 rounded-xl bg-surface p-1"
+                style={{
+                  gridTemplateColumns: `repeat(${Math.max(1, subject.slots.length)}, minmax(0, 1fr))`,
+                }}
+              >
+                {subject.slots.map((slot) => {
+                  const active = slot.id === selectedSlotId;
+                  return (
+                    <button
+                      key={slot.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setSelectedSlotId(slot.id)}
+                      className={cn(
+                        "h-9 rounded-lg px-3 text-xs font-semibold transition-colors",
+                        active
+                          ? "border border-brand/40 bg-white text-brand shadow-xs"
+                          : "border border-transparent text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {slot.paperType}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label={t("Set name")} htmlFor="modal-set-name">
+                <Input
+                  id="modal-set-name"
+                  name="setName"
+                  placeholder={t("Set A")}
+                  maxLength={40}
+                />
+              </Field>
+              <Field label={t("Set name in Bangla")} htmlFor="modal-set-name-bn">
+                <Input
+                  id="modal-set-name-bn"
+                  name="setNameBn"
+                  placeholder={t("Set A")}
+                  maxLength={40}
+                />
+              </Field>
+            </div>
+
+            <p className="text-xs text-muted-foreground">
+              {t(
+                "Optional — leave both blank for a single paper with no set. A name is printed on the paper so students and teachers can tell sets apart.",
+              )}
+            </p>
+
+            {state.error ? (
+              <p className="text-xs text-danger" role="alert">
+                {state.error}
+              </p>
+            ) : null}
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onClose}
+                disabled={pending}
+              >
+                {t("Cancel")}
+              </Button>
+              <Button
+                type="submit"
+                variant="brand"
+                disabled={pending || !selectedSlotId}
+              >
+                {pending ? <Loader2 className="animate-spin" /> : <Plus />}
+                {t("Create question set")}
+              </Button>
+            </DialogFooter>
+          </form>
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function SubjectBrowser({
   subjects,
   canCreatePaper,
@@ -49,6 +185,8 @@ export function SubjectBrowser({
 }) {
   const t = useT();
   const [query, setQuery] = React.useState("");
+  const [activeSubject, setActiveSubject] =
+    React.useState<SubjectCardData | null>(null);
   const needle = query.trim().toLowerCase();
   const visible = needle
     ? subjects.filter((subject) =>
@@ -84,6 +222,7 @@ export function SubjectBrowser({
             return (
               <div
                 key={subject.subjectId}
+                data-subject-card={subject.subjectId}
                 className="flex flex-col gap-4 rounded-2xl border border-border/70 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
               >
                 <div className="flex items-start justify-between gap-3">
@@ -95,7 +234,7 @@ export function SubjectBrowser({
                   </span>
                 </div>
 
-                <div className="flex flex-col divide-y divide-border/60">
+                <div className="flex flex-1 flex-col divide-y divide-border/60">
                   {subject.slots.map((slot) => {
                     return (
                       <div
@@ -113,7 +252,11 @@ export function SubjectBrowser({
                                   marks: slot.marks,
                                 })}
                               </span>
-                            ) : null}
+                            ) : (
+                              <span className="text-xs text-muted-foreground">
+                                {t("Not started")}
+                              </span>
+                            )}
                           </div>
                         </div>
 
@@ -141,31 +284,35 @@ export function SubjectBrowser({
                               </Link>
                             ))}
                           </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">
-                            {t("Not started")}
-                          </span>
-                        )}
-
-                        <div className="flex flex-wrap items-center justify-end gap-1">
-                          {canCreatePaper ? (
-                            <Button asChild size="sm" variant="outline">
-                              <Link href={`/create?slot=${slot.id}`}>
-                                {t("New set")}
-                                <Plus />
-                              </Link>
-                            </Button>
-                          ) : null}
-                        </div>
+                        ) : null}
                       </div>
                     );
                   })}
                 </div>
+
+                {canCreatePaper && subject.slots.length > 0 ? (
+                  <div className="flex justify-end border-t border-border/60 pt-3">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setActiveSubject(subject)}
+                    >
+                      {t("New set")}
+                      <Plus />
+                    </Button>
+                  </div>
+                ) : null}
               </div>
             );
           })}
         </div>
       )}
+
+      <NewSetDialog
+        subject={activeSubject}
+        onClose={() => setActiveSubject(null)}
+      />
     </div>
   );
 }

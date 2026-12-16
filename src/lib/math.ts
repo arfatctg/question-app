@@ -1,0 +1,316 @@
+/**
+ * Lightweight, zero-dependency inline math renderer for `$...$` and `\(...\)`
+ * expressions (fractions, powers, roots, pi, geometry symbols, operators).
+ * Produces pure HTML+CSS that works in React, contentEditable previews,
+ * browser print, and headless Puppeteer PDF export without external fonts.
+ */
+
+const SYMBOL_MAP: Record<string, string> = {
+  "\\pi": "π",
+  "\\times": "×",
+  "\\div": "÷",
+  "\\pm": "±",
+  "\\mp": "∓",
+  "\\cdot": "·",
+  "\\leq": "≤",
+  "\\le": "≤",
+  "\\geq": "≥",
+  "\\ge": "≥",
+  "\\neq": "≠",
+  "\\ne": "≠",
+  "\\approx": "≈",
+  "\\equiv": "≡",
+  "\\infty": "∞",
+  "\\triangle": "△",
+  "\\angle": "∠",
+  "\\circ": "°",
+  "\\degree": "°",
+  "\\perp": "⊥",
+  "\\parallel": "∥",
+  "\\therefore": "∴",
+  "\\because": "∵",
+  "\\theta": "θ",
+  "\\alpha": "α",
+  "\\beta": "β",
+  "\\gamma": "γ",
+  "\\delta": "δ",
+  "\\Delta": "Δ",
+  "\\Sigma": "Σ",
+  "\\Omega": "Ω",
+  "\\Rightarrow": "⇒",
+  "\\rightarrow": "→",
+  "\\to": "→",
+  "\\leftarrow": "←",
+  "\\notin": "∉",
+  "\\in": "∈",
+  "\\subset": "⊂",
+  "\\cup": "∪",
+  "\\cap": "∩",
+  "\\emptyset": "∅",
+  "\\%": "%",
+};
+
+function readBraced(src: string, start: number): { content: string; end: number } | null {
+  if (src[start] !== "{") return null;
+  let depth = 0;
+  for (let i = start; i < src.length; i += 1) {
+    if (src[i] === "{") depth += 1;
+    else if (src[i] === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        return { content: src.slice(start + 1, i), end: i + 1 };
+      }
+    }
+  }
+  return null;
+}
+
+function readAtom(src: string, start: number): { content: string; end: number } | null {
+  let i = start;
+  while (i < src.length && src[i] === " ") i += 1;
+  if (i >= src.length) return null;
+
+  if (src[i] === "{") return readBraced(src, i);
+
+  if (src[i] === "\\") {
+    const cmdMatch = /^\\[a-zA-Z]+/.exec(src.slice(i));
+    if (cmdMatch) {
+      return { content: cmdMatch[0], end: i + cmdMatch[0].length };
+    }
+  }
+
+  return { content: src[i], end: i + 1 };
+}
+
+function renderMathBody(expr: string): string {
+  let out = "";
+  let i = 0;
+
+  while (i < expr.length) {
+    if (expr.startsWith("\\frac", i) || expr.startsWith("\\dfrac", i)) {
+      const cmdLen = expr.startsWith("\\dfrac", i) ? 6 : 5;
+      let cursor = i + cmdLen;
+      while (cursor < expr.length && expr[cursor] === " ") cursor += 1;
+      const num = readAtom(expr, cursor);
+      if (num) {
+        let denStart = num.end;
+        while (denStart < expr.length && expr[denStart] === " ") denStart += 1;
+        const den = readAtom(expr, denStart);
+        if (den) {
+          out += `<span class="math-frac"><span class="math-frac-num">${renderMathBody(num.content)}</span><span class="math-frac-den">${renderMathBody(den.content)}</span></span>`;
+          i = den.end;
+          continue;
+        }
+      }
+    }
+
+    if (expr.startsWith("\\sqrt", i)) {
+      let cursor = i + 5;
+      while (cursor < expr.length && expr[cursor] === " ") cursor += 1;
+      let indexHtml = "";
+      if (expr[cursor] === "[") {
+        const closeBracket = expr.indexOf("]", cursor + 1);
+        if (closeBracket !== -1) {
+          const idxExpr = expr.slice(cursor + 1, closeBracket);
+          indexHtml = `<sup class="math-sqrt-idx">${renderMathBody(idxExpr)}</sup>`;
+          cursor = closeBracket + 1;
+          while (cursor < expr.length && expr[cursor] === " ") cursor += 1;
+        }
+      }
+      const body = readAtom(expr, cursor);
+      if (body) {
+        out += `<span class="math-sqrt">${indexHtml}<span class="math-sqrt-rad" contenteditable="false">√</span><span class="math-sqrt-body">${renderMathBody(body.content)}</span></span>`;
+        i = body.end;
+        continue;
+      }
+    }
+
+    if (expr[i] === "^" || expr[i] === "_") {
+      const tag = expr[i] === "^" ? "sup" : "sub";
+      const atom = readAtom(expr, i + 1);
+      if (atom) {
+        if (tag === "sup" && (atom.content === "\\circ" || atom.content === "\\degree")) {
+          out += "°";
+        } else {
+          out += `<${tag}>${renderMathBody(atom.content)}</${tag}>`;
+        }
+        i = atom.end;
+        continue;
+      }
+    }
+
+    if (expr[i] === "\\") {
+      if (expr[i + 1] === "%") {
+        out += "%";
+        i += 2;
+        continue;
+      }
+      const cmdMatch = /^\\[a-zA-Z]+/.exec(expr.slice(i));
+      if (cmdMatch) {
+        const cmd = cmdMatch[0];
+        if (cmd in SYMBOL_MAP) {
+          out += SYMBOL_MAP[cmd];
+          i += cmd.length;
+          continue;
+        }
+        if (cmd === "\\left" || cmd === "\\right") {
+          i += cmd.length;
+          continue;
+        }
+      }
+    }
+
+    if (expr[i] === "{" || expr[i] === "}") {
+      i += 1;
+      continue;
+    }
+
+    out += expr[i];
+    i += 1;
+  }
+
+  return out;
+}
+
+const INLINE_MATH_PATTERN =
+  /\\\(([^<\n]+?)\\\)|\$(?!\s)([^<\n$]+?)(?<!\s)\$/g;
+
+/** Returns true when `html` contains `$...$` or `\(...\)` math syntax. */
+export function hasMathSyntax(html: string): boolean {
+  INLINE_MATH_PATTERN.lastIndex = 0;
+  return INLINE_MATH_PATTERN.test(html);
+}
+
+/**
+ * Replaces `$...$` and `\(...\)` math delimiters in already-sanitized HTML
+ * with styled HTML math elements. Leaves `$100` prices untouched.
+ */
+export function renderMathInHtml(html: string): string {
+  if (!html || (!html.includes("$") && !html.includes("\\("))) return html;
+  return html.replace(
+    INLINE_MATH_PATTERN,
+    (match, parenExpr: string | undefined, dollarExpr: string | undefined) => {
+      const expr = parenExpr ?? dollarExpr ?? "";
+      // Avoid treating "$10 and $20" style currency as math.
+      if (dollarExpr && /^\d+(?:[.,]\d+)?(?:\s|$)/.test(dollarExpr) && !/[\\^_{}]/.test(dollarExpr)) {
+        return match;
+      }
+      return `<span class="math-expr">${renderMathBody(expr)}</span>`;
+    },
+  );
+}
+
+function findMatchingSpanEnd(html: string, openTagEnd: number): number {
+  let depth = 1;
+  let i = openTagEnd;
+  while (i < html.length) {
+    const nextOpen = html.indexOf("<span", i);
+    const nextClose = html.indexOf("</span>", i);
+    if (nextClose === -1) return html.length;
+    if (nextOpen !== -1 && nextOpen < nextClose) {
+      depth += 1;
+      const tagEnd = html.indexOf(">", nextOpen);
+      i = tagEnd === -1 ? nextOpen + 5 : tagEnd + 1;
+    } else {
+      depth -= 1;
+      if (depth === 0) return nextClose;
+      i = nextClose + 7;
+    }
+  }
+  return html.length;
+}
+
+function extractSpanByClass(html: string, className: string): string | null {
+  const pattern = new RegExp(
+    `<span\\b[^>]*class="[^"]*\\b${className}\\b[^"]*"[^>]*>`,
+    "i",
+  );
+  const match = pattern.exec(html);
+  if (!match) return null;
+  const start = match.index + match[0].length;
+  const end = findMatchingSpanEnd(html, start);
+  return html.slice(start, end);
+}
+
+function innerMathToLatex(html: string): string {
+  const converted = mathHtmlToSource(html, true);
+  return converted
+    .replace(/<sup>([\s\S]*?)<\/sup>/gi, (_, body: string) => `^{${body}}`)
+    .replace(/<sub>([\s\S]*?)<\/sub>/gi, (_, body: string) => `_{${body}}`)
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\u200B/g, "")
+    .trim();
+}
+
+/**
+ * Converts visual `.math-frac` / `.math-sqrt` / `.math-expr` spans edited in
+ * RichTextEditor back into portable `$...$` LaTeX syntax for storage.
+ */
+export function mathHtmlToSource(html: string, insideMath = false): string {
+  if (!html) return html;
+  const out = html.replace(/\u200B/g, "");
+
+  const spanPattern =
+    /<span\b[^>]*class="[^"]*\b(math-expr|math-frac|math-sqrt)\b[^"]*"[^>]*>/i;
+
+  let result = "";
+  let cursor = 0;
+
+  while (cursor < out.length) {
+    const slice = out.slice(cursor);
+    const match = spanPattern.exec(slice);
+    if (!match) {
+      result += slice;
+      break;
+    }
+
+    const matchStart = cursor + match.index;
+    result += out.slice(cursor, matchStart);
+
+    const openEnd = matchStart + match[0].length;
+    const closeStart = findMatchingSpanEnd(out, openEnd);
+    const inner = out.slice(openEnd, closeStart);
+    const kind = match[1].toLowerCase();
+
+    if (kind === "math-frac") {
+      const numRaw = extractSpanByClass(inner, "math-frac-num") ?? "";
+      const denRaw = extractSpanByClass(inner, "math-frac-den") ?? "";
+      const latex = `\\frac{${innerMathToLatex(numRaw)}}{${innerMathToLatex(denRaw)}}`;
+      result += insideMath ? latex : `$${latex}$`;
+    } else if (kind === "math-sqrt") {
+      const idxMatch = /<sup\b[^>]*class="[^"]*\bmath-sqrt-idx\b[^"]*"[^>]*>([\s\S]*?)<\/sup>/i.exec(inner);
+      const bodyRaw = extractSpanByClass(inner, "math-sqrt-body") ?? "";
+      const idxLatex = idxMatch ? innerMathToLatex(idxMatch[1]) : "";
+      const latex = idxLatex
+        ? `\\sqrt[${idxLatex}]{${innerMathToLatex(bodyRaw)}}`
+        : `\\sqrt{${innerMathToLatex(bodyRaw)}}`;
+      result += insideMath ? latex : `$${latex}$`;
+    } else {
+      const body = innerMathToLatex(inner);
+      result += insideMath ? body : body ? `$${body}$` : "";
+    }
+
+    cursor = closeStart + (out.startsWith("</span>", closeStart) ? 7 : 0);
+  }
+
+  return result;
+}
+
+export const MATH_TOOLBAR_ITEMS = [
+  { label: "Fraction", short: "a/b", snippet: "$\\frac{a}{b}$" },
+  { label: "Power", short: "x²", snippet: "$x^{2}$" },
+  { label: "Subscript", short: "x₂", snippet: "$x_{1}$" },
+  { label: "Root", short: "√x", snippet: "$\\sqrt{x}$" },
+  { label: "nth root", short: "ⁿ√x", snippet: "$\\sqrt[3]{x}$" },
+  { label: "Pi", short: "π", snippet: "$\\pi$" },
+  { label: "Degree", short: "°", snippet: "$90^\\circ$" },
+  { label: "Triangle", short: "△", snippet: "$\\triangle ABC$" },
+  { label: "Angle", short: "∠", snippet: "$\\angle ABC$" },
+  { label: "Multiply", short: "×", snippet: "×" },
+  { label: "Divide", short: "÷", snippet: "÷" },
+  { label: "Plus/minus", short: "±", snippet: "±" },
+  { label: "Less or equal", short: "≤", snippet: "≤" },
+  { label: "Greater or equal", short: "≥", snippet: "≥" },
+  { label: "Not equal", short: "≠", snippet: "≠" },
+] as const;

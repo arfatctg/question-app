@@ -17,6 +17,11 @@ import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 import { groupRichImages, sanitizeRichHtml } from "@/lib/questions";
 import { VoiceButton } from "@/components/questions/voice-dictation";
+import {
+  MATH_TOOLBAR_ITEMS,
+  mathHtmlToSource,
+  renderMathInHtml,
+} from "@/lib/math";
 
 const TOOLS = [
   { command: "bold", label: "Bold", icon: Bold },
@@ -56,13 +61,18 @@ export function RichTextEditor({
 }) {
   const t = useT();
   const placeholderText = placeholder ?? t("Type here…");
-  const initialHtml = React.useMemo(
+  const initialSource = React.useMemo(
     () => groupRichImages(sanitize(defaultValue)),
     [sanitize, defaultValue],
   );
-  const [html, setHtml] = React.useState(initialHtml);
+  const initialVisual = React.useMemo(
+    () => renderMathInHtml(initialSource),
+    [initialSource],
+  );
+  const [html, setHtml] = React.useState(initialSource);
   const [uploading, setUploading] = React.useState(false);
   const [uploadError, setUploadError] = React.useState("");
+  const [mathOpen, setMathOpen] = React.useState(false);
   const editorRef = React.useRef<HTMLDivElement>(null);
   const fileRef = React.useRef<HTMLInputElement>(null);
 
@@ -71,21 +81,100 @@ export function RichTextEditor({
   // Write the starting HTML once, and again only when the default changes.
   React.useEffect(() => {
     const editor = editorRef.current;
-    if (!editor || editor.innerHTML === initialHtml) return;
-    editor.innerHTML = initialHtml;
-    setHtml(initialHtml);
-  }, [initialHtml]);
+    if (!editor || mathHtmlToSource(editor.innerHTML) === initialSource) return;
+    editor.innerHTML = initialVisual;
+    setHtml(initialSource);
+  }, [initialSource, initialVisual]);
 
   function sync() {
     const editor = editorRef.current;
     if (!editor) return;
-    setHtml(editor.innerHTML);
-    onChange?.(editor.innerHTML);
+    const source = mathHtmlToSource(editor.innerHTML);
+    setHtml(source);
+    onChange?.(source);
+  }
+
+  function exitInlineTag(tagNames: string[]) {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return false;
+    let node: Node | null = sel.anchorNode;
+    let targetEl: HTMLElement | null = null;
+    while (node && node !== editorRef.current) {
+      if (
+        node instanceof HTMLElement &&
+        tagNames.includes(node.tagName.toLowerCase())
+      ) {
+        targetEl = node;
+        break;
+      }
+      node = node.parentNode;
+    }
+    if (!targetEl || !targetEl.parentNode) return false;
+
+    const spacer = document.createTextNode("\u200B");
+    if (targetEl.nextSibling) {
+      targetEl.parentNode.insertBefore(spacer, targetEl.nextSibling);
+    } else {
+      targetEl.parentNode.appendChild(spacer);
+    }
+    const range = document.createRange();
+    range.setStart(spacer, 1);
+    range.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    sync();
+    return true;
   }
 
   function run(command: string) {
     editorRef.current?.focus();
+    if (
+      (command === "superscript" || command === "subscript") &&
+      document.queryCommandState(command) &&
+      exitInlineTag([command === "superscript" ? "sup" : "sub"])
+    ) {
+      return;
+    }
     document.execCommand(command, false);
+    sync();
+  }
+
+  function insertMath(snippet: string) {
+    editorRef.current?.focus();
+    const visual = renderMathInHtml(snippet);
+    if (visual === snippet) {
+      document.execCommand("insertText", false, snippet);
+      sync();
+      return;
+    }
+
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) {
+      document.execCommand("insertHTML", false, `${visual}\u200B`);
+      sync();
+      return;
+    }
+
+    const range = sel.getRangeAt(0);
+    range.deleteContents();
+    const temp = document.createElement("div");
+    temp.innerHTML = visual;
+    const frag = document.createDocumentFragment();
+    let lastNode: Node | null = null;
+    while (temp.firstChild) {
+      lastNode = frag.appendChild(temp.firstChild);
+    }
+    const spacer = document.createTextNode("\u200B");
+    frag.appendChild(spacer);
+    range.insertNode(frag);
+
+    const nextRange = document.createRange();
+    if (lastNode) {
+      nextRange.setStart(spacer, 1);
+      nextRange.collapse(true);
+    }
+    sel.removeAllRanges();
+    sel.addRange(nextRange);
     sync();
   }
 
@@ -141,6 +230,23 @@ export function RichTextEditor({
         >
           <Eraser className="size-4" />
         </button>
+        <button
+          type="button"
+          title={t("Math")}
+          aria-label={t("Math")}
+          aria-pressed={mathOpen}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => setMathOpen((open) => !open)}
+          className={cn(
+            "flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-semibold transition",
+            mathOpen
+              ? "bg-white text-brand shadow-2xs"
+              : "text-muted-foreground hover:bg-white hover:text-foreground",
+          )}
+        >
+          <span>Σ</span>
+          <span className="hidden sm:inline">{t("Math")}</span>
+        </button>
         <VoiceButton
           editorRef={editorRef}
           onInsert={sync}
@@ -178,6 +284,22 @@ export function RichTextEditor({
           </>
         ) : null}
       </div>
+      {mathOpen ? (
+        <div className="flex flex-wrap items-center gap-1 border-b border-border/60 bg-white/60 px-2.5 py-1.5">
+          {MATH_TOOLBAR_ITEMS.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              title={`${item.label}: ${item.snippet}`}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => insertMath(item.snippet)}
+              className="rounded-lg border border-border/70 bg-white px-2 py-0.5 text-xs font-medium text-foreground transition hover:border-brand/50 hover:text-brand"
+            >
+              {item.short}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {uploadError ? (
         <p className="px-4 pt-2 text-xs text-destructive">{uploadError}</p>
       ) : null}
@@ -191,9 +313,37 @@ export function RichTextEditor({
         suppressContentEditableWarning
         data-placeholder={placeholderText}
         onInput={sync}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowRight") {
+            const sel = window.getSelection();
+            if (sel && sel.isCollapsed && sel.anchorNode?.nodeType === Node.TEXT_NODE) {
+              const text = sel.anchorNode.textContent ?? "";
+              if (sel.anchorOffset >= text.length) {
+                const parent = sel.anchorNode.parentElement;
+                if (
+                  parent &&
+                  (parent.tagName === "SUP" || parent.tagName === "SUB") &&
+                  !sel.anchorNode.nextSibling
+                ) {
+                  event.preventDefault();
+                  exitInlineTag(["sup", "sub"]);
+                }
+              }
+            }
+          }
+        }}
         onBlur={() => {
           const editor = editorRef.current;
-          if (editor && !editor.innerText.trim()) editor.innerHTML = "";
+          if (editor) {
+            if (!editor.innerText.trim()) {
+              editor.innerHTML = "";
+            } else {
+              const rendered = renderMathInHtml(editor.innerHTML);
+              if (rendered !== editor.innerHTML) {
+                editor.innerHTML = rendered;
+              }
+            }
+          }
           sync();
         }}
         onPaste={(event) => {
@@ -203,7 +353,7 @@ export function RichTextEditor({
           document.execCommand(
             "insertHTML",
             false,
-            groupRichImages(sanitize(pasted)),
+            renderMathInHtml(groupRichImages(sanitize(pasted))),
           );
           sync();
         }}
