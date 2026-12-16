@@ -27,6 +27,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { MathText } from "@/components/ui/math-text";
 import { useT } from "@/i18n/client";
 import type {
   ExtractedQuestion,
@@ -1522,7 +1523,7 @@ function QuestionCard({
             ) : null}
 
             <p className="text-sm font-medium">
-              {stemText || question.preview}
+              <MathText text={stemText || question.preview} />
             </p>
 
             {pictures.length > 0 ? (
@@ -1700,7 +1701,7 @@ function QuestionCard({
                           )}
                         >
                           <span>{"ABCD"[index]}.</span>
-                          <span>{plain(option)}</span>
+                          <MathText text={plain(option)} />
                         </button>
                       ) : (
                         <div
@@ -1710,7 +1711,7 @@ function QuestionCard({
                           )}
                         >
                           <span>{"ABCD"[index]}.</span>
-                          <span>{plain(option)}</span>
+                          <MathText text={plain(option)} />
                         </div>
                       )}
                     </li>

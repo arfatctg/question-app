@@ -22,13 +22,21 @@ import {
   Shuffle,
   Trash2,
   Type,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { MathText } from "@/components/ui/math-text";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale, useT } from "@/i18n/client";
 import { PAPER_TYPE_LABEL } from "@/lib/exam-status";
@@ -288,6 +296,7 @@ export function PaperBuilder({
   const [settingsKey, setSettingsKey] = React.useState<string | null>(null);
   const [partDialogKey, setPartDialogKey] = React.useState<string | null>(null);
   const [viewMode, setViewMode] = React.useState<"cards" | "visual">("cards");
+  const [rightPanelOpen, setRightPanelOpen] = React.useState(false);
   const groups = React.useMemo(
     () => groupPaperItems(items, sections, sectionTypes),
     [items, sections, sectionTypes],
@@ -1356,7 +1365,7 @@ export function PaperBuilder({
         </div>
       </Card>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-3">
@@ -1739,8 +1748,16 @@ export function PaperBuilder({
                                       className="block w-full text-left"
                                     >
                                       <p className="line-clamp-2 text-sm leading-relaxed">
-                                        {payloadExcerpt(item.snapshot.payload, 180) ||
-                                          t("Untitled question")}
+                                        {payloadExcerpt(item.snapshot.payload, 180) ? (
+                                          <MathText
+                                            text={payloadExcerpt(
+                                              item.snapshot.payload,
+                                              180,
+                                            )}
+                                          />
+                                        ) : (
+                                          t("Untitled question")
+                                        )}
                                       </p>
                                     </button>
                                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -1872,104 +1889,167 @@ export function PaperBuilder({
         </div>
 
         {editable ? (
-          <div className="flex flex-col gap-3 lg:sticky lg:top-6">
-            <Card className="flex flex-col gap-2.5 p-4">
-              <div className="flex items-baseline justify-between gap-2">
-                <h2 className="text-sm font-semibold">{t("Parts")}</h2>
-                <span className="text-xs text-muted-foreground">
-                  {t("Part dividers")}
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {t(
-                  "A board-style divider such as “Part B : Writing (30 Marks)” between groups.",
-                )}
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={addPart}
-                className="justify-between"
-              >
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <Type className="size-4 shrink-0" />
-                  <span className="truncate">{t("Add a part")}</span>
-                </span>
-                <Plus className="shrink-0" />
-              </Button>
-            </Card>
-            {canAddQuestions ? (
-              <>
-            {isPrimaryPaper ? (
-              <Card className="flex flex-col gap-2.5 p-4">
-                <div className="flex items-baseline justify-between gap-2">
-                  <h2 className="text-sm font-semibold">{t("Add a section")}</h2>
-                  <span className="text-xs text-muted-foreground">
-                    {t("Question types")}
-                  </span>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  {sectionTypes.map((def) => {
-                    const added = usedKinds.has(def.key);
-                    return (
-                      <Button
-                        key={def.id}
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={limitReached || added}
-                        title={
-                          added
-                            ? t("This section is already in the paper.")
-                            : undefined
+          <>
+            {(() => {
+              const sidebarContent = (
+                <div className="flex flex-col gap-4">
+                  <Card className="flex flex-col gap-2.5 rounded-2xl border border-border/80 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h2 className="text-sm font-semibold">{t("Parts")}</h2>
+                      <span className="text-xs text-muted-foreground">
+                        {t("Part dividers")}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {t(
+                        "A board-style divider such as “Part B : Writing (30 Marks)” between groups.",
+                      )}
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setRightPanelOpen(false);
+                        addPart();
+                      }}
+                      className="justify-between rounded-xl"
+                    >
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <Type className="size-4 shrink-0" />
+                        <span className="truncate">{t("Add a part")}</span>
+                      </span>
+                      <Plus className="shrink-0" />
+                    </Button>
+                  </Card>
+                  {canAddQuestions ? (
+                    <>
+                      {isPrimaryPaper ? (
+                        <Card className="flex flex-col gap-2.5 rounded-2xl border border-border/80 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <h2 className="text-sm font-semibold">
+                              {t("Add a section")}
+                            </h2>
+                            <span className="text-xs text-muted-foreground">
+                              {t("Question types")}
+                            </span>
+                          </div>
+                          <div className="flex flex-col gap-1.5">
+                            {sectionTypes.map((def) => {
+                              const added = usedKinds.has(def.key);
+                              return (
+                                <Button
+                                  key={def.id}
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={limitReached || added}
+                                  title={
+                                    added
+                                      ? t("This section is already in the paper.")
+                                      : undefined
+                                  }
+                                  onClick={() => {
+                                    setRightPanelOpen(false);
+                                    setPicker({
+                                      kind: def,
+                                      replaceQuestionId: null,
+                                    });
+                                  }}
+                                  className="justify-between rounded-xl"
+                                >
+                                  <span className="truncate">
+                                    {bengali ? def.labelBn : def.label}
+                                  </span>
+                                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                                    {added
+                                      ? t("Added")
+                                      : defaultSectionMarks(
+                                          def.perItemMarks,
+                                          def.defaultChoose,
+                                          bengali,
+                                        )}
+                                  </span>
+                                </Button>
+                              );
+                            })}
+                          </div>
+                        </Card>
+                      ) : null}
+                      <BuilderSearch
+                        paperId={paper.id}
+                        chapters={chapters}
+                        sourceTypes={sourceTypes}
+                        questionTypeKeys={questionTypeKeys}
+                        sectionTypes={sectionTypes}
+                        bengali={bengali}
+                        addedIds={addedIds}
+                        limitReached={limitReached}
+                        onAdd={(item) =>
+                          addQuestion(snapshotFromSearch(item), item.marks)
                         }
-                        onClick={() =>
-                          setPicker({ kind: def, replaceQuestionId: null })
-                        }
-                        className="justify-between"
-                      >
-                        <span className="truncate">
-                          {bengali ? def.labelBn : def.label}
-                        </span>
-                        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                          {added
-                            ? t("Added")
-                            : defaultSectionMarks(
-                                def.perItemMarks,
-                                def.defaultChoose,
-                                bengali,
-                              )}
-                        </span>
-                      </Button>
-                    );
-                  })}
+                        onPreview={(item) => {
+                          setRightPanelOpen(false);
+                          setModal({
+                            snapshot: snapshotFromSearch(item),
+                            inPaper: addedIds.has(item.id),
+                            marks: clampItemMarks(item.marks),
+                          });
+                        }}
+                      />
+                    </>
+                  ) : null}
                 </div>
-              </Card>
-            ) : null}
-            <BuilderSearch
-              paperId={paper.id}
-              chapters={chapters}
-              sourceTypes={sourceTypes}
-              questionTypeKeys={questionTypeKeys}
-              sectionTypes={sectionTypes}
-              bengali={bengali}
-              addedIds={addedIds}
-              limitReached={limitReached}
-              onAdd={(item) =>
-                addQuestion(snapshotFromSearch(item), item.marks)
-              }
-              onPreview={(item) =>
-                setModal({
-                  snapshot: snapshotFromSearch(item),
-                  inPaper: addedIds.has(item.id),
-                  marks: clampItemMarks(item.marks),
-                })
-              }
-            />
-              </>
-            ) : null}
-          </div>
+              );
+
+              return (
+                <>
+                  <aside className="hidden rounded-2xl border border-border/80 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.02)] lg:sticky lg:top-4 lg:block lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto">
+                    {sidebarContent}
+                  </aside>
+
+                  <Button
+                    type="button"
+                    variant="brand"
+                    onClick={() => setRightPanelOpen(true)}
+                    aria-label={t("Add questions")}
+                    className="fixed right-5 bottom-5 z-40 h-12 gap-2 rounded-full px-5 shadow-lg lg:hidden"
+                  >
+                    <Plus className="size-4" />
+                    <span>{t("Add questions")}</span>
+                  </Button>
+
+                  <Dialog
+                    open={rightPanelOpen}
+                    onOpenChange={setRightPanelOpen}
+                  >
+                    <DialogContent
+                      showCloseButton={false}
+                      className="top-0 right-0 left-auto flex h-dvh w-[min(360px,calc(100vw-1rem))] max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-l border-border bg-[#f4f5f4] p-0 lg:hidden"
+                    >
+                      <div className="flex shrink-0 items-center justify-between border-b border-border bg-white px-4 py-3">
+                        <DialogTitle className="text-sm font-semibold">
+                          {t("Add questions")}
+                        </DialogTitle>
+                        <DialogClose asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t("Close")}
+                          >
+                            <X className="size-4" />
+                          </Button>
+                        </DialogClose>
+                      </div>
+                      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                        {sidebarContent}
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                </>
+              );
+            })()}
+          </>
         ) : null}
       </div>
 

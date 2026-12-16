@@ -20,6 +20,7 @@ import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { MathText } from "@/components/ui/math-text";
 import { PageHeader } from "@/components/ui/page-header";
 import {
   Select,
@@ -555,7 +556,11 @@ export function LibraryWorkspace({
                         </div>
 
                         <p className="line-clamp-2 text-sm leading-relaxed text-foreground">
-                          {item.excerpt || t("Untitled question")}
+                          {item.excerpt ? (
+                            <MathText text={item.excerpt} />
+                          ) : (
+                            t("Untitled question")
+                          )}
                         </p>
 
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">

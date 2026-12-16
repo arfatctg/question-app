@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import type { QuestionStatus, QuestionType } from "@prisma/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { MathText } from "@/components/ui/math-text";
 import {
   Table,
   TableBody,
@@ -275,7 +276,7 @@ export function QuestionTable({
                     href={`/master/questions/${row.id}`}
                     className="line-clamp-2 font-medium text-foreground hover:underline"
                   >
-                    {row.excerpt}
+                    <MathText text={row.excerpt} />
                   </Link>
                   <div className="mt-1 flex items-center gap-2 text-xs">
                     {row.scope.length ? <span>{row.scope.join(" · ")}</span> : null}

@@ -4,6 +4,7 @@ import {
   mathHtmlToSource,
   renderMathInHtml,
 } from "@/lib/math";
+import { questionExcerpt } from "@/lib/questions";
 
 describe("math rendering", () => {
   it("detects inline math syntax", () => {
@@ -48,5 +49,19 @@ describe("math rendering", () => {
     expect(back).toBe(
       "<p>Simplify $\\frac{1}{A}$ and $\\sqrt{5}$ and $\\sqrt[3]{8}$</p>",
     );
+  });
+
+  it("renders trig functions and avoids cutting mid-math in excerpts", () => {
+    const trig = renderMathInHtml(
+      "$\\tan A = \\frac{1}{\\sqrt{3}}$ এবং $\\csc^2 A - \\sec^2 A$",
+    );
+    expect(trig).toContain("tan A =");
+    expect(trig).toContain("csc<sup>2</sup> A - sec<sup>2</sup> A");
+
+    const excerpt = questionExcerpt(
+      "$\\tan A = \\frac{1}{\\sqrt{3}}$ হলে, $\\csc^2 A - \\sec^2 A$ এর মান নির্ণয় করো।",
+      45,
+    );
+    expect((excerpt.match(/\$/g) ?? []).length % 2).toBe(0);
   });
 });

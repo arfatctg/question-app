@@ -466,7 +466,17 @@ export function normalizeForCompare(input: string) {
 
 export function questionExcerpt(stem: string, length = 120) {
   const text = stripHtml(stem);
-  return text.length > length ? `${text.slice(0, length - 1).trimEnd()}…` : text;
+  if (text.length <= length) return text;
+  let cut = text.slice(0, length - 1).trimEnd();
+  // Avoid cutting in the middle of an inline `$...$` math expression.
+  const dollarCount = (cut.match(/\$/g) ?? []).length;
+  if (dollarCount % 2 === 1) {
+    const lastDollar = cut.lastIndexOf("$");
+    if (lastDollar > 12) {
+      cut = cut.slice(0, lastDollar).trimEnd();
+    }
+  }
+  return `${cut}…`;
 }
 
 export function isMcqPayload(payload: QuestionPayload): payload is McqPayload {

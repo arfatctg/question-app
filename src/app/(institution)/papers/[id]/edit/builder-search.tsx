@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { MathText } from "@/components/ui/math-text";
 import { useT } from "@/i18n/client";
 import { typeLabelFor, type PaperGroupTypeLabel } from "@/lib/paper-groups";
 import { buildQuestionTypeFilterOptions } from "@/lib/question-type-filter";
@@ -138,8 +139,8 @@ export function BuilderSearch({
   }, [loadMore, nextCursor]);
 
   return (
-    <Card className="order-first flex flex-col overflow-hidden p-0 lg:order-none">
-      <div className="flex flex-col gap-2.5 border-b border-border/60 p-3">
+    <Card className="flex flex-col overflow-hidden rounded-2xl border border-border/80 bg-white p-0 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+      <div className="flex flex-col gap-2.5 border-b border-border/60 p-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{t("Add questions")}</h2>
           <Badge variant="muted">
@@ -240,7 +241,11 @@ export function BuilderSearch({
                       className="min-w-0 flex-1 text-left"
                     >
                       <p className="truncate text-sm leading-relaxed">
-                        {item.excerpt || t("Untitled question")}
+                        {item.excerpt ? (
+                          <MathText text={item.excerpt} />
+                        ) : (
+                          t("Untitled question")
+                        )}
                       </p>
                     </button>
                     <Button

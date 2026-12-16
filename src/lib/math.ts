@@ -47,6 +47,18 @@ const SYMBOL_MAP: Record<string, string> = {
   "\\cup": "∪",
   "\\cap": "∩",
   "\\emptyset": "∅",
+  "\\sin": "sin",
+  "\\cos": "cos",
+  "\\tan": "tan",
+  "\\cot": "cot",
+  "\\sec": "sec",
+  "\\csc": "csc",
+  "\\log": "log",
+  "\\ln": "ln",
+  "\\lim": "lim",
+  "\\max": "max",
+  "\\min": "min",
+  "\\deg": "deg",
   "\\%": "%",
 };
 

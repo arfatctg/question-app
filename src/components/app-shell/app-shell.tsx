@@ -112,7 +112,7 @@ function NavLinks({
   onNavigate?: () => void;
 }) {
   return (
-    <nav className="flex flex-1 flex-col gap-3 overflow-y-auto px-1">
+    <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-2">
       {nav.map((item) => {
         const active = isActive(pathname, item);
         return (
@@ -122,10 +122,10 @@ function NavLinks({
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "group flex h-13 items-center justify-between gap-3 rounded-full px-6 text-2xl transition-colors",
+              "group flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm transition-colors",
               active
-                ? "bg-surface-alt text-foreground"
-                : "text-muted-foreground hover:bg-surface-alt/60 hover:text-foreground",
+                ? "bg-surface font-semibold text-foreground"
+                : "text-muted-foreground hover:bg-surface/60 hover:text-foreground",
             )}
           >
             <span className="truncate">{item.label}</span>
@@ -149,9 +149,9 @@ function InstitutionSwitcher({ tenant }: { tenant: ShellTenant }) {
 
   if (!hasChoice && !tenant.isSupport) {
     return (
-      <div className="mt-4 flex items-center gap-2 px-1 text-sm text-muted-foreground">
+      <div className="mt-3 flex items-center gap-2 rounded-xl border border-border/80 bg-surface/40 px-3 py-2 text-xs font-medium text-foreground">
         <span
-          className="size-2.5 shrink-0 rounded-full"
+          className="size-2 shrink-0 rounded-full"
           style={{ backgroundColor: tenant.institution.brandColor }}
         />
         <span className="truncate">{tenant.institution.name}</span>
@@ -164,16 +164,14 @@ function InstitutionSwitcher({ tenant }: { tenant: ShellTenant }) {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="mt-4 flex w-full items-center gap-2 rounded-full bg-white/70 px-3 py-2 text-left text-sm transition-colors hover:bg-white focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
+          className="mt-3 flex w-full items-center gap-2 rounded-xl border border-border/80 bg-surface/40 px-3 py-2 text-left text-xs font-medium text-foreground transition-colors hover:bg-surface focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
         >
           <span
-            className="size-2.5 shrink-0 rounded-full"
+            className="size-2 shrink-0 rounded-full"
             style={{ backgroundColor: tenant.institution.brandColor }}
           />
-          <span className="truncate font-medium">
-            {tenant.institution.name}
-          </span>
-          <ChevronDown className="ml-auto size-4 shrink-0 text-muted-foreground" />
+          <span className="truncate">{tenant.institution.name}</span>
+          <ChevronDown className="ml-auto size-3.5 shrink-0 text-muted-foreground" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-[280px]">
@@ -212,13 +210,17 @@ function InstitutionSwitcher({ tenant }: { tenant: ShellTenant }) {
 
 function UserCard({ user }: { user: ShellUser }) {
   return (
-    <div className="mt-3 flex items-center gap-3 rounded-3xl bg-white/60 p-3">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-ink-soft text-xs font-semibold text-white">
+    <div className="flex items-center gap-2.5 px-1">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-alt text-xs font-semibold text-foreground">
         {initials(user.name) || "U"}
       </span>
       <div className="min-w-0">
-        <p className="truncate text-sm font-semibold">{user.name}</p>
-        <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+        <p className="truncate text-xs font-semibold text-foreground">
+          {user.name}
+        </p>
+        <p className="truncate text-[11px] text-muted-foreground">
+          {user.email}
+        </p>
       </div>
     </div>
   );
@@ -230,7 +232,7 @@ function SignOutButton({ className }: { className?: string }) {
     <form action={signOutAction} className={className}>
       <Button
         type="submit"
-        className="h-14 w-full rounded-full bg-ink-soft text-sm font-semibold tracking-wide text-white hover:bg-black"
+        className="h-9 w-full rounded-full bg-ink-soft text-xs font-semibold tracking-wide text-white hover:bg-black"
       >
         {t("LOG OUT")}
       </Button>
@@ -257,37 +259,37 @@ export function AppShell({
   const tenantLogoUrl = tenant?.institution.logoUrl;
 
   const brandBlock = (
-    <div className="flex flex-col px-6 pt-6 pb-6">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
+    <div className="flex flex-col px-4 pt-4 pb-2">
+      <div className="flex items-center justify-between gap-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           {tenantLogoUrl ? (
             <Image
               src={tenantLogoUrl}
               alt=""
-              width={40}
-              height={40}
+              width={32}
+              height={32}
               unoptimized
-              className="size-10 shrink-0 rounded-full object-cover"
+              className="size-8 shrink-0 rounded-lg object-cover"
             />
           ) : null}
           {tenantLogoUrl || !brandLogoUrl ? (
-            <p className="min-w-0 truncate text-[2rem] leading-tight font-semibold tracking-tight">
+            <p className="min-w-0 truncate text-lg leading-tight font-bold tracking-tight">
               {brandName}
             </p>
           ) : (
             <Image
               src={brandLogoUrl}
               alt={brandName}
-              width={198}
-              height={42}
+              width={160}
+              height={34}
               unoptimized
-              className="h-10 w-auto max-w-[210px] object-contain"
+              className="h-8 w-auto max-w-[175px] object-contain"
             />
           )}
         </div>
       </div>
       {variant === "master" ? (
-        <span className="mt-3 inline-flex w-fit rounded-full bg-ink-soft px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.14em] text-white uppercase">
+        <span className="mt-2 inline-flex w-fit rounded-full bg-ink-soft px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.14em] text-white uppercase">
           {badge}
         </span>
       ) : null}
@@ -299,8 +301,8 @@ export function AppShell({
     <div
       className={
         tenant
-          ? "tenant-theme min-h-screen p-3 sm:p-4 lg:p-6 print:p-0"
-          : "min-h-screen p-3 sm:p-4 lg:p-6 print:p-0"
+          ? "tenant-theme min-h-screen bg-[#f4f5f4] print:bg-white print:p-0"
+          : "min-h-screen bg-[#f4f5f4] print:bg-white print:p-0"
       }
       style={
         tenant
@@ -313,22 +315,22 @@ export function AppShell({
           : undefined
       }
     >
-      <div className="mx-auto flex w-full max-w-[1680px] gap-4 lg:gap-8 print:block print:max-w-none">
-        <div className="sticky top-6 hidden h-[calc(100vh-3rem)] w-[280px] shrink-0 flex-col gap-3 lg:flex xl:w-[320px] print:hidden">
-          <aside
-            aria-label={t("Primary")}
-            className="flex min-h-0 flex-1 flex-col rounded-panel bg-surface p-3"
-          >
+      <div className="mx-auto flex min-h-screen w-full max-w-[1680px] print:block print:max-w-none">
+        <aside
+          aria-label={t("Primary")}
+          className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col justify-between border-r border-border/80 bg-white lg:flex print:hidden"
+        >
+          <div className="flex min-h-0 flex-1 flex-col">
             {brandBlock}
             <NavLinks nav={nav} pathname={pathname} />
-            <div className="px-1">
-              <UserCard user={user} />
-            </div>
-          </aside>
-          <SignOutButton className="shrink-0" />
-        </div>
+          </div>
+          <div className="shrink-0 space-y-3 border-t border-border/60 p-4">
+            <UserCard user={user} />
+            <SignOutButton />
+          </div>
+        </aside>
 
-        <div className="flex min-w-0 flex-1 flex-col gap-5">
+        <div className="flex min-w-0 flex-1 flex-col gap-5 p-3 sm:p-5 lg:p-6 print:p-0">
           {tenant?.isSupport ? (
             <div className="flex flex-col gap-3 rounded-3xl bg-ink-soft px-5 py-4 text-sm text-white sm:flex-row sm:items-center print:hidden">
               <div className="flex min-w-0 items-center gap-3">
@@ -390,58 +392,61 @@ export function AppShell({
               </DialogTrigger>
               <DialogContent
                 showCloseButton={false}
-                className="top-3 left-3 h-[calc(100dvh-1.5rem)] w-[min(320px,calc(100vw-1.5rem))] max-w-none translate-x-0 translate-y-0 gap-0 rounded-panel border-0 bg-surface p-3"
+                className="top-0 left-0 flex h-dvh w-[min(280px,calc(100vw-2rem))] max-w-none translate-x-0 translate-y-0 flex-col justify-between gap-0 rounded-none border-r border-border bg-white p-0"
               >
                 <DialogTitle className="sr-only">{t("Navigation")}</DialogTitle>
-                <div className="flex items-center justify-between gap-3 px-3 pt-3 pb-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    {tenantLogoUrl ? (
-                      <Image
-                        src={tenantLogoUrl}
-                        alt=""
-                        width={32}
-                        height={32}
-                        unoptimized
-                        className="size-8 shrink-0 rounded-full object-cover"
-                      />
-                    ) : null}
-                    {tenantLogoUrl || !brandLogoUrl ? (
-                      <span className="min-w-0 truncate text-2xl font-semibold tracking-tight">
-                        {brandName}
-                      </span>
-                    ) : (
-                      <Image
-                        src={brandLogoUrl}
-                        alt={brandName}
-                        width={198}
-                        height={42}
-                        unoptimized
-                        className="h-8 w-auto max-w-[190px] object-contain"
-                      />
-                    )}
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      {tenantLogoUrl ? (
+                        <Image
+                          src={tenantLogoUrl}
+                          alt=""
+                          width={28}
+                          height={28}
+                          unoptimized
+                          className="size-7 shrink-0 rounded-lg object-cover"
+                        />
+                      ) : null}
+                      {tenantLogoUrl || !brandLogoUrl ? (
+                        <span className="min-w-0 truncate text-lg font-bold tracking-tight">
+                          {brandName}
+                        </span>
+                      ) : (
+                        <Image
+                          src={brandLogoUrl}
+                          alt={brandName}
+                          width={160}
+                          height={34}
+                          unoptimized
+                          className="h-7 w-auto max-w-[165px] object-contain"
+                        />
+                      )}
+                    </div>
+                    <DialogClose asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t("Close navigation")}
+                      >
+                        <X className="size-4" />
+                      </Button>
+                    </DialogClose>
                   </div>
-                  <DialogClose asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t("Close navigation")}
-                    >
-                      <X className="size-5" />
-                    </Button>
-                  </DialogClose>
+                  {tenant ? (
+                    <div className="px-4 pb-2">
+                      <InstitutionSwitcher tenant={tenant} />
+                    </div>
+                  ) : null}
+                  <NavLinks
+                    nav={nav}
+                    pathname={pathname}
+                    onNavigate={() => setMobileOpen(false)}
+                  />
                 </div>
-                <NavLinks
-                  nav={nav}
-                  pathname={pathname}
-                  onNavigate={() => setMobileOpen(false)}
-                />
-                <div className="px-2 pb-1">
-                  <LanguageSwitcher className="h-12 w-full bg-white/70" />
-                </div>
-                <div className="px-2">
+                <div className="shrink-0 space-y-3 border-t border-border/60 p-4">
+                  <LanguageSwitcher className="h-9 w-full bg-surface/60" />
                   <UserCard user={user} />
-                </div>
-                <div className="px-2 pt-3">
                   <SignOutButton />
                 </div>
               </DialogContent>
