@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BookOpenCheck, CheckCircle2, Search, Upload } from "lucide-react";
+import { BookOpenCheck, CheckCircle2, Upload } from "lucide-react";
+import { PrimarySectionWorkspace } from "@/components/primary/primary-section-workspace";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { getLocale, getT } from "@/i18n/server";
 import { db } from "@/lib/db";
+import { isPrimaryLevel } from "@/lib/group-kinds";
 import { typeLabelFor } from "@/lib/paper-groups";
 import { PERMISSIONS } from "@/lib/permissions";
 import {
@@ -22,7 +23,11 @@ import {
 import { loadActiveSectionTypes } from "@/lib/section-types";
 import { parseQuestionPayload, payloadExcerpt } from "@/lib/questions";
 import { canMaster, requireMasterAccess } from "@/lib/session";
-import { resolveClassSubject } from "@/lib/taxonomy-alias";
+import {
+  curriculumOwnerClassId,
+  resolveClassSubject,
+} from "@/lib/taxonomy-alias";
+import { QuestionFilters } from "./question-filters";
 import { QuestionTable, type QuestionTableRow } from "./question-table";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -31,9 +36,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const PAGE_SIZE = 20;
-
-const SELECT_CLASS =
-  "h-11 w-full rounded-full border border-transparent bg-surface px-4 text-sm text-foreground outline-none transition focus-visible:border-border focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-ring/25";
 
 function first(value: string | string[] | undefined) {
   return typeof value === "string" ? value.trim() : "";
@@ -52,6 +54,7 @@ export default async function GlobalQuestionsPage({
   const session = await requireMasterAccess(PERMISSIONS.questionView);
   const params = await searchParams;
 
+  const tab = first(params.tab) === "primary" ? "primary" : "questions";
   const filters = readGlobalQuestionFilters(params);
   const {
     q,
@@ -72,19 +75,29 @@ export default async function GlobalQuestionsPage({
   const page =
     Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1;
 
-  const [total, classes, subjects, draftCount, matchingDraftCount] =
+  const ownerClassId = classId ? await curriculumOwnerClassId(classId) : "";
+
+  const [total, classes, classSubjects, draftCount, matchingDraftCount] =
     await Promise.all([
       db.question.count({ where }),
       db.class.findMany({
         where: { isActive: true },
         orderBy: { level: "asc" },
-        select: { id: true, name: true, nameBn: true },
+        select: { id: true, name: true, nameBn: true, level: true },
       }),
-      db.subject.findMany({
-        where: { isActive: true },
-        orderBy: { name: "asc" },
-        select: { id: true, name: true, nameBn: true },
-      }),
+      ownerClassId
+        ? db.classSubject.findMany({
+            where: {
+              classId: ownerClassId,
+              isActive: true,
+              subject: { isActive: true },
+            },
+            orderBy: { subject: { name: "asc" } },
+            select: {
+              subject: { select: { id: true, name: true, nameBn: true } },
+            },
+          })
+        : Promise.resolve([]),
       db.question.count({
         where: {
           institutionId: null,
@@ -95,6 +108,7 @@ export default async function GlobalQuestionsPage({
       }),
       db.question.count({ where: { ...where, status: "DRAFT" } }),
     ]);
+  const subjects = classSubjects.map((link) => link.subject);
 
   const classSubject =
     classId && subjectId ? await resolveClassSubject(classId, subjectId) : null;
@@ -225,6 +239,8 @@ export default async function GlobalQuestionsPage({
   const canDelete = canMaster(session, PERMISSIONS.questionDelete);
   const canCreate = canMaster(session, PERMISSIONS.questionCreate);
   const canImport = canMaster(session, PERMISSIONS.questionImport);
+  const primaryClasses = classes.filter((row) => isPrimaryLevel(row.level));
+  const showPrimary = tab === "primary" && primaryClasses.length > 0;
 
   return (
     <div className="flex flex-col gap-5">
@@ -259,110 +275,76 @@ export default async function GlobalQuestionsPage({
         </div>
       ) : null}
 
-      <Card>
-        <CardHeader className="p-5 pb-0">
-          <form
-            method="get"
-            action="/master/questions"
-            className="grid gap-3 md:grid-cols-2 xl:grid-cols-4"
+      {primaryClasses.length > 0 ? (
+        <div
+          role="tablist"
+          aria-label={t("Global Question Bank")}
+          className="inline-flex h-11 w-fit items-center justify-center rounded-full bg-surface p-1 text-muted-foreground"
+        >
+          <Link
+            href="/master/questions"
+            role="tab"
+            aria-selected={!showPrimary}
+            className={`inline-flex h-full items-center justify-center rounded-full px-5 text-sm font-medium whitespace-nowrap transition-all ${
+              !showPrimary
+                ? "bg-primary text-primary-foreground"
+                : "hover:text-foreground"
+            }`}
           >
-            <div className="relative md:col-span-2">
-              <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                name="q"
-                defaultValue={q}
-                placeholder={t("Search question, options or answers…")}
-                aria-label={t("Search questions")}
-                className="pl-11"
-              />
-            </div>
-            <select
-              name="type"
-              defaultValue={type ?? ""}
-              aria-label={t("Filter by question type")}
-              className={SELECT_CLASS}
-            >
-              <option value="">{t("All types")}</option>
-              <option value="MCQ">{t("MCQ")}</option>
-              <option value="CQ">{t("CQ")}</option>
-            </select>
-            <select
-              name="questionType"
-              defaultValue={typeFilterValue}
-              aria-label={t("Filter by question type")}
-              className={SELECT_CLASS}
-              disabled={typeOptions.length === 0}
-            >
-              <option value="">{t("All question types")}</option>
-              {typeOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <select
-              name="status"
-              defaultValue={status ?? ""}
-              aria-label={t("Filter by status")}
-              className={SELECT_CLASS}
-            >
-              <option value="">{t("All statuses")}</option>
-              <option value="DRAFT">{t("Draft")}</option>
-              <option value="PUBLISHED">{t("Published")}</option>
-              <option value="ARCHIVED">{t("Archived")}</option>
-            </select>
-            <select
-              name="classId"
-              defaultValue={classId}
-              aria-label={t("Filter by class")}
-              className={SELECT_CLASS}
-            >
-              <option value="">{t("All classes")}</option>
-              {classes.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {labelFor(item.name, item.nameBn)}
-                </option>
-              ))}
-            </select>
-            <select
-              name="subjectId"
-              defaultValue={subjectId}
-              aria-label={t("Filter by subject")}
-              className={SELECT_CLASS}
-            >
-              <option value="">{t("All subjects")}</option>
-              {subjects.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {labelFor(item.name, item.nameBn)}
-                </option>
-              ))}
-            </select>
-            {chapters.length > 0 ? (
-              <select
-                name="chapterId"
-                defaultValue={chapterId}
-                aria-label={t("Filter by chapter")}
-                className={SELECT_CLASS}
-              >
-                <option value="">{t("All chapters")}</option>
-                {chapters.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {labelFor(item.title, item.titleBn)}
-                  </option>
-                ))}
-              </select>
-            ) : null}
-            <div className="flex items-center gap-2 md:col-span-2 xl:col-span-4">
-              <Button type="submit" size="sm">
-                {t("Apply filters")}
-              </Button>
-              {filtered ? (
-                <Button asChild variant="ghost" size="sm">
-                  <Link href="/master/questions">{t("Clear")}</Link>
-                </Button>
-              ) : null}
-            </div>
-          </form>
+            {t("Questions")}
+          </Link>
+          <Link
+            href="/master/questions?tab=primary"
+            role="tab"
+            aria-selected={showPrimary}
+            className={`inline-flex h-full items-center justify-center rounded-full px-5 text-sm font-medium whitespace-nowrap transition-all ${
+              showPrimary
+                ? "bg-primary text-primary-foreground"
+                : "hover:text-foreground"
+            }`}
+          >
+            {t("Primary")}
+          </Link>
+        </div>
+      ) : null}
+
+      {showPrimary ? (
+        <PrimarySectionWorkspace
+          scope="master"
+          classes={primaryClasses}
+          sectionTypes={sectionTypes}
+          taxonomyApi="/api/master/taxonomy"
+        />
+      ) : (
+        <Card>
+        <CardHeader className="p-5 pb-0">
+          <QuestionFilters
+            initial={{
+              q,
+              classId,
+              subjectId,
+              chapterId,
+              type: type ?? "",
+              questionType: typeFilterValue,
+              status: status ?? "",
+            }}
+            classes={classes
+              .filter((item) => !isPrimaryLevel(item.level))
+              .map((item) => ({
+                value: item.id,
+                label: labelFor(item.name, item.nameBn),
+              }))}
+            subjects={subjects.map((item) => ({
+              value: item.id,
+              label: labelFor(item.name, item.nameBn),
+            }))}
+            chapters={chapters.map((item) => ({
+              value: item.id,
+              label: labelFor(item.title, item.titleBn),
+            }))}
+            questionTypes={typeOptions}
+            filtered={filtered}
+          />
         </CardHeader>
 
         <CardContent className="p-0 pt-4">
@@ -440,6 +422,7 @@ export default async function GlobalQuestionsPage({
           )}
         </CardContent>
       </Card>
+      )}
     </div>
   );
 }

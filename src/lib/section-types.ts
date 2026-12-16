@@ -174,7 +174,15 @@ export async function questionTypeForClassSubject(
  * the draft's type; otherwise the fallback for that type (MCQ or CQ).
  */
 export function resolveDraftQuestionTypeKey(
-  draft: { type: "MCQ" | "CQ"; questionTypeKey?: string | null },
+  draft: {
+    type: "MCQ" | "CQ";
+    questionTypeKey?: string | null;
+    parts?: readonly unknown[];
+    passage?: string;
+    tableCompletion?: unknown;
+    matchingColumns?: unknown;
+    sentenceOrder?: unknown;
+  },
   registeredTypes: readonly SectionTypeOption[],
   fallback: SectionTypeOption | null,
 ): string | null {
@@ -182,6 +190,19 @@ export function resolveDraftQuestionTypeKey(
     ? registeredTypes.find((type) => type.key === draft.questionTypeKey)
     : undefined;
   if (typed && SHAPE_STORAGE_TYPE[typed.shape] === draft.type) return typed.key;
+  // A single-prompt CQ with no lettered parts or structured grid is a short/topic
+  // question rather than a multi-part creative (srijonshil) question.
+  if (
+    draft.type === "CQ" &&
+    (!draft.parts || draft.parts.length === 0) &&
+    !draft.tableCompletion &&
+    !draft.matchingColumns &&
+    !draft.sentenceOrder &&
+    !draft.passage?.trim()
+  ) {
+    const shortType = registeredTypes.find((type) => type.shape === "pair");
+    if (shortType) return shortType.key;
+  }
   return fallback?.key ?? null;
 }
 

@@ -21,6 +21,8 @@ import {
   type TableCompletion,
 } from "@/lib/questions";
 import { buildFingerprint } from "@/lib/question-fingerprint";
+import { SHAPE_STORAGE_TYPE } from "@/lib/group-kinds";
+import { sectionTypesForClassSubject } from "@/lib/section-types";
 import { requireWriteAccess } from "@/lib/subscription-access";
 import { curriculumClassIds } from "@/lib/taxonomy-alias";
 import { can, getTenantContext, tenantViewer } from "@/lib/tenant";
@@ -80,6 +82,7 @@ export type LibraryQuestionEditInput = {
   marks: number | null;
   source: string;
   difficulty: QuestionDifficulty | "";
+  questionTypeKey?: string | null;
   passage?: string;
   gapAnswers?: string[];
   tableCompletion?: TableCompletion;
@@ -97,6 +100,7 @@ export type LibrarySaveResult =
       marks: number | null;
       language: "BN" | "EN" | "MIXED";
       difficulty: QuestionDifficulty | null;
+      questionTypeKey: string | null;
       payload: ReturnType<typeof parseQuestionPayload>;
     }
   | { ok: false; error: string };
@@ -164,6 +168,25 @@ export async function saveLibraryQuestion(
     return { ok: false, error: t("You can only edit questions you created.") };
   }
 
+  let nextQuestionTypeKey = question.questionTypeKey;
+  if (input.questionTypeKey !== undefined) {
+    const requested = input.questionTypeKey?.trim() || null;
+    if (!requested) {
+      nextQuestionTypeKey = null;
+    } else {
+      const offered = await sectionTypesForClassSubject(
+        question.classId,
+        question.subjectId,
+      );
+      const matched = offered.find(
+        (type) =>
+          type.key === requested &&
+          SHAPE_STORAGE_TYPE[type.shape] === question.type,
+      );
+      if (matched) nextQuestionTypeKey = matched.key;
+    }
+  }
+
   const draft: QuestionDraft = {
     type: question.type,
     language: input.language,
@@ -179,7 +202,7 @@ export async function saveLibraryQuestion(
     tableCompletion: input.tableCompletion,
     matchingColumns: input.matchingColumns,
     sentenceOrder: input.sentenceOrder,
-    questionTypeKey: question.questionTypeKey,
+    questionTypeKey: nextQuestionTypeKey,
   };
   const validation = validateQuestionDraft(draft);
   if (!validation.ok) return { ok: false, error: t.text(validation.error) };
@@ -193,6 +216,7 @@ export async function saveLibraryQuestion(
       data: {
         language: input.language,
         difficulty,
+        questionTypeKey: nextQuestionTypeKey,
         payload: validation.payload as unknown as Prisma.InputJsonValue,
         marks: validation.marks,
         searchText: validation.searchText,
@@ -223,6 +247,7 @@ export async function saveLibraryQuestion(
       marks: validation.marks,
       language: input.language,
       difficulty,
+      questionTypeKey: nextQuestionTypeKey,
       payload: validation.payload,
     };
   }
@@ -253,6 +278,7 @@ export async function saveLibraryQuestion(
       data: {
         language: input.language,
         difficulty,
+        questionTypeKey: nextQuestionTypeKey,
         payload: validation.payload as unknown as Prisma.InputJsonValue,
         marks: validation.marks,
         searchText: validation.searchText,
@@ -287,6 +313,7 @@ export async function saveLibraryQuestion(
       marks: validation.marks,
       language: input.language,
       difficulty,
+      questionTypeKey: nextQuestionTypeKey,
       payload: validation.payload,
     };
   }
@@ -307,7 +334,7 @@ export async function saveLibraryQuestion(
       institutionId: tenant.institution.id,
       ...pickTaxonomy(question),
       type: question.type,
-      questionTypeKey: question.questionTypeKey,
+      questionTypeKey: nextQuestionTypeKey,
       status: "PUBLISHED",
       language: input.language,
       difficulty,
@@ -349,6 +376,7 @@ export async function saveLibraryQuestion(
     marks: validation.marks,
     language: input.language,
     difficulty,
+    questionTypeKey: nextQuestionTypeKey,
     payload: validation.payload,
   };
 }

@@ -423,6 +423,9 @@ export const institution = {
   "Paper type": "প্রশ্নপত্রের ধরন",
   "Math": "গণিত",
   "Math preview": "গণিত প্রিভিউ",
+  "Select placement first": "প্রথমে শ্রেণি ও বিষয় নির্বাচন করুন",
+  "Choose a class, subject, and question type in Placement to load the matching fields.":
+    "সংশ্লিষ্ট ঘরগুলো দেখতে ডানদিকের প্লেসমেন্ট থেকে শ্রেণি, বিষয় এবং প্রশ্নের ধরন নির্বাচন করুন।",
   "No active plan is on record for this institution yet.":
     "এই প্রতিষ্ঠানের জন্য এখনো কোনো সক্রিয় প্ল্যানের তথ্য নেই।",
   "No answer marked (optional)": "কোনো উত্তর চিহ্নিত নেই (ঐচ্ছিক)",

@@ -292,6 +292,19 @@ export function QuestionComposer({
       <input type="hidden" name="type" value={type} />
 
       <div className="flex flex-col gap-4">
+        {!classId || !classSubjectId || (questionTypes.length > 0 && !questionTypeKey) ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("Select placement first")}</CardTitle>
+              <CardDescription>
+                {t(
+                  "Choose a class, subject, and question type in Placement to load the matching fields.",
+                )}
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        ) : (
+        <>
         <Card>
           <CardHeader>
             <CardTitle>{t("Question")}</CardTitle>
@@ -492,11 +505,13 @@ export function QuestionComposer({
             </CardContent>
           </Card>
         )}
+        </>
+        )}
       </div>
 
       <aside
         aria-label={t("Question settings")}
-        className="flex flex-col gap-4 xl:sticky xl:top-6"
+        className="order-first flex flex-col gap-4 xl:order-last xl:sticky xl:top-6"
       >
         <Card>
           <CardHeader>
@@ -714,7 +729,12 @@ export function QuestionComposer({
               type="button"
               variant="outline"
               onClick={handlePreview}
-              disabled={pending}
+              disabled={
+                pending ||
+                !classId ||
+                !classSubjectId ||
+                (questionTypes.length > 0 && !questionTypeKey)
+              }
             >
               {t("Preview")}
             </Button>

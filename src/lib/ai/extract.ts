@@ -258,6 +258,7 @@ export type ExtractionQuestionEdit = {
     stem: string;
     parts: QuestionDraftPart[];
     marks: number | null;
+    questionTypeKey?: string | null;
     options?: string[];
     correctIndex?: number;
     /** The structured layout a type prints; sent only when the card edits it. */
@@ -279,6 +280,7 @@ export function normalizeExtractionEdit(edit: ExtractionQuestionEdit): {
     stem: string;
     parts: QuestionDraftPart[];
     marks: number | null;
+    questionTypeKey?: string | null;
     options?: string[];
     correctIndex?: number;
     passage?: string;
@@ -316,6 +318,14 @@ export function normalizeExtractionEdit(edit: ExtractionQuestionEdit): {
         correctIndex: part.isMcq ? part.correctIndex : -1,
     }));
 
+    const questionTypeKey =
+        edit.questionTypeKey === undefined
+            ? undefined
+            : typeof edit.questionTypeKey === "string" &&
+                edit.questionTypeKey.trim()
+              ? edit.questionTypeKey.trim().toLowerCase().slice(0, 80)
+              : null;
+
     const normalized = {
         stem: sanitizeRichHtml(edit.stem ?? ""),
         parts,
@@ -325,6 +335,7 @@ export function normalizeExtractionEdit(edit: ExtractionQuestionEdit): {
             edit.marks > 0
                 ? Math.min(edit.marks, 100)
                 : null,
+        ...(questionTypeKey !== undefined ? { questionTypeKey } : {}),
         ...normalizeEditLayout(edit),
     };
 
@@ -509,7 +520,7 @@ const LAYOUT_RULES = `Detecting the question type and layout:
 - Every question is printed under an instruction, usually in bold or italics just before it (for example "Fill in the blanks with the words from the box", "Complete the passage using suitable connectors", "Read the passage and complete the table"). Read that instruction, then look at how the item is laid out. The instruction tells you the type; it is never part of the question text.
 - Set "questionTypeKey" to the key listed for this subject whose printed instruction and layout match. Use the exact lower-case key. Set it to null when nothing in the list fits.
 - A type whose layout is "mcq" is returned with "type":"MCQ"; every other layout is "type":"CQ". Each lettered MCQ under one instruction is its own "type":"MCQ" question, with the printed letter and the printable option markers ("(i)", "(ii)", "(iii)", "(iv)") left out; never group them as parts of one CQ.
-- Lettered short questions under one instruction ("Answer the following questions" with (a), (b), (c) …) are each a complete question too: return one question per letter, with only that letter's own question as the stem or part "a", and the shared instruction left out.
+- Lettered short questions under one instruction ("Answer the following questions", "সংক্ষিপ্ত-উত্তর প্রশ্ন", "যে কোনো দশটি প্রশ্নের উত্তর দাও" with (a), (b), (c) or ক, খ, গ …) are each a complete question too: return one question per letter, with only that letter's own question as the stem or part "a", "questionTypeKey" set to the short-written type when offered (never the multi-part creative/srijonshil type), and the shared instruction left out.
 - Gap-fill paragraph: a paragraph with blanks marked (a) ______, (b) ______ and so on. Put the paragraph in "stem", with every gap kept as (a) ______, and start at its first real sentence: the instruction sentence above it is not part of the paragraph. If the paper prints a separate reference text above the paragraph, put it in "passage"; otherwise leave "passage" empty. Leave "parts" empty. When the paper supplies the answers (for example in an answer key on the same page), put one answer per gap in "gapAnswers" in (a), (b) … order; otherwise leave "gapAnswers" empty.
 - Word box: the instruction says the words, or the right forms of the verbs, are given in a box. Put only the printed box words in "passage", separated by commas with no sentence around them. Put the text with its (a) ______ gaps in "stem", without the instruction sentence. Leave "parts" empty.
 - Information transfer / table completion: a boxed passage followed by a ruled table, with some answer blanks. Put the passage in "passage" and set "stem" to "". Add "tableCompletion": {"caption":"…","columns":["…"],"topRows":[],"rows":[]}. "caption" is the person, place or topic printed above the table, without the instruction sentence; leave it empty when the table prints no caption. "columns" are the printed column headers in order, one string per printed column: count the header cells themselves, never the number of body cells or blanks. Rows printed above the header row (a "Known as" or "Lifespan" band, for example) go in "topRows"; rows printed below the header go in "rows". Each row is an array of that row's cells, left to right, and each cell is {"text":"the printed text","gap":false,"colSpan":1}. Set "colSpan" to the number of printed columns the cell covers — a label that runs across the whole width has "colSpan" equal to the column count — and make each row's spans add up to that count. Set "gap":true only where the paper prints a numbered blank or a ruled answer line, and keep any printed words around that blank inside the cell's "text", but never the paper's own gap number or letter ("1)", "(ii)") and never its dotted or ruled answer line ("………", "______"): the app prints that gap label itself. A genuinely empty cell is {"text":"","gap":false}: never invent a gap, a column or text that is not printed. Put the answers for the gaps in "gapAnswers", reading the table top to bottom ("topRows" first), then left to right.

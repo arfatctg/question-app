@@ -32,7 +32,19 @@ import { useT } from "@/i18n/client";
 import type {
   ExtractedQuestion,
   ExtractionQuestionEdit,
+  ExtractionTypeHint,
 } from "@/lib/ai/extract";
+import {
+  GAP_FILL_COUNT,
+  GAP_FILL_WORDS_COUNT,
+  isGapFillWordsType,
+  isMatchingColumnsType,
+  isSentenceOrderType,
+  isTableCompletionType,
+  PARTS_OF_SENTENCES_KEY,
+  SHAPE_STORAGE_TYPE,
+  type SectionShape,
+} from "@/lib/group-kinds";
 import type { ActionState } from "@/lib/form-state";
 import {
   cqPartKey,
@@ -143,6 +155,7 @@ export function ExtractionReviewForm({
   paperPlacement = false,
   uploadImage,
   typeLabels = {},
+  types = [],
 }: {
   jobId: string;
   questions: ExtractedQuestion[];
@@ -172,6 +185,8 @@ export function ExtractionReviewForm({
   uploadImage?: ReviewImageUpload;
   /** Shows each question's registry type instead of the bare CQ/MCQ badge. */
   typeLabels?: Record<string, string>;
+  /** Full type hints with shapes so changing type updates the edit layout. */
+  types?: ExtractionTypeHint[];
 }) {
   const t = useT();
   const imageUpload = React.useMemo(
@@ -480,6 +495,7 @@ export function ExtractionReviewForm({
               onSaveEdit={(edit) => updateQuestion(jobId, question.id, edit)}
               imageUpload={imageUpload}
               typeLabels={typeLabels}
+              types={types}
               onSaved={() =>
                 setSelected((current) => new Set(current).add(question.id))
               }
@@ -1343,6 +1359,7 @@ function QuestionCard({
   onSaved,
   imageUpload,
   typeLabels,
+  types = [],
 }: {
   question: ExtractedQuestion;
   checked: boolean;
@@ -1364,6 +1381,7 @@ function QuestionCard({
   onSaved: () => void;
   imageUpload?: (file: File) => Promise<string>;
   typeLabels?: Record<string, string>;
+  types?: ExtractionTypeHint[];
 }) {
   const t = useT();
   const partsMarks = question.draft.parts.reduce((sum, part) => sum + part.marks, 0);
@@ -1382,6 +1400,9 @@ function QuestionCard({
   const [optionsInitial, setOptionsInitial] = React.useState<string[]>([]);
   const [correctIndex, setCorrectIndex] = React.useState(-1);
   const [wholeMarks, setWholeMarks] = React.useState("1");
+  const [questionTypeKey, setQuestionTypeKey] = React.useState(
+    question.draft.questionTypeKey ?? "",
+  );
   const [savingEdit, setSavingEdit] = React.useState(false);
   const [editError, setEditError] = React.useState<string | null>(null);
 
@@ -1397,6 +1418,7 @@ function QuestionCard({
     setOptions([...question.draft.options]);
     setCorrectIndex(question.draft.correctIndex);
     setWholeMarks(String(question.draft.marks ?? 1));
+    setQuestionTypeKey(question.draft.questionTypeKey ?? "");
     setEditError(null);
     setEditing(true);
   }
@@ -1411,10 +1433,107 @@ function QuestionCard({
     setLayout((current) => ({ ...current, ...patch }));
   }
 
+  const typeOptions = React.useMemo(() => {
+    if (types.length > 0) {
+      return types
+        .filter((entry) => {
+          const shape = entry.shape.toLowerCase() as SectionShape;
+          const storage = SHAPE_STORAGE_TYPE[shape];
+          return !storage || storage === question.draft.type;
+        })
+        .map((entry) => ({
+          key: entry.key,
+          label: typeLabels?.[entry.key] ?? entry.labelBn ?? entry.label,
+          shape: entry.shape.toLowerCase() as SectionShape,
+        }));
+    }
+    return Object.entries(typeLabels ?? {}).map(([key, label]) => ({
+      key,
+      label,
+      shape: (question.draft.type === "MCQ" ? "mcq" : "parts") as SectionShape,
+    }));
+  }, [types, typeLabels, question.draft.type]);
+
+  function changeQuestionType(nextKey: string) {
+    setQuestionTypeKey(nextKey);
+    const chosen = typeOptions.find((entry) => entry.key === nextKey);
+    if (!chosen || question.draft.type === "MCQ") return;
+
+    const hint = { key: chosen.key, shape: chosen.shape };
+    if (isMatchingColumnsType(hint)) {
+      const colCount =
+        chosen.key.trim().toLowerCase() === PARTS_OF_SENTENCES_KEY ? 3 : 2;
+      setLayout((current) => ({
+        matchingColumns: current.matchingColumns ?? {
+          rows: [
+            Array.from({ length: colCount }, () => ""),
+            Array.from({ length: colCount }, () => ""),
+          ],
+        },
+      }));
+      setParts([]);
+      return;
+    }
+
+    if (isTableCompletionType(hint)) {
+      setLayout((current) => ({
+        passage: current.passage ?? "",
+        gapAnswers: current.gapAnswers?.length ? current.gapAnswers : [""],
+        tableCompletion: current.tableCompletion ?? {
+          caption: "",
+          columns: ["", ""],
+          rows: [
+            [
+              { text: "", gap: false, colSpan: 1 },
+              { text: "", gap: true, colSpan: 1 },
+            ],
+          ],
+        },
+      }));
+      setParts([]);
+      return;
+    }
+
+    if (isSentenceOrderType(hint)) {
+      setLayout((current) => ({
+        sentenceOrder: current.sentenceOrder ?? {
+          sentences: ["", ""],
+          positions: [1, 2],
+        },
+      }));
+      setParts([]);
+      return;
+    }
+
+    if (chosen.shape === "gap_fill") {
+      const count = isGapFillWordsType(hint)
+        ? GAP_FILL_WORDS_COUNT
+        : GAP_FILL_COUNT;
+      setLayout((current) => ({
+        passage: current.passage ?? "",
+        gapAnswers: current.gapAnswers?.length
+          ? current.gapAnswers
+          : Array.from({ length: count }, () => ""),
+      }));
+      setParts([]);
+      return;
+    }
+
+    // Standard parts / pair / topic CQ: clear grid/gap layouts.
+    setLayout({});
+    if (chosen.shape === "parts" && parts.length === 0) {
+      setParts([blankPart()]);
+    }
+  }
+
   function saveEdit() {
     setEditError(null);
     setSavingEdit(true);
 
+    const typePatch =
+      typeOptions.length > 0
+        ? { questionTypeKey: questionTypeKey || null }
+        : {};
     const edit: ExtractionQuestionEdit =
       question.draft.type === "MCQ"
         ? {
@@ -1423,10 +1542,12 @@ function QuestionCard({
             parts: [],
             options,
             correctIndex,
+            ...typePatch,
           }
         : {
             stem,
             marks: parts.length === 0 ? Number(wholeMarks) || 1 : null,
+            ...typePatch,
             parts: parts.map((part, index) => ({
               key: cqPartKey(index),
               text: part.text,
@@ -1594,6 +1715,27 @@ function QuestionCard({
         {question.draft.type === "MCQ" ? (
           editing ? (
             <div className="flex flex-col gap-3 rounded-2xl border border-brand/40 bg-brand-50/30 p-3">
+              {typeOptions.length > 0 ? (
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-xs font-medium text-foreground">
+                    {t("Question type")}
+                  </span>
+                  <select
+                    name={`edit_${question.id}_type`}
+                    value={questionTypeKey}
+                    onChange={(event) => changeQuestionType(event.target.value)}
+                    className={cn(SELECT_CLASS, "h-9 text-xs")}
+                  >
+                    <option value="">{t(question.draft.type)}</option>
+                    {typeOptions.map((opt) => (
+                      <option key={opt.key} value={opt.key}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium text-foreground">
                   {t("Question text")}
@@ -1733,6 +1875,27 @@ function QuestionCard({
           )
         ) : editing ? (
           <div className="flex flex-col gap-3 rounded-2xl border border-brand/40 bg-brand-50/30 p-3">
+            {typeOptions.length > 0 ? (
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-foreground">
+                  {t("Question type")}
+                </span>
+                <select
+                  name={`edit_${question.id}_type`}
+                  value={questionTypeKey}
+                  onChange={(event) => changeQuestionType(event.target.value)}
+                  className={cn(SELECT_CLASS, "h-9 text-xs")}
+                >
+                  <option value="">{t(question.draft.type)}</option>
+                  {typeOptions.map((opt) => (
+                    <option key={opt.key} value={opt.key}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-medium text-foreground">
                 {t("Question text")}

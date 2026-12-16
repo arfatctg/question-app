@@ -14,11 +14,10 @@ export type ShellNavItem = Omit<NavItem, "label"> & { label: string };
 export const institutionNav: NavItem[] = [
   { label: "Home", href: "/home" },
   { label: "Exam", href: "/exams", permission: "exam.view" },
-  { label: "Create", href: "/create", permission: "paper.create" },
-  { label: "Add", href: "/add", permission: "question.create" },
+  { label: "Add Questions", href: "/add", permission: "question.create" },
   { label: "My library", href: "/library", permission: "library.view" },
   { label: "Books", href: "/books", permission: "book.view" },
-  { label: "Questions", href: "/papers", permission: "paper.view" },
+  { label: "Question Papers", href: "/papers", permission: "paper.view" },
   { label: "Institute", href: "/institute", permission: "institution.view" },
   { label: "Profile", href: "/profile" },
   { label: "Setting", href: "/settings", permission: "settings.view" },

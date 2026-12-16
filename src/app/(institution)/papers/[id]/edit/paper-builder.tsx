@@ -871,6 +871,7 @@ export function PaperBuilder({
       language: PaperQuestionSnapshot["language"];
       version: number;
       fingerprint: string;
+      questionTypeKey?: string | null;
     },
   ) {
     const apply = (snapshot: PaperQuestionSnapshot): PaperQuestionSnapshot => ({
@@ -880,6 +881,9 @@ export function PaperBuilder({
       language: patch.language,
       version: patch.version,
       fingerprint: patch.fingerprint,
+      ...(patch.questionTypeKey !== undefined
+        ? { questionTypeKey: patch.questionTypeKey }
+        : {}),
       capturedAt: new Date().toISOString(),
     });
     setItems((prev) =>
@@ -926,6 +930,9 @@ export function PaperBuilder({
       language: edit.language,
       payload: validation.payload,
       marks: validation.marks,
+      ...(edit.draft.questionTypeKey !== undefined
+        ? { questionTypeKey: edit.draft.questionTypeKey }
+        : {}),
       editedInPaper: true,
       capturedAt: new Date().toISOString(),
     });

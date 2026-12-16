@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { getT } from "@/i18n/server";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { SHAPE_STORAGE_TYPE } from "@/lib/group-kinds";
 import { canAccessExam, examScopeWhere, resolveExamScope, type ExamViewer } from "@/lib/exam-access";
 import type { ActionState } from "@/lib/form-state";
 import {
@@ -902,6 +903,7 @@ export type InstitutionQuestionInput = {
   parts: QuestionDraftPart[];
   marks: number | null;
   source: string;
+  questionTypeKey?: string | null;
   /** Boxed reference text of a gap-fill question. */
   passage?: string;
   /** Gap-fill answers in (a)–(j) order. */
@@ -922,6 +924,7 @@ type SaveQuestionResult =
       language: "BN" | "EN" | "MIXED";
       version: number;
       fingerprint: string;
+      questionTypeKey: string | null;
     }
   | { ok: false; error: string };
 
@@ -955,6 +958,8 @@ export async function saveInstitutionQuestion(
       version: true,
       marks: true,
       language: true,
+      classId: true,
+      subjectId: true,
       questionTypeKey: true,
     },
   });
@@ -966,6 +971,25 @@ export async function saveInstitutionQuestion(
       ok: false,
       error: t("That question can only be edited inside its paper."),
     };
+  }
+
+  let nextQuestionTypeKey = question.questionTypeKey;
+  if (input.questionTypeKey !== undefined) {
+    const requested = input.questionTypeKey?.trim() || null;
+    if (!requested) {
+      nextQuestionTypeKey = null;
+    } else {
+      const offered = await sectionTypesForClassSubject(
+        question.classId,
+        question.subjectId,
+      );
+      const matched = offered.find(
+        (type) =>
+          type.key === requested &&
+          SHAPE_STORAGE_TYPE[type.shape] === question.type,
+      );
+      if (matched) nextQuestionTypeKey = matched.key;
+    }
   }
 
   const draft: QuestionDraft = {
@@ -983,7 +1007,7 @@ export async function saveInstitutionQuestion(
     tableCompletion: input.tableCompletion,
     matchingColumns: input.matchingColumns,
     sentenceOrder: input.sentenceOrder,
-    questionTypeKey: question.questionTypeKey,
+    questionTypeKey: nextQuestionTypeKey,
   };
   const validation = validateQuestionDraft(draft);
   if (!validation.ok) return { ok: false, error: t.text(validation.error) };
@@ -992,6 +1016,7 @@ export async function saveInstitutionQuestion(
     where: { id: question.id },
     data: {
       language: input.language,
+      questionTypeKey: nextQuestionTypeKey,
       payload: validation.payload as unknown as Prisma.InputJsonValue,
       marks: validation.marks,
       searchText: validation.searchText,
@@ -1003,6 +1028,7 @@ export async function saveInstitutionQuestion(
       version: true,
       marks: true,
       language: true,
+      questionTypeKey: true,
       payload: true,
       fingerprint: true,
     },
@@ -1025,6 +1051,7 @@ export async function saveInstitutionQuestion(
     language: updated.language,
     version: updated.version,
     fingerprint: updated.fingerprint ?? "",
+    questionTypeKey: updated.questionTypeKey,
   };
 }
 

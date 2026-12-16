@@ -19,7 +19,15 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const classId = url.searchParams.get("classId")?.trim();
+  const subjectId = url.searchParams.get("subjectId")?.trim();
   const classSubjectId = url.searchParams.get("classSubjectId")?.trim();
+
+  if (classId && subjectId) {
+    const types = await sectionTypesForClassSubject(classId, subjectId);
+    return NextResponse.json({
+      questionTypes: types.map(toQuestionTypeOption),
+    });
+  }
 
   if (classSubjectId) {
     const link = await db.classSubject.findUnique({

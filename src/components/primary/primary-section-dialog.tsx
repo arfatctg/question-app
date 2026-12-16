@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Plus, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,7 @@ type Row = {
 
 const MIN_OPTIONS = 2;
 const MAX_OPTIONS = 6;
+const DIALOG_PAGE_SIZE = 15;
 
 function blankRow(key: number, multipleChoice: boolean, chapterId = ""): Row {
   return {
@@ -104,6 +105,9 @@ export function PrimarySectionDialog({
     editing?.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT",
   );
   const [saving, setSaving] = React.useState(false);
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [chapterFilter, setChapterFilter] = React.useState("");
+  const [page, setPage] = React.useState(1);
   const nextKey = React.useRef(rows.length);
 
   const chapterTitle = React.useMemo(() => {
@@ -220,11 +224,70 @@ export function PrimarySectionDialog({
     );
   }
 
+  const filteredRows = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return rows
+      .map((row, index) => ({ row, index }))
+      .filter(({ row }) => {
+        if (chapterFilter && row.chapterId !== chapterFilter) return false;
+        if (!q) return true;
+        return (
+          row.prompt.toLowerCase().includes(q) ||
+          row.answer.toLowerCase().includes(q) ||
+          row.options.some((opt) => opt.toLowerCase().includes(q))
+        );
+      });
+  }, [rows, searchQuery, chapterFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / DIALOG_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedRows = React.useMemo(
+    () =>
+      filteredRows.slice(
+        (safePage - 1) * DIALOG_PAGE_SIZE,
+        safePage * DIALOG_PAGE_SIZE,
+      ),
+    [filteredRows, safePage],
+  );
+
+  const filteredViewItems = React.useMemo(() => {
+    const items = payload?.items ?? [];
+    const q = searchQuery.trim().toLowerCase();
+    return items
+      .map((item, index) => ({ item, index }))
+      .filter(({ item }) => {
+        if (chapterFilter && (item.chapterId ?? "") !== chapterFilter) return false;
+        if (!q) return true;
+        return (
+          item.prompt.toLowerCase().includes(q) ||
+          (item.answer ?? "").toLowerCase().includes(q) ||
+          (item.options ?? []).some((opt) => opt.toLowerCase().includes(q))
+        );
+      });
+  }, [payload?.items, searchQuery, chapterFilter]);
+
+  const totalViewPages = Math.max(
+    1,
+    Math.ceil(filteredViewItems.length / DIALOG_PAGE_SIZE),
+  );
+  const safeViewPage = Math.min(page, totalViewPages);
+  const pagedViewItems = React.useMemo(
+    () =>
+      filteredViewItems.slice(
+        (safeViewPage - 1) * DIALOG_PAGE_SIZE,
+        safeViewPage * DIALOG_PAGE_SIZE,
+      ),
+    [filteredViewItems, safeViewPage],
+  );
+
   function addRow() {
     if (rows.length >= MAX_SECTION_ITEMS) {
       toast.error(t("This section already has the maximum number of items."));
       return;
     }
+    setSearchQuery("");
+    setChapterFilter("");
+    setPage(Math.ceil((rows.length + 1) / DIALOG_PAGE_SIZE));
     setRows((prev) => [
       ...prev,
       blankRow(nextKey.current++, isMcq, prev[prev.length - 1]?.chapterId ?? ""),
@@ -330,7 +393,7 @@ export function PrimarySectionDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex flex-wrap items-center gap-2">
             <span className="font-bengali">{sectionType.labelBn}</span>
@@ -354,8 +417,54 @@ export function PrimarySectionDialog({
                 {toBengaliDigits(marksPerItem)}×{toBengaliDigits(count)}={toBengaliDigits(marks)}
               </span>
             </div>
+            {(payload?.items.length ?? 0) > 8 ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative min-w-44 flex-1">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={searchQuery}
+                    onChange={(event) => {
+                      setSearchQuery(event.target.value);
+                      setPage(1);
+                    }}
+                    placeholder={t("Search")}
+                    className="h-9 pl-8 pr-8 text-sm"
+                  />
+                  {searchQuery ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery("");
+                        setPage(1);
+                      }}
+                      className="absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  ) : null}
+                </div>
+                {chapters.length > 0 ? (
+                  <select
+                    aria-label={t("Chapter")}
+                    value={chapterFilter}
+                    onChange={(event) => {
+                      setChapterFilter(event.target.value);
+                      setPage(1);
+                    }}
+                    className="font-bengali h-9 rounded-full border border-border/70 bg-background px-3 text-xs"
+                  >
+                    <option value="">{t("All chapters")}</option>
+                    {chapters.map((chapter) => (
+                      <option key={chapter.id} value={chapter.id}>
+                        {chapter.titleBn || chapter.title}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
+              </div>
+            ) : null}
             <ol className="flex flex-col gap-1.5 text-sm">
-              {(payload?.items ?? []).map((item, index) => (
+              {pagedViewItems.map(({ item, index }) => (
                 <li key={index} className="flex gap-2">
                   <span className="shrink-0 text-muted-foreground">
                     ({groupItemLabel(index, true)})
@@ -388,6 +497,37 @@ export function PrimarySectionDialog({
                 </li>
               ))}
             </ol>
+            {totalViewPages > 1 ? (
+              <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-2 text-xs text-muted-foreground">
+                <span className="tabular-nums">
+                  {(safeViewPage - 1) * DIALOG_PAGE_SIZE + 1}–
+                  {Math.min(safeViewPage * DIALOG_PAGE_SIZE, filteredViewItems.length)}{" "}
+                  / {filteredViewItems.length}
+                </span>
+                <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={safeViewPage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  >
+                    <ChevronLeft className="size-3.5" />
+                    {t("Previous")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={safeViewPage >= totalViewPages}
+                    onClick={() => setPage((p) => Math.min(totalViewPages, p + 1))}
+                  >
+                    {t("Next")}
+                    <ChevronRight className="size-3.5" />
+                  </Button>
+                </div>
+              </div>
+            ) : null}
           </div>
         ) : (
           <>
@@ -403,8 +543,54 @@ export function PrimarySectionDialog({
                   {t("{count} items", { count: filled.length })}
                 </span>
               </div>
+              {rows.length > 8 ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative min-w-44 flex-1">
+                    <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      value={searchQuery}
+                      onChange={(event) => {
+                        setSearchQuery(event.target.value);
+                        setPage(1);
+                      }}
+                      placeholder={t("Search")}
+                      className="h-9 pl-8 pr-8 text-sm"
+                    />
+                    {searchQuery ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery("");
+                          setPage(1);
+                        }}
+                        className="absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    ) : null}
+                  </div>
+                  {chapters.length > 0 ? (
+                    <select
+                      aria-label={t("Chapter")}
+                      value={chapterFilter}
+                      onChange={(event) => {
+                        setChapterFilter(event.target.value);
+                        setPage(1);
+                      }}
+                      className="font-bengali h-9 rounded-full border border-border/70 bg-background px-3 text-xs"
+                    >
+                      <option value="">{t("All chapters")}</option>
+                      {chapters.map((chapter) => (
+                        <option key={chapter.id} value={chapter.id}>
+                          {chapter.titleBn || chapter.title}
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
+                </div>
+              ) : null}
               <div className="flex flex-col gap-2">
-                {rows.map((row, index) => (
+                {pagedRows.map(({ row, index }) => (
                   <div
                     key={row.key}
                     className={
@@ -529,17 +715,49 @@ export function PrimarySectionDialog({
                   </div>
                 ))}
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="self-start"
-                onClick={addRow}
-                disabled={rows.length >= MAX_SECTION_ITEMS}
-              >
-                <Plus />
-                {t("Add more")}
-              </Button>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={addRow}
+                  disabled={rows.length >= MAX_SECTION_ITEMS}
+                >
+                  <Plus />
+                  {t("Add more")}
+                </Button>
+                {totalPages > 1 ? (
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span className="tabular-nums">
+                      {(safePage - 1) * DIALOG_PAGE_SIZE + 1}–
+                      {Math.min(safePage * DIALOG_PAGE_SIZE, filteredRows.length)} /{" "}
+                      {filteredRows.length}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={safePage <= 1}
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      >
+                        <ChevronLeft className="size-3.5" />
+                        {t("Previous")}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={safePage >= totalPages}
+                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      >
+                        {t("Next")}
+                        <ChevronRight className="size-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
             </div>
 
             {scope === "master" && !append ? (

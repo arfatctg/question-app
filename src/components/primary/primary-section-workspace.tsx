@@ -1,11 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { Eye, Loader2, Pencil, Trash2 } from "lucide-react";
+import { Eye, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { MathText } from "@/components/ui/math-text";
 import {
   Select,
   SelectContent,
@@ -51,18 +52,25 @@ type DialogState = {
   append: boolean;
 };
 
+function plainPreview(value: string | undefined) {
+  if (!value) return "";
+  return value.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+
 export function PrimarySectionWorkspace({
   scope,
   classes,
   sectionTypes,
   taxonomyApi,
   initialSectionId,
+  mode = "all",
 }: {
   scope: PrimarySectionScope;
   classes: PrimaryClass[];
   sectionTypes: SectionTypeOption[];
   taxonomyApi: string;
   initialSectionId?: string | null;
+  mode?: "add" | "all";
 }) {
   const t = useT();
   const [classId, setClassId] = React.useState(classes[0]?.id ?? "");
@@ -282,8 +290,8 @@ export function PrimarySectionWorkspace({
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid gap-2 sm:grid-cols-2">
+    <div className="flex min-w-0 flex-col gap-4">
+      <Card className="grid min-w-0 gap-3 p-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <span className="text-xs font-medium text-muted-foreground">{t("Class")}</span>
           <Select
@@ -332,7 +340,7 @@ export function PrimarySectionWorkspace({
             </SelectContent>
           </Select>
         </div>
-      </div>
+      </Card>
 
       {!selectedSubject ? (
         <p className="rounded-2xl bg-surface px-4 py-6 text-center text-sm text-muted-foreground">
@@ -340,7 +348,166 @@ export function PrimarySectionWorkspace({
         </p>
       ) : (
         <>
-          <Card className="gap-3 p-4">
+          {mode === "all" ? (
+            <Card className="min-w-0 gap-3 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-medium">{t("Saved sections")}</h3>
+                  <p className="text-xs text-muted-foreground">
+                    {t("View, edit or delete the sections saved for this class and subject.")}
+                  </p>
+                </div>
+                {loadingSections ? (
+                  <Loader2 className="size-4 animate-spin text-muted-foreground" />
+                ) : null}
+              </div>
+              {sections.length === 0 && !loadingSections ? (
+                <p className="rounded-xl bg-surface/60 px-4 py-6 text-center text-sm text-muted-foreground">
+                  {t("No sections saved for this class and subject yet.")}
+                </p>
+              ) : (
+                <div className="grid min-w-0 gap-3">
+                  {sections.map((section) => {
+                    const label = sectionLabel(section);
+                    const type = typeFor(section);
+                    const busy = busyId === section.id;
+                    const chooseCount =
+                      section.payload.choose ?? section.payload.items.length;
+                    const previewItems = section.payload.items.slice(0, 3);
+                    const remainingCount =
+                      section.payload.items.length - previewItems.length;
+
+                    return (
+                      <div
+                        key={section.id}
+                        className="flex min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-border/60 bg-background p-4 transition hover:border-border"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h4 className="font-bengali text-base font-semibold">
+                                {label.bn}
+                              </h4>
+                              <Badge
+                                variant={
+                                  section.status === "PUBLISHED" ? "success" : "muted"
+                                }
+                              >
+                                {section.status === "PUBLISHED"
+                                  ? t("Published")
+                                  : t("Draft")}
+                              </Badge>
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                              {label.en} ·{" "}
+                              {t("{count} items", {
+                                count: section.payload.items.length,
+                              })}{" "}
+                              ·{" "}
+                              {t("{count} answers × {marks} each = {total} marks", {
+                                count: toBengaliDigits(chooseCount),
+                                marks: toBengaliDigits(section.payload.perItemMarks),
+                                total: toBengaliDigits(section.marks),
+                              })}
+                            </p>
+                            {section.payload.instruction ? (
+                              <p className="font-bengali text-xs text-foreground/80">
+                                {section.payload.instruction}
+                              </p>
+                            ) : null}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => type && openSection(type, section, true)}
+                              disabled={!type}
+                            >
+                              <Eye />
+                              {t("View")}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => type && openSection(type, section)}
+                              disabled={!type || busy}
+                            >
+                              <Pencil />
+                              {t("Edit")}
+                            </Button>
+                            {scope === "master" ? (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => toggleStatus(section)}
+                                disabled={busy}
+                              >
+                                {section.status === "PUBLISHED"
+                                  ? t("Unpublish")
+                                  : t("Publish")}
+                              </Button>
+                            ) : null}
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              onClick={() => removeSection(section)}
+                              disabled={busy}
+                            >
+                              {busy ? (
+                                <Loader2 className="animate-spin" />
+                              ) : (
+                                <Trash2 />
+                              )}
+                              {t("Delete")}
+                            </Button>
+                          </div>
+                        </div>
+
+                        {previewItems.length > 0 ? (
+                          <div className="min-w-0 space-y-1.5 overflow-hidden rounded-xl bg-surface/60 px-3.5 py-2.5 text-sm">
+                            {previewItems.map((item, idx) => {
+                              const promptText = plainPreview(item.prompt);
+                              const answerText = plainPreview(item.answer);
+                              return (
+                                <div
+                                  key={`${section.id}-preview-${idx}`}
+                                  className="flex min-w-0 items-baseline gap-2 text-foreground/90"
+                                >
+                                  <span className="font-bengali shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
+                                    {toBengaliDigits(idx + 1)}.
+                                  </span>
+                                  <div className="line-clamp-1 min-w-0 flex-1 break-words">
+                                    <MathText text={promptText} />
+                                    {answerText ? (
+                                      <span className="ml-2 text-xs text-muted-foreground">
+                                        — <MathText text={answerText} />
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                            {remainingCount > 0 ? (
+                              <p className="pl-5 text-xs text-muted-foreground">
+                                +{toBengaliDigits(remainingCount)} …
+                              </p>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </Card>
+          ) : null}
+
+          <Card className="min-w-0 gap-3 p-4">
             <div>
               <h3 className="font-medium">{t("Section types")}</h3>
               <p className="text-xs text-muted-foreground">
@@ -363,114 +530,30 @@ export function PrimarySectionWorkspace({
                       key={type.id}
                       type="button"
                       onClick={() => openSection(type, null, false, true)}
-                      className="flex flex-col items-start gap-0.5 rounded-2xl border border-border/60 p-3 text-left transition hover:border-primary/50 hover:bg-surface/60"
+                      className="flex items-start justify-between gap-2 rounded-2xl border border-border/60 p-3 text-left transition hover:border-primary/50 hover:bg-surface/60"
                     >
-                      <span className="font-bengali font-medium">{type.labelBn}</span>
-                      <span className="text-xs text-muted-foreground">{type.label}</span>
-                      <span className="text-xs tabular-nums text-muted-foreground">
-                        {existing
-                          ? t("{count} items", {
-                              count: existing.payload.items.length,
-                            })
-                          : `${toBengaliDigits(type.perItemMarks)} × ${toBengaliDigits(type.defaultChoose)}`}
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <span className="font-bengali font-medium">
+                          {type.labelBn}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {type.label}
+                        </span>
+                        <span className="text-xs tabular-nums text-muted-foreground">
+                          {existing
+                            ? t("{count} items", {
+                                count: existing.payload.items.length,
+                              })
+                            : `${toBengaliDigits(type.perItemMarks)} × ${toBengaliDigits(type.defaultChoose)}`}
+                        </span>
+                      </div>
+                      <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-surface text-muted-foreground">
+                        <Plus className="size-4" />
                       </span>
                     </button>
                   );
                 })}
               </div>
-            )}
-          </Card>
-
-          <Card className="gap-3 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="font-medium">{t("Saved sections")}</h3>
-                <p className="text-xs text-muted-foreground">
-                  {t("View, edit or delete the sections saved for this class and subject.")}{" "}
-                  {t("Saved sections are grouped by type.")}
-                </p>
-              </div>
-              {loadingSections ? (
-                <Loader2 className="size-4 animate-spin text-muted-foreground" />
-              ) : null}
-            </div>
-            {sections.length === 0 && !loadingSections ? (
-              <p className="py-4 text-sm text-muted-foreground">
-                {t("No sections saved for this class and subject yet.")}
-              </p>
-            ) : (
-              <ul className="divide-y divide-border/50">
-                {sections.map((section) => {
-                  const label = sectionLabel(section);
-                  const type = typeFor(section);
-                  const busy = busyId === section.id;
-                  return (
-                    <li
-                      key={section.id}
-                      className="flex flex-wrap items-center gap-2 py-2"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="font-bengali font-medium">{label.bn}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {label.en} ·{" "}
-                          {t("{count} items", { count: section.payload.items.length })} ·{" "}
-                          {toBengaliDigits(section.marks)} {t("marks")}
-                        </p>
-                      </div>
-                      <Badge
-                        variant={section.status === "PUBLISHED" ? "success" : "muted"}
-                      >
-                        {section.status === "PUBLISHED" ? t("Published") : t("Draft")}
-                      </Badge>
-                      <div className="flex items-center gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => type && openSection(type, section, true)}
-                          disabled={!type}
-                        >
-                          <Eye />
-                          {t("View")}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => type && openSection(type, section)}
-                          disabled={!type || busy}
-                        >
-                          <Pencil />
-                          {t("Edit")}
-                        </Button>
-                        {scope === "master" ? (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => toggleStatus(section)}
-                            disabled={busy}
-                          >
-                            {section.status === "PUBLISHED"
-                              ? t("Unpublish")
-                              : t("Publish")}
-                          </Button>
-                        ) : null}
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => removeSection(section)}
-                          disabled={busy}
-                        >
-                          {busy ? <Loader2 className="animate-spin" /> : <Trash2 />}
-                          {t("Delete")}
-                        </Button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
             )}
           </Card>
         </>

@@ -50,6 +50,11 @@ import type {
 } from "@/lib/library-queries";
 import type { QuestionDifficulty, QuestionType } from "@prisma/client";
 import { AddToPaperDialog } from "@/components/papers/add-to-paper-dialog";
+import {
+  PrimarySectionWorkspace,
+  type PrimaryClass,
+} from "@/components/primary/primary-section-workspace";
+import type { SectionTypeOption } from "@/lib/group-kinds";
 import { LibraryQuestionModal } from "./library-question-modal";
 
 type ClassOption = { id: string; name: string };
@@ -111,12 +116,18 @@ export function LibraryWorkspace({
   initialFilters,
   classes,
   classSubjects,
+  primaryClasses = [],
+  sectionTypes = [],
+  initialTab = "questions",
   permissions,
 }: {
   initial: LibraryPage;
   initialFilters: LibraryFilters;
   classes: ClassOption[];
   classSubjects: ClassSubjectOption[];
+  primaryClasses?: PrimaryClass[];
+  sectionTypes?: SectionTypeOption[];
+  initialTab?: "questions" | "primary";
   permissions: {
     canEdit: boolean;
     canDelete: boolean;
@@ -124,6 +135,9 @@ export function LibraryWorkspace({
     canAddToPaper: boolean;
   };
 }) {
+  const [tab, setTab] = React.useState<"questions" | "primary">(
+    initialTab === "primary" && primaryClasses.length > 0 ? "primary" : "questions",
+  );
   const [filters, setFilters] = React.useState<LibraryFilters>(initialFilters);
   const [items, setItems] = React.useState<LibraryQuestionItem[]>(initial.items);
   const [total, setTotal] = React.useState(initial.total);
@@ -362,17 +376,54 @@ export function LibraryWorkspace({
         title={t("My Library")}
         description={t("Search, edit and assemble questions into papers.")}
         actions={
-          <Button
-            variant={filters.trash ? "brand" : "outline"}
-            onClick={() => patch({ trash: !filters.trash })}
-          >
-            <Trash2 />
-            {filters.trash ? t("Exit trash") : t("Trash")}
-          </Button>
+          tab === "questions" ? (
+            <Button
+              variant={filters.trash ? "brand" : "outline"}
+              onClick={() => patch({ trash: !filters.trash })}
+            >
+              <Trash2 />
+              {filters.trash ? t("Exit trash") : t("Trash")}
+            </Button>
+          ) : null
         }
       />
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+      {primaryClasses.length > 0 ? (
+        <div
+          role="tablist"
+          aria-label={t("My Library")}
+          className="inline-flex h-11 w-fit items-center justify-center rounded-full bg-surface p-1 text-muted-foreground"
+        >
+          {(["questions", "primary"] as const).map((entry) => (
+            <button
+              key={entry}
+              type="button"
+              role="tab"
+              aria-selected={tab === entry}
+              onClick={() => setTab(entry)}
+              className={cn(
+                "inline-flex h-full items-center justify-center rounded-full px-5 text-sm font-medium whitespace-nowrap transition-all focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none",
+                tab === entry
+                  ? "bg-primary text-primary-foreground"
+                  : "hover:text-foreground",
+              )}
+            >
+              {entry === "questions" ? t("Questions") : t("Primary")}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {tab === "primary" && primaryClasses.length > 0 ? (
+        <PrimarySectionWorkspace
+          scope="institution"
+          classes={primaryClasses}
+          sectionTypes={sectionTypes}
+          taxonomyApi="/api/taxonomy"
+        />
+      ) : (
+        <>
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <div
@@ -833,6 +884,8 @@ export function LibraryWorkspace({
           void load(filters);
         }}
       />
+        </>
+      )}
     </div>
   );
 }

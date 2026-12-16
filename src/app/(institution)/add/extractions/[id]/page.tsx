@@ -379,6 +379,7 @@ export default async function TenantExtractionReviewPage({
           taxonomyUrl="/api/taxonomy"
           submitTarget="library"
           typeLabels={typeLabels}
+          types={output.types ?? []}
           initialTaxonomy={initialTaxonomy}
           editableTypes={["CQ", "MCQ"]}
           perQuestionPlacement

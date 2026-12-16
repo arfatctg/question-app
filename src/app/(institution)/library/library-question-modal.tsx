@@ -41,8 +41,13 @@ import {
   GAP_FILL_COUNT,
   GAP_FILL_WORDS_COUNT,
   isGapFillWordsType,
+  isMatchingColumnsType,
+  isSentenceOrderType,
+  isTableCompletionType,
   PARTS_OF_SENTENCES_KEY,
+  SHAPE_STORAGE_TYPE,
   wordBoxCommaList,
+  type QuestionTypeOption,
 } from "@/lib/group-kinds";
 import { uploadInstitutionMedia } from "@/lib/tenant-question-actions";
 import { instituteQuestionSource } from "@/lib/question-source";
@@ -91,6 +96,10 @@ export function LibraryQuestionModal({
   const [mcqOverrides, setMcqOverrides] = React.useState<
     Record<string, boolean>
   >({});
+  const [questionTypeKey, setQuestionTypeKey] = React.useState("");
+  const [questionTypes, setQuestionTypes] = React.useState<
+    QuestionTypeOption[]
+  >([]);
 
   // Only reset when a different question is opened. Re-running on every prop
   // change would clear the "custom copy" banner right after a save.
@@ -110,7 +119,33 @@ export function LibraryQuestionModal({
     setError(null);
     setBusy(null);
     setMcqOverrides({});
+    setQuestionTypeKey(question.questionTypeKey ?? "");
   }, [question]);
+
+  const currentClassId = current?.classId ?? "";
+  const currentSubjectId = current?.subjectId ?? "";
+  const currentType = current?.type ?? "CQ";
+
+  React.useEffect(() => {
+    if (mode !== "edit" || !currentClassId || !currentSubjectId) return;
+    let cancelled = false;
+    fetch(
+      `/api/taxonomy?classId=${encodeURIComponent(currentClassId)}&subjectId=${encodeURIComponent(currentSubjectId)}`,
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { questionTypes?: QuestionTypeOption[] } | null) => {
+        if (cancelled || !data) return;
+        setQuestionTypes(
+          (data.questionTypes ?? []).filter(
+            (entry) => SHAPE_STORAGE_TYPE[entry.shape] === currentType,
+          ),
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, currentClassId, currentSubjectId, currentType]);
 
   if (!current) return null;
 
@@ -118,22 +153,34 @@ export function LibraryQuestionModal({
   const mcq = isMcqPayload(payload) ? payload : null;
   const cq = isCqPayload(payload) ? payload : null;
   const isMcq = current.type === "MCQ";
+  const activeType =
+    questionTypes.find((entry) => entry.key === questionTypeKey) ?? null;
   const tableCompletion = cq?.tableCompletion ?? null;
-  const isTableCompletion = tableCompletion !== null;
   const matchingColumns = cq?.matchingColumns ?? null;
-  const isMatchingColumns = matchingColumns !== null;
   const sentenceOrder = cq?.sentenceOrder ?? null;
-  const isSentenceOrder = sentenceOrder !== null;
-  const isGapFill =
-    !isTableCompletion &&
-    !isMatchingColumns &&
-    !isSentenceOrder &&
-    cq !== null &&
-    (Boolean(cq.passage?.trim()) || (cq.gapAnswers?.some(Boolean) ?? false));
+  const isTableCompletion = activeType
+    ? isTableCompletionType(activeType)
+    : tableCompletion !== null;
+  const isMatchingColumns = activeType
+    ? isMatchingColumnsType(activeType)
+    : matchingColumns !== null;
+  const isSentenceOrder = activeType
+    ? isSentenceOrderType(activeType)
+    : sentenceOrder !== null;
+  const isGapFill = activeType
+    ? activeType.shape === "gap_fill"
+    : !isTableCompletion &&
+      !isMatchingColumns &&
+      !isSentenceOrder &&
+      cq !== null &&
+      (Boolean(cq.passage?.trim()) || (cq.gapAnswers?.some(Boolean) ?? false));
   const isWordBox = isGapFillWordsType({
-    key: current.questionTypeKey ?? "",
+    key: questionTypeKey || current.questionTypeKey || "",
     shape: "gap_fill",
   });
+  const isPartsOfSentences =
+    (questionTypeKey || current.questionTypeKey || "").trim().toLowerCase() ===
+    PARTS_OF_SENTENCES_KEY;
   // Never render fewer fields than the question already stores, or saving the
   // form would drop the extra answers.
   const gapCount = Math.max(
@@ -189,6 +236,7 @@ export function LibraryQuestionModal({
         marks: draft.marks,
         source: submittedSource,
         difficulty,
+        questionTypeKey: questionTypeKey || null,
         passage: draft.passage,
         gapAnswers: draft.gapAnswers,
         tableCompletion: draft.tableCompletion,
@@ -217,6 +265,7 @@ export function LibraryQuestionModal({
         language: result.language,
         marks: result.marks,
         difficulty: result.difficulty,
+        questionTypeKey: result.questionTypeKey,
         version: result.version,
         source:
           submittedSource.trim() || (forked ? "Global bank copy" : null),
@@ -440,6 +489,28 @@ export function LibraryQuestionModal({
               </div>
             </div>
 
+            {questionTypes.length > 0 ? (
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="library-type" className="text-xs font-medium">
+                  {t("Question type")}
+                </label>
+                <select
+                  id="library-type"
+                  name="questionTypeKey"
+                  value={questionTypeKey}
+                  onChange={(event) => setQuestionTypeKey(event.target.value)}
+                  className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
+                >
+                  <option value="">{isMcq ? t("MCQ") : t("CQ")}</option>
+                  {questionTypes.map((entry) => (
+                    <option key={entry.key} value={entry.key}>
+                      {entry.labelBn || entry.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+
             {current.paperCount > 0 ? (
               <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
                 {t.plural(current.paperCount, {
@@ -462,17 +533,14 @@ export function LibraryQuestionModal({
 
             {isMatchingColumns ? (
               <MatchingColumnsFields
-                key={current.id}
+                key={`${current.id}:${questionTypeKey}`}
                 rowsDefault={matchingColumns?.rows}
                 marksDefault={current.marks ?? 5}
-                partsOfSentences={
-                  current.questionTypeKey?.trim().toLowerCase() ===
-                  PARTS_OF_SENTENCES_KEY
-                }
+                partsOfSentences={isPartsOfSentences}
               />
             ) : isTableCompletion ? (
               <TableCompletionFields
-                key={current.id}
+                key={`${current.id}:${questionTypeKey}`}
                 passageDefault={cq?.passage ?? ""}
                 captionDefault={tableCompletion?.caption ?? ""}
                 tableDefault={tableCompletion ?? undefined}
@@ -483,7 +551,7 @@ export function LibraryQuestionModal({
               />
             ) : isSentenceOrder ? (
               <SentenceOrderFields
-                key={current.id}
+                key={`${current.id}:${questionTypeKey}`}
                 value={sentenceOrder ?? undefined}
                 marksDefault={current.marks ?? 8}
               />

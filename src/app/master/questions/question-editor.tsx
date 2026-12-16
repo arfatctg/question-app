@@ -511,6 +511,7 @@ export function QuestionEditor({
           sectionTypes={sectionTypes}
           taxonomyApi="/api/master/taxonomy"
           initialSectionId={initialSectionId}
+          mode={initialSectionId ? "all" : "add"}
         />
       ) : (
     <form
@@ -522,6 +523,20 @@ export function QuestionEditor({
       <input type="hidden" name="type" value={type} />
 
       <div className="flex flex-col gap-4">
+        {mode === "create" &&
+        (!classId || !classSubjectId || (questionTypes.length > 0 && !questionTypeKey)) ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("Select placement first")}</CardTitle>
+              <CardDescription>
+                {t(
+                  "Choose a class, subject, and question type in Placement to load the matching fields.",
+                )}
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        ) : (
+        <>
         <Card>
           <CardHeader>
             <div>
@@ -712,9 +727,11 @@ export function QuestionEditor({
           </CardContent>
         </Card>
         )}
+        </>
+        )}
       </div>
 
-      <aside className="flex flex-col gap-4 xl:sticky xl:top-6">
+      <aside className="order-first flex flex-col gap-4 xl:order-last xl:sticky xl:top-6">
         <Card>
           <CardHeader>
             <CardTitle>{t("Placement")}</CardTitle>
@@ -969,7 +986,14 @@ export function QuestionEditor({
               type="submit"
               variant="brand"
               size="lg"
-              disabled={pending || uploading}
+              disabled={
+                pending ||
+                uploading ||
+                (mode === "create" &&
+                  (!classId ||
+                    !classSubjectId ||
+                    (questionTypes.length > 0 && !questionTypeKey)))
+              }
             >
               {pending ? <Loader2 className="animate-spin" /> : null}
               {mode === "create" ? t("Save question") : t("Save changes")}
@@ -978,7 +1002,13 @@ export function QuestionEditor({
               type="button"
               variant="outline"
               onClick={handlePreview}
-              disabled={pending}
+              disabled={
+                pending ||
+                (mode === "create" &&
+                  (!classId ||
+                    !classSubjectId ||
+                    (questionTypes.length > 0 && !questionTypeKey)))
+              }
             >
               {t("Preview")}
             </Button>

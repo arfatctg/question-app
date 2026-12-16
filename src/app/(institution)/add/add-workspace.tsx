@@ -127,7 +127,7 @@ export function AddWorkspace({
 
       <div role="tabpanel" hidden={tab !== "write"}>
         <QuestionComposer
-          classes={classes}
+          classes={classes.filter((item) => !isPrimaryLevel(item.level))}
           voiceEnabled={voiceEnabled}
           questionUsage={questionUsage}
         />
@@ -140,6 +140,7 @@ export function AddWorkspace({
             classes={primaryClasses}
             sectionTypes={sectionTypes}
             taxonomyApi="/api/taxonomy"
+            mode="add"
           />
         </div>
       ) : null}

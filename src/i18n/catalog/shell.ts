@@ -2,9 +2,11 @@ export const shell = {
   // Navigation
   "Home": "হোম",
   "Exam": "পরীক্ষা",
+  "Add Questions": "প্রশ্ন যোগ করুন",
   "My library": "আমার লাইব্রেরি",
   "Books": "বই",
   "Questions": "প্রশ্ন",
+  "Question Papers": "প্রশ্নপত্র",
   "Institute": "প্রতিষ্ঠান",
   "Profile": "প্রোফাইল",
   "Setting": "সেটিংস",

@@ -1314,6 +1314,9 @@ export async function setInstitutionExtractionQuestion(
       ? {
           ...target.draft,
           stem: normalized.stem,
+          ...(normalized.questionTypeKey !== undefined
+            ? { questionTypeKey: normalized.questionTypeKey }
+            : {}),
           options: normalized.options ?? target.draft.options,
           correctIndex: normalized.correctIndex ?? target.draft.correctIndex,
         }

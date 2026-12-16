@@ -25,9 +25,15 @@ import { TableCompletionFields } from "@/components/questions/table-completion-f
 import {
   GAP_FILL_COUNT,
   GAP_FILL_WORDS_COUNT,
+  isGapFillWordsType,
+  isMatchingColumnsType,
+  isSentenceOrderType,
+  isTableCompletionType,
   isWordBoxKey,
   PARTS_OF_SENTENCES_KEY,
+  SHAPE_STORAGE_TYPE,
   wordBoxCommaList,
+  type QuestionTypeOption,
 } from "@/lib/group-kinds";
 import { isGapFillGroup } from "@/lib/paper-groups";
 import {
@@ -88,6 +94,7 @@ export function QuestionModal({
       language: PaperQuestionSnapshot["language"];
       version: number;
       fingerprint: string;
+      questionTypeKey?: string | null;
     },
   ) => void;
   onPaperEdited: (questionId: string, edit: PaperItemEdit) => void;
@@ -102,6 +109,10 @@ export function QuestionModal({
   const [mcqOverrides, setMcqOverrides] = React.useState<
     Record<string, boolean>
   >({});
+  const [questionTypeKey, setQuestionTypeKey] = React.useState("");
+  const [questionTypes, setQuestionTypes] = React.useState<
+    QuestionTypeOption[]
+  >([]);
 
   const questionId = question?.snapshot.questionId;
 
@@ -110,7 +121,33 @@ export function QuestionModal({
     setShowAnswers(false);
     setError(null);
     setMcqOverrides({});
-  }, [questionId]);
+    setQuestionTypeKey(question?.snapshot.questionTypeKey ?? "");
+  }, [questionId, question?.snapshot.questionTypeKey]);
+
+  const snapClassId = question?.snapshot.classId ?? "";
+  const snapSubjectId = question?.snapshot.subjectId ?? "";
+  const snapType = question?.snapshot.type ?? "CQ";
+
+  React.useEffect(() => {
+    if (mode !== "edit" || !snapClassId || !snapSubjectId) return;
+    let cancelled = false;
+    fetch(
+      `/api/taxonomy?classId=${encodeURIComponent(snapClassId)}&subjectId=${encodeURIComponent(snapSubjectId)}`,
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { questionTypes?: QuestionTypeOption[] } | null) => {
+        if (cancelled || !data) return;
+        setQuestionTypes(
+          (data.questionTypes ?? []).filter(
+            (entry) => SHAPE_STORAGE_TYPE[entry.shape] === snapType,
+          ),
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, snapClassId, snapSubjectId, snapType]);
 
   if (!question) return null;
 
@@ -119,26 +156,38 @@ export function QuestionModal({
   const mcq = isMcqPayload(payload) ? payload : null;
   const cq = isCqPayload(payload) ? payload : null;
   const isMcq = snapshot.type === "MCQ";
-  const isWordBox = isWordBoxKey(snapshot.questionTypeKey);
+  const activeType =
+    questionTypes.find((entry) => entry.key === questionTypeKey) ?? null;
+  const effectiveKey = questionTypeKey || snapshot.questionTypeKey || "";
+  const isWordBox =
+    isWordBoxKey(effectiveKey) ||
+    isGapFillWordsType({ key: effectiveKey, shape: "gap_fill" });
   const tableCompletion = cq?.tableCompletion ?? null;
-  const isTableCompletion = tableCompletion !== null;
   const sentenceOrder = cq?.sentenceOrder ?? null;
-  const isSentenceOrder = sentenceOrder !== null;
-  const isMatchingColumns = cq?.matchingColumns != null;
-  const isGapFill =
-    !isTableCompletion &&
-    !isSentenceOrder &&
-    !isMatchingColumns &&
-    cq !== null &&
-    (Boolean(cq.passage?.trim()) ||
-      (cq.gapAnswers?.length ?? 0) > 0 ||
-      isGapFillGroup(snapshot.questionTypeKey ?? ""));
+  const isTableCompletion = activeType
+    ? isTableCompletionType(activeType)
+    : tableCompletion !== null;
+  const isSentenceOrder = activeType
+    ? isSentenceOrderType(activeType)
+    : sentenceOrder !== null;
+  const isMatchingColumns = activeType
+    ? isMatchingColumnsType(activeType)
+    : cq?.matchingColumns != null;
+  const isGapFill = activeType
+    ? activeType.shape === "gap_fill"
+    : !isTableCompletion &&
+      !isSentenceOrder &&
+      !isMatchingColumns &&
+      cq !== null &&
+      (Boolean(cq.passage?.trim()) ||
+        (cq.gapAnswers?.length ?? 0) > 0 ||
+        isGapFillGroup(snapshot.questionTypeKey ?? ""));
   const gapCount = Math.max(
     isWordBox ? GAP_FILL_WORDS_COUNT : GAP_FILL_COUNT,
     cq?.gapAnswers?.length ?? 0,
   );
   const isPartsOfSentences =
-    snapshot.questionTypeKey?.trim().toLowerCase() === PARTS_OF_SENTENCES_KEY;
+    effectiveKey.trim().toLowerCase() === PARTS_OF_SENTENCES_KEY;
   const storedSource = snapshot.source ?? "";
   // Institutes never see the "AI generated" marker; the full string is kept
   // when the source field is saved unchanged.
@@ -168,7 +217,10 @@ export function QuestionModal({
       }
       onPaperEdited(snapshot.questionId, {
         language: draft.language,
-        draft,
+        draft: {
+          ...draft,
+          questionTypeKey: questionTypeKey || null,
+        },
       });
       setMode("view");
       toast.success(t("Question changed in this paper only."));
@@ -185,6 +237,7 @@ export function QuestionModal({
         parts: draft.parts,
         marks: draft.marks,
         source: draft.source === visibleSource ? storedSource : draft.source,
+        questionTypeKey: questionTypeKey || null,
         passage: draft.passage,
         gapAnswers: draft.gapAnswers,
         tableCompletion: draft.tableCompletion,
@@ -205,6 +258,7 @@ export function QuestionModal({
         language: result.language,
         version: result.version,
         fingerprint: result.fingerprint,
+        questionTypeKey: result.questionTypeKey,
       });
       setMode("view");
       toast.success(
@@ -420,6 +474,28 @@ export function QuestionModal({
               </div>
             </div>
 
+            {questionTypes.length > 0 ? (
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="modal-type" className="text-xs font-medium">
+                  {t("Question type")}
+                </label>
+                <select
+                  id="modal-type"
+                  name="questionTypeKey"
+                  value={questionTypeKey}
+                  onChange={(event) => setQuestionTypeKey(event.target.value)}
+                  className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
+                >
+                  <option value="">{isMcq ? t("MCQ") : t("CQ")}</option>
+                  {questionTypes.map((entry) => (
+                    <option key={entry.key} value={entry.key}>
+                      {entry.labelBn || entry.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+
             {isGapFill ? (
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium">
@@ -530,7 +606,7 @@ export function QuestionModal({
               </>
             ) : isTableCompletion ? (
               <TableCompletionFields
-                key={questionId}
+                key={`${questionId}:${questionTypeKey}`}
                 passageDefault={cq?.passage ?? ""}
                 captionDefault={tableCompletion?.caption ?? ""}
                 tableDefault={tableCompletion ?? undefined}
@@ -541,13 +617,13 @@ export function QuestionModal({
               />
             ) : isSentenceOrder ? (
               <SentenceOrderFields
-                key={questionId}
+                key={`${questionId}:${questionTypeKey}`}
                 value={sentenceOrder ?? undefined}
                 marksDefault={question.marks ?? snapshot.marks ?? 8}
               />
             ) : isMatchingColumns ? (
               <MatchingColumnsFields
-                key={questionId}
+                key={`${questionId}:${questionTypeKey}`}
                 rowsDefault={cq?.matchingColumns?.rows}
                 marksDefault={question.marks ?? snapshot.marks ?? 5}
                 partsOfSentences={isPartsOfSentences}

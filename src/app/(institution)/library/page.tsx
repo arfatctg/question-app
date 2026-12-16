@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { getT } from "@/i18n/server";
+import { db } from "@/lib/db";
+import { isPrimaryLevel } from "@/lib/group-kinds";
 import {
   emptyLibraryFilters,
   listLibraryQuestions,
@@ -7,9 +10,8 @@ import {
 } from "@/lib/library-queries";
 import { resolveQuestionScope } from "@/lib/paper-access";
 import { PERMISSIONS } from "@/lib/permissions";
+import { loadActiveSectionTypes } from "@/lib/section-types";
 import { can, requireTenant, tenantViewer } from "@/lib/tenant";
-import { db } from "@/lib/db";
-import { getT } from "@/i18n/server";
 import { LibraryWorkspace } from "./library-workspace";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -35,7 +37,7 @@ export default async function LibraryPage({
     ? parseLibraryFilters(search)
     : emptyLibraryFilters("CQ");
 
-  const [initial, classes, links] = await Promise.all([
+  const [initial, classes, links, sectionTypes] = await Promise.all([
     listLibraryQuestions({
       institutionId: tenant.institution.id,
       userId: tenant.user.id,
@@ -45,7 +47,13 @@ export default async function LibraryPage({
     db.class.findMany({
       where: { isActive: true },
       orderBy: { level: "asc" },
-      select: { id: true, name: true, curriculumClassId: true },
+      select: {
+        id: true,
+        name: true,
+        nameBn: true,
+        level: true,
+        curriculumClassId: true,
+      },
     }),
     db.classSubject.findMany({
       where: { isActive: true, subject: { isActive: true } },
@@ -57,6 +65,7 @@ export default async function LibraryPage({
         subject: { select: { name: true } },
       },
     }),
+    loadActiveSectionTypes(),
   ]);
 
   // A class that shares another class's curriculum has no links of its own;
@@ -78,12 +87,30 @@ export default async function LibraryPage({
     ...sharedLinks,
   ];
 
+  const primaryClasses = classes
+    .filter((row) => isPrimaryLevel(row.level))
+    .map((row) => ({
+      id: row.id,
+      name: row.name,
+      nameBn: row.nameBn,
+      level: row.level,
+    }));
+  const initialTab =
+    typeof search.tab === "string" && search.tab === "primary"
+      ? "primary"
+      : "questions";
+
   return (
     <LibraryWorkspace
       initial={initial}
       initialFilters={filters}
-      classes={classes.map((row) => ({ id: row.id, name: row.name }))}
+      classes={classes
+        .filter((row) => !isPrimaryLevel(row.level))
+        .map((row) => ({ id: row.id, name: row.name }))}
       classSubjects={classSubjects}
+      primaryClasses={primaryClasses}
+      sectionTypes={sectionTypes}
+      initialTab={initialTab}
       permissions={{
         canEdit: can(tenant, PERMISSIONS.questionUpdate),
         canDelete: can(tenant, PERMISSIONS.questionDelete),
