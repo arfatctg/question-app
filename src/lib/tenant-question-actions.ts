@@ -1755,6 +1755,44 @@ export async function addScanQuestionsToCurrentPaper(input: {
 > {
   const t = await getT();
   const tenant = await requireTenant();
+
+  const existingPaper = await db.paper.findFirst({
+    where: {
+      id: input.paperId,
+      institutionId: tenant.institution.id,
+      deletedAt: null,
+    },
+    select: { id: true, classId: true, subjectId: true },
+  });
+  if (!existingPaper) {
+    return { ok: false, error: t("That paper is unavailable.") };
+  }
+
+  const resolved = await resolveClassSubjectForWrite(
+    input.classId,
+    input.classSubjectId,
+  );
+  const targetClassIds = Array.from(
+    new Set([
+      existingPaper.classId,
+      input.classId,
+      ...(resolved.ok ? [resolved.link.classId] : []),
+    ]),
+  );
+  const targetSubjectIds = Array.from(
+    new Set([
+      existingPaper.subjectId,
+      ...(resolved.ok ? [resolved.link.subjectId] : []),
+    ]),
+  );
+  const targets: AddToPapersTarget[] = [];
+  for (const cid of targetClassIds) {
+    for (const sid of targetSubjectIds) {
+      targets.push({ key: `${cid}:${sid}:MCQ`, paperId: existingPaper.id });
+      targets.push({ key: `${cid}:${sid}:CQ`, paperId: existingPaper.id });
+    }
+  }
+
   const result = await addExtractionQuestionsToPapers({
     jobId: input.jobId,
     classId: input.classId,
@@ -1762,9 +1800,12 @@ export async function addScanQuestionsToCurrentPaper(input: {
     questionIds: input.questionIds,
     placements: input.placements,
     addToLibrary: input.addToLibrary,
-    targets: [{ key: input.paperId, paperId: input.paperId }],
+    targets,
   });
   if (!result.ok) return result;
+  if (result.added === 0) {
+    return { ok: false, error: t("Nothing could be added.") };
+  }
 
   const paper = await db.paper.findFirst({
     where: {
