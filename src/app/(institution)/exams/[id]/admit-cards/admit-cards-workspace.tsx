@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
-import { useT } from "@/i18n/client";
+import { useLocale, useT } from "@/i18n/client";
+import { formatDateWithDay } from "@/i18n/format";
 import { saveExamSlotRoutine } from "@/lib/result-actions";
 
 type RoutineItem = {
@@ -64,6 +65,7 @@ export function AdmitCardsWorkspace({
   students: AdmitStudent[];
 }) {
   const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const [sectionFilter, setSectionFilter] = React.useState("");
   const [perPage, setPerPage] = React.useState<2 | 4>(2);
@@ -334,7 +336,9 @@ export function AdmitCardsWorkspace({
                           {r.subjectNameBn || r.subjectName}
                         </td>
                         <td className="border border-black/40 px-2 py-0.5">
-                          {r.examDate || "—"}
+                          {r.examDate
+                            ? formatDateWithDay(locale, `${r.examDate}T00:00:00.000Z`)
+                            : "—"}
                         </td>
                         <td className="border border-black/40 px-2 py-0.5">
                           {r.examTime || "—"}

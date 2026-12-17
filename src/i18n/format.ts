@@ -19,6 +19,15 @@ export function formatDate(locale: Locale, value: DateInput) {
   }).format(new Date(value));
 }
 
+export function formatDateWithDay(locale: Locale, value: DateInput) {
+  return new Intl.DateTimeFormat(DATE_LOCALES[locale], {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(value));
+}
+
 export function formatDateTime(locale: Locale, value: DateInput) {
   return new Intl.DateTimeFormat(DATE_LOCALES[locale], {
     day: "numeric",

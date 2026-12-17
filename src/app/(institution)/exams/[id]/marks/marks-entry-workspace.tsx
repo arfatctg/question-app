@@ -113,6 +113,18 @@ export function MarksEntryWorkspace({
     [rows, sectionFilter],
   );
 
+  const allOptionalSelected =
+    visibleRows.length > 0 && visibleRows.every((r) => r.isOptional);
+
+  function toggleAllOptional(checked: boolean) {
+    const visibleIds = new Set(visibleRows.map((r) => r.enrollmentId));
+    setRows((prev) =>
+      prev.map((r) =>
+        visibleIds.has(r.enrollmentId) ? { ...r, isOptional: checked } : r,
+      ),
+    );
+  }
+
   const parsedFullMarks = Math.max(1, Number.parseFloat(fullMarks) || 100);
 
   function updateRow(enrollmentId: string, patch: Partial<StudentMarkRow>) {
@@ -322,7 +334,7 @@ export function MarksEntryWorkspace({
               disabled={disabled}
               value={fullMarks}
               onChange={(e) => setFullMarks(e.target.value)}
-              className="h-9 w-20 text-center"
+              className="h-9 w-20 border-border bg-white text-center"
             />
           </label>
         </div>
@@ -346,7 +358,16 @@ export function MarksEntryWorkspace({
                     <th className="px-3 py-3 font-medium">{t("Practical")}</th>
                     <th className="px-3 py-3 font-medium">{t("Absent")}</th>
                     <th className="px-3 py-3 font-medium">
-                      {t("Optional subject")}
+                      <label className="flex cursor-pointer items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          disabled={disabled || visibleRows.length === 0}
+                          checked={allOptionalSelected}
+                          onChange={(e) => toggleAllOptional(e.target.checked)}
+                          className="size-4 accent-[var(--brand)]"
+                        />
+                        <span>{t("Optional subject")}</span>
+                      </label>
                     </th>
                     <th className="px-3 py-3 font-medium">{t("Obtained")}</th>
                     <th className="px-3 py-3 font-medium">{t("Grade")}</th>
@@ -394,6 +415,7 @@ export function MarksEntryWorkspace({
                             type="number"
                             min={0}
                             step="0.5"
+                            placeholder="0"
                             disabled={disabled || row.isAbsent}
                             value={row.cqMarks ?? ""}
                             onChange={(e) =>
@@ -401,7 +423,7 @@ export function MarksEntryWorkspace({
                                 cqMarks: parseNum(e.target.value),
                               })
                             }
-                            className="h-9 w-20 text-center"
+                            className="h-9 w-20 border-border bg-white text-center"
                           />
                         </td>
                         <td className="px-3 py-2">
@@ -409,6 +431,7 @@ export function MarksEntryWorkspace({
                             type="number"
                             min={0}
                             step="0.5"
+                            placeholder="0"
                             disabled={disabled || row.isAbsent}
                             value={row.mcqMarks ?? ""}
                             onChange={(e) =>
@@ -416,7 +439,7 @@ export function MarksEntryWorkspace({
                                 mcqMarks: parseNum(e.target.value),
                               })
                             }
-                            className="h-9 w-20 text-center"
+                            className="h-9 w-20 border-border bg-white text-center"
                           />
                         </td>
                         <td className="px-3 py-2">
@@ -424,6 +447,7 @@ export function MarksEntryWorkspace({
                             type="number"
                             min={0}
                             step="0.5"
+                            placeholder="0"
                             disabled={disabled || row.isAbsent}
                             value={row.practicalMarks ?? ""}
                             onChange={(e) =>
@@ -431,7 +455,7 @@ export function MarksEntryWorkspace({
                                 practicalMarks: parseNum(e.target.value),
                               })
                             }
-                            className="h-9 w-20 text-center"
+                            className="h-9 w-20 border-border bg-white text-center"
                           />
                         </td>
                         <td className="px-3 py-2">
