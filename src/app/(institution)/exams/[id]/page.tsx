@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Award, ClipboardEdit, IdCard, Pencil, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -102,6 +102,9 @@ export default async function ExamDetailPage({
       endDate: true,
       examTypeId: true,
       academicYear: true,
+      countsForResult: true,
+      weightage: true,
+      separatePass: true,
       createdById: true,
       examType: { select: { name: true } },
       createdBy: { select: { name: true } },
@@ -271,6 +274,9 @@ export default async function ExamDetailPage({
     description: exam.description,
     examTypeId: exam.examTypeId,
     academicYear: exam.academicYear,
+    countsForResult: exam.countsForResult,
+    weightage: exam.weightage,
+    separatePass: exam.separatePass,
     startDate: dateInputValue(exam.startDate),
     endDate: dateInputValue(exam.endDate),
     statusMode:
@@ -334,38 +340,72 @@ export default async function ExamDetailPage({
             : (exam.description ?? undefined)
         }
         actions={
-          activeClass ? undefined : (
-            <>
-              {canEdit ? (
-                <ExamDialog
-                  mode="edit"
-                  exam={editValues}
-                  classes={taxonomy.classes}
-                  subjects={taxonomy.subjects}
-                  pairs={taxonomy.pairs}
-                  examTypes={examTypes}
-                  trigger={
-                    <Button variant="outline">
-                      {t("Edit exam")}
-                      <Pencil />
-                    </Button>
-                  }
-                />
-              ) : null}
-              {canDelete ? (
-                <DeleteExamDialog
-                  examId={exam.id}
-                  examName={exam.name}
-                  redirectTo="/exams"
-                  trigger={
-                    <Button variant="ghost" aria-label={t("Delete exam")}>
-                      <Trash2 className="text-destructive" />
-                    </Button>
-                  }
-                />
-              ) : null}
-            </>
-          )
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline">
+              <Link
+                href={
+                  activeClass
+                    ? `/exams/${exam.id}/admit-cards?classId=${activeClass.classId}`
+                    : `/exams/${exam.id}/admit-cards`
+                }
+              >
+                <IdCard />
+                {t("Admit cards")}
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link
+                href={
+                  activeClass
+                    ? `/exams/${exam.id}/marks?classId=${activeClass.classId}`
+                    : `/exams/${exam.id}/marks`
+                }
+              >
+                <ClipboardEdit />
+                {t("Enter marks")}
+              </Link>
+            </Button>
+            <Button asChild variant="brand">
+              <Link
+                href={
+                  activeClass
+                    ? `/exams/${exam.id}/results?classId=${activeClass.classId}`
+                    : `/exams/${exam.id}/results`
+                }
+              >
+                <Award />
+                {t("Result cards")}
+              </Link>
+            </Button>
+            {!activeClass && canEdit ? (
+              <ExamDialog
+                mode="edit"
+                exam={editValues}
+                classes={taxonomy.classes}
+                subjects={taxonomy.subjects}
+                pairs={taxonomy.pairs}
+                examTypes={examTypes}
+                trigger={
+                  <Button variant="outline">
+                    {t("Edit exam")}
+                    <Pencil />
+                  </Button>
+                }
+              />
+            ) : null}
+            {!activeClass && canDelete ? (
+              <DeleteExamDialog
+                examId={exam.id}
+                examName={exam.name}
+                redirectTo="/exams"
+                trigger={
+                  <Button variant="ghost" aria-label={t("Delete exam")}>
+                    <Trash2 className="text-destructive" />
+                  </Button>
+                }
+              />
+            ) : null}
+          </div>
         }
       />
 

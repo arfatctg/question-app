@@ -225,6 +225,9 @@ model Institution {
   bookReports    BookPageReport[]
   aiGenerationGrant AiGenerationGrant?
   dataTransferJobs DataTransferJob[]
+  students           Student[]
+  studentEnrollments StudentEnrollment[]
+  examMarks          ExamMark[]
 
   @@index([status])
   @@index([subscriptionEndsAt])
@@ -271,6 +274,7 @@ model User {
   bookReportsFiled BookPageReport[]  @relation("BookReportReporter")
   bookReportsFixed BookPageReport[]  @relation("BookReportResolver")
   dataTransferJobs DataTransferJob[] @relation("DataTransferActor")
+  enteredMarks     ExamMark[]        @relation("MarkEnterer")
 
   @@index([status])
   @@index([platformRoleId])
@@ -447,6 +451,7 @@ model Class {
   papers                   Paper[]
   teachingAssignments      TeachingAssignment[]
   primarySectionTypeTargets PrimarySectionTypeTarget[]
+  studentEnrollments       StudentEnrollment[]
 
   @@index([curriculumClassId])
   @@map("classes")
@@ -508,6 +513,7 @@ model Subject {
   papers              Paper[]
   teachingAssignments TeachingAssignment[]
   primarySectionTypeTargets PrimarySectionTypeTarget[]
+  examMarks           ExamMark[]
 
   @@map("subjects")
 }
@@ -769,20 +775,27 @@ model Exam {
   nameBn         String?
   description    String?
   status         ExamStatus @default(SCHEDULED)
-  statusOverride Boolean    @default(false)
-  startDate      DateTime?
-  endDate        DateTime?
-  academicYear   String?
-  createdById    String?
-  createdAt      DateTime   @default(now())
-  updatedAt      DateTime   @updatedAt
-  deletedAt      DateTime?
+  statusOverride  Boolean    @default(false)
+  startDate       DateTime?
+  endDate         DateTime?
+  academicYear    String?
+  countsForResult Boolean    @default(true)
+  weightage       Float      @default(100)
+  separatePass    Boolean    @default(false)
+  passMarkPercent Float      @default(33)
+  resultsLocked   Boolean    @default(false)
+  resultsLockedAt DateTime?
+  createdById     String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  deletedAt       DateTime?
 
   institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
   examType    ExamType?   @relation(fields: [examTypeId], references: [id], onDelete: SetNull)
   createdBy   User?       @relation("ExamCreator", fields: [createdById], references: [id], onDelete: SetNull)
   slots       ExamSlot[]
   papers      Paper[]
+  marks       ExamMark[]
 
   @@index([institutionId, status])
   @@index([institutionId, startDate])
@@ -797,12 +810,15 @@ model ExamSlot {
   paperType   PaperType
   targetCount Int?
   targetMarks Float?
+  examDate    DateTime?
+  examTime    String?
   createdAt   DateTime  @default(now())
 
-  exam    Exam    @relation(fields: [examId], references: [id], onDelete: Cascade)
-  class   Class   @relation(fields: [classId], references: [id], onDelete: Restrict)
-  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  exam    Exam       @relation(fields: [examId], references: [id], onDelete: Cascade)
+  class   Class      @relation(fields: [classId], references: [id], onDelete: Restrict)
+  subject Subject    @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   papers  Paper[]
+  marks   ExamMark[]
 
   @@unique([examId, classId, subjectId, paperType])
   @@index([classId])
@@ -1349,4 +1365,102 @@ model DataTransferJob {
   @@index([institutionId, kind, createdAt])
   @@index([status, updatedAt])
   @@map("data_transfer_jobs")
+}
+
+enum StudentStatus {
+  ACTIVE
+  INACTIVE
+  TRANSFERRED
+}
+
+enum EnrollmentStatus {
+  ENROLLED
+  PROMOTED
+  RETAINED
+  TRANSFERRED
+  DROPPED
+}
+
+model Student {
+  id              String        @id @default(cuid())
+  institutionId   String
+  studentCode     String
+  name            String
+  nameBn          String?
+  guardianName    String?
+  phone           String?
+  photoUrl        String?
+  status          StudentStatus @default(ACTIVE)
+  statusNote      String?
+  statusChangedAt DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  deletedAt       DateTime?
+
+  institution Institution         @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  enrollments StudentEnrollment[]
+
+  @@unique([institutionId, studentCode])
+  @@index([institutionId, status])
+  @@index([institutionId, name])
+  @@map("students")
+}
+
+model StudentEnrollment {
+  id             String           @id @default(cuid())
+  institutionId  String
+  studentId      String
+  academicYear   String
+  classId        String
+  section        String           @default("")
+  rollNumber     Int
+  status         EnrollmentStatus @default(ENROLLED)
+  promotedFromId String?          @unique
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  institution  Institution        @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  student      Student            @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  class        Class              @relation(fields: [classId], references: [id], onDelete: Restrict)
+  promotedFrom StudentEnrollment? @relation("EnrollmentPromotion", fields: [promotedFromId], references: [id], onDelete: SetNull)
+  promotedTo   StudentEnrollment? @relation("EnrollmentPromotion")
+  marks        ExamMark[]
+
+  @@unique([institutionId, academicYear, studentId])
+  @@unique([institutionId, academicYear, classId, section, rollNumber])
+  @@index([institutionId, academicYear, classId])
+  @@index([studentId])
+  @@map("student_enrollments")
+}
+
+model ExamMark {
+  id             String   @id @default(cuid())
+  institutionId  String
+  examId         String
+  slotId         String?
+  enrollmentId   String
+  subjectId      String
+  cqMarks        Float?
+  mcqMarks       Float?
+  practicalMarks Float?
+  obtainedMarks  Float    @default(0)
+  fullMarks      Float    @default(100)
+  isOptional     Boolean  @default(false)
+  isAbsent       Boolean  @default(false)
+  remarks        String?
+  enteredById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  institution Institution       @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  exam        Exam              @relation(fields: [examId], references: [id], onDelete: Cascade)
+  slot        ExamSlot?         @relation(fields: [slotId], references: [id], onDelete: SetNull)
+  enrollment  StudentEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  subject     Subject           @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  enteredBy   User?             @relation("MarkEnterer", fields: [enteredById], references: [id], onDelete: SetNull)
+
+  @@unique([examId, enrollmentId, subjectId])
+  @@index([examId, subjectId])
+  @@index([enrollmentId])
+  @@map("exam_marks")
 }

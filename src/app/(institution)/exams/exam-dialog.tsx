@@ -38,6 +38,9 @@ export type ExamDialogValues = {
   description: string | null;
   examTypeId: string | null;
   academicYear: string | null;
+  countsForResult?: boolean;
+  weightage?: number;
+  separatePass?: boolean;
   startDate: string;
   endDate: string;
   statusMode: "AUTO" | "SCHEDULED" | "RUNNING" | "COMPLETED";
@@ -505,6 +508,59 @@ function ExamForm({
               className="min-h-16 rounded-xl px-3.5 py-2 text-sm"
             />
           </DialogField>
+
+          <div className="flex flex-col gap-2 rounded-2xl border border-border/70 bg-white p-3.5 text-xs">
+            <input type="hidden" name="countsForResult" value="0" />
+            <label className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                name="countsForResult"
+                value="1"
+                defaultChecked={exam?.countsForResult ?? true}
+                className="mt-0.5 size-4 accent-[var(--brand)]"
+              />
+              <span>
+                <span className="block font-medium text-foreground">
+                  {t("Counts toward final result")}
+                </span>
+                <span className="text-muted-foreground">
+                  {t("Turn off for class tests or practice exams.")}
+                </span>
+              </span>
+            </label>
+            <input type="hidden" name="separatePass" value="0" />
+            <label className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                name="separatePass"
+                value="1"
+                defaultChecked={exam?.separatePass ?? false}
+                className="mt-0.5 size-4 accent-[var(--brand)]"
+              />
+              <span>
+                <span className="block font-medium text-foreground">
+                  {t("Separate CQ & MCQ pass")}
+                </span>
+                <span className="text-muted-foreground">
+                  {t("Require 33% in both CQ and MCQ separately.")}
+                </span>
+              </span>
+            </label>
+            <label className="flex items-center justify-between gap-2 pt-1">
+              <span className="font-medium text-foreground">
+                {t("Weightage (%)")}
+              </span>
+              <Input
+                type="number"
+                name="weightage"
+                min={1}
+                max={100}
+                step={1}
+                defaultValue={exam?.weightage ?? 100}
+                className="h-8 w-20 rounded-lg px-2 text-center text-xs"
+              />
+            </label>
+          </div>
         </div>
 
         <div className="flex min-w-0 flex-col gap-5 p-6 lg:col-span-8">

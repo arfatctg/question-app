@@ -1,0 +1,62 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { getT } from "@/i18n/server";
+import { db } from "@/lib/db";
+import { PERMISSIONS } from "@/lib/permissions";
+import { can, requireTenant } from "@/lib/tenant";
+import { PromoteWorkspace } from "./promote-workspace";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Promote students") };
+}
+
+export default async function PromoteStudentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const tenant = await requireTenant();
+  if (!can(tenant, PERMISSIONS.studentManage) && !can(tenant, PERMISSIONS.examUpdate)) {
+    redirect("/students?denied=1");
+  }
+
+  const params = await searchParams;
+  const currentYear = String(new Date().getFullYear());
+  const fromYear =
+    typeof params.fromYear === "string" && params.fromYear.trim()
+      ? params.fromYear.trim()
+      : currentYear;
+  const nextYear = String((Number.parseInt(fromYear, 10) || Number(currentYear)) + 1);
+
+  const [classes, exams] = await Promise.all([
+    db.class.findMany({
+      where: { isActive: true },
+      orderBy: { level: "asc" },
+      select: { id: true, name: true, nameBn: true, level: true },
+    }),
+    db.exam.findMany({
+      where: {
+        institutionId: tenant.institution.id,
+        countsForResult: true,
+        deletedAt: null,
+      },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        name: true,
+        academicYear: true,
+        weightage: true,
+      },
+    }),
+  ]);
+
+  return (
+    <PromoteWorkspace
+      initialFromYear={fromYear}
+      initialToYear={nextYear}
+      classes={classes}
+      exams={exams}
+    />
+  );
+}

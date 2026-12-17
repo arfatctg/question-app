@@ -218,6 +218,11 @@ export async function createExam(
     };
   }
 
+  const countsForResult = formData.getAll("countsForResult").includes("1");
+  const rawWeight = Number.parseFloat(text(formData, "weightage"));
+  const weightage = Number.isFinite(rawWeight) && rawWeight > 0 && rawWeight <= 100 ? rawWeight : 100;
+  const separatePass = formData.getAll("separatePass").includes("1");
+
   const exam = await db.exam.create({
     data: {
       institutionId: tenant.institution.id,
@@ -226,6 +231,9 @@ export async function createExam(
       description: parsed.data.description || null,
       examTypeId: parsed.data.examTypeId || null,
       academicYear: parsed.data.academicYear || null,
+      countsForResult,
+      weightage,
+      separatePass,
       startDate,
       endDate,
       status: parsed.data.statusMode === "AUTO" ? "SCHEDULED" : parsed.data.statusMode,
@@ -397,6 +405,11 @@ export async function updateExam(
     };
   }
 
+  const countsForResult = formData.getAll("countsForResult").includes("1");
+  const rawWeight = Number.parseFloat(text(formData, "weightage"));
+  const weightage = Number.isFinite(rawWeight) && rawWeight > 0 && rawWeight <= 100 ? rawWeight : 100;
+  const separatePass = formData.getAll("separatePass").includes("1");
+
   await db.$transaction([
     db.exam.update({
       where: { id: exam.id },
@@ -406,6 +419,9 @@ export async function updateExam(
         description: parsed.data.description || null,
         examTypeId: parsed.data.examTypeId || null,
         academicYear: parsed.data.academicYear || null,
+        countsForResult,
+        weightage,
+        separatePass,
         startDate,
         endDate,
         status: parsed.data.statusMode === "AUTO" ? "SCHEDULED" : parsed.data.statusMode,

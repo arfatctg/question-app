@@ -6,6 +6,7 @@ import { library } from "./library";
 import { master } from "./master";
 import { papers } from "./papers";
 import { primary } from "./primary";
+import { results } from "./results";
 import { shell } from "./shell";
 
 /**
@@ -20,6 +21,7 @@ export const bn = {
   ...library,
   ...papers,
   ...primary,
+  ...results,
   ...master,
   ...actions,
 };
