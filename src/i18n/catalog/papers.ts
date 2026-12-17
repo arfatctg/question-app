@@ -397,4 +397,21 @@ export const papers = {
     "এই তালিকায় {count}টি সংরক্ষিত আইটেম আছে।",
   "This item is already used in another section.":
     "এই আইটেমটি অন্য অংশে ব্যবহৃত হয়েছে।",
+  "Scan paper": "প্রশ্নপত্র স্ক্যান",
+  "Scan a paper": "প্রশ্নপত্র স্ক্যান করুন",
+  "Also add to My Library": "আমার লাইব্রেরিতেও যোগ করুন",
+  "Add {count} to this paper": "এই প্রশ্নপত্রে {count}টি যোগ করুন",
+  "Only kept in this paper unless ticked.":
+    "টিক না দিলে শুধু এই প্রশ্নপত্রেই থাকবে।",
+  "Could not load scanned questions.": "স্ক্যান করা প্রশ্নগুলো লোড করা যায়নি।",
+  "1. Add every page of the paper in reading order.":
+    "১. পড়ার ক্রম অনুযায়ী প্রশ্নপত্রের প্রতিটি পাতা যোগ করুন।",
+  "4. Add the checked questions to this paper (and optionally My Library).":
+    "৪. যাচাই করা প্রশ্নগুলো এই প্রশ্নপত্রে (এবং চাইলে আমার লাইব্রেরিতে) যোগ করুন।",
+  "{count} question added to this paper.":
+    "এই প্রশ্নপত্রে {count}টি প্রশ্ন যোগ হয়েছে।",
+  "{count} questions added to this paper.":
+    "এই প্রশ্নপত্রে {count}টি প্রশ্ন যোগ হয়েছে।",
+  "Part Divider": "অংশ বিভাজক",
+  "Scan to Add": "স্ক্যান করে যোগ",
 };

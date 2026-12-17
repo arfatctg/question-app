@@ -20,6 +20,7 @@ import {
   type ExtractionOutput,
   type ExtractionPage,
   type ExtractionQuestionEdit,
+  type ExtractionTypeHint,
 } from "@/lib/ai/extract";
 import { MAX_AUDIO_BYTES, transcribeAudio } from "@/lib/ai/voice";
 import { recordAudit } from "@/lib/audit";
@@ -30,6 +31,8 @@ import { db } from "@/lib/db";
 import type { ActionState } from "@/lib/form-state";
 import { PERMISSIONS } from "@/lib/permissions";
 import { buildFingerprint } from "@/lib/question-fingerprint";
+import { toBuilderItems } from "@/lib/paper-queries";
+import type { PaperBuilderItem } from "@/lib/paper-types";
 import {
   formText,
   resolveQuestionTaxonomy,
@@ -1703,4 +1706,112 @@ export async function addExtractionQuestionsToPapers(
   revalidatePath(`/add/extractions/${job.id}`);
 
   return { ...outcome, savedToLibrary: input.addToLibrary, imported };
+}
+
+export async function loadInstitutionExtractionForBuilder(jobId: string): Promise<
+  | {
+      ok: true;
+      jobId: string;
+      fileName: string;
+      questions: ExtractedQuestion[];
+      types: ExtractionTypeHint[];
+      typeLabels: Record<string, string>;
+    }
+  | { ok: false; error: string }
+> {
+  const t = await getT();
+  const tenant = await requireTenant();
+  if (!can(tenant, PERMISSIONS.questionImport)) {
+    return { ok: false, error: t("You do not have permission to add scanned questions.") };
+  }
+  const job = await loadScanJob(tenant.institution.id, jobId);
+  if (!job) return { ok: false, error: t("That scan could not be found.") };
+  const output = (job.output ?? {}) as Partial<ExtractionOutput>;
+  const types = Array.isArray(output.types) ? output.types : [];
+  const typeLabels = Object.fromEntries(
+    types.map((type) => [type.key, type.labelBn || type.label]),
+  );
+  return {
+    ok: true,
+    jobId: job.id,
+    fileName: output.fileName ?? t("Scanned paper"),
+    questions: extractionQuestions(output),
+    types,
+    typeLabels,
+  };
+}
+
+export async function addScanQuestionsToCurrentPaper(input: {
+  paperId: string;
+  jobId: string;
+  classId: string;
+  classSubjectId: string;
+  questionIds: string[];
+  placements?: Record<string, { chapterId: string; lessonId: string }>;
+  addToLibrary: boolean;
+}): Promise<
+  | { ok: true; added: number; items: PaperBuilderItem[] }
+  | { ok: false; error: string }
+> {
+  const t = await getT();
+  const tenant = await requireTenant();
+  const result = await addExtractionQuestionsToPapers({
+    jobId: input.jobId,
+    classId: input.classId,
+    classSubjectId: input.classSubjectId,
+    questionIds: input.questionIds,
+    placements: input.placements,
+    addToLibrary: input.addToLibrary,
+    targets: [{ key: input.paperId, paperId: input.paperId }],
+  });
+  if (!result.ok) return result;
+
+  const paper = await db.paper.findFirst({
+    where: {
+      id: input.paperId,
+      institutionId: tenant.institution.id,
+      deletedAt: null,
+    },
+    select: {
+      items: {
+        orderBy: { position: "asc" },
+        select: {
+          questionId: true,
+          marks: true,
+          snapshot: true,
+          sectionId: true,
+          question: {
+            select: {
+              id: true,
+              deletedAt: true,
+              type: true,
+              language: true,
+              marks: true,
+              payload: true,
+              fingerprint: true,
+              source: true,
+              sourceType: true,
+              questionTypeKey: true,
+              version: true,
+              classId: true,
+              subjectId: true,
+              classSubjectId: true,
+              chapterId: true,
+              lessonId: true,
+              institutionId: true,
+              createdById: true,
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!paper) return { ok: false, error: t("That paper is unavailable.") };
+
+  revalidatePath(`/papers/${input.paperId}/edit`);
+  return {
+    ok: true,
+    added: result.added,
+    items: toBuilderItems(paper.items),
+  };
 }

@@ -433,6 +433,30 @@
   word-break: break-word;
 }
 
+/* Inline data tables authored inside question stems or parts (e.g. Math
+   frequency distributions and data grids). */
+.sheet :global(.rich-text) table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 4px 0;
+  font-size: 0.92em;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.sheet :global(.rich-text) th,
+.sheet :global(.rich-text) td {
+  border: 1px solid #000;
+  padding: 3px 5px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.sheet :global(.rich-text) th {
+  background-color: transparent;
+  font-weight: 700;
+}
+
 /* The lettered sentences of a story-ordering question. */
 .sentenceOrder {
   list-style: none;

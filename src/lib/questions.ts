@@ -327,6 +327,12 @@ const ALLOWED_TAGS = new Set([
   "sub",
   "blockquote",
   "img",
+  "table",
+  "thead",
+  "tbody",
+  "tr",
+  "th",
+  "td",
 ]);
 
 const TAG_ALIASES: Record<string, string> = {
@@ -370,10 +376,26 @@ function questionImage(raw: string) {
   return `<img src="${src}" alt="${alt}">`;
 }
 
+function tableCellTag(raw: string, canonical: "th" | "td") {
+  const colspanMatch = /\bcolspan\s*=\s*(?:"(\d{1,2})"|'(\d{1,2})'|(\d{1,2}))/i.exec(raw);
+  const rowspanMatch = /\browspan\s*=\s*(?:"(\d{1,2})"|'(\d{1,2})'|(\d{1,2}))/i.exec(raw);
+  const colspan = Number.parseInt(colspanMatch?.[1] ?? colspanMatch?.[2] ?? colspanMatch?.[3] ?? "", 10);
+  const rowspan = Number.parseInt(rowspanMatch?.[1] ?? rowspanMatch?.[2] ?? rowspanMatch?.[3] ?? "", 10);
+  const attrs: string[] = [];
+  if (Number.isFinite(colspan) && colspan > 1 && colspan <= 20) {
+    attrs.push(`colspan="${colspan}"`);
+  }
+  if (Number.isFinite(rowspan) && rowspan > 1 && rowspan <= 20) {
+    attrs.push(`rowspan="${rowspan}"`);
+  }
+  return attrs.length > 0 ? `<${canonical} ${attrs.join(" ")}>` : `<${canonical}>`;
+}
+
 /**
  * Keeps a small, attribute-free subset of HTML. Anything else is removed as a
- * tag; its text stays as escaped text. No attributes survive, so event handlers
- * and javascript: URLs cannot be stored.
+ * tag; its text stays as escaped text. No attributes survive (except safe
+ * relative img src/alt and numeric table cell colspan/rowspan), so event
+ * handlers and javascript: URLs cannot be stored.
  */
 export function sanitizeHtml(input: string, allowedTags: Set<string>) {
   const source = input.slice(0, MAX_HTML_LENGTH * 2);
@@ -406,6 +428,8 @@ export function sanitizeHtml(input: string, allowedTags: Set<string>) {
         if (!closing) output += questionImage(raw);
       } else if (VOID_TAGS.has(canonical)) {
         if (!closing) output += `<${canonical}>`;
+      } else if (!closing && (canonical === "th" || canonical === "td")) {
+        output += tableCellTag(raw, canonical);
       } else {
         output += closing ? `</${canonical}>` : `<${canonical}>`;
       }

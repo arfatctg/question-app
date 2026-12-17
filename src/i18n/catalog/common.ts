@@ -40,4 +40,10 @@ export const common = {
   "Bengali": "বাংলা",
   "MCQ": "বহুনির্বাচনী",
   "CQ": "সৃজনশীল প্রশ্ন",
+  "Table": "টেবিল",
+  "Insert": "যোগ করুন",
+  "Header row": "শিরোনাম সারি",
+  "Remove row": "সারি সরান",
+  "Remove column": "কলাম সরান",
+  "Remove table": "টেবিল সরান",
 };

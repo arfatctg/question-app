@@ -108,6 +108,7 @@ export function ScanUploader({
   countLabel,
   start,
   imageCapture,
+  onComplete,
 }: {
   title: string;
   description: string;
@@ -118,6 +119,8 @@ export function ScanUploader({
   start: ScanUploaderStart;
   /** Omitted by scans that do not offer picture cropping. */
   imageCapture?: { checked: boolean; onChange: (checked: boolean) => void };
+  /** Overrides default router navigation when used inside a modal. */
+  onComplete?: (result: { path: string; note?: string }) => void;
 }) {
   const t = useT();
   const router = useRouter();
@@ -293,7 +296,11 @@ export function ScanUploader({
         return;
       }
       if (result.note) setError(result.note);
-      router.push(result.path);
+      if (onComplete) {
+        onComplete({ path: result.path, note: result.note });
+      } else {
+        router.push(result.path);
+      }
     } catch {
       setError(t("Could not reach the server."));
     } finally {

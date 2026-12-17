@@ -18,6 +18,7 @@ import {
   Plus,
   Printer,
   Save,
+  ScanLine,
   Settings2,
   Shuffle,
   Trash2,
@@ -105,8 +106,10 @@ import { PaperGroupPicker, type GroupPickerSaved } from "./paper-group-picker";
 import { PartSettingsDialog } from "./part-settings-dialog";
 import { PreviewDialog } from "./preview-dialog";
 import { QuestionModal } from "./question-modal";
+import { ScanToPaperDialog } from "./scan-to-paper-dialog";
 import { VersionsDialog } from "./versions-dialog";
 import { VisualSheetEditor } from "./visual-sheet-editor";
+import type { ScanUploaderQuota } from "@/components/scan/scan-uploader";
 
 export type BuilderPaper = {
   id: string;
@@ -241,6 +244,7 @@ export function PaperBuilder({
   questionScope,
   userId,
   institutionId,
+  scan,
 }: {
   paper: BuilderPaper;
   initialItems: PaperBuilderItem[];
@@ -264,6 +268,14 @@ export function PaperBuilder({
   questionScope: "ALL" | "OWN" | "ASSIGNED" | null;
   userId: string;
   institutionId: string;
+  scan?: {
+    enabled: boolean;
+    configured: boolean;
+    quota: ScanUploaderQuota;
+    classId: string;
+    classNameBn: string | null;
+    classSubjectId: string;
+  };
 }) {
   const t = useT();
   const locale = useLocale();
@@ -284,6 +296,7 @@ export function PaperBuilder({
   const [setName, setSetName] = React.useState(paper.setName);
   const [setNameBn, setSetNameBn] = React.useState(paper.setNameBn);
   const [copyOpen, setCopyOpen] = React.useState(false);
+  const [scanOpen, setScanOpen] = React.useState(false);
   const [instructions, setInstructions] = React.useState(paper.instructions);
   const [duration, setDuration] = React.useState(
     paper.durationMin != null ? String(paper.durationMin) : "",
@@ -1900,35 +1913,50 @@ export function PaperBuilder({
             {(() => {
               const sidebarContent = (
                 <div className="flex flex-col gap-4">
-                  <Card className="flex flex-col gap-2.5 rounded-2xl border border-border/80 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <h2 className="text-sm font-semibold">{t("Parts")}</h2>
-                      <span className="text-xs text-muted-foreground">
-                        {t("Part dividers")}
-                      </span>
+                  {scan?.enabled ? (
+                    <div className="grid grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRightPanelOpen(false);
+                          addPart();
+                        }}
+                        className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-border/80 bg-white px-3 py-4 text-center shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition hover:border-brand/50 hover:bg-surface/40 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
+                      >
+                        <Type className="size-5 text-foreground" />
+                        <span className="text-xs leading-tight font-medium text-foreground">
+                          {t("Part Divider")}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRightPanelOpen(false);
+                          setScanOpen(true);
+                        }}
+                        className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-border/80 bg-white px-3 py-4 text-center shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition hover:border-brand/50 hover:bg-surface/40 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
+                      >
+                        <ScanLine className="size-5 text-foreground" />
+                        <span className="text-xs leading-tight font-medium text-foreground">
+                          {t("Scan to Add")}
+                        </span>
+                      </button>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      {t(
-                        "A board-style divider such as “Part B : Writing (30 Marks)” between groups.",
-                      )}
-                    </p>
-                    <Button
+                  ) : (
+                    <button
                       type="button"
-                      variant="outline"
-                      size="sm"
                       onClick={() => {
                         setRightPanelOpen(false);
                         addPart();
                       }}
-                      className="justify-between rounded-xl"
+                      className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-border/80 bg-white px-3 py-4 text-center shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition hover:border-brand/50 hover:bg-surface/40 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
                     >
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        <Type className="size-4 shrink-0" />
-                        <span className="truncate">{t("Add a part")}</span>
+                      <Type className="size-5 text-foreground" />
+                      <span className="text-xs leading-tight font-medium text-foreground">
+                        {t("Part Divider")}
                       </span>
-                      <Plus className="shrink-0" />
-                    </Button>
-                  </Card>
+                    </button>
+                  )}
                   {canAddQuestions ? (
                     <>
                       {isPrimaryPaper ? (
@@ -2171,6 +2199,35 @@ export function PaperBuilder({
         currentCount={items.length}
         onCopied={applyCopied}
       />
+
+      {scan?.enabled ? (
+        <ScanToPaperDialog
+          open={scanOpen}
+          onOpenChange={setScanOpen}
+          paperId={paper.id}
+          paperTitle={paper.title}
+          classId={scan.classId}
+          className={paper.className}
+          classNameBn={scan.classNameBn}
+          subjectName={paper.subjectName}
+          classSubjectId={scan.classSubjectId}
+          configured={scan.configured}
+          quota={scan.quota}
+          onFlush={flush}
+          onAdded={(nextItems, added) => {
+            applyLayout(nextItems, sections);
+            for (const item of nextItems) {
+              setLiveIds((prev) => new Set(prev).add(item.questionId));
+            }
+            toast.success(
+              t.plural(added, {
+                one: "{count} question added to this paper.",
+                other: "{count} questions added to this paper.",
+              }),
+            );
+          }}
+        />
+      ) : null}
 
       <VersionsDialog
         open={versionsOpen}

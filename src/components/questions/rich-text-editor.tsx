@@ -11,6 +11,7 @@ import {
   Loader2,
   Subscript,
   Superscript,
+  Table,
   Underline,
 } from "lucide-react";
 import { useT } from "@/i18n/client";
@@ -73,6 +74,10 @@ export function RichTextEditor({
   const [uploading, setUploading] = React.useState(false);
   const [uploadError, setUploadError] = React.useState("");
   const [mathOpen, setMathOpen] = React.useState(false);
+  const [tableOpen, setTableOpen] = React.useState(false);
+  const [tableRows, setTableRows] = React.useState(2);
+  const [tableCols, setTableCols] = React.useState(5);
+  const [tableHeader, setTableHeader] = React.useState(false);
   const editorRef = React.useRef<HTMLDivElement>(null);
   const fileRef = React.useRef<HTMLInputElement>(null);
 
@@ -178,6 +183,114 @@ export function RichTextEditor({
     sync();
   }
 
+  function insertTable() {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const rowsCount = Math.max(1, Math.min(20, Math.round(tableRows) || 2));
+    const colsCount = Math.max(1, Math.min(15, Math.round(tableCols) || 2));
+    const thead = tableHeader
+      ? `<thead><tr>${Array.from({ length: colsCount }, () => "<th><br></th>").join("")}</tr></thead>`
+      : "";
+    const bodyRows = tableHeader ? Math.max(1, rowsCount - 1) : rowsCount;
+    const tbody = `<tbody>${Array.from(
+      { length: bodyRows },
+      () => `<tr>${Array.from({ length: colsCount }, () => "<td><br></td>").join("")}</tr>`,
+    ).join("")}</tbody>`;
+    editor.focus();
+    document.execCommand("insertHTML", false, `<table>${thead}${tbody}</table><p><br></p>`);
+    sync();
+    // Move cursor into the first cell of the newly inserted table if possible.
+    const tables = editor.querySelectorAll("table");
+    const lastTable = tables[tables.length - 1];
+    const firstCell = lastTable?.querySelector("th, td");
+    if (firstCell) {
+      const range = document.createRange();
+      range.selectNodeContents(firstCell);
+      range.collapse(true);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+    }
+  }
+
+  function activeTableCell(): HTMLTableCellElement | null {
+    const editor = editorRef.current;
+    const sel = window.getSelection();
+    if (!editor || !sel || sel.rangeCount === 0) return null;
+    let node: Node | null = sel.anchorNode;
+    while (node && node !== editor) {
+      if (node instanceof HTMLTableCellElement) return node;
+      node = node.parentNode;
+    }
+    return null;
+  }
+
+  function mutateTable(action: "addRow" | "removeRow" | "addCol" | "removeCol" | "removeTable") {
+    const cell = activeTableCell();
+    if (!cell) return;
+    const row = cell.parentElement as HTMLTableRowElement | null;
+    const table = cell.closest("table");
+    if (!row || !table) return;
+
+    if (action === "removeTable") {
+      table.remove();
+      sync();
+      return;
+    }
+
+    if (action === "addRow") {
+      const colCount = Math.max(1, row.cells.length);
+      const newRow = document.createElement("tr");
+      for (let i = 0; i < colCount; i += 1) {
+        const td = document.createElement("td");
+        td.innerHTML = "<br>";
+        newRow.appendChild(td);
+      }
+      if (row.parentElement?.tagName === "THEAD") {
+        const tbody = table.querySelector("tbody") ?? table.appendChild(document.createElement("tbody"));
+        tbody.prepend(newRow);
+      } else {
+        row.after(newRow);
+      }
+      sync();
+      return;
+    }
+
+    if (action === "removeRow") {
+      if (table.rows.length <= 1) {
+        table.remove();
+      } else {
+        row.remove();
+      }
+      sync();
+      return;
+    }
+
+    const colIndex = cell.cellIndex;
+    if (action === "addCol") {
+      for (const r of Array.from(table.rows)) {
+        const isHead = r.parentElement?.tagName === "THEAD";
+        const newCell = document.createElement(isHead ? "th" : "td");
+        newCell.innerHTML = "<br>";
+        const ref = r.cells[colIndex + 1] ?? null;
+        r.insertBefore(newCell, ref);
+      }
+      sync();
+      return;
+    }
+
+    if (action === "removeCol") {
+      if (row.cells.length <= 1) {
+        table.remove();
+      } else {
+        for (const r of Array.from(table.rows)) {
+          r.cells[colIndex]?.remove();
+        }
+      }
+      sync();
+    }
+  }
+
   async function upload(file: File) {
     if (!imageUpload) return;
     setUploadError("");
@@ -236,7 +349,10 @@ export function RichTextEditor({
           aria-label={t("Math")}
           aria-pressed={mathOpen}
           onMouseDown={(event) => event.preventDefault()}
-          onClick={() => setMathOpen((open) => !open)}
+          onClick={() => {
+            setMathOpen((open) => !open);
+            setTableOpen(false);
+          }}
           className={cn(
             "flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-semibold transition",
             mathOpen
@@ -246,6 +362,26 @@ export function RichTextEditor({
         >
           <span>Σ</span>
           <span className="hidden sm:inline">{t("Math")}</span>
+        </button>
+        <button
+          type="button"
+          title={t("Table")}
+          aria-label={t("Table")}
+          aria-pressed={tableOpen}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            setTableOpen((open) => !open);
+            setMathOpen(false);
+          }}
+          className={cn(
+            "flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-semibold transition",
+            tableOpen
+              ? "bg-white text-brand shadow-2xs"
+              : "text-muted-foreground hover:bg-white hover:text-foreground",
+          )}
+        >
+          <Table className="size-3.5" />
+          <span className="hidden sm:inline">{t("Table")}</span>
         </button>
         <VoiceButton
           editorRef={editorRef}
@@ -300,6 +436,91 @@ export function RichTextEditor({
           ))}
         </div>
       ) : null}
+      {tableOpen ? (
+        <div className="flex flex-wrap items-center gap-2 border-b border-border/60 bg-white/60 px-2.5 py-1.5 text-xs">
+          <label className="flex items-center gap-1 text-muted-foreground">
+            <span>{t("Rows")}</span>
+            <input
+              type="number"
+              min={1}
+              max={20}
+              value={tableRows}
+              onChange={(event) => setTableRows(Number(event.target.value))}
+              className="h-7 w-12 rounded-lg border border-border/70 bg-white px-1.5 text-center text-xs text-foreground"
+            />
+          </label>
+          <span className="text-muted-foreground">×</span>
+          <label className="flex items-center gap-1 text-muted-foreground">
+            <span>{t("Columns")}</span>
+            <input
+              type="number"
+              min={1}
+              max={15}
+              value={tableCols}
+              onChange={(event) => setTableCols(Number(event.target.value))}
+              className="h-7 w-12 rounded-lg border border-border/70 bg-white px-1.5 text-center text-xs text-foreground"
+            />
+          </label>
+          <label className="flex cursor-pointer items-center gap-1 text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={tableHeader}
+              onChange={(event) => setTableHeader(event.target.checked)}
+              className="size-3.5 accent-brand"
+            />
+            <span>{t("Header row")}</span>
+          </label>
+          <button
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={insertTable}
+            className="rounded-lg bg-primary px-2.5 py-1 font-medium text-primary-foreground transition hover:opacity-90"
+          >
+            {t("Insert")}
+          </button>
+          <span className="mx-0.5 h-4 w-px bg-border" aria-hidden />
+          <button
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => mutateTable("addRow")}
+            className="rounded-lg border border-border/70 bg-white px-2 py-0.5 text-foreground transition hover:border-brand/50"
+          >
+            + {t("Add row")}
+          </button>
+          <button
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => mutateTable("removeRow")}
+            className="rounded-lg border border-border/70 bg-white px-2 py-0.5 text-foreground transition hover:border-brand/50"
+          >
+            − {t("Remove row")}
+          </button>
+          <button
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => mutateTable("addCol")}
+            className="rounded-lg border border-border/70 bg-white px-2 py-0.5 text-foreground transition hover:border-brand/50"
+          >
+            + {t("Add column")}
+          </button>
+          <button
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => mutateTable("removeCol")}
+            className="rounded-lg border border-border/70 bg-white px-2 py-0.5 text-foreground transition hover:border-brand/50"
+          >
+            − {t("Remove column")}
+          </button>
+          <button
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => mutateTable("removeTable")}
+            className="rounded-lg border border-destructive/40 bg-white px-2 py-0.5 text-destructive transition hover:bg-destructive/10"
+          >
+            {t("Remove table")}
+          </button>
+        </div>
+      ) : null}
       {uploadError ? (
         <p className="px-4 pt-2 text-xs text-destructive">{uploadError}</p>
       ) : null}
@@ -335,7 +556,10 @@ export function RichTextEditor({
         onBlur={() => {
           const editor = editorRef.current;
           if (editor) {
-            if (!editor.innerText.trim()) {
+            if (
+              !editor.innerText.trim() &&
+              !editor.querySelector("img, table")
+            ) {
               editor.innerHTML = "";
             } else {
               const rendered = renderMathInHtml(editor.innerHTML);

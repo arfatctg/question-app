@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getT } from "@/i18n/server";
+import { formatDate } from "@/i18n/format";
+import { getLocale, getT } from "@/i18n/server";
+import { loadAiConfig } from "@/lib/ai/extract";
 import { generationDenial } from "@/lib/ai/generation-grant";
 import { loadVoiceConfig } from "@/lib/ai/voice";
 import { db } from "@/lib/db";
@@ -42,7 +44,7 @@ export default async function PaperBuilderPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const t = await getT();
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
   const tenant = await requireTenant();
   const { id } = await params;
 
@@ -70,7 +72,7 @@ export default async function PaperBuilderPage({
       subjectId: true,
       setName: true,
       setNameBn: true,
-      class: { select: { name: true, level: true } },
+      class: { select: { name: true, nameBn: true, level: true } },
       subject: { select: { name: true } },
       exam: { select: { id: true, name: true } },
       sections: {
@@ -141,12 +143,15 @@ export default async function PaperBuilderPage({
     paper.classId,
     paper.subjectId,
   );
-  const [voice, voiceQuota] = await Promise.all([
+  const [voice, voiceQuota, aiConfig, scanQuota] = await Promise.all([
     loadVoiceConfig(),
     readQuota(tenant.institution.id, QUOTA.voice),
+    loadAiConfig(),
+    readQuota(tenant.institution.id, QUOTA.extraction),
   ]);
   const voiceEnabled =
     voice.ok && (voiceQuota.remaining === null || voiceQuota.remaining > 0);
+  const scanResetsOn = formatDate(locale, scanQuota.periodEnd);
 
   // A class that shares another class's curriculum reads the owner's chapters.
   const classSubject = await resolveClassSubject(paper.classId, paper.subjectId);
@@ -294,6 +299,22 @@ export default async function PaperBuilderPage({
       questionScope={questionScope}
       userId={tenant.user.id}
       institutionId={tenant.institution.id}
+      scan={{
+        enabled:
+          can(tenant, PERMISSIONS.questionImport) &&
+          Boolean(classSubject) &&
+          !isPrimaryPaper,
+        configured: aiConfig.ok,
+        quota: {
+          used: scanQuota.used,
+          limit: scanQuota.limit,
+          remaining: scanQuota.remaining,
+          resetsOn: scanResetsOn,
+        },
+        classId: paper.classId,
+        classNameBn: paper.class.nameBn,
+        classSubjectId: classSubject?.id ?? "",
+      }}
     />
   );
 }

@@ -156,6 +156,7 @@ export function ExtractionReviewForm({
   uploadImage,
   typeLabels = {},
   types = [],
+  directPaper,
 }: {
   jobId: string;
   questions: ExtractedQuestion[];
@@ -187,6 +188,18 @@ export function ExtractionReviewForm({
   typeLabels?: Record<string, string>;
   /** Full type hints with shapes so changing type updates the edit layout. */
   types?: ExtractionTypeHint[];
+  /** When opened inside Paper Builder, sends checked questions straight to this paper. */
+  directPaper?: {
+    paperId: string;
+    paperTitle: string;
+    onAddToPaper: (input: {
+      questionIds: string[];
+      classId: string;
+      classSubjectId: string;
+      placements?: Record<string, Placement>;
+      addToLibrary: boolean;
+    }) => Promise<{ ok: true; added: number } | { ok: false; error: string }>;
+  };
 }) {
   const t = useT();
   const imageUpload = React.useMemo(
@@ -242,6 +255,9 @@ export function ExtractionReviewForm({
   const [savingId, setSavingId] = React.useState<string | null>(null);
   const [answerError, setAnswerError] = React.useState<string | null>(null);
   const [paperOpen, setPaperOpen] = React.useState(false);
+  const [directLibrary, setDirectLibrary] = React.useState(false);
+  const [directBusy, setDirectBusy] = React.useState(false);
+  const [directError, setDirectError] = React.useState<string | null>(null);
 
   const answerFor = (question: ExtractedQuestion) =>
     answers[question.id] ?? question.draft.correctIndex;
@@ -657,37 +673,122 @@ export function ExtractionReviewForm({
                 </label>
               ) : null}
 
-              <SubmitButton
-                count={selected.size}
-                submitTarget={submitTarget}
-                publish={publish}
-              />
-
-              {paperPlacement ? (
-                <div className="flex flex-col gap-2 border-t border-border/70 pt-4">
-                  <p className="text-sm font-medium">
-                    {t("Or send them straight to a paper")}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {t(
-                      "Pick an open exam and choose one of its papers, or create a new one. You can also keep these questions out of My Library.",
-                    )}
-                  </p>
+              {directPaper ? (
+                <div className="flex flex-col gap-3 border-t border-border/70 pt-3">
+                  {directError ? (
+                    <p
+                      role="alert"
+                      className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                    >
+                      {t.text(directError)}
+                    </p>
+                  ) : null}
+                  <label className="flex items-start gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={directLibrary}
+                      disabled={directBusy}
+                      onChange={(event) => setDirectLibrary(event.target.checked)}
+                      className="mt-0.5 size-4 accent-[var(--brand)]"
+                    />
+                    <span className="flex flex-col gap-0.5">
+                      <span className="font-medium">{t("Also add to My Library")}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {t("Only kept in this paper unless ticked.")}
+                      </span>
+                    </span>
+                  </label>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="brand"
                     className="w-full"
-                    disabled={!classId || !classSubjectId || selected.size === 0}
-                    onClick={() => setPaperOpen(true)}
+                    disabled={
+                      directBusy ||
+                      !classId ||
+                      !classSubjectId ||
+                      selected.size === 0
+                    }
+                    onClick={async () => {
+                      setDirectError(null);
+                      setDirectBusy(true);
+                      try {
+                        const questionIds = [...selected];
+                        const placements: Record<string, Placement> = {};
+                        if (perQuestionPlacement) {
+                          for (const id of questionIds) {
+                            if (placement[id]) placements[id] = placement[id];
+                          }
+                        } else if (chapterId || lessonId) {
+                          for (const id of questionIds) {
+                            placements[id] = { chapterId, lessonId };
+                          }
+                        }
+                        const result = await directPaper.onAddToPaper({
+                          questionIds,
+                          classId,
+                          classSubjectId,
+                          placements:
+                            Object.keys(placements).length > 0
+                              ? placements
+                              : undefined,
+                          addToLibrary: directLibrary,
+                        });
+                        if (!result.ok) {
+                          setDirectError(result.error);
+                        }
+                      } catch {
+                        setDirectError(t("Could not reach the server."));
+                      } finally {
+                        setDirectBusy(false);
+                      }
+                    }}
                   >
-                    <FilePlus2 />
+                    {directBusy ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <FilePlus2 />
+                    )}
                     {t.plural(selected.size, {
-                      one: "Add {count} to a paper",
-                      other: "Add {count} to a paper",
+                      one: "Add {count} to this paper",
+                      other: "Add {count} to this paper",
                     })}
                   </Button>
                 </div>
-              ) : null}
+              ) : (
+                <>
+                  <SubmitButton
+                    count={selected.size}
+                    submitTarget={submitTarget}
+                    publish={publish}
+                  />
+
+                  {paperPlacement ? (
+                    <div className="flex flex-col gap-2 border-t border-border/70 pt-4">
+                      <p className="text-sm font-medium">
+                        {t("Or send them straight to a paper")}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {t(
+                          "Pick an open exam and choose one of its papers, or create a new one. You can also keep these questions out of My Library.",
+                        )}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full"
+                        disabled={!classId || !classSubjectId || selected.size === 0}
+                        onClick={() => setPaperOpen(true)}
+                      >
+                        <FilePlus2 />
+                        {t.plural(selected.size, {
+                          one: "Add {count} to a paper",
+                          other: "Add {count} to a paper",
+                        })}
+                      </Button>
+                    </div>
+                  ) : null}
+                </>
+              )}
             </CardContent>
           </Card>
         </aside>

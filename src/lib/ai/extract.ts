@@ -511,6 +511,7 @@ Rules:
 - Skip page headers, school names, margin marks, time instructions and section headings.
 - Do not invent, complete or rephrase anything. If a question is cut off at the edge of the image, extract what is visible.
 - Use plain text; subscripts and superscripts may be written as <sub>...</sub> and <sup>...</sup>.
+- When a question stem or part contains a data table (such as a statistics frequency distribution table, class-interval table, or number grid in Math or Science), preserve it as clean HTML <table><thead><tr><th>...</th></tr></thead><tbody><tr><td>...</td></tr></tbody></table> (or <tbody><tr><td>...</td></tr></tbody> when there is no header row) inside "stem" or the part's "text". Never flatten table rows into plain text, and never use "tableCompletion" for data tables without numbered/lettered blanks.
 - For mathematical expressions (fractions, powers/exponents, roots, Greek letters like π, geometry symbols like △ and ∠, and operators), wrap them in inline LaTeX delimiters $...$ — for example $\frac{3}{8}$, $\frac{x-y}{xy} + \frac{y-z}{yz}$, $p^2 - \sqrt{5}p + 1 = A$, $p^3 - \frac{1}{p^3} = 4$, $\sqrt{2}$, $\sqrt[3]{8}$, $\pi$, $\triangle ABC$, $\angle ABC = 90^\circ$. Keep Bangla or English digits and wording exact.
 - Leave out every field that does not apply.
 - If the file contains no questions, return {"questions":[]}.`;
