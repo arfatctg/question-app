@@ -3,12 +3,13 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Printer } from "lucide-react";
+import { ArrowLeft, Download, Printer } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
-import { useT } from "@/i18n/client";
+import { useLocale, useT } from "@/i18n/client";
+import { toBengaliDigits } from "@/lib/pdf/print-options";
 import type { StudentResultSummary } from "@/lib/results";
 
 const SELECT_CLASS =
@@ -44,11 +45,17 @@ export function ResultsWorkspace({
   summaries: StudentResultSummary[];
 }) {
   const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const [view, setView] = React.useState<"cards" | "merit">(
     selectedEnrollmentId ? "cards" : "merit",
   );
   const [sectionFilter, setSectionFilter] = React.useState("");
+  const num = React.useCallback(
+    (value: string | number) =>
+      locale === "bn" ? toBengaliDigits(value) : String(value),
+    [locale],
+  );
 
   const sections = React.useMemo(
     () =>
@@ -96,16 +103,30 @@ export function ResultsWorkspace({
           title={t("Result cards")}
           description={`${exam.name} · ${exam.academicYear}`}
           actions={
-            <Button
-              variant="brand"
-              disabled={visible.length === 0}
-              onClick={() => window.print()}
-            >
-              <Printer />
-              {view === "cards"
-                ? t("Print result cards")
-                : t("Print merit list")}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                disabled={visible.length === 0}
+                onClick={() => window.print()}
+              >
+                <Printer />
+                {view === "cards"
+                  ? t("Print result cards")
+                  : t("Print merit list")}
+              </Button>
+              <Button
+                asChild
+                variant="brand"
+                disabled={visible.length === 0}
+              >
+                <a
+                  href={`/api/exams/${exam.id}/pdf?kind=results&classId=${encodeURIComponent(selectedClassId)}&section=${encodeURIComponent(sectionFilter)}&view=${view}&enrollmentId=${encodeURIComponent(selectedEnrollmentId)}`}
+                >
+                  <Download />
+                  {t("Export PDF")}
+                </a>
+              </Button>
+            </div>
           }
         />
 
@@ -210,10 +231,10 @@ export function ResultsWorkspace({
                   {meritOrdered.map((s) => (
                     <tr key={s.enrollmentId} className="hover:bg-surface/40">
                       <td className="px-4 py-3 font-bold tabular-nums">
-                        {s.meritPosition ?? "—"}
+                        {s.meritPosition != null ? num(s.meritPosition) : "—"}
                       </td>
                       <td className="px-4 py-3 tabular-nums">
-                        {s.rollNumber}
+                        {num(s.rollNumber)}
                         {s.section ? ` (${s.section})` : ""}
                       </td>
                       <td className="px-4 py-3">
@@ -225,10 +246,10 @@ export function ResultsWorkspace({
                         ) : null}
                       </td>
                       <td className="px-4 py-3 tabular-nums">
-                        {s.totalObtained} / {s.totalFullMarks} ({s.percentage}%)
+                        {num(s.totalObtained)} / {num(s.totalFullMarks)} ({num(s.percentage)}%)
                       </td>
                       <td className="px-4 py-3 font-semibold tabular-nums">
-                        {s.gpa.toFixed(2)}
+                        {num(s.gpa.toFixed(2))}
                       </td>
                       <td className="px-4 py-3 font-semibold">{s.grade}</td>
                       <td className="px-4 py-3">
@@ -260,7 +281,7 @@ export function ResultsWorkspace({
                   </p>
                 ) : null}
                 <p className="mt-1 text-sm font-semibold">
-                  {exam.name} ({exam.academicYear})
+                  {exam.name} ({num(exam.academicYear)})
                 </p>
                 <p className="mt-1 inline-block border border-black px-3 py-0.5 text-xs font-bold uppercase tracking-wider">
                   {t("Academic Transcript / Result Card")}
@@ -279,16 +300,16 @@ export function ResultsWorkspace({
                 </p>
                 <p>
                   <span className="font-semibold">{t("Roll number")}:</span>{" "}
-                  <span className="font-bold">{s.rollNumber}</span>
+                  <span className="font-bold">{num(s.rollNumber)}</span>
                 </p>
                 <p>
                   <span className="font-semibold">{t("Student ID")}:</span>{" "}
-                  {s.studentCode}
+                  {num(s.studentCode)}
                 </p>
                 <p>
                   <span className="font-semibold">{t("Merit Position")}:</span>{" "}
                   <span className="font-bold">
-                    {s.meritPosition ?? "—"}
+                    {s.meritPosition != null ? num(s.meritPosition) : "—"}
                   </span>
                 </p>
                 <p>
@@ -336,25 +357,25 @@ export function ResultsWorkspace({
                         {sub.isOptional ? ` (${t("Optional")})` : ""}
                       </td>
                       <td className="border border-black px-2 py-1 text-center tabular-nums">
-                        {sub.fullMarks}
+                        {num(sub.fullMarks)}
                       </td>
                       <td className="border border-black px-2 py-1 text-center tabular-nums">
-                        {sub.cqMarks ?? "—"}
+                        {sub.cqMarks != null ? num(sub.cqMarks) : "—"}
                       </td>
                       <td className="border border-black px-2 py-1 text-center tabular-nums">
-                        {sub.mcqMarks ?? "—"}
+                        {sub.mcqMarks != null ? num(sub.mcqMarks) : "—"}
                       </td>
                       <td className="border border-black px-2 py-1 text-center tabular-nums">
-                        {sub.practicalMarks ?? "—"}
+                        {sub.practicalMarks != null ? num(sub.practicalMarks) : "—"}
                       </td>
                       <td className="border border-black px-2 py-1 text-center font-semibold tabular-nums">
-                        {sub.isAbsent ? t("Absent") : sub.obtainedMarks}
+                        {sub.isAbsent ? t("Absent") : num(sub.obtainedMarks)}
                       </td>
                       <td className="border border-black px-2 py-1 text-center font-semibold">
                         {sub.grade}
                       </td>
                       <td className="border border-black px-2 py-1 text-center tabular-nums">
-                        {sub.gpa.toFixed(2)}
+                        {num(sub.gpa.toFixed(2))}
                       </td>
                     </tr>
                   ))}
@@ -363,17 +384,17 @@ export function ResultsWorkspace({
                       {t("Total Marks")}
                     </td>
                     <td className="border border-black px-2 py-1.5 text-center tabular-nums">
-                      {s.totalFullMarks}
+                      {num(s.totalFullMarks)}
                     </td>
                     <td colSpan={3} className="border border-black px-2 py-1.5" />
                     <td className="border border-black px-2 py-1.5 text-center tabular-nums">
-                      {s.totalObtained}
+                      {num(s.totalObtained)}
                     </td>
                     <td className="border border-black px-2 py-1.5 text-center">
                       {s.grade}
                     </td>
                     <td className="border border-black px-2 py-1.5 text-center tabular-nums">
-                      {s.gpa.toFixed(2)}
+                      {num(s.gpa.toFixed(2))}
                     </td>
                   </tr>
                 </tbody>

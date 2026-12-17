@@ -131,6 +131,34 @@ export async function renderPaperPdf(
   }
 }
 
+export async function renderHtmlPdf(html: string): Promise<Uint8Array> {
+  const browser = await getBrowser();
+  const page = await browser.newPage();
+
+  try {
+    await page.setViewport({ width: 1240, height: 1754 });
+    await page.setContent(html, { waitUntil: "load", timeout: 60_000 });
+    await page.emulateMediaType("print");
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+
+    const pdf = await page.pdf({
+      format: "A4",
+      printBackground: true,
+      margin: {
+        top: "10mm",
+        bottom: "10mm",
+        left: "10mm",
+        right: "10mm",
+      },
+      timeout: 60_000,
+    });
+
+    return new Uint8Array(pdf);
+  } finally {
+    await page.close().catch(() => undefined);
+  }
+}
+
 export async function closePdfBrowser() {
   const active = browserPromise;
   browserPromise = null;

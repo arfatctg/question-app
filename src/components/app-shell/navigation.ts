@@ -19,6 +19,7 @@ export const institutionNav: NavItem[] = [
   { label: "Books", href: "/books", permission: "book.view" },
   { label: "Question Papers", href: "/papers", permission: "paper.view" },
   { label: "Students", href: "/students", permission: "exam.view" },
+  { label: "Results", href: "/results", permission: "exam.view" },
   { label: "Institute", href: "/institute", permission: "institution.view" },
   { label: "Profile", href: "/profile" },
   { label: "Setting", href: "/settings", permission: "settings.view" },

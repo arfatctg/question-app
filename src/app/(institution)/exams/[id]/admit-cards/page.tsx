@@ -29,7 +29,13 @@ export default async function ExamAdmitCardsPage({
   const [institution, exam] = await Promise.all([
     db.institution.findUnique({
       where: { id: tenant.institution.id },
-      select: { name: true, nameBn: true, address: true, principalName: true },
+      select: {
+        name: true,
+        nameBn: true,
+        address: true,
+        principalName: true,
+        logoUrl: true,
+      },
     }),
     db.exam.findFirst({
       where: {

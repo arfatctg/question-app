@@ -1,0 +1,179 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { getT } from "@/i18n/server";
+import { db } from "@/lib/db";
+import { PERMISSIONS } from "@/lib/permissions";
+import { computeClassResults, type MarkInput } from "@/lib/results";
+import { can, requireTenant } from "@/lib/tenant";
+import { ResultsDirectory } from "./results-directory";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Results") };
+}
+
+export default async function ResultsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const tenant = await requireTenant();
+  if (!can(tenant, PERMISSIONS.resultView) && !can(tenant, PERMISSIONS.examView)) {
+    redirect("/home?denied=1");
+  }
+
+  const query = await searchParams;
+
+  const [institution, classes, exams] = await Promise.all([
+    db.institution.findUnique({
+      where: { id: tenant.institution.id },
+      select: { name: true, nameBn: true, address: true, principalName: true },
+    }),
+    db.class.findMany({
+      where: { isActive: true },
+      orderBy: { level: "asc" },
+      select: { id: true, name: true, nameBn: true, level: true },
+    }),
+    db.exam.findMany({
+      where: { institutionId: tenant.institution.id, deletedAt: null },
+      orderBy: [{ academicYear: "desc" }, { createdAt: "desc" }],
+      select: {
+        id: true,
+        name: true,
+        nameBn: true,
+        academicYear: true,
+        countsForResult: true,
+        separatePass: true,
+        passMarkPercent: true,
+        resultsLocked: true,
+        slots: {
+          select: { classId: true },
+        },
+      },
+    }),
+  ]);
+
+  const selectedClassId =
+    typeof query.classId === "string" && classes.some((c) => c.id === query.classId)
+      ? query.classId
+      : classes[0]?.id ?? "";
+
+  const examsForClass = exams.filter((ex) =>
+    ex.slots.some((s) => s.classId === selectedClassId),
+  );
+
+  const selectedExamId =
+    typeof query.examId === "string" &&
+    examsForClass.some((ex) => ex.id === query.examId)
+      ? query.examId
+      : examsForClass[0]?.id ?? "";
+
+  const activeExam =
+    examsForClass.find((ex) => ex.id === selectedExamId) ?? null;
+  const activeClass =
+    classes.find((c) => c.id === selectedClassId) ?? null;
+
+  let summaries: ReturnType<typeof computeClassResults> = [];
+  if (activeExam && selectedClassId) {
+    const academicYear =
+      activeExam.academicYear || String(new Date().getFullYear());
+    const enrollments = await db.studentEnrollment.findMany({
+      where: {
+        institutionId: tenant.institution.id,
+        academicYear,
+        classId: selectedClassId,
+        student: { deletedAt: null },
+      },
+      orderBy: [{ section: "asc" }, { rollNumber: "asc" }],
+      select: {
+        id: true,
+        section: true,
+        rollNumber: true,
+        student: {
+          select: { id: true, studentCode: true, name: true, nameBn: true },
+        },
+        marks: {
+          where: { examId: activeExam.id },
+          orderBy: { subject: { name: "asc" } },
+          select: {
+            subjectId: true,
+            cqMarks: true,
+            mcqMarks: true,
+            practicalMarks: true,
+            obtainedMarks: true,
+            fullMarks: true,
+            isOptional: true,
+            isAbsent: true,
+            subject: { select: { name: true, nameBn: true } },
+          },
+        },
+      },
+    });
+
+    summaries = computeClassResults(
+      enrollments.map((e) => {
+        const marks: MarkInput[] = e.marks.map((m) => ({
+          subjectId: m.subjectId,
+          subjectName: m.subject.name,
+          subjectNameBn: m.subject.nameBn,
+          cqMarks: m.cqMarks,
+          mcqMarks: m.mcqMarks,
+          practicalMarks: m.practicalMarks,
+          obtainedMarks: m.obtainedMarks,
+          fullMarks: m.fullMarks,
+          isOptional: m.isOptional,
+          isAbsent: m.isAbsent,
+        }));
+        return {
+          enrollmentId: e.id,
+          studentId: e.student.id,
+          studentCode: e.student.studentCode,
+          name: e.student.name,
+          nameBn: e.student.nameBn,
+          section: e.section,
+          rollNumber: e.rollNumber,
+          marks,
+        };
+      }),
+      {
+        separatePass: activeExam.separatePass,
+        passMarkPercent: activeExam.passMarkPercent,
+      },
+    );
+  }
+
+  return (
+    <ResultsDirectory
+      institution={
+        institution ?? {
+          name: tenant.institution.name,
+          nameBn: null,
+          address: null,
+          principalName: null,
+        }
+      }
+      classes={classes}
+      exams={examsForClass.map((ex) => ({
+        id: ex.id,
+        name: ex.name,
+        academicYear: ex.academicYear || String(new Date().getFullYear()),
+        countsForResult: ex.countsForResult,
+      }))}
+      selectedClassId={selectedClassId}
+      selectedClassName={activeClass?.nameBn || activeClass?.name || ""}
+      selectedExamId={selectedExamId}
+      activeExam={
+        activeExam
+          ? {
+              id: activeExam.id,
+              name: activeExam.name,
+              academicYear:
+                activeExam.academicYear || String(new Date().getFullYear()),
+              countsForResult: activeExam.countsForResult,
+            }
+          : null
+      }
+      summaries={summaries}
+    />
+  );
+}

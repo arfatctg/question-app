@@ -121,4 +121,9 @@ export const results = {
     "এই পরীক্ষাটি ফলাফলে গণ্য হয় না।",
   "Please fill in all required fields.":
     "অনুগ্রহ করে সব প্রয়োজনীয় তথ্য পূরণ করুন।",
+  "Time": "সময়",
+  "Export PDF": "পিডিএফ ডাউনলোড",
+  "Select a class and exam to view results.":
+    "ফলাফল দেখতে একটি শ্রেণি ও পরীক্ষা বেছে নিন।",
+  "No exams found for this class.": "এই শ্রেণির জন্য কোনো পরীক্ষা পাওয়া যায়নি।",
 };
