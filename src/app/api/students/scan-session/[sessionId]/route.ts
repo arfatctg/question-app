@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  deleteScanPhoto,
   listScanPhotos,
   readScanPhotoBytes,
   saveScanPhoto,
@@ -66,4 +67,25 @@ export async function POST(
   }
 
   return NextResponse.json({ ok: true, saved });
+}
+
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ sessionId: string }> },
+) {
+  const { sessionId } = await context.params;
+  const url = new URL(request.url);
+  const token = url.searchParams.get("token") ?? "";
+  const verified = verifyScanSessionToken(sessionId, token);
+  if (!verified.ok) {
+    return NextResponse.json({ error: "Invalid or expired session" }, { status: 401 });
+  }
+
+  const fileParam = url.searchParams.get("file");
+  if (!fileParam) {
+    return NextResponse.json({ error: "Missing file" }, { status: 400 });
+  }
+
+  await deleteScanPhoto(sessionId, fileParam);
+  return NextResponse.json({ ok: true });
 }

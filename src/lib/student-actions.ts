@@ -320,6 +320,7 @@ export type BulkStudentRow = {
 export async function extractStudentsFromScanSession(input: {
   sessionId: string;
   token: string;
+  fileNames?: string[];
 }): Promise<
   | { ok: true; students: BulkStudentRow[] }
   | { ok: false; error: string }
@@ -333,14 +334,26 @@ export async function extractStudentsFromScanSession(input: {
   if (!verified.ok || verified.institutionId !== tenant.institution.id) {
     return { ok: false, error: t("Something went wrong.") };
   }
-  const files = await listScanPhotos(input.sessionId);
-  if (files.length === 0) {
+  const diskFiles = await listScanPhotos(input.sessionId);
+  if (diskFiles.length === 0) {
     return { ok: false, error: t("No photos uploaded yet.") };
   }
-  const images: { bytes: Uint8Array; mimeType: string }[] = [];
+  const diskSet = new Set(diskFiles);
+  const ordered =
+    input.fileNames && input.fileNames.length > 0
+      ? input.fileNames.filter((name) => diskSet.has(name))
+      : diskFiles;
+  const files = ordered.length > 0 ? ordered : diskFiles;
+  const images: { bytes: Uint8Array; mimeType: string; fileName: string }[] = [];
   for (const name of files) {
     const file = await readScanPhotoBytes(input.sessionId, name);
-    if (file) images.push({ bytes: new Uint8Array(file.bytes), mimeType: file.mimeType });
+    if (file) {
+      images.push({
+        bytes: new Uint8Array(file.bytes),
+        mimeType: file.mimeType,
+        fileName: name,
+      });
+    }
   }
   const result = await extractStudentsFromImages(images);
   if (!result.ok) return { ok: false, error: t.text(result.error) };

@@ -20,6 +20,7 @@ import {
   UserCheck,
   UserX,
   Users,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -192,6 +193,7 @@ export function StudentsWorkspace({
     qrDataUrl: string;
   } | null>(null);
   const [scanPhotos, setScanPhotos] = React.useState<{ name: string; url: string }[]>([]);
+  const [dragPhotoFrom, setDragPhotoFrom] = React.useState<number | null>(null);
   const [uploadingScan, setUploadingScan] = React.useState(false);
   const [extractingScan, setExtractingScan] = React.useState(false);
   const [scannedRows, setScannedRows] = React.useState<BulkStudentRow[]>([]);
@@ -225,7 +227,14 @@ export function StudentsWorkspace({
         .then((r) => (r.ok ? r.json() : null))
         .then((data: { photos?: { name: string; url: string }[] } | null) => {
           if (!cancelled && Array.isArray(data?.photos)) {
-            setScanPhotos(data.photos);
+            const incoming = data.photos;
+            setScanPhotos((prev) => {
+              const incomingMap = new Map(incoming.map((p) => [p.name, p]));
+              const kept = prev.filter((p) => incomingMap.has(p.name));
+              const keptSet = new Set(kept.map((p) => p.name));
+              const added = incoming.filter((p) => !keptSet.has(p.name));
+              return [...kept, ...added];
+            });
           }
         })
         .catch(() => undefined);
@@ -401,12 +410,41 @@ export function StudentsWorkspace({
           const data = (await pollRes.json()) as {
             photos?: { name: string; url: string }[];
           };
-          if (Array.isArray(data.photos)) setScanPhotos(data.photos);
+          if (Array.isArray(data.photos)) {
+            const incoming = data.photos;
+            setScanPhotos((prev) => {
+              const incomingMap = new Map(incoming.map((p) => [p.name, p]));
+              const kept = prev.filter((p) => incomingMap.has(p.name));
+              const keptSet = new Set(kept.map((p) => p.name));
+              const added = incoming.filter((p) => !keptSet.has(p.name));
+              return [...kept, ...added];
+            });
+          }
         }
       }
     } finally {
       setUploadingScan(false);
     }
+  }
+
+  async function removeScanPhoto(name: string) {
+    if (!scanSession) return;
+    setScanPhotos((prev) => prev.filter((p) => p.name !== name));
+    await fetch(
+      `/api/students/scan-session/${encodeURIComponent(scanSession.sessionId)}?token=${encodeURIComponent(scanSession.token)}&file=${encodeURIComponent(name)}`,
+      { method: "DELETE" },
+    ).catch(() => undefined);
+  }
+
+  function moveScanPhoto(from: number, to: number) {
+    if (from === to || from < 0 || to < 0) return;
+    setScanPhotos((prev) => {
+      if (from >= prev.length || to >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
   }
 
   async function handleExtractScan() {
@@ -416,6 +454,7 @@ export function StudentsWorkspace({
       const res = await extractStudentsFromScanSession({
         sessionId: scanSession.sessionId,
         token: scanSession.token,
+        fileNames: scanPhotos.map((p) => p.name),
       });
       if (!res.ok) {
         toast.error(res.error);
@@ -1117,14 +1156,39 @@ export function StudentsWorkspace({
                     {t("No photos uploaded yet.")}
                   </p>
                 ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {scanPhotos.map((p) => (
-                      <img
+                  <div className="flex flex-wrap gap-3">
+                    {scanPhotos.map((p, index) => (
+                      <div
                         key={p.name}
-                        src={p.url}
-                        alt={p.name}
-                        className="h-20 w-16 rounded-xl border border-border object-cover"
-                      />
+                        draggable
+                        onDragStart={() => setDragPhotoFrom(index)}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={() => {
+                          if (dragPhotoFrom !== null) {
+                            moveScanPhoto(dragPhotoFrom, index);
+                            setDragPhotoFrom(null);
+                          }
+                        }}
+                        onDragEnd={() => setDragPhotoFrom(null)}
+                        className="group relative cursor-grab active:cursor-grabbing"
+                      >
+                        <img
+                          src={p.url}
+                          alt={p.name}
+                          className="h-24 w-20 rounded-xl border border-border object-cover shadow-xs"
+                        />
+                        <span className="absolute bottom-1 left-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white tabular-nums">
+                          {index + 1}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={t("Remove")}
+                          onClick={() => void removeScanPhoto(p.name)}
+                          className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-destructive text-white shadow-sm transition hover:opacity-90"
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </div>
                     ))}
                   </div>
                 )}

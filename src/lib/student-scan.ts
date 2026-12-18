@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const SESSION_TTL_MS = 60 * 60 * 1000; // 1 hour
@@ -109,4 +109,13 @@ export async function readScanPhotoBytes(
   } catch {
     return null;
   }
+}
+
+export async function deleteScanPhoto(
+  sessionId: string,
+  fileName: string,
+): Promise<void> {
+  const safeName = path.basename(fileName);
+  const full = path.join(sessionDir(sessionId), safeName);
+  await unlink(full).catch(() => undefined);
 }

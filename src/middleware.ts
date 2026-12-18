@@ -51,8 +51,10 @@ export async function middleware(request: NextRequest) {
   const isTokenPreview =
     /^\/papers\/[^/]+\/preview$/.test(pathname) && request.nextUrl.searchParams.has("t");
   const isSharedPaper = pathname.startsWith("/share/");
+  const isPhoneCapture =
+    pathname.startsWith("/capture/") && request.nextUrl.searchParams.has("token");
 
-  if (!token && !PUBLIC_PAGES.has(pathname) && !isTokenPreview && !isSharedPaper) {
+  if (!token && !PUBLIC_PAGES.has(pathname) && !isTokenPreview && !isSharedPaper && !isPhoneCapture) {
     const loginUrl = publicUrl("/login", request);
     loginUrl.searchParams.set("callbackUrl", `${pathname}${search}`);
     return NextResponse.redirect(loginUrl);
