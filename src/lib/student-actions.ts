@@ -5,12 +5,19 @@ import { EnrollmentStatus, StudentStatus } from "@prisma/client";
 import { getT } from "@/i18n/server";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { extractStudentsFromImages } from "@/lib/ai/student-extract";
 import { PERMISSIONS } from "@/lib/permissions";
 import {
   combineWeightedExamMarks,
   computeClassResults,
   type MarkInput,
 } from "@/lib/results";
+import { storeUpload } from "@/lib/storage";
+import {
+  listScanPhotos,
+  readScanPhotoBytes,
+  verifyScanSessionToken,
+} from "@/lib/student-scan";
 import { can, requireTenant, type TenantContext } from "@/lib/tenant";
 
 function canViewStudents(tenant: TenantContext) {
@@ -30,6 +37,23 @@ function generateStudentCode(year: string) {
   return `STD-${year.slice(-2)}-${rand}`;
 }
 
+export async function uploadStudentPhoto(
+  formData: FormData,
+): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const t = await getT();
+  const tenant = await requireTenant();
+  if (!canManageStudents(tenant)) {
+    return { ok: false, error: t("Permission denied.") };
+  }
+  const file = formData.get("file");
+  if (!(file instanceof File)) {
+    return { ok: false, error: t("Something went wrong.") };
+  }
+  const stored = await storeUpload(file, "institutions");
+  if (!stored.ok) return { ok: false, error: t.text(stored.error) };
+  return { ok: true, url: stored.file.url };
+}
+
 export async function createStudentAndEnroll(input: {
   academicYear: string;
   classId: string;
@@ -38,8 +62,12 @@ export async function createStudentAndEnroll(input: {
   studentCode?: string;
   name: string;
   nameBn?: string;
+  fatherName?: string;
+  motherName?: string;
   guardianName?: string;
   phone?: string;
+  bloodGroup?: string;
+  photoUrl?: string;
 }): Promise<{ ok: true; studentId: string } | { ok: false; error: string }> {
   const t = await getT();
   const tenant = await requireTenant();
@@ -92,8 +120,12 @@ export async function createStudentAndEnroll(input: {
         studentCode,
         name,
         nameBn: input.nameBn?.trim() || null,
+        fatherName: input.fatherName?.trim() || null,
+        motherName: input.motherName?.trim() || null,
         guardianName: input.guardianName?.trim() || null,
         phone: input.phone?.trim() || null,
+        bloodGroup: input.bloodGroup?.trim() || null,
+        photoUrl: input.photoUrl?.trim() || null,
         status: StudentStatus.ACTIVE,
       },
       select: { id: true },
@@ -136,8 +168,12 @@ export async function updateStudentAndEnrollment(input: {
   studentCode: string;
   name: string;
   nameBn?: string;
+  fatherName?: string;
+  motherName?: string;
   guardianName?: string;
   phone?: string;
+  bloodGroup?: string;
+  photoUrl?: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const t = await getT();
   const tenant = await requireTenant();
@@ -202,8 +238,14 @@ export async function updateStudentAndEnrollment(input: {
         studentCode,
         name,
         nameBn: input.nameBn?.trim() || null,
+        fatherName: input.fatherName?.trim() || null,
+        motherName: input.motherName?.trim() || null,
         guardianName: input.guardianName?.trim() || null,
         phone: input.phone?.trim() || null,
+        bloodGroup: input.bloodGroup?.trim() || null,
+        ...(input.photoUrl !== undefined
+          ? { photoUrl: input.photoUrl.trim() || null }
+          : {}),
       },
     }),
     db.studentEnrollment.update({
@@ -267,10 +309,43 @@ export type BulkStudentRow = {
   rollNumber: number;
   name: string;
   nameBn?: string;
+  fatherName?: string;
+  motherName?: string;
   guardianName?: string;
   phone?: string;
+  bloodGroup?: string;
   studentCode?: string;
 };
+
+export async function extractStudentsFromScanSession(input: {
+  sessionId: string;
+  token: string;
+}): Promise<
+  | { ok: true; students: BulkStudentRow[] }
+  | { ok: false; error: string }
+> {
+  const t = await getT();
+  const tenant = await requireTenant();
+  if (!canManageStudents(tenant)) {
+    return { ok: false, error: t("Permission denied.") };
+  }
+  const verified = verifyScanSessionToken(input.sessionId, input.token);
+  if (!verified.ok || verified.institutionId !== tenant.institution.id) {
+    return { ok: false, error: t("Something went wrong.") };
+  }
+  const files = await listScanPhotos(input.sessionId);
+  if (files.length === 0) {
+    return { ok: false, error: t("No photos uploaded yet.") };
+  }
+  const images: { bytes: Uint8Array; mimeType: string }[] = [];
+  for (const name of files) {
+    const file = await readScanPhotoBytes(input.sessionId, name);
+    if (file) images.push({ bytes: new Uint8Array(file.bytes), mimeType: file.mimeType });
+  }
+  const result = await extractStudentsFromImages(images);
+  if (!result.ok) return { ok: false, error: t.text(result.error) };
+  return result;
+}
 
 export async function bulkImportStudents(input: {
   academicYear: string;
@@ -339,8 +414,11 @@ export async function bulkImportStudents(input: {
           studentCode: code,
           name,
           nameBn: row.nameBn?.trim() || null,
+          fatherName: row.fatherName?.trim() || null,
+          motherName: row.motherName?.trim() || null,
           guardianName: row.guardianName?.trim() || null,
           phone: row.phone?.trim() || null,
+          bloodGroup: row.bloodGroup?.trim() || null,
           status: StudentStatus.ACTIVE,
         },
         select: { id: true },

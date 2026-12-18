@@ -239,6 +239,7 @@ export function QuestionBody({
   showMarks = true,
   marks,
   questionTypeKey,
+  compact = false,
   className,
 }: {
   payload: QuestionPayload;
@@ -251,6 +252,7 @@ export function QuestionBody({
   marks?: number;
   /** The registry key, so the word-box gap type prints its own instruction. */
   questionTypeKey?: string | null;
+  compact?: boolean;
   className?: string;
 }) {
   const t = useT();
@@ -402,7 +404,7 @@ export function QuestionBody({
       : null;
 
   return (
-    <div className={cn("flex flex-col gap-4", className)}>
+    <div className={cn("flex flex-col", compact ? "gap-1.5" : "gap-4", className)}>
       {isCqPayload(payload) &&
       (stripHtml(payload.passage ?? "") ||
         tableCompletion ||
@@ -615,7 +617,14 @@ export function QuestionBody({
       ) : null}
 
       {stripHtml(payload.stem ?? "") ? (
-        <Rich html={payload.stem} className="text-base leading-relaxed" />
+        <Rich
+          html={payload.stem}
+          className={
+            compact
+              ? "text-sm leading-snug [&_p]:m-0"
+              : "text-base leading-relaxed"
+          }
+        />
       ) : null}
 
       {showAnswers && isCqPayload(payload) && (payload.gapAnswers ?? []).length > 0 ? (
@@ -636,24 +645,40 @@ export function QuestionBody({
 
       {writtenPart ? (
         <div className="flex flex-col gap-1">
-          <Rich html={writtenPart.text} className="text-base leading-relaxed" />
+          <Rich
+            html={writtenPart.text}
+            className={
+              compact
+                ? "text-sm leading-snug [&_p]:m-0"
+                : "text-base leading-relaxed"
+            }
+          />
           {partBody(writtenPart)}
         </div>
       ) : null}
 
       {isMcqPayload(payload) ? (
-        <ol className="flex flex-col gap-2">
+        <ol
+          className={
+            compact
+              ? "grid grid-cols-1 gap-1 sm:grid-cols-2"
+              : "flex flex-col gap-2"
+          }
+        >
           {payload.options.map((option, index) => {
             const correct = index === payload.correctIndex;
             return (
               <li
                 key={index}
                 className={cn(
-                  "flex items-start gap-3 rounded-2xl px-3 py-2 text-sm",
+                  "flex items-start text-sm",
+                  compact
+                    ? "gap-2 rounded-xl px-2.5 py-1 [&_p]:m-0"
+                    : "gap-3 rounded-2xl px-3 py-2",
                   showAnswers && correct ? "bg-brand-50 text-brand-800" : "bg-surface/70",
                 )}
               >
-                <span className="mt-0.5 font-medium text-muted-foreground">
+                <span className="font-medium text-muted-foreground">
                   {MCQ_OPTION_KEYS[index] ?? index + 1}.
                 </span>
                 <Rich html={option} className="min-w-0 flex-1" />
@@ -665,14 +690,23 @@ export function QuestionBody({
       ) : null}
 
       {isCqPayload(payload) && !writtenPart ? (
-        <div className="flex flex-col gap-3">
+        <div className={cn("flex flex-col", compact ? "gap-1.5" : "gap-3")}>
           {payload.parts.map((part) => (
-            <div key={part.key} className="rounded-2xl bg-surface/70 px-3 py-2">
-              <div className="flex items-start gap-3 text-sm">
+            <div
+              key={part.key}
+              className={cn(
+                "bg-surface/70",
+                compact ? "rounded-xl px-2.5 py-1.5" : "rounded-2xl px-3 py-2",
+              )}
+            >
+              <div className="flex items-start gap-2.5 text-sm">
                 <span className="font-medium text-muted-foreground">
                   ({cqPartLabel(part.key, bengali)})
                 </span>
-                <Rich html={part.text} className="min-w-0 flex-1" />
+                <Rich
+                  html={part.text}
+                  className={cn("min-w-0 flex-1", compact && "[&_p]:m-0")}
+                />
                 {showMarks ? (
                   <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                     {t.plural(part.marks, {

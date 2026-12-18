@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  useCallback,
   useState,
   useTransition,
   type CSSProperties,
@@ -14,8 +13,8 @@ import {
   Columns2,
   Download,
   FileText,
-  History,
   Loader2,
+  Menu,
   Minus,
   Plus,
   Printer,
@@ -30,20 +29,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
   ShareLinkDialog,
   type ShareLinkState,
 } from "@/components/papers/share-link-dialog";
 import sheetStyles from "@/components/papers/print-sheet.module.css";
-import { useLocale, useT } from "@/i18n/client";
-import { formatDateTime } from "@/i18n/format";
+import { useT } from "@/i18n/client";
 import { LOCALE_NAMES } from "@/i18n/locales";
 import { PAPER_STATUS_LABEL } from "@/lib/exam-status";
 import {
@@ -54,11 +44,7 @@ import {
   printOptionsToQuery,
   type PaperPrintOptions,
 } from "@/lib/pdf/print-options";
-import {
-  exportPaperPdf,
-  listPaperExports,
-  type PaperExportEntry,
-} from "@/lib/paper-export-actions";
+import { exportPaperPdf } from "@/lib/paper-export-actions";
 import { cn } from "@/lib/utils";
 import type { PaperStatus, PaperType } from "@prisma/client";
 
@@ -81,12 +67,6 @@ const STATUS_VARIANT: Record<PaperStatus, BadgeTone> = {
 const ZOOM_MIN = 50;
 const ZOOM_MAX = 150;
 const ZOOM_STEP = 10;
-
-function formatSize(bytes: number | null) {
-  if (!bytes) return "—";
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 function SegmentedField<T extends string>({
   label,
@@ -165,30 +145,14 @@ export function PrintToolbar({
   children?: ReactNode;
 }) {
   const t = useT();
-  const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
   const [zoom, setZoom] = useState(100);
   const [shareOpen, setShareOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [exporting, startExport] = useTransition();
-  const [exportsOpen, setExportsOpen] = useState(false);
-  const [exportsLoading, setExportsLoading] = useState(false);
-  const [exportsError, setExportsError] = useState<string | null>(null);
-  const [exportList, setExportList] = useState<PaperExportEntry[]>([]);
-
-  const loadExports = useCallback(async () => {
-    setExportsLoading(true);
-    setExportsError(null);
-    const result = await listPaperExports(paperId);
-    setExportsLoading(false);
-    if (!result.ok) {
-      setExportsError(result.error);
-      return;
-    }
-    setExportList(result.exports);
-  }, [paperId]);
 
   function updateOptions(next: Partial<PaperPrintOptions>) {
     const params = new URLSearchParams(searchParams.toString());
@@ -213,8 +177,6 @@ export function PrintToolbar({
       document.body.appendChild(link);
       link.click();
       link.remove();
-
-      if (exportsOpen) void loadExports();
     });
   }
 
@@ -264,95 +226,6 @@ export function PrintToolbar({
                 currentOptions={options}
               />
             </>
-          ) : null}
-
-          {canExport ? (
-            <Dialog
-              open={exportsOpen}
-              onOpenChange={(open) => {
-                setExportsOpen(open);
-                if (open) void loadExports();
-              }}
-            >
-              <DialogTrigger asChild>
-                <Button variant="ghost" size="sm">
-                  <History />
-                  <span className="hidden sm:inline">{t("Exports")}</span>
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-xl">
-                <DialogHeader>
-                  <DialogTitle>{t("Export history")}</DialogTitle>
-                  <DialogDescription>
-                    {t(
-                      "Generated PDFs for this paper. Download links expire after 10 minutes.",
-                    )}
-                  </DialogDescription>
-                </DialogHeader>
-
-                {exportsLoading ? (
-                  <p className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
-                    <Loader2 className="size-4 animate-spin" />
-                    {t("Loading exports…")}
-                  </p>
-                ) : exportsError ? (
-                  <p className="py-6 text-sm text-destructive">{exportsError}</p>
-                ) : exportList.length === 0 ? (
-                  <p className="py-8 text-center text-sm text-muted-foreground">
-                    {t("No PDFs have been exported yet.")}
-                  </p>
-                ) : (
-                  <ul className="divide-y divide-border">
-                    {exportList.map((entry) => (
-                      <li
-                        key={entry.id}
-                        className="flex items-center gap-3 py-3"
-                      >
-                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface">
-                          <FileText className="size-4" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium">
-                            {entry.fileName ?? t("Question paper.pdf")}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {formatDateTime(locale, entry.createdAt)}
-                            {entry.version ? ` · v${entry.version}` : ""}
-                            {` · ${formatSize(entry.sizeBytes)}`}
-                            {entry.requestedByName
-                              ? ` · ${entry.requestedByName}`
-                              : ""}
-                          </p>
-                          {entry.status === "FAILED" && entry.error ? (
-                            <p className="mt-1 text-xs text-destructive">
-                              {t.text(entry.error)}
-                            </p>
-                          ) : null}
-                        </div>
-                        {entry.status === "READY" && entry.url ? (
-                          <Button asChild variant="outline" size="sm">
-                            <a href={entry.url}>
-                              <Download />
-                              {t("Download")}
-                            </a>
-                          </Button>
-                        ) : (
-                          <Badge
-                            variant={
-                              entry.status === "PENDING" ? "warning" : "danger"
-                            }
-                          >
-                            {entry.status === "PENDING"
-                              ? t("Pending")
-                              : t("Failed")}
-                          </Badge>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </DialogContent>
-            </Dialog>
           ) : null}
 
           <Button
@@ -419,7 +292,35 @@ export function PrintToolbar({
           </div>
         </div>
 
-        <aside className="flex w-full shrink-0 flex-col border-t border-border bg-white lg:w-[340px] lg:border-l lg:border-t-0 print:hidden">
+        {sidebarOpen ? (
+          <div
+            className="fixed inset-0 z-40 bg-black/40 lg:hidden print:hidden"
+            onClick={() => setSidebarOpen(false)}
+          />
+        ) : null}
+
+        <aside
+          className={cn(
+            "shrink-0 flex-col border-border bg-white lg:static lg:flex lg:w-[340px] lg:border-l print:hidden",
+            sidebarOpen
+              ? "fixed inset-y-0 right-0 z-50 flex w-[min(100vw,340px)] border-l shadow-2xl"
+              : "hidden",
+          )}
+        >
+          <div className="flex items-center justify-between border-b border-border px-4 py-2.5 lg:hidden">
+            <span className="text-xs font-semibold tracking-wider uppercase">
+              {t("Layout")}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("Close")}
+              onClick={() => setSidebarOpen(false)}
+            >
+              <X />
+            </Button>
+          </div>
           <div className="flex-1 space-y-5 overflow-y-auto p-4">
             <section className="space-y-3">
               <h2 className="text-xs font-semibold tracking-wider text-foreground uppercase">
@@ -725,6 +626,17 @@ export function PrintToolbar({
             </Button>
           </footer>
         </aside>
+
+        <Button
+          type="button"
+          variant="brand"
+          size="icon"
+          aria-label={t("Layout")}
+          onClick={() => setSidebarOpen(true)}
+          className="fixed right-4 bottom-4 z-30 size-12 rounded-full shadow-lg lg:hidden print:hidden"
+        >
+          <Menu className="size-5" />
+        </Button>
       </div>
     </div>
   );

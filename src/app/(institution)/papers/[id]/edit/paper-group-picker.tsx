@@ -3,11 +3,14 @@
 import * as React from "react";
 import {
   AlertTriangle,
+  Check,
   Loader2,
+  Pencil,
   Plus,
   Search,
   Sparkles,
   Wand2,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { MathText } from "@/components/ui/math-text";
 import { useT } from "@/i18n/client";
 import type { GroupPoolItem } from "@/lib/group-queries";
 import {
@@ -179,6 +183,10 @@ export function PaperGroupPicker({
   );
   const [generating, setGenerating] = React.useState(false);
   const [applying, setApplying] = React.useState(false);
+  const [selectedOnly, setSelectedOnly] = React.useState(false);
+  const [editingKey, setEditingKey] = React.useState<string | null>(null);
+  const [editPrompt, setEditPrompt] = React.useState("");
+  const [editAnswer, setEditAnswer] = React.useState("");
   const seqRef = React.useRef(candidates.length);
 
   const selectedCandidates = React.useMemo(
@@ -215,16 +223,42 @@ export function PaperGroupPicker({
   }, [chapters]);
 
   const visible = React.useMemo(() => {
+    const base = selectedOnly
+      ? candidates.filter((entry) => selected.has(entry.key))
+      : candidates;
     const inChapter =
       chapterFilter === "all"
-        ? candidates
-        : candidates.filter((entry) => entry.chapterId === chapterFilter);
+        ? base
+        : base.filter((entry) => entry.chapterId === chapterFilter);
     const needle = normalizeForCompare(query);
     if (!needle) return inChapter;
     return inChapter.filter((entry) =>
       normalizeForCompare(`${entry.prompt} ${entry.answer}`).includes(needle),
     );
-  }, [candidates, query, chapterFilter]);
+  }, [candidates, query, chapterFilter, selectedOnly, selected]);
+
+  function startEdit(entry: GroupCandidate) {
+    setEditingKey(entry.key);
+    setEditPrompt(stripHtml(entry.prompt));
+    setEditAnswer(stripHtml(entry.answer));
+  }
+
+  function saveEdit(key: string) {
+    const nextPrompt = editPrompt.trim();
+    if (!nextPrompt) return;
+    setCandidates((prev) =>
+      prev.map((entry) =>
+        entry.key === key
+          ? {
+              ...entry,
+              prompt: nextPrompt,
+              answer: editAnswer.trim(),
+            }
+          : entry,
+      ),
+    );
+    setEditingKey(null);
+  }
 
   function toggle(key: string, on: boolean) {
     setSelected((prev) => {
@@ -392,7 +426,7 @@ export function PaperGroupPicker({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             {t("Choose questions")} — {bengali ? kind.labelBn : kind.label}
@@ -431,9 +465,18 @@ export function PaperGroupPicker({
               className="pl-8"
             />
           </div>
-          <Badge variant="muted">
-            {t("Selected")} {number(selectedCandidates.length)}
-          </Badge>
+          <button
+            type="button"
+            onClick={() => setSelectedOnly((v) => !v)}
+            className={cn(
+              "rounded-full border px-3 py-1 text-xs font-medium transition",
+              selectedOnly
+                ? "border-brand bg-brand/10 text-brand"
+                : "border-border bg-surface text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t("Selected")} ({number(selectedCandidates.length)})
+          </button>
           <Badge variant="outline">
             {t("Needed")} {number(needed)}
           </Badge>
@@ -462,54 +505,108 @@ export function PaperGroupPicker({
                 const isSelected = selected.has(entry.key);
                 const full = selected.size >= MAX_GROUP_ITEMS;
                 const disabled = usedElsewhere || (!isSelected && full);
+                const isEditing = editingKey === entry.key;
                 return (
                   <li key={entry.key}>
-                    <label
-                      className={cn(
-                        "flex cursor-pointer items-start gap-2.5 px-3 py-2 transition hover:bg-surface/70",
-                        disabled && "cursor-not-allowed opacity-60",
-                      )}
-                    >
-                      <input
-                        type="checkbox"
-                        className="mt-1 size-4 accent-brand"
-                        checked={isSelected}
-                        disabled={disabled}
-                        onChange={(event) =>
-                          toggle(entry.key, event.target.checked)
-                        }
-                      />
-                      <span className="mt-0.5 w-6 shrink-0 text-xs text-muted-foreground">
-                        ({groupItemLabel(position, bengali)})
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm leading-relaxed">
-                          {stripHtml(entry.prompt)}
-                        </span>
-                        {entry.answer ? (
-                          <span className="block text-xs text-muted-foreground">
-                            {stripHtml(entry.answer)}
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="flex shrink-0 flex-wrap items-center gap-1">
-                        {entry.chapterId && chapterTitle.get(entry.chapterId) ? (
-                          <Badge variant="outline">
-                            {chapterTitle.get(entry.chapterId)}
-                          </Badge>
-                        ) : null}
-                        {usedElsewhere ? (
-                          <Badge variant="warning">{t("Already used")}</Badge>
-                        ) : null}
-                        {entry.source === "ai" ? (
-                          <Badge variant="brand">{t("AI")}</Badge>
-                        ) : entry.source === "own" ? (
-                          <Badge variant="outline">{t("Yours")}</Badge>
-                        ) : (
-                          <Badge variant="muted">{t("Saved")}</Badge>
+                    {isEditing ? (
+                      <div className="flex flex-col gap-2 bg-surface/60 px-3 py-2.5 sm:flex-row sm:items-center">
+                        <Input
+                          value={editPrompt}
+                          onChange={(e) => setEditPrompt(e.target.value)}
+                          placeholder={t("Item")}
+                          className="h-9 flex-1 bg-white"
+                        />
+                        <Input
+                          value={editAnswer}
+                          onChange={(e) => setEditAnswer(e.target.value)}
+                          placeholder={t("Answer (optional)")}
+                          className="h-9 flex-1 bg-white"
+                        />
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="brand"
+                            aria-label={t("Save")}
+                            onClick={() => saveEdit(entry.key)}
+                          >
+                            <Check className="size-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="ghost"
+                            aria-label={t("Cancel")}
+                            onClick={() => setEditingKey(null)}
+                          >
+                            <X className="size-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div
+                        className={cn(
+                          "flex items-start gap-2.5 px-3 py-2 transition hover:bg-surface/70",
+                          disabled && "opacity-60",
                         )}
-                      </span>
-                    </label>
+                      >
+                        <label
+                          className={cn(
+                            "flex min-w-0 flex-1 cursor-pointer items-start gap-2.5",
+                            disabled && "cursor-not-allowed",
+                          )}
+                        >
+                          <input
+                            type="checkbox"
+                            className="mt-1 size-4 accent-brand"
+                            checked={isSelected}
+                            disabled={disabled}
+                            onChange={(event) =>
+                              toggle(entry.key, event.target.checked)
+                            }
+                          />
+                          <span className="mt-0.5 w-6 shrink-0 text-xs text-muted-foreground">
+                            ({groupItemLabel(position, bengali)})
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm leading-relaxed">
+                              <MathText text={stripHtml(entry.prompt)} />
+                            </span>
+                            {entry.answer ? (
+                              <span className="block text-xs text-muted-foreground">
+                                <MathText text={stripHtml(entry.answer)} />
+                              </span>
+                            ) : null}
+                          </span>
+                        </label>
+                        <div className="flex shrink-0 flex-wrap items-center gap-1">
+                          {entry.chapterId && chapterTitle.get(entry.chapterId) ? (
+                            <Badge variant="outline">
+                              {chapterTitle.get(entry.chapterId)}
+                            </Badge>
+                          ) : null}
+                          {usedElsewhere ? (
+                            <Badge variant="warning">{t("Already used")}</Badge>
+                          ) : null}
+                          {entry.source === "ai" ? (
+                            <Badge variant="brand">{t("AI")}</Badge>
+                          ) : entry.source === "own" ? (
+                            <Badge variant="outline">{t("Yours")}</Badge>
+                          ) : (
+                            <Badge variant="muted">{t("Saved")}</Badge>
+                          )}
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="ghost"
+                            aria-label={t("Edit")}
+                            onClick={() => startEdit(entry)}
+                          >
+                            <Pencil className="size-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                   </li>
                 );
               })}

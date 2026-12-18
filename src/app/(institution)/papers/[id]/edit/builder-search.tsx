@@ -1,12 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { AlertTriangle, Check, Eye, Loader2, Plus, Search } from "lucide-react";
+import { AlertTriangle, Check, Loader2, Plus, Search } from "lucide-react";
+import { QuestionBody } from "@/components/questions/question-body";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { MathText } from "@/components/ui/math-text";
 import { useT } from "@/i18n/client";
 import { typeLabelFor, type PaperGroupTypeLabel } from "@/lib/paper-groups";
 import { buildQuestionTypeFilterOptions } from "@/lib/question-type-filter";
@@ -28,7 +28,6 @@ export function BuilderSearch({
   addedIds,
   limitReached,
   onAdd,
-  onPreview,
 }: {
   paperId: string;
   chapters: { id: string; title: string; titleBn: string | null }[];
@@ -39,7 +38,6 @@ export function BuilderSearch({
   addedIds: Set<string>;
   limitReached: boolean;
   onAdd: (item: PaperQuestionSearchItem) => void;
-  onPreview: (item: PaperQuestionSearchItem) => void;
 }) {
   const t = useT();
   const [query, setQuery] = React.useState("");
@@ -161,36 +159,38 @@ export function BuilderSearch({
             <Loader2 className="absolute right-2.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
           ) : null}
         </div>
-        <select
-          aria-label={t("Filter by chapter")}
-          value={chapterId}
-          onChange={(event) => setChapterId(event.target.value)}
-          className="w-full rounded-xl border border-border bg-surface px-2.5 py-1.5 text-xs"
-        >
-          <option value="">{t("All chapters")}</option>
-          {chapters.map((chapter) => (
-            <option key={chapter.id} value={chapter.id}>
-              {chapter.titleBn || chapter.title}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label={t("Filter by question type")}
-          value={typeFilter}
-          onChange={(event) => setTypeFilter(event.target.value)}
-          className="w-full rounded-xl border border-border bg-surface px-2.5 py-1.5 text-xs"
-          disabled={typeOptions.length === 0}
-        >
-          <option value="">{t("All question types")}</option>
-          {typeOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <select
+            aria-label={t("Filter by chapter")}
+            value={chapterId}
+            onChange={(event) => setChapterId(event.target.value)}
+            className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-xs"
+          >
+            <option value="">{t("All chapters")}</option>
+            {chapters.map((chapter) => (
+              <option key={chapter.id} value={chapter.id}>
+                {chapter.titleBn || chapter.title}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label={t("Filter by question type")}
+            value={typeFilter}
+            onChange={(event) => setTypeFilter(event.target.value)}
+            className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-xs"
+            disabled={typeOptions.length === 0}
+          >
+            <option value="">{t("All question types")}</option>
+            {typeOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
-      <div className="max-h-[min(62vh,640px)] overflow-y-auto">
+      <div>
         {limitReached ? (
           <p className="border-b border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
             {t("This paper has reached the {count}-question limit.", {
@@ -233,33 +233,8 @@ export function BuilderSearch({
             {items.map((item) => {
               const added = addedIds.has(item.id);
               return (
-                <li key={item.id} className="p-3">
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => onPreview(item)}
-                      className="min-w-0 flex-1 text-left"
-                    >
-                      <p className="truncate text-sm leading-relaxed">
-                        {item.excerpt ? (
-                          <MathText text={item.excerpt} />
-                        ) : (
-                          t("Untitled question")
-                        )}
-                      </p>
-                    </button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      title={t("Preview question")}
-                      aria-label={t("Preview question")}
-                      onClick={() => onPreview(item)}
-                    >
-                      <Eye />
-                    </Button>
-                  </div>
-                  <div className="mt-1.5 flex items-center justify-between gap-2">
+                <li key={item.id} className="p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                       <Badge variant="outline">
                         {item.type === "GROUP"
@@ -281,14 +256,14 @@ export function BuilderSearch({
                         <Badge variant="brand">{t("Global")}</Badge>
                       ) : null}
                     </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="flex shrink-0 items-center gap-2">
                       <span className="text-xs tabular-nums text-muted-foreground">
                         {item.marks ?? "—"} {t("marks")}
                       </span>
                       <Button
                         variant={added ? "ghost" : "brand"}
                         size="sm"
-                        className={cn("h-7 gap-1 px-2 text-xs")}
+                        className={cn("h-8 gap-1 px-3 text-xs")}
                         disabled={added || limitReached}
                         onClick={() => onAdd(item)}
                       >
@@ -296,6 +271,16 @@ export function BuilderSearch({
                         {added ? t("Added") : t("Add")}
                       </Button>
                     </div>
+                  </div>
+                  <div className="text-sm leading-relaxed">
+                    <QuestionBody
+                      payload={item.payload}
+                      language={item.language}
+                      showAnswers={false}
+                      showMarks={false}
+                      questionTypeKey={item.questionTypeKey}
+                      compact
+                    />
                   </div>
                 </li>
               );

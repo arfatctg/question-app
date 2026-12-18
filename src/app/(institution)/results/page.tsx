@@ -53,13 +53,28 @@ export default async function ResultsPage({
     }),
   ]);
 
+  const currentYear = String(new Date().getFullYear());
+  const years = Array.from(
+    new Set(
+      exams.map((ex) => ex.academicYear || currentYear),
+    ),
+  ).sort((a, b) => b.localeCompare(a));
+  if (years.length === 0) years.push(currentYear);
+
+  const selectedYear =
+    typeof query.year === "string" && years.includes(query.year)
+      ? query.year
+      : years[0];
+
   const selectedClassId =
     typeof query.classId === "string" && classes.some((c) => c.id === query.classId)
       ? query.classId
       : classes[0]?.id ?? "";
 
-  const examsForClass = exams.filter((ex) =>
-    ex.slots.some((s) => s.classId === selectedClassId),
+  const examsForClass = exams.filter(
+    (ex) =>
+      (ex.academicYear || currentYear) === selectedYear &&
+      ex.slots.some((s) => s.classId === selectedClassId),
   );
 
   const selectedExamId =
@@ -153,6 +168,8 @@ export default async function ResultsPage({
         }
       }
       classes={classes}
+      years={years}
+      selectedYear={selectedYear}
       exams={examsForClass.map((ex) => ({
         id: ex.id,
         name: ex.name,

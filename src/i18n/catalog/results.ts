@@ -126,4 +126,17 @@ export const results = {
   "Select a class and exam to view results.":
     "ফলাফল দেখতে একটি শ্রেণি ও পরীক্ষা বেছে নিন।",
   "No exams found for this class.": "এই শ্রেণির জন্য কোনো পরীক্ষা পাওয়া যায়নি।",
+  "Father name": "পিতার নাম",
+  "Mother name": "মাতার নাম",
+  "Blood group": "রক্তের গ্রুপ",
+  "Photo": "ছবি",
+  "Phone camera": "ফোন ক্যামেরা",
+  "Scan this QR code with your phone to take photos of the student list.":
+    "শিক্ষার্থীর তালিকার ছবি তুলতে আপনার ফোন দিয়ে এই QR কোডটি স্ক্যান করুন।",
+  "Take or choose photos": "ছবি তুলুন বা নির্বাচন করুন",
+  "Extract with AI": "এআই দিয়ে তালিকা পড়ুন",
+  "Extracting…": "পড়া হচ্ছে…",
+  "No photos uploaded yet.": "এখনো কোনো ছবি আপলোড হয়নি।",
+  "CSV / Excel": "CSV / Excel",
+  "Scan list": "তালিকা স্ক্যান",
 };

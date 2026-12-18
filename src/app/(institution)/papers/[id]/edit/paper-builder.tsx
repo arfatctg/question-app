@@ -26,15 +26,10 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { QuestionBody } from "@/components/questions/question-body";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { MathText } from "@/components/ui/math-text";
@@ -309,7 +304,7 @@ export function PaperBuilder({
   const [settingsKey, setSettingsKey] = React.useState<string | null>(null);
   const [partDialogKey, setPartDialogKey] = React.useState<string | null>(null);
   const [viewMode, setViewMode] = React.useState<"cards" | "visual">("cards");
-  const [rightPanelOpen, setRightPanelOpen] = React.useState(false);
+  const [builderTab, setBuilderTab] = React.useState<"paper" | "bank">("paper");
   const groups = React.useMemo(
     () => groupPaperItems(items, sections, sectionTypes),
     [items, sections, sectionTypes],
@@ -1206,6 +1201,19 @@ export function PaperBuilder({
             <Button
               variant="outline"
               size="sm"
+              onClick={() => {
+                setBuilderTab("paper");
+                addPart();
+              }}
+            >
+              <Type />
+              {t("Part Divider")}
+            </Button>
+          ) : null}
+          {editable ? (
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => void runSave()}
               disabled={saveState === "saving" || !dirty}
             >
@@ -1238,7 +1246,123 @@ export function PaperBuilder({
         </div>
       </div>
 
-      <div className="flex flex-col gap-1">
+      {editable && canAddQuestions ? (
+        <div
+          role="tablist"
+          aria-label={t("Paper builder")}
+          className="grid grid-cols-2 rounded-full border border-border/80 bg-white p-1 shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={builderTab === "paper"}
+            onClick={() => setBuilderTab("paper")}
+            className={cn(
+              "flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition",
+              builderTab === "paper"
+                ? "bg-brand text-white shadow-xs"
+                : "text-brand hover:bg-surface/60",
+            )}
+          >
+            <span>{t("Question Paper")}</span>
+            <span
+              className={cn(
+                "inline-flex min-w-6 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-bold tabular-nums",
+                builderTab === "paper"
+                  ? "bg-white text-brand"
+                  : "bg-brand text-white",
+              )}
+            >
+              {items.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={builderTab === "bank"}
+            onClick={() => setBuilderTab("bank")}
+            className={cn(
+              "flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition",
+              builderTab === "bank"
+                ? "bg-brand text-white shadow-xs"
+                : "text-brand hover:bg-surface/60",
+            )}
+          >
+            <span>{t("Questions Bank")}</span>
+          </button>
+        </div>
+      ) : null}
+
+      {builderTab === "bank" && editable && canAddQuestions ? (
+        isPrimaryPaper ? (
+          <Card className="flex flex-col gap-3 rounded-2xl border border-border/80 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-sm font-semibold">{t("Add a section")}</h2>
+              <span className="text-xs text-muted-foreground">
+                {t("Question types")}
+              </span>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {sectionTypes.map((def) => {
+                const added = usedKinds.has(def.key);
+                return (
+                  <Button
+                    key={def.id}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={limitReached || added}
+                    title={
+                      added ? t("This section is already in the paper.") : undefined
+                    }
+                    onClick={() => {
+                      setPicker({
+                        kind: def,
+                        replaceQuestionId: null,
+                      });
+                    }}
+                    className="h-auto justify-between rounded-xl py-2.5"
+                  >
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      {added ? (
+                        <Check className="size-3.5 shrink-0 text-brand" />
+                      ) : (
+                        <Plus className="size-3.5 shrink-0 text-muted-foreground" />
+                      )}
+                      <span className="truncate">
+                        {bengali ? def.labelBn : def.label}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                      {added
+                        ? t("Added")
+                        : defaultSectionMarks(
+                            def.perItemMarks,
+                            def.defaultChoose,
+                            bengali,
+                          )}
+                    </span>
+                  </Button>
+                );
+              })}
+            </div>
+          </Card>
+        ) : (
+          <BuilderSearch
+            paperId={paper.id}
+            chapters={chapters}
+            sourceTypes={sourceTypes}
+            questionTypeKeys={questionTypeKeys}
+            sectionTypes={sectionTypes}
+            bengali={bengali}
+            addedIds={addedIds}
+            limitReached={limitReached}
+            onAdd={(item) => addQuestion(snapshotFromSearch(item), item.marks)}
+          />
+        )
+      ) : (
+        <>
+          <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline">{t.text(PAPER_TYPE_LABEL[paper.paperType])}</Badge>
           <Badge
@@ -1385,8 +1509,7 @@ export function PaperBuilder({
         </div>
       </Card>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-3">
               <h2 className="text-sm font-semibold">
@@ -1542,95 +1665,99 @@ export function PaperBuilder({
                         "ring-2 ring-primary/40",
                     )}
                   >
-                    <div className="flex flex-wrap items-center gap-1.5 px-1">
-                      {editable ? (
-                        <span
-                          draggable
-                          role="button"
-                          tabIndex={-1}
-                          aria-label={t("Reorder group")}
-                          onDragStart={(event) => {
-                            dragGroupFrom.current = group.key;
-                            event.dataTransfer.effectAllowed = "move";
-                            event.dataTransfer.setData("text/plain", group.key);
-                          }}
-                          onDragEnd={() => {
-                            dragGroupFrom.current = null;
-                          }}
-                          className="cursor-grab touch-none text-muted-foreground/70 active:cursor-grabbing"
-                        >
-                          <GripVertical className="size-4" />
-                        </span>
-                      ) : null}
-                      {isGroupedGroup(group) ? (
-                        <span className="shrink-0 text-sm font-semibold tabular-nums text-muted-foreground">
-                          {numbering.group.get(group.key) ?? 0}.
-                        </span>
-                      ) : null}
-                      {isGroupBlock(group.key) ? (
-                        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">
-                          {groupHeading(group, bengali)}
-                        </h3>
-                      ) : editable ? (
-                        <PaperGroupHeading
-                          value={group.title}
-                          placeholder={bengali ? group.labelBn : group.label}
-                          ariaLabel={t("Group title")}
-                          language={bengali ? "BN" : "EN"}
-                          voiceFallbackEnabled={voiceEnabled}
-                          onChange={(value) => renameGroup(group.key, value)}
-                        />
-                      ) : (
-                        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">
-                          {groupHeading(group, bengali)}
-                        </h3>
-                      )}
-                      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                    <div className="flex flex-col gap-1.5 px-1 sm:flex-row sm:items-center">
+                      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                        {editable ? (
+                          <span
+                            draggable
+                            role="button"
+                            tabIndex={-1}
+                            aria-label={t("Reorder group")}
+                            onDragStart={(event) => {
+                              dragGroupFrom.current = group.key;
+                              event.dataTransfer.effectAllowed = "move";
+                              event.dataTransfer.setData("text/plain", group.key);
+                            }}
+                            onDragEnd={() => {
+                              dragGroupFrom.current = null;
+                            }}
+                            className="shrink-0 cursor-grab touch-none text-muted-foreground/70 active:cursor-grabbing"
+                          >
+                            <GripVertical className="size-4" />
+                          </span>
+                        ) : null}
                         {isGroupedGroup(group) ? (
-                          groupMarksFormula(group)
+                          <span className="shrink-0 text-sm font-semibold tabular-nums text-muted-foreground">
+                            {numbering.group.get(group.key) ?? 0}.
+                          </span>
+                        ) : null}
+                        {isGroupBlock(group.key) ? (
+                          <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">
+                            {groupHeading(group, bengali)}
+                          </h3>
+                        ) : editable ? (
+                          <PaperGroupHeading
+                            value={group.title}
+                            placeholder={bengali ? group.labelBn : group.label}
+                            ariaLabel={t("Group title")}
+                            language={bengali ? "BN" : "EN"}
+                            voiceFallbackEnabled={voiceEnabled}
+                            onChange={(value) => renameGroup(group.key, value)}
+                          />
                         ) : (
-                          <>
-                            {t.plural(group.items.length, {
-                              one: "{count} question",
-                              other: "{count} questions",
-                            })}
-                            {" · "}
-                            {groupMarks} {t("marks")}
-                          </>
+                          <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">
+                            {groupHeading(group, bengali)}
+                          </h3>
                         )}
-                      </span>
-                      {editable ? (
-                        <>
-                          {isGroupBlock(group.key) ? null : (
+                      </div>
+                      <div className="flex shrink-0 items-center justify-end gap-1.5">
+                        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                          {isGroupedGroup(group) ? (
+                            groupMarksFormula(group)
+                          ) : (
+                            <>
+                              {t.plural(group.items.length, {
+                                one: "{count} question",
+                                other: "{count} questions",
+                              })}
+                              {" · "}
+                              {groupMarks} {t("marks")}
+                            </>
+                          )}
+                        </span>
+                        {editable ? (
+                          <>
+                            {isGroupBlock(group.key) ? null : (
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={t("Group settings")}
+                                onClick={() => setSettingsKey(group.key)}
+                              >
+                                <Settings2 />
+                              </Button>
+                            )}
                             <Button
                               variant="ghost"
                               size="icon-sm"
-                              aria-label={t("Group settings")}
-                              onClick={() => setSettingsKey(group.key)}
+                              aria-label={t("Move group up")}
+                              disabled={groupIndex === 0}
+                              onClick={() => moveGroup(group.key, -1)}
                             >
-                              <Settings2 />
+                              <ChevronUp />
                             </Button>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={t("Move group up")}
-                            disabled={groupIndex === 0}
-                            onClick={() => moveGroup(group.key, -1)}
-                          >
-                            <ChevronUp />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={t("Move group down")}
-                            disabled={groupIndex === groups.length - 1}
-                            onClick={() => moveGroup(group.key, 1)}
-                          >
-                            <ChevronDown />
-                          </Button>
-                        </>
-                      ) : null}
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t("Move group down")}
+                              disabled={groupIndex === groups.length - 1}
+                              onClick={() => moveGroup(group.key, 1)}
+                            >
+                              <ChevronDown />
+                            </Button>
+                          </>
+                        ) : null}
+                      </div>
                     </div>
                     <ol
                       className={cn(
@@ -1738,49 +1865,43 @@ export function PaperBuilder({
                                     <p className="mt-1.5 line-clamp-1 text-sm text-muted-foreground">
                                       {sectionInstruction(groupPayload, bengali)}
                                     </p>
-                                    <div className="mt-1.5 flex flex-wrap gap-1">
-                                      {groupPayload.items.slice(0, 6).map((entry, chip) => (
-                                        <span
+                                    <div className="mt-2 space-y-1 rounded-2xl bg-surface/60 px-3 py-2 text-xs">
+                                      {groupPayload.items.slice(0, 4).map((entry, chip) => (
+                                        <div
                                           key={chip}
-                                          className="max-w-40 truncate rounded-full border border-border/60 bg-surface/60 px-2 py-0.5 text-xs"
+                                          className="flex min-w-0 items-baseline gap-1.5 text-foreground/90"
                                         >
-                                          {stripHtml(entry.prompt)}
-                                        </span>
+                                          <span className="shrink-0 font-medium text-muted-foreground tabular-nums">
+                                            {bengali
+                                              ? toBengaliDigits(chip + 1)
+                                              : chip + 1}
+                                            .
+                                          </span>
+                                          <span className="line-clamp-1 min-w-0 flex-1">
+                                            <MathText
+                                              text={stripHtml(entry.prompt)}
+                                            />
+                                            {entry.answer ? (
+                                              <span className="ml-1.5 text-muted-foreground">
+                                                —{" "}
+                                                <MathText
+                                                  text={stripHtml(entry.answer)}
+                                                />
+                                              </span>
+                                            ) : null}
+                                          </span>
+                                        </div>
                                       ))}
-                                      {groupPayload.items.length > 6 ? (
-                                        <span className="rounded-full bg-surface px-2 py-0.5 text-xs tabular-nums text-muted-foreground">
-                                          +{groupPayload.items.length - 6}
-                                        </span>
+                                      {groupPayload.items.length > 4 ? (
+                                        <p className="pl-4 text-[11px] tabular-nums text-muted-foreground">
+                                          +{groupPayload.items.length - 4} …
+                                        </p>
                                       ) : null}
                                     </div>
                                   </>
                                 ) : (
                                   <>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setModal({
-                                          snapshot: item.snapshot,
-                                          inPaper: true,
-                                          marks: item.marks,
-                                        })
-                                      }
-                                      className="block w-full text-left"
-                                    >
-                                      <p className="line-clamp-2 text-sm leading-relaxed">
-                                        {payloadExcerpt(item.snapshot.payload, 180) ? (
-                                          <MathText
-                                            text={payloadExcerpt(
-                                              item.snapshot.payload,
-                                              180,
-                                            )}
-                                          />
-                                        ) : (
-                                          t("Untitled question")
-                                        )}
-                                      </p>
-                                    </button>
-                                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                    <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                                       <Badge variant="outline">
                                         {item.snapshot.type === "GROUP"
                                           ? item.snapshot.type
@@ -1799,6 +1920,27 @@ export function PaperBuilder({
                                       {duplicate ? (
                                         <Badge variant="warning">{t("Duplicate")}</Badge>
                                       ) : null}
+                                    </div>
+                                    <div
+                                      onClick={() =>
+                                        setModal({
+                                          snapshot: item.snapshot,
+                                          inPaper: true,
+                                          marks: item.marks,
+                                        })
+                                      }
+                                      className="cursor-pointer text-sm leading-relaxed"
+                                    >
+                                      <QuestionBody
+                                        payload={item.snapshot.payload}
+                                        showAnswers={false}
+                                        language={item.snapshot.language}
+                                        showMarks={false}
+                                        questionTypeKey={
+                                          item.snapshot.questionTypeKey
+                                        }
+                                        compact
+                                      />
                                     </div>
                                   </>
                                 )}
@@ -1836,8 +1978,8 @@ export function PaperBuilder({
                                   <>
                                     {groupPayload ? (
                                       <Button
-                                        variant="ghost"
-                                        size="icon-sm"
+                                        variant="outline"
+                                        size="sm"
                                         aria-label={t("Edit section {number}", {
                                           number,
                                         })}
@@ -1854,6 +1996,9 @@ export function PaperBuilder({
                                         }}
                                       >
                                         <Pencil />
+                                        <span className="hidden sm:inline">
+                                          {t("Edit")}
+                                        </span>
                                       </Button>
                                     ) : null}
                                     <Button
@@ -1906,187 +2051,23 @@ export function PaperBuilder({
               })}
             </div>
           )}
-        </div>
-
-        {editable ? (
-          <>
-            {(() => {
-              const sidebarContent = (
-                <div className="flex flex-col gap-4">
-                  {scan?.enabled ? (
-                    <div className="grid grid-cols-2 gap-3">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRightPanelOpen(false);
-                          addPart();
-                        }}
-                        className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-border/80 bg-white px-3 py-4 text-center shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition hover:border-brand/50 hover:bg-surface/40 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
-                      >
-                        <Type className="size-5 text-foreground" />
-                        <span className="text-xs leading-tight font-medium text-foreground">
-                          {t("Part Divider")}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRightPanelOpen(false);
-                          setScanOpen(true);
-                        }}
-                        className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-border/80 bg-white px-3 py-4 text-center shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition hover:border-brand/50 hover:bg-surface/40 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
-                      >
-                        <ScanLine className="size-5 text-foreground" />
-                        <span className="text-xs leading-tight font-medium text-foreground">
-                          {t("Scan to Add")}
-                        </span>
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRightPanelOpen(false);
-                        addPart();
-                      }}
-                      className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-border/80 bg-white px-3 py-4 text-center shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition hover:border-brand/50 hover:bg-surface/40 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
-                    >
-                      <Type className="size-5 text-foreground" />
-                      <span className="text-xs leading-tight font-medium text-foreground">
-                        {t("Part Divider")}
-                      </span>
-                    </button>
-                  )}
-                  {canAddQuestions ? (
-                    <>
-                      {isPrimaryPaper ? (
-                        <Card className="flex flex-col gap-2.5 rounded-2xl border border-border/80 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <h2 className="text-sm font-semibold">
-                              {t("Add a section")}
-                            </h2>
-                            <span className="text-xs text-muted-foreground">
-                              {t("Question types")}
-                            </span>
-                          </div>
-                          <div className="flex flex-col gap-1.5">
-                            {sectionTypes.map((def) => {
-                              const added = usedKinds.has(def.key);
-                              return (
-                                <Button
-                                  key={def.id}
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  disabled={limitReached || added}
-                                  title={
-                                    added
-                                      ? t("This section is already in the paper.")
-                                      : undefined
-                                  }
-                                  onClick={() => {
-                                    setRightPanelOpen(false);
-                                    setPicker({
-                                      kind: def,
-                                      replaceQuestionId: null,
-                                    });
-                                  }}
-                                  className="justify-between rounded-xl"
-                                >
-                                  <span className="truncate">
-                                    {bengali ? def.labelBn : def.label}
-                                  </span>
-                                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                                    {added
-                                      ? t("Added")
-                                      : defaultSectionMarks(
-                                          def.perItemMarks,
-                                          def.defaultChoose,
-                                          bengali,
-                                        )}
-                                  </span>
-                                </Button>
-                              );
-                            })}
-                          </div>
-                        </Card>
-                      ) : null}
-                      <BuilderSearch
-                        paperId={paper.id}
-                        chapters={chapters}
-                        sourceTypes={sourceTypes}
-                        questionTypeKeys={questionTypeKeys}
-                        sectionTypes={sectionTypes}
-                        bengali={bengali}
-                        addedIds={addedIds}
-                        limitReached={limitReached}
-                        onAdd={(item) =>
-                          addQuestion(snapshotFromSearch(item), item.marks)
-                        }
-                        onPreview={(item) => {
-                          setRightPanelOpen(false);
-                          setModal({
-                            snapshot: snapshotFromSearch(item),
-                            inPaper: addedIds.has(item.id),
-                            marks: clampItemMarks(item.marks),
-                          });
-                        }}
-                      />
-                    </>
-                  ) : null}
-                </div>
-              );
-
-              return (
-                <>
-                  <aside className="hidden rounded-2xl border border-border/80 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.02)] lg:sticky lg:top-4 lg:block lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto">
-                    {sidebarContent}
-                  </aside>
-
-                  <Button
-                    type="button"
-                    variant="brand"
-                    onClick={() => setRightPanelOpen(true)}
-                    aria-label={t("Add questions")}
-                    className="fixed right-5 bottom-5 z-40 h-12 gap-2 rounded-full px-5 shadow-lg lg:hidden"
-                  >
-                    <Plus className="size-4" />
-                    <span>{t("Add questions")}</span>
-                  </Button>
-
-                  <Dialog
-                    open={rightPanelOpen}
-                    onOpenChange={setRightPanelOpen}
-                  >
-                    <DialogContent
-                      showCloseButton={false}
-                      className="top-0 right-0 left-auto flex h-dvh w-[min(360px,calc(100vw-1rem))] max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-l border-border bg-[#f4f5f4] p-0 lg:hidden"
-                    >
-                      <div className="flex shrink-0 items-center justify-between border-b border-border bg-white px-4 py-3">
-                        <DialogTitle className="text-sm font-semibold">
-                          {t("Add questions")}
-                        </DialogTitle>
-                        <DialogClose asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={t("Close")}
-                          >
-                            <X className="size-4" />
-                          </Button>
-                        </DialogClose>
-                      </div>
-                      <div className="min-h-0 flex-1 overflow-y-auto p-4">
-                        {sidebarContent}
-                      </div>
-                    </DialogContent>
-                  </Dialog>
-                </>
-              );
-            })()}
-          </>
-        ) : null}
       </div>
+        </>
+      )}
+
+      {editable && scan?.enabled && builderTab === "paper" ? (
+        <button
+          type="button"
+          onClick={() => setScanOpen(true)}
+          aria-label={t("Scan to Add")}
+          className="fixed right-5 bottom-5 z-40 flex size-16 flex-col items-center justify-center gap-0.5 rounded-full bg-brand px-2 text-center text-white shadow-lg transition hover:opacity-95 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
+        >
+          <Plus className="size-4" />
+          <span className="text-[10px] leading-tight font-semibold">
+            {t("Scan to Add")}
+          </span>
+        </button>
+      ) : null}
 
       {picker && pickerKind ? (
         <PaperGroupPicker

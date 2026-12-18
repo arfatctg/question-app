@@ -18,6 +18,8 @@ const SELECT_CLASS =
 
 export function ResultsDirectory({
   institution,
+  years,
+  selectedYear,
   classes,
   exams,
   selectedClassId,
@@ -32,6 +34,8 @@ export function ResultsDirectory({
     address: string | null;
     principalName: string | null;
   };
+  years: string[];
+  selectedYear: string;
   classes: { id: string; name: string; nameBn: string }[];
   exams: {
     id: string;
@@ -121,10 +125,29 @@ export function ResultsDirectory({
         <Card className="p-4">
           <div className="flex flex-wrap items-center gap-3">
             <select
+              aria-label={t("Academic year")}
+              value={selectedYear}
+              onChange={(e) =>
+                router.push(
+                  `/results?year=${encodeURIComponent(e.target.value)}&classId=${encodeURIComponent(selectedClassId)}`,
+                )
+              }
+              className={SELECT_CLASS}
+            >
+              {years.map((y) => (
+                <option key={y} value={y}>
+                  {num(y)}
+                </option>
+              ))}
+            </select>
+
+            <select
               aria-label={t("Class")}
               value={selectedClassId}
               onChange={(e) =>
-                router.push(`/results?classId=${encodeURIComponent(e.target.value)}`)
+                router.push(
+                  `/results?year=${encodeURIComponent(selectedYear)}&classId=${encodeURIComponent(e.target.value)}`,
+                )
               }
               className={SELECT_CLASS}
             >
@@ -141,7 +164,7 @@ export function ResultsDirectory({
               disabled={exams.length === 0}
               onChange={(e) =>
                 router.push(
-                  `/results?classId=${encodeURIComponent(selectedClassId)}&examId=${encodeURIComponent(e.target.value)}`,
+                  `/results?year=${encodeURIComponent(selectedYear)}&classId=${encodeURIComponent(selectedClassId)}&examId=${encodeURIComponent(e.target.value)}`,
                 )
               }
               className={SELECT_CLASS}

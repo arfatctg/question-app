@@ -414,4 +414,6 @@ export const papers = {
     "এই প্রশ্নপত্রে {count}টি প্রশ্ন যোগ হয়েছে।",
   "Part Divider": "অংশ বিভাজক",
   "Scan to Add": "স্ক্যান করে যোগ",
+  "Question Paper": "প্রশ্নপত্র",
+  "Questions Bank": "প্রশ্ন ব্যাংক",
 };

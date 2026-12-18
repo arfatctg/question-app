@@ -6,12 +6,16 @@ import { useRouter } from "next/navigation";
 import {
   ArrowRightLeft,
   ArrowUpRight,
+  Camera,
   Download,
   History,
   Loader2,
   Pencil,
   Plus,
+  ScanLine,
   Search,
+  Sparkles,
+  Trash2,
   Upload,
   UserCheck,
   UserX,
@@ -38,9 +42,11 @@ import { useT } from "@/i18n/client";
 import {
   bulkImportStudents,
   createStudentAndEnroll,
+  extractStudentsFromScanSession,
   getStudentHistory,
   setStudentStatus,
   updateStudentAndEnrollment,
+  uploadStudentPhoto,
   type BulkStudentRow,
   type StudentHistoryEntry,
 } from "@/lib/student-actions";
@@ -66,12 +72,18 @@ export type StudentEnrollmentRow = {
     studentCode: string;
     name: string;
     nameBn: string | null;
+    fatherName: string | null;
+    motherName: string | null;
     guardianName: string | null;
     phone: string | null;
+    bloodGroup: string | null;
+    photoUrl: string | null;
     status: "ACTIVE" | "INACTIVE" | "TRANSFERRED";
     statusNote: string | null;
   };
 };
+
+const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"];
 
 const SELECT_CLASS =
   "h-10 rounded-xl border border-border/70 bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/25";
@@ -94,9 +106,12 @@ function parseCsvStudents(raw: string): BulkStudentRow[] {
       rollNumber: roll,
       name,
       nameBn: parts[2]?.trim() || undefined,
-      guardianName: parts[3]?.trim() || undefined,
-      phone: parts[4]?.trim() || undefined,
-      studentCode: parts[5]?.trim() || undefined,
+      fatherName: parts[3]?.trim() || undefined,
+      motherName: parts[4]?.trim() || undefined,
+      guardianName: parts[5]?.trim() || undefined,
+      phone: parts[6]?.trim() || undefined,
+      bloodGroup: parts[7]?.trim() || undefined,
+      studentCode: parts[8]?.trim() || undefined,
     });
   }
   return rows;
@@ -152,17 +167,76 @@ export function StudentsWorkspace({
   const [formCode, setFormCode] = React.useState("");
   const [formName, setFormName] = React.useState("");
   const [formNameBn, setFormNameBn] = React.useState("");
+  const [formFather, setFormFather] = React.useState("");
+  const [formMother, setFormMother] = React.useState("");
   const [formGuardian, setFormGuardian] = React.useState("");
   const [formPhone, setFormPhone] = React.useState("");
+  const [formBloodGroup, setFormBloodGroup] = React.useState("");
+  const [formPhotoUrl, setFormPhotoUrl] = React.useState("");
+  const [uploadingPhoto, setUploadingPhoto] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
 
   // Bulk import state
+  const [bulkMode, setBulkMode] = React.useState<"csv" | "scan">("csv");
   const [bulkClassId, setBulkClassId] = React.useState(
     selectedClassId || classes[0]?.id || "",
   );
   const [bulkSection, setBulkSection] = React.useState(selectedSection);
   const [bulkText, setBulkText] = React.useState("");
   const parsedBulk = React.useMemo(() => parseCsvStudents(bulkText), [bulkText]);
+
+  // Scan / Phone QR bulk import state
+  const [scanSession, setScanSession] = React.useState<{
+    sessionId: string;
+    token: string;
+    qrDataUrl: string;
+  } | null>(null);
+  const [scanPhotos, setScanPhotos] = React.useState<{ name: string; url: string }[]>([]);
+  const [uploadingScan, setUploadingScan] = React.useState(false);
+  const [extractingScan, setExtractingScan] = React.useState(false);
+  const [scannedRows, setScannedRows] = React.useState<BulkStudentRow[]>([]);
+
+  React.useEffect(() => {
+    if (!bulkOpen || bulkMode !== "scan") return;
+    let cancelled = false;
+    if (!scanSession) {
+      fetch("/api/students/scan-session", { method: "POST" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data: { sessionId: string; token: string; qrDataUrl: string } | null) => {
+          if (!cancelled && data?.sessionId) {
+            setScanSession(data);
+          }
+        })
+        .catch(() => undefined);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [bulkOpen, bulkMode, scanSession]);
+
+  React.useEffect(() => {
+    if (!bulkOpen || bulkMode !== "scan" || !scanSession) return;
+    let cancelled = false;
+    const poll = () => {
+      fetch(
+        `/api/students/scan-session/${encodeURIComponent(scanSession.sessionId)}?token=${encodeURIComponent(scanSession.token)}`,
+        { cache: "no-store" },
+      )
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data: { photos?: { name: string; url: string }[] } | null) => {
+          if (!cancelled && Array.isArray(data?.photos)) {
+            setScanPhotos(data.photos);
+          }
+        })
+        .catch(() => undefined);
+    };
+    poll();
+    const timer = window.setInterval(poll, 2500);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [bulkOpen, bulkMode, scanSession]);
 
   // Status note
   const [statusNote, setStatusNote] = React.useState("");
@@ -193,8 +267,12 @@ export function StudentsWorkspace({
     setFormCode("");
     setFormName("");
     setFormNameBn("");
+    setFormFather("");
+    setFormMother("");
     setFormGuardian("");
     setFormPhone("");
+    setFormBloodGroup("");
+    setFormPhotoUrl("");
     setAddOpen(true);
   }
 
@@ -206,8 +284,12 @@ export function StudentsWorkspace({
     setFormCode(row.student.studentCode);
     setFormName(row.student.name);
     setFormNameBn(row.student.nameBn ?? "");
+    setFormFather(row.student.fatherName ?? "");
+    setFormMother(row.student.motherName ?? "");
     setFormGuardian(row.student.guardianName ?? "");
     setFormPhone(row.student.phone ?? "");
+    setFormBloodGroup(row.student.bloodGroup ?? "");
+    setFormPhotoUrl(row.student.photoUrl ?? "");
     setAddOpen(true);
   }
 
@@ -226,8 +308,12 @@ export function StudentsWorkspace({
           studentCode: formCode,
           name: formName,
           nameBn: formNameBn,
+          fatherName: formFather,
+          motherName: formMother,
           guardianName: formGuardian,
           phone: formPhone,
+          bloodGroup: formBloodGroup,
+          photoUrl: formPhotoUrl,
         });
         if (!res.ok) {
           toast.error(res.error);
@@ -243,8 +329,12 @@ export function StudentsWorkspace({
           studentCode: formCode || undefined,
           name: formName,
           nameBn: formNameBn,
+          fatherName: formFather,
+          motherName: formMother,
           guardianName: formGuardian,
           phone: formPhone,
+          bloodGroup: formBloodGroup,
+          photoUrl: formPhotoUrl || undefined,
         });
         if (!res.ok) {
           toast.error(res.error);
@@ -260,14 +350,15 @@ export function StudentsWorkspace({
   }
 
   async function handleBulkImport() {
-    if (parsedBulk.length === 0) return;
+    const rowsToImport = bulkMode === "scan" ? scannedRows : parsedBulk;
+    if (rowsToImport.length === 0) return;
     setBusy(true);
     try {
       const res = await bulkImportStudents({
         academicYear: selectedYear,
         classId: bulkClassId,
         section: bulkSection,
-        rows: parsedBulk,
+        rows: rowsToImport,
       });
       if (!res.ok) {
         toast.error(res.error);
@@ -283,9 +374,56 @@ export function StudentsWorkspace({
       }
       setBulkOpen(false);
       setBulkText("");
+      setScannedRows([]);
+      setScanPhotos([]);
+      setScanSession(null);
       router.refresh();
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleScanFilesUpload(files: FileList | null) {
+    if (!files || files.length === 0 || !scanSession) return;
+    setUploadingScan(true);
+    try {
+      const formData = new FormData();
+      for (const f of Array.from(files)) formData.append("files", f);
+      const res = await fetch(
+        `/api/students/scan-session/${encodeURIComponent(scanSession.sessionId)}?token=${encodeURIComponent(scanSession.token)}`,
+        { method: "POST", body: formData },
+      );
+      if (res.ok) {
+        const pollRes = await fetch(
+          `/api/students/scan-session/${encodeURIComponent(scanSession.sessionId)}?token=${encodeURIComponent(scanSession.token)}`,
+        );
+        if (pollRes.ok) {
+          const data = (await pollRes.json()) as {
+            photos?: { name: string; url: string }[];
+          };
+          if (Array.isArray(data.photos)) setScanPhotos(data.photos);
+        }
+      }
+    } finally {
+      setUploadingScan(false);
+    }
+  }
+
+  async function handleExtractScan() {
+    if (!scanSession) return;
+    setExtractingScan(true);
+    try {
+      const res = await extractStudentsFromScanSession({
+        sessionId: scanSession.sessionId,
+        token: scanSession.token,
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      setScannedRows(res.students);
+    } finally {
+      setExtractingScan(false);
     }
   }
 
@@ -334,7 +472,7 @@ export function StudentsWorkspace({
 
   function downloadSampleCsv() {
     const csv =
-      "Roll,Name,Bengali Name,Guardian,Phone,Student ID\n1,Rahim Uddin,রহিম উদ্দিন,Karim Uddin,01711000001,\n2,Fatema Akter,ফাতেমা আক্তার,Jamal Mia,01711000002,\n";
+      "Roll,Name,Bengali Name,Father Name,Mother Name,Guardian,Phone,Blood Group,Student ID\n1,Rahim Uddin,রহিম উদ্দিন,Karim Uddin,Rahima Begum,Karim Uddin,01711000001,O+,\n2,Fatema Akter,ফাতেমা আক্তার,Jamal Mia,Salma Begum,Jamal Mia,01711000002,A+,\n";
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -486,12 +624,30 @@ export function StudentsWorkspace({
                         {row.student.studentCode}
                       </td>
                       <td className="px-4 py-3">
-                        <p className="font-medium">{row.student.name}</p>
-                        {row.student.nameBn ? (
-                          <p className="font-bengali text-xs text-muted-foreground">
-                            {row.student.nameBn}
-                          </p>
-                        ) : null}
+                        <div className="flex items-center gap-2.5">
+                          {row.student.photoUrl ? (
+                            <img
+                              src={row.student.photoUrl}
+                              alt=""
+                              className="size-8 shrink-0 rounded-full object-cover"
+                            />
+                          ) : null}
+                          <div className="min-w-0">
+                            <p className="font-medium">
+                              {row.student.name}
+                              {row.student.bloodGroup ? (
+                                <Badge variant="outline" className="ml-1.5 text-[10px]">
+                                  {row.student.bloodGroup}
+                                </Badge>
+                              ) : null}
+                            </p>
+                            {row.student.nameBn ? (
+                              <p className="font-bengali text-xs text-muted-foreground">
+                                {row.student.nameBn}
+                              </p>
+                            ) : null}
+                          </div>
+                        </div>
                       </td>
                       <td className="px-4 py-3">
                         <span className="font-bengali">{row.classNameBn}</span>
@@ -674,6 +830,26 @@ export function StudentsWorkspace({
                 />
               </label>
             </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="flex flex-col gap-1 text-xs">
+                <span className="font-medium text-muted-foreground">
+                  {t("Father name")}
+                </span>
+                <Input
+                  value={formFather}
+                  onChange={(e) => setFormFather(e.target.value)}
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs">
+                <span className="font-medium text-muted-foreground">
+                  {t("Mother name")}
+                </span>
+                <Input
+                  value={formMother}
+                  onChange={(e) => setFormMother(e.target.value)}
+                />
+              </label>
+            </div>
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="flex flex-col gap-1 text-xs">
                 <span className="font-medium text-muted-foreground">
@@ -704,6 +880,62 @@ export function StudentsWorkspace({
                 />
               </label>
             </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="flex flex-col gap-1 text-xs">
+                <span className="font-medium text-muted-foreground">
+                  {t("Blood group")}
+                </span>
+                <select
+                  value={formBloodGroup}
+                  onChange={(e) => setFormBloodGroup(e.target.value)}
+                  className={SELECT_CLASS}
+                >
+                  <option value="">—</option>
+                  {BLOOD_GROUPS.map((bg) => (
+                    <option key={bg} value={bg}>
+                      {bg}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="flex flex-col gap-1 text-xs">
+                <span className="font-medium text-muted-foreground">
+                  {t("Photo")}
+                </span>
+                <div className="flex items-center gap-2">
+                  {formPhotoUrl ? (
+                    <img
+                      src={formPhotoUrl}
+                      alt=""
+                      className="size-9 rounded-full object-cover"
+                    />
+                  ) : null}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingPhoto}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setUploadingPhoto(true);
+                      try {
+                        const fd = new FormData();
+                        fd.append("file", file);
+                        const res = await uploadStudentPhoto(fd);
+                        if (!res.ok) {
+                          toast.error(res.error);
+                          return;
+                        }
+                        setFormPhotoUrl(res.url);
+                      } finally {
+                        setUploadingPhoto(false);
+                      }
+                    }}
+                    className="min-w-0 flex-1 text-xs"
+                  />
+                </div>
+              </div>
+            </div>
             <DialogFooter>
               <Button
                 type="button"
@@ -723,7 +955,7 @@ export function StudentsWorkspace({
 
       {/* Bulk Import Dialog */}
       <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {t("Bulk import")} ({selectedYear})
@@ -735,6 +967,32 @@ export function StudentsWorkspace({
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3">
+            <div className="inline-flex h-10 w-fit items-center rounded-full bg-surface p-1">
+              <button
+                type="button"
+                onClick={() => setBulkMode("csv")}
+                className={`rounded-full px-4 py-1.5 text-xs font-medium transition ${
+                  bulkMode === "csv"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {t("CSV / Excel")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setBulkMode("scan")}
+                className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition ${
+                  bulkMode === "scan"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <ScanLine className="size-3.5" />
+                {t("Scan list")}
+              </button>
+            </div>
+
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="flex flex-col gap-1 text-xs">
                 <span className="font-medium text-muted-foreground">{t("Class")}</span>
@@ -762,33 +1020,235 @@ export function StudentsWorkspace({
               </label>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <input
-                type="file"
-                accept=".csv,.txt"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (file) setBulkText(await file.text());
-                }}
-                className="text-xs"
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={downloadSampleCsv}
-              >
-                <Download className="size-3.5" />
-                {t("Download sample CSV")}
-              </Button>
-            </div>
+            {bulkMode === "csv" ? (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <input
+                    type="file"
+                    accept=".csv,.txt"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (file) setBulkText(await file.text());
+                    }}
+                    className="text-xs"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={downloadSampleCsv}
+                  >
+                    <Download className="size-3.5" />
+                    {t("Download sample CSV")}
+                  </Button>
+                </div>
 
-            <Textarea
-              rows={8}
-              value={bulkText}
-              onChange={(e) => setBulkText(e.target.value)}
-              placeholder={"1, Rahim Uddin, রহিম উদ্দিন, Karim Uddin, 01711000001\n2, Fatema Akter, ফাতেমা আক্তার, Jamal Mia, 01711000002"}
-            />
+                <Textarea
+                  rows={8}
+                  value={bulkText}
+                  onChange={(e) => setBulkText(e.target.value)}
+                  placeholder={"1, Rahim Uddin, রহিম উদ্দিন, Karim Uddin, Rahima Begum, Karim Uddin, 01711000001, O+\n2, Fatema Akter, ফাতেমা আক্তার, Jamal Mia, Salma Begum, Jamal Mia, 01711000002, A+"}
+                />
+              </>
+            ) : (
+              <div className="flex flex-col gap-4">
+                <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
+                  <div className="flex flex-col justify-between gap-3 rounded-2xl border border-border/70 bg-surface/50 p-4">
+                    <div>
+                      <p className="text-sm font-semibold">{t("Take or choose photos")}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {t("Scan this QR code with your phone to take photos of the student list.")}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-white px-4 py-2 text-xs font-medium hover:bg-surface">
+                        {uploadingScan ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="size-3.5" />
+                        )}
+                        <span>{t("Take or choose photos")}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          className="hidden"
+                          onChange={(e) => void handleScanFilesUpload(e.target.files)}
+                        />
+                      </label>
+                      <Button
+                        type="button"
+                        variant="brand"
+                        size="sm"
+                        disabled={extractingScan || scanPhotos.length === 0}
+                        onClick={handleExtractScan}
+                      >
+                        {extractingScan ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : (
+                          <Sparkles className="size-3.5" />
+                        )}
+                        {extractingScan ? t("Extracting…") : t("Extract with AI")}
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col items-center justify-center rounded-2xl border border-border/70 bg-white p-3">
+                    {scanSession?.qrDataUrl ? (
+                      <>
+                        <img
+                          src={scanSession.qrDataUrl}
+                          alt="QR"
+                          className="size-28"
+                        />
+                        <span className="mt-1 flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                          <Camera className="size-3" />
+                          {t("Phone camera")}
+                        </span>
+                      </>
+                    ) : (
+                      <Loader2 className="size-6 animate-spin text-muted-foreground" />
+                    )}
+                  </div>
+                </div>
+
+                {scanPhotos.length === 0 ? (
+                  <p className="rounded-xl bg-surface/60 py-4 text-center text-xs text-muted-foreground">
+                    {t("No photos uploaded yet.")}
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {scanPhotos.map((p) => (
+                      <img
+                        key={p.name}
+                        src={p.url}
+                        alt={p.name}
+                        className="h-20 w-16 rounded-xl border border-border object-cover"
+                      />
+                    ))}
+                  </div>
+                )}
+
+                {scannedRows.length > 0 ? (
+                  <div className="max-h-64 overflow-auto rounded-2xl border border-border/70">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-border/60 bg-surface/70 text-muted-foreground">
+                        <tr>
+                          <th className="px-2 py-2">{t("Roll")}</th>
+                          <th className="px-2 py-2">{t("Student name")}</th>
+                          <th className="px-2 py-2">{t("Bengali name")}</th>
+                          <th className="px-2 py-2">{t("Father name")}</th>
+                          <th className="px-2 py-2">{t("Mother name")}</th>
+                          <th className="px-2 py-2">{t("Phone")}</th>
+                          <th className="px-2 py-2" />
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/50">
+                        {scannedRows.map((row, idx) => (
+                          <tr key={idx}>
+                            <td className="px-2 py-1.5">
+                              <Input
+                                type="number"
+                                min={1}
+                                value={row.rollNumber}
+                                onChange={(e) => {
+                                  const val = Number.parseInt(e.target.value, 10) || 1;
+                                  setScannedRows((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, rollNumber: val } : r,
+                                    ),
+                                  );
+                                }}
+                                className="h-7 w-14 px-1.5 text-center"
+                              />
+                            </td>
+                            <td className="px-2 py-1.5">
+                              <Input
+                                value={row.name}
+                                onChange={(e) =>
+                                  setScannedRows((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, name: e.target.value } : r,
+                                    ),
+                                  )
+                                }
+                                className="h-7 min-w-28 px-2"
+                              />
+                            </td>
+                            <td className="px-2 py-1.5">
+                              <Input
+                                value={row.nameBn ?? ""}
+                                onChange={(e) =>
+                                  setScannedRows((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, nameBn: e.target.value } : r,
+                                    ),
+                                  )
+                                }
+                                className="font-bengali h-7 min-w-28 px-2"
+                              />
+                            </td>
+                            <td className="px-2 py-1.5">
+                              <Input
+                                value={row.fatherName ?? ""}
+                                onChange={(e) =>
+                                  setScannedRows((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, fatherName: e.target.value } : r,
+                                    ),
+                                  )
+                                }
+                                className="h-7 min-w-24 px-2"
+                              />
+                            </td>
+                            <td className="px-2 py-1.5">
+                              <Input
+                                value={row.motherName ?? ""}
+                                onChange={(e) =>
+                                  setScannedRows((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, motherName: e.target.value } : r,
+                                    ),
+                                  )
+                                }
+                                className="h-7 min-w-24 px-2"
+                              />
+                            </td>
+                            <td className="px-2 py-1.5">
+                              <Input
+                                value={row.phone ?? ""}
+                                onChange={(e) =>
+                                  setScannedRows((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, phone: e.target.value } : r,
+                                    ),
+                                  )
+                                }
+                                className="h-7 min-w-24 px-2"
+                              />
+                            </td>
+                            <td className="px-2 py-1.5">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                onClick={() =>
+                                  setScannedRows((prev) =>
+                                    prev.filter((_, i) => i !== idx),
+                                  )
+                                }
+                              >
+                                <Trash2 className="size-3.5 text-destructive" />
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : null}
+              </div>
+            )}
 
             <DialogFooter>
               <Button
@@ -801,11 +1261,21 @@ export function StudentsWorkspace({
               <Button
                 type="button"
                 variant="brand"
-                disabled={busy || parsedBulk.length === 0}
+                disabled={
+                  busy ||
+                  (bulkMode === "scan"
+                    ? scannedRows.length === 0
+                    : parsedBulk.length === 0)
+                }
                 onClick={handleBulkImport}
               >
                 {busy ? <Loader2 className="animate-spin" /> : null}
-                {t("Import {count} students", { count: parsedBulk.length })}
+                {t("Import {count} students", {
+                  count:
+                    bulkMode === "scan"
+                      ? scannedRows.length
+                      : parsedBulk.length,
+                })}
               </Button>
             </DialogFooter>
           </div>

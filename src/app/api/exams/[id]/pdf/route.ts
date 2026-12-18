@@ -113,6 +113,7 @@ export async function GET(
   const section = url.searchParams.get("section") ?? "";
   const view = url.searchParams.get("view") === "merit" ? "merit" : "cards";
   const enrollmentId = url.searchParams.get("enrollmentId") ?? "";
+  const admitLang = url.searchParams.get("lang") === "en" ? "en" : "bn";
 
   const [t, locale, institution, exam] = await Promise.all([
     getT(),
@@ -132,6 +133,7 @@ export async function GET(
       select: {
         id: true,
         name: true,
+        nameBn: true,
         academicYear: true,
         separatePass: true,
         passMarkPercent: true,
@@ -207,6 +209,39 @@ export async function GET(
   let fileName = `${exam.name}-${kind}.pdf`;
 
   if (kind === "admit-cards") {
+    const admitLabels =
+      admitLang === "bn"
+        ? {
+            admitCard: "প্রবেশপত্র",
+            studentName: "শিক্ষার্থীর নাম",
+            rollNumber: "রোল নম্বর",
+            className: "শ্রেণি",
+            subject: "বিষয়",
+            date: "তারিখ",
+            time: "সময়",
+            classTeacher: "শ্রেণি শিক্ষক",
+            principal: "অধ্যক্ষ / প্রধান শিক্ষক",
+          }
+        : {
+            admitCard: "Admit Card",
+            studentName: "Student name",
+            rollNumber: "Roll number",
+            className: "Class",
+            subject: "Subject",
+            date: "Date",
+            time: "Time",
+            classTeacher: "Class Teacher",
+            principal: "Controller / Principal",
+          };
+    const admitNum = (v: string | number) =>
+      admitLang === "bn" ? toBengaliDigits(v) : String(v);
+    const admitInstName =
+      admitLang === "bn"
+        ? institution.nameBn || institution.name
+        : institution.name;
+    const admitExamName =
+      admitLang === "bn" ? exam.nameBn || exam.name : exam.name;
+
     const routineMap = new Map<
       string,
       { subjectName: string; examDate: string; examTime: string }
@@ -214,18 +249,21 @@ export async function GET(
     for (const s of exam.slots) {
       if (!routineMap.has(s.subjectId) && (s.examDate || s.examTime)) {
         routineMap.set(s.subjectId, {
-          subjectName: s.subject.nameBn || s.subject.name,
+          subjectName:
+            admitLang === "bn"
+              ? s.subject.nameBn || s.subject.name
+              : s.subject.name,
           examDate: s.examDate
-            ? num(formatDateWithDay(locale, s.examDate))
+            ? admitNum(formatDateWithDay(admitLang, s.examDate))
             : "—",
-          examTime: s.examTime ? num(s.examTime) : "—",
+          examTime: s.examTime ? admitNum(s.examTime) : "—",
         });
       }
     }
     const routine = Array.from(routineMap.values());
     const watermarkHtml = institution.logoUrl
       ? `<div class="watermark"><img src="${esc(institution.logoUrl)}" alt="" /></div>`
-      : `<div class="watermark"><span>${esc(instName)}</span></div>`;
+      : `<div class="watermark"><span>${esc(admitInstName)}</span></div>`;
 
     const cards = enrollments
       .map((e) => {
@@ -240,28 +278,26 @@ export async function GET(
           ${watermarkHtml}
           <div class="card-inner">
             <div class="header center">
-              <p class="inst-name">${esc(instName)}</p>
+              <p class="inst-name">${esc(admitInstName)}</p>
               ${institution.address ? `<p class="inst-addr">${esc(institution.address)}</p>` : ""}
-              <span class="badge">${esc(t("Admit Card"))} — ${esc(exam.name)} (${esc(num(academicYear))})</span>
+              <span class="badge">${esc(admitLabels.admitCard)} — ${esc(admitExamName)} (${esc(admitNum(academicYear))})</span>
             </div>
             <div class="meta">
-              <div><strong>${esc(t("Student name"))}:</strong> ${esc(e.student.nameBn || e.student.name)}</div>
-              <div><strong>${esc(t("Roll number"))}:</strong> ${esc(num(e.rollNumber))}</div>
-              <div><strong>${esc(t("Class"))}:</strong> ${esc(e.class.nameBn || e.class.name)}${e.section ? ` (${esc(e.section)})` : ""}</div>
-              <div><strong>${esc(t("Student ID"))}:</strong> ${esc(num(e.student.studentCode))}</div>
-              ${e.student.guardianName ? `<div style="grid-column: span 2"><strong>${esc(t("Guardian"))}:</strong> ${esc(e.student.guardianName)}</div>` : ""}
+              <div style="grid-column: span 2"><strong>${esc(admitLabels.studentName)}:</strong> ${esc(admitLang === "bn" ? e.student.nameBn || e.student.name : e.student.name)}</div>
+              <div><strong>${esc(admitLabels.className)}:</strong> ${esc(admitLang === "bn" ? e.class.nameBn || e.class.name : e.class.name)}${e.section ? ` (${esc(e.section)})` : ""}</div>
+              <div><strong>${esc(admitLabels.rollNumber)}:</strong> ${esc(admitNum(e.rollNumber))}</div>
             </div>
             ${
               routine.length > 0
                 ? `<table>
-                    <thead><tr><th>${esc(t("Subject"))}</th><th>${esc(t("Date"))}</th><th>${esc(t("Time"))}</th></tr></thead>
+                    <thead><tr><th>${esc(admitLabels.subject)}</th><th>${esc(admitLabels.date)}</th><th>${esc(admitLabels.time)}</th></tr></thead>
                     <tbody>${routineRows}</tbody>
                    </table>`
                 : ""
             }
             <div class="sigs">
-              <span class="sig">${esc(t("Class Teacher"))}</span>
-              <span class="sig">${esc(institution.principalName || t("Controller / Principal"))}</span>
+              <span class="sig">${esc(admitLabels.classTeacher)}</span>
+              <span class="sig">${esc(institution.principalName || admitLabels.principal)}</span>
             </div>
           </div>
         </div>`;

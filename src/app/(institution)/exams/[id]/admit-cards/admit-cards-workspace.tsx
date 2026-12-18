@@ -9,10 +9,35 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
-import { useLocale, useT } from "@/i18n/client";
+import { useT } from "@/i18n/client";
 import { formatDateWithDay } from "@/i18n/format";
 import { toBengaliDigits } from "@/lib/pdf/print-options";
 import { saveExamSlotRoutine } from "@/lib/result-actions";
+
+const ADMIT_LABELS = {
+  bn: {
+    admitCard: "প্রবেশপত্র",
+    studentName: "শিক্ষার্থীর নাম",
+    rollNumber: "রোল নম্বর",
+    className: "শ্রেণি",
+    subject: "বিষয়",
+    date: "তারিখ",
+    time: "সময়",
+    classTeacher: "শ্রেণি শিক্ষক",
+    principal: "অধ্যক্ষ / প্রধান শিক্ষক",
+  },
+  en: {
+    admitCard: "Admit Card",
+    studentName: "Student name",
+    rollNumber: "Roll number",
+    className: "Class",
+    subject: "Subject",
+    date: "Date",
+    time: "Time",
+    classTeacher: "Class Teacher",
+    principal: "Controller / Principal",
+  },
+} as const;
 
 type RoutineItem = {
   slotId: string;
@@ -67,17 +92,18 @@ export function AdmitCardsWorkspace({
   students: AdmitStudent[];
 }) {
   const t = useT();
-  const locale = useLocale();
   const router = useRouter();
+  const [admitLang, setAdmitLang] = React.useState<"bn" | "en">("bn");
   const [sectionFilter, setSectionFilter] = React.useState("");
   const [showRoutine, setShowRoutine] = React.useState(false);
   const [routine, setRoutine] = React.useState<RoutineItem[]>(initialRoutine);
   const [savingRoutine, setSavingRoutine] = React.useState(false);
   const num = React.useCallback(
     (value: string | number) =>
-      locale === "bn" ? toBengaliDigits(value) : String(value),
-    [locale],
+      admitLang === "bn" ? toBengaliDigits(value) : String(value),
+    [admitLang],
   );
+  const labels = ADMIT_LABELS[admitLang];
 
   React.useEffect(() => {
     setRoutine(initialRoutine);
@@ -161,7 +187,7 @@ export function AdmitCardsWorkspace({
                 disabled={visibleStudents.length === 0}
               >
                 <a
-                  href={`/api/exams/${exam.id}/pdf?kind=admit-cards&classId=${encodeURIComponent(selectedClassId)}&section=${encodeURIComponent(sectionFilter)}`}
+                  href={`/api/exams/${exam.id}/pdf?kind=admit-cards&classId=${encodeURIComponent(selectedClassId)}&section=${encodeURIComponent(sectionFilter)}&lang=${admitLang}`}
                 >
                   <Download />
                   {t("Export PDF")}
@@ -205,6 +231,31 @@ export function AdmitCardsWorkspace({
                 ))}
               </select>
             ) : null}
+
+            <div className="ml-auto inline-flex h-10 items-center rounded-full bg-surface p-1">
+              <button
+                type="button"
+                onClick={() => setAdmitLang("bn")}
+                className={`font-bengali rounded-full px-4 py-1.5 text-xs font-medium transition ${
+                  admitLang === "bn"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                বাংলা
+              </button>
+              <button
+                type="button"
+                onClick={() => setAdmitLang("en")}
+                className={`rounded-full px-4 py-1.5 text-xs font-medium transition ${
+                  admitLang === "en"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                English
+              </button>
+            </div>
           </div>
         </Card>
 
@@ -290,7 +341,9 @@ export function AdmitCardsWorkspace({
                   />
                 ) : (
                   <span className="font-bengali -rotate-12 text-center text-xl font-bold text-black/10 select-none">
-                    {institution.nameBn || institution.name}
+                    {admitLang === "bn"
+                      ? institution.nameBn || institution.name
+                      : institution.name}
                   </span>
                 )}
               </div>
@@ -298,7 +351,9 @@ export function AdmitCardsWorkspace({
               <div className="relative z-10">
                 <div className="border-b border-black/30 pb-2 text-center">
                   <p className="text-base font-bold">
-                    {institution.nameBn || institution.name}
+                    {admitLang === "bn"
+                      ? institution.nameBn || institution.name
+                      : institution.name}
                   </p>
                   {institution.address ? (
                     <p className="text-[11px] text-neutral-700">
@@ -306,34 +361,30 @@ export function AdmitCardsWorkspace({
                     </p>
                   ) : null}
                   <p className="mt-1 inline-block rounded border border-black px-3 py-0.5 text-xs font-bold uppercase tracking-wide">
-                    {t("Admit Card")} — {exam.name} ({num(exam.academicYear)})
+                    {labels.admitCard} —{" "}
+                    {admitLang === "bn" ? exam.nameBn || exam.name : exam.name} (
+                    {num(exam.academicYear)})
                   </p>
                 </div>
 
                 <div className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-                  <p>
-                    <span className="font-semibold">{t("Student name")}:</span>{" "}
-                    {student.nameBn || student.name}
+                  <p className="col-span-2">
+                    <span className="font-semibold">{labels.studentName}:</span>{" "}
+                    {admitLang === "bn"
+                      ? student.nameBn || student.name
+                      : student.name}
                   </p>
                   <p>
-                    <span className="font-semibold">{t("Roll number")}:</span>{" "}
-                    <span className="font-bold">{num(student.rollNumber)}</span>
-                  </p>
-                  <p>
-                    <span className="font-semibold">{t("Class")}:</span>{" "}
-                    {student.classNameBn || student.className}
+                    <span className="font-semibold">{labels.className}:</span>{" "}
+                    {admitLang === "bn"
+                      ? student.classNameBn || student.className
+                      : student.className}
                     {student.section ? ` (${student.section})` : ""}
                   </p>
                   <p>
-                    <span className="font-semibold">{t("Student ID")}:</span>{" "}
-                    {num(student.studentCode)}
+                    <span className="font-semibold">{labels.rollNumber}:</span>{" "}
+                    <span className="font-bold">{num(student.rollNumber)}</span>
                   </p>
-                  {student.guardianName ? (
-                    <p className="col-span-2">
-                      <span className="font-semibold">{t("Guardian")}:</span>{" "}
-                      {student.guardianName}
-                    </p>
-                  ) : null}
                 </div>
 
                 {datedRoutine.length > 0 ? (
@@ -341,13 +392,13 @@ export function AdmitCardsWorkspace({
                     <thead>
                       <tr className="bg-neutral-100/80">
                         <th className="border border-black/40 px-2 py-0.5 text-left">
-                          {t("Subject")}
+                          {labels.subject}
                         </th>
                         <th className="border border-black/40 px-2 py-0.5 text-left">
-                          {t("Date")}
+                          {labels.date}
                         </th>
                         <th className="border border-black/40 px-2 py-0.5 text-left">
-                          {t("Time")}
+                          {labels.time}
                         </th>
                       </tr>
                     </thead>
@@ -355,13 +406,15 @@ export function AdmitCardsWorkspace({
                       {datedRoutine.map((r) => (
                         <tr key={r.slotId}>
                           <td className="border border-black/40 px-2 py-0.5">
-                            {r.subjectNameBn || r.subjectName}
+                            {admitLang === "bn"
+                              ? r.subjectNameBn || r.subjectName
+                              : r.subjectName}
                           </td>
                           <td className="border border-black/40 px-2 py-0.5">
                             {r.examDate
                               ? num(
                                   formatDateWithDay(
-                                    locale,
+                                    admitLang,
                                     `${r.examDate}T00:00:00.000Z`,
                                   ),
                                 )
@@ -378,10 +431,10 @@ export function AdmitCardsWorkspace({
 
                 <div className="mt-6 flex items-end justify-between text-[11px]">
                   <div className="border-t border-black px-3 pt-0.5">
-                    {t("Class Teacher")}
+                    {labels.classTeacher}
                   </div>
                   <div className="border-t border-black px-3 pt-0.5">
-                    {institution.principalName || t("Controller / Principal")}
+                    {institution.principalName || labels.principal}
                   </div>
                 </div>
               </div>
