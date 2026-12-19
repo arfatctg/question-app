@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { ActionDialog } from "@/components/master/action-dialog";
 import { ActionForm } from "@/components/master/action-form";
 import { CurriculumImportDialog } from "@/components/master/curriculum-import-dialog";
+import { ClassSubjectCodeForm } from "./class-subject-code-form";
 import { Field, FormGrid } from "@/components/master/form-fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,7 @@ export async function CurriculumTab({
       },
     }),
     db.subject.findMany({
-      orderBy: { name: "asc" },
+      orderBy: [{ order: "asc" }, { name: "asc" }],
       select: { id: true, name: true, nameBn: true, isActive: true },
     }),
   ]);
@@ -176,22 +177,28 @@ export async function CurriculumTab({
               {t("Chapters and lessons are edited on {name}.", { name: sharedOwner })}
             </p>
           ) : mapping ? (
-            <ActionForm
-              action={setClassSubject}
-              values={{
-                classId: selectedClass.id,
-                subjectId: selectedSubject.id,
-                active: String(!mapping.isActive),
-              }}
-              variant="outline"
-              confirm={
-                mapping.isActive
-                  ? t("Disable this subject for the class? Chapters and questions are kept.")
-                  : undefined
-              }
-            >
-              {mapping.isActive ? t("Disable mapping") : t("Enable mapping")}
-            </ActionForm>
+            <div className="flex flex-wrap items-center gap-2">
+              <ClassSubjectCodeForm
+                classSubjectId={mapping.id}
+                initialCode={mapping.subjectCode}
+              />
+              <ActionForm
+                action={setClassSubject}
+                values={{
+                  classId: selectedClass.id,
+                  subjectId: selectedSubject.id,
+                  active: String(!mapping.isActive),
+                }}
+                variant="outline"
+                confirm={
+                  mapping.isActive
+                    ? t("Disable this subject for the class? Chapters and questions are kept.")
+                    : undefined
+                }
+              >
+                {mapping.isActive ? t("Disable mapping") : t("Enable mapping")}
+              </ActionForm>
+            </div>
           ) : (
             <ActionForm
               action={setClassSubject}

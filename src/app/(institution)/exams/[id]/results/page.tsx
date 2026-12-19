@@ -3,7 +3,11 @@ import { notFound, redirect } from "next/navigation";
 import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
-import { computeClassResults, type MarkInput } from "@/lib/results";
+import {
+  computeClassResults,
+  parseGpaScale,
+  type MarkInput,
+} from "@/lib/results";
 import { ResultCardLocked } from "@/components/institution/result-card-locked";
 import { hasResultCardAccess } from "@/lib/result-card-access";
 import { can, requireTenant } from "@/lib/tenant";
@@ -35,7 +39,13 @@ export default async function ExamResultsPage({
   const [institution, exam] = await Promise.all([
     db.institution.findUnique({
       where: { id: tenant.institution.id },
-      select: { name: true, nameBn: true, address: true, principalName: true },
+      select: {
+        name: true,
+        nameBn: true,
+        address: true,
+        principalName: true,
+        logoUrl: true,
+      },
     }),
     db.exam.findFirst({
       where: {
@@ -51,6 +61,7 @@ export default async function ExamResultsPage({
         countsForResult: true,
         separatePass: true,
         passMarkPercent: true,
+        gpaScale: true,
         resultsLocked: true,
         slots: {
           orderBy: [{ class: { level: "asc" } }, { subject: { name: "asc" } }],
@@ -102,6 +113,8 @@ export default async function ExamResultsPage({
               name: true,
               nameBn: true,
               guardianName: true,
+              fatherName: true,
+              motherName: true,
             },
           },
           marks: {
@@ -112,6 +125,8 @@ export default async function ExamResultsPage({
               cqMarks: true,
               mcqMarks: true,
               practicalMarks: true,
+              cqFullMarks: true,
+              mcqFullMarks: true,
               obtainedMarks: true,
               fullMarks: true,
               isOptional: true,
@@ -132,6 +147,8 @@ export default async function ExamResultsPage({
         cqMarks: m.cqMarks,
         mcqMarks: m.mcqMarks,
         practicalMarks: m.practicalMarks,
+        cqFullMarks: m.cqFullMarks,
+        mcqFullMarks: m.mcqFullMarks,
         obtainedMarks: m.obtainedMarks,
         fullMarks: m.fullMarks,
         isOptional: m.isOptional,
@@ -151,14 +168,32 @@ export default async function ExamResultsPage({
     {
       separatePass: exam.separatePass,
       passMarkPercent: exam.passMarkPercent,
+      gpaScale: parseGpaScale(exam.gpaScale),
     },
   );
 
   const activeClass = classesMap.get(selectedClassId) ?? null;
+  const studentExtras = Object.fromEntries(
+    enrollments.map((e) => [
+      e.student.id,
+      {
+        fatherName: e.student.fatherName,
+        motherName: e.student.motherName,
+      },
+    ]),
+  );
 
   return (
     <ResultsWorkspace
-      institution={institution}
+      institution={
+        institution ?? {
+          name: tenant.institution.name,
+          nameBn: null,
+          address: null,
+          principalName: null,
+          logoUrl: null,
+        }
+      }
       exam={{
         id: exam.id,
         name: exam.name,
@@ -166,12 +201,14 @@ export default async function ExamResultsPage({
         academicYear,
         countsForResult: exam.countsForResult,
         resultsLocked: exam.resultsLocked,
+        gpaScale: parseGpaScale(exam.gpaScale),
       }}
       classes={classes}
       selectedClassId={selectedClassId}
       selectedClassName={activeClass?.nameBn || activeClass?.name || ""}
       selectedEnrollmentId={selectedEnrollmentId}
       summaries={summaries}
+      studentExtras={studentExtras}
     />
   );
 }

@@ -1,4 +1,4 @@
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { ActionDialog } from "@/components/master/action-dialog";
 import { ActionForm } from "@/components/master/action-form";
 import { Field, FormGrid } from "@/components/master/form-fields";
@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/table";
 import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
-import { createClass, toggleClass, updateClass } from "@/lib/master-actions";
+import { createClass, deleteClass, toggleClass, updateClass } from "@/lib/master-actions";
 
 export async function ClassesTab() {
   const t = await getT();
@@ -193,6 +193,19 @@ export async function ClassesTab() {
                     }
                   >
                     {row.isActive ? t("Disable") : t("Enable")}
+                  </ActionForm>
+                  <ActionForm
+                    action={deleteClass}
+                    values={{ classId: row.id }}
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t("Delete {name}", { name: row.name })}
+                    confirm={t(
+                      "Delete {name}? Its subject mappings and chapters will also be deleted.",
+                      { name: row.name },
+                    )}
+                  >
+                    <Trash2 />
                   </ActionForm>
                 </div>
               </TableCell>

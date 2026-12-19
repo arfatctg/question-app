@@ -3,11 +3,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  ArrowLeft,
   CheckCircle2,
   FileText,
   ScanLine,
 } from "lucide-react";
+import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -163,12 +163,7 @@ export default async function TenantExtractionReviewPage({
           .join(" · ")}
         actions={
           <>
-            <Button asChild variant="outline">
-              <Link href="/add">
-                <ArrowLeft />
-                {t("Back to Add")}
-              </Link>
-            </Button>
+            <BackLink href="/add">{t("Back to Add")}</BackLink>
             <Button asChild variant="outline">
               <Link href="/add">
                 <ScanLine />

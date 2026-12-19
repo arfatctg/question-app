@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Sparkles } from "lucide-react";
+import { CheckCircle2, Sparkles } from "lucide-react";
+import { BackLink } from "@/components/ui/back-link";
 import { PrimaryScanReview } from "@/components/primary/primary-scan-review";
 import { ExtractionReviewForm } from "@/components/questions/extraction-review-form";
 import { Badge } from "@/components/ui/badge";
@@ -167,12 +168,7 @@ export default async function TenantGenerationReviewPage({
           .join(" · ")}
         actions={
           <>
-            <Button asChild variant="outline">
-              <Link href="/add?tab=generate">
-                <ArrowLeft />
-                {t("Back to Add")}
-              </Link>
-            </Button>
+            <BackLink href="/add?tab=generate">{t("Back to Add")}</BackLink>
             <Button asChild>
               <Link href="/library">
                 <Sparkles />

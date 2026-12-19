@@ -112,7 +112,7 @@ export default async function ExamsPage({
           }),
           db.subject.findMany({
             where: { isActive: true },
-            orderBy: { name: "asc" },
+            orderBy: [{ order: "asc" }, { name: "asc" }],
             select: { id: true, name: true },
           }),
           classSubjectPairs(),

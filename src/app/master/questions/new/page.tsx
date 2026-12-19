@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { BackLink } from "@/components/ui/back-link";
 import { PageHeader } from "@/components/ui/page-header";
 import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
@@ -45,13 +44,9 @@ export default async function NewGlobalQuestionPage({
 
   return (
     <div className="flex flex-col gap-5">
-      <Link
-        href="/master/questions"
-        className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" />
+      <BackLink href="/master/questions">
         {t("Global question bank")}
-      </Link>
+      </BackLink>
       <PageHeader
         title={primary ? t("Primary sections") : t("New question")}
         description={

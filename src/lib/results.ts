@@ -4,9 +4,15 @@
  * and optional separate CQ/MCQ pass checks.
  */
 
-export type LetterGrade = "A+" | "A" | "A-" | "B" | "C" | "D" | "F";
+export type LetterGrade = string;
 
-export const GPA_SCALE: { minPct: number; grade: LetterGrade; gpa: number }[] = [
+export type GpaScaleBand = {
+  minPct: number;
+  grade: string;
+  gpa: number;
+};
+
+export const GPA_SCALE: GpaScaleBand[] = [
   { minPct: 80, grade: "A+", gpa: 5.0 },
   { minPct: 70, grade: "A", gpa: 4.0 },
   { minPct: 60, grade: "A-", gpa: 3.5 },
@@ -16,30 +22,72 @@ export const GPA_SCALE: { minPct: number; grade: LetterGrade; gpa: number }[] = 
   { minPct: 0, grade: "F", gpa: 0.0 },
 ];
 
+export function parseGpaScale(raw: unknown): GpaScaleBand[] {
+  if (!Array.isArray(raw) || raw.length === 0) return GPA_SCALE;
+  const parsed: GpaScaleBand[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const obj = item as Record<string, unknown>;
+    const minPct = Number(obj.minPct);
+    const gpa = Number(obj.gpa);
+    const grade = typeof obj.grade === "string" ? obj.grade.trim() : "";
+    if (
+      Number.isFinite(minPct) &&
+      minPct >= 0 &&
+      minPct <= 100 &&
+      Number.isFinite(gpa) &&
+      gpa >= 0 &&
+      gpa <= 10 &&
+      grade.length > 0
+    ) {
+      parsed.push({
+        minPct: Math.round(minPct * 100) / 100,
+        grade: grade.slice(0, 8),
+        gpa: Math.round(gpa * 100) / 100,
+      });
+    }
+  }
+  if (parsed.length < 2) return GPA_SCALE;
+  parsed.sort((a, b) => b.minPct - a.minPct);
+  return parsed;
+}
+
 export function gradeForPercentage(
   percentage: number,
   passMarkPercent = 33,
+  scale: GpaScaleBand[] = GPA_SCALE,
 ): { grade: LetterGrade; gpa: number; passed: boolean } {
+  const sorted = [...scale].sort((a, b) => b.minPct - a.minPct);
+  const failBand = sorted.find((b) => b.gpa <= 0) ?? { grade: "F", gpa: 0 };
   if (!Number.isFinite(percentage) || percentage < passMarkPercent) {
-    return { grade: "F", gpa: 0, passed: false };
+    return { grade: failBand.grade, gpa: 0, passed: false };
   }
-  for (const band of GPA_SCALE) {
+  for (const band of sorted) {
     if (percentage >= band.minPct) {
-      return { grade: band.grade, gpa: band.gpa, passed: band.grade !== "F" };
+      return {
+        grade: band.grade,
+        gpa: band.gpa,
+        passed: band.gpa > 0,
+      };
     }
   }
-  return { grade: "F", gpa: 0, passed: false };
+  return { grade: failBand.grade, gpa: 0, passed: false };
 }
 
-export function letterGradeForGpa(gpa: number, passed: boolean): LetterGrade {
-  if (!passed || gpa <= 0) return "F";
-  if (gpa >= 5.0) return "A+";
-  if (gpa >= 4.0) return "A";
-  if (gpa >= 3.5) return "A-";
-  if (gpa >= 3.0) return "B";
-  if (gpa >= 2.0) return "C";
-  if (gpa >= 1.0) return "D";
-  return "F";
+export function letterGradeForGpa(
+  gpa: number,
+  passed: boolean,
+  scale: GpaScaleBand[] = GPA_SCALE,
+): LetterGrade {
+  const sorted = [...scale].sort((a, b) => b.gpa - a.gpa);
+  const failBand = sorted.find((b) => b.gpa <= 0);
+  if (!passed || gpa <= 0) return failBand?.grade ?? "F";
+  for (const band of sorted) {
+    if (band.gpa > 0 && gpa >= band.gpa) {
+      return band.grade;
+    }
+  }
+  return failBand?.grade ?? "F";
 }
 
 export type MarkInput = {
@@ -97,8 +145,13 @@ export function resolveTotalObtained(mark: {
 
 export function evaluateSubjectMark(
   mark: MarkInput,
-  options?: { separatePass?: boolean; passMarkPercent?: number },
+  options?: {
+    separatePass?: boolean;
+    passMarkPercent?: number;
+    gpaScale?: GpaScaleBand[];
+  },
 ): SubjectResult {
+  const scale = options?.gpaScale ?? GPA_SCALE;
   const passMarkPercent = options?.passMarkPercent ?? 33;
   const separatePass = options?.separatePass ?? false;
   const isAbsent = Boolean(mark.isAbsent);
@@ -109,13 +162,13 @@ export function evaluateSubjectMark(
   let passed = !isAbsent && fullMarks > 0 && percentage >= passMarkPercent;
 
   if (passed && separatePass) {
-    if (mark.cqFullMarks && mark.cqFullMarks > 0 && mark.cqMarks != null) {
-      if ((mark.cqMarks / mark.cqFullMarks) * 100 < passMarkPercent) {
+    if (mark.cqFullMarks && mark.cqFullMarks > 0) {
+      if (((mark.cqMarks ?? 0) / mark.cqFullMarks) * 100 < passMarkPercent) {
         passed = false;
       }
     }
-    if (mark.mcqFullMarks && mark.mcqFullMarks > 0 && mark.mcqMarks != null) {
-      if ((mark.mcqMarks / mark.mcqFullMarks) * 100 < passMarkPercent) {
+    if (mark.mcqFullMarks && mark.mcqFullMarks > 0) {
+      if (((mark.mcqMarks ?? 0) / mark.mcqFullMarks) * 100 < passMarkPercent) {
         passed = false;
       }
     }
@@ -134,7 +187,7 @@ export function evaluateSubjectMark(
   }
 
   const band = passed
-    ? gradeForPercentage(percentage, passMarkPercent)
+    ? gradeForPercentage(percentage, passMarkPercent, scale)
     : { grade: "F" as const, gpa: 0, passed: false };
 
   return {
@@ -179,6 +232,7 @@ export type StudentResultSummary = {
   totalFullMarks: number;
   percentage: number;
   gpa: number;
+  gpaWithoutOptional: number;
   grade: LetterGrade;
   passed: boolean;
   failedSubjects: number;
@@ -187,8 +241,14 @@ export type StudentResultSummary = {
 
 export function computeClassResults(
   students: StudentResultInput[],
-  options?: { separatePass?: boolean; passMarkPercent?: number },
+  options?: {
+    separatePass?: boolean;
+    passMarkPercent?: number;
+    gpaScale?: GpaScaleBand[];
+  },
 ): StudentResultSummary[] {
+  const scale = options?.gpaScale ?? GPA_SCALE;
+  const maxGpa = Math.max(5.0, ...scale.map((b) => b.gpa));
   const summaries: StudentResultSummary[] = students.map((student) => {
     const subjects = student.marks.map((mark) =>
       evaluateSubjectMark(mark, options),
@@ -205,13 +265,15 @@ export function computeClassResults(
     const passed = compulsory.length > 0 && failedSubjects === 0;
 
     let gpa = 0;
+    let gpaWithoutOptional = 0;
     if (passed && compulsory.length > 0) {
       const basePoints = compulsory.reduce((sum, s) => sum + s.gpa, 0);
       const optionalBonus = optional.reduce(
         (sum, s) => sum + Math.max(0, s.gpa - 2.0),
         0,
       );
-      gpa = Math.min(5.0, (basePoints + optionalBonus) / compulsory.length);
+      gpaWithoutOptional = Math.min(maxGpa, basePoints / compulsory.length);
+      gpa = Math.min(maxGpa, (basePoints + optionalBonus) / compulsory.length);
     }
 
     const roundedGpa = Number(gpa.toFixed(2));
@@ -228,7 +290,8 @@ export function computeClassResults(
       totalFullMarks: Number(totalFullMarks.toFixed(2)),
       percentage: Number(percentage.toFixed(2)),
       gpa: roundedGpa,
-      grade: letterGradeForGpa(roundedGpa, passed),
+      gpaWithoutOptional: Number(gpaWithoutOptional.toFixed(2)),
+      grade: letterGradeForGpa(roundedGpa, passed, scale),
       passed,
       failedSubjects,
       meritPosition: null,
@@ -251,6 +314,22 @@ export function computeClassResults(
   });
 
   return summaries;
+}
+
+export function computeHighestBySubject(
+  summaries: StudentResultSummary[],
+): Record<string, number> {
+  const map: Record<string, number> = {};
+  for (const s of summaries) {
+    for (const sub of s.subjects) {
+      if (sub.isAbsent) continue;
+      const prev = map[sub.subjectId];
+      if (prev === undefined || sub.obtainedMarks > prev) {
+        map[sub.subjectId] = sub.obtainedMarks;
+      }
+    }
+  }
+  return map;
 }
 
 /**

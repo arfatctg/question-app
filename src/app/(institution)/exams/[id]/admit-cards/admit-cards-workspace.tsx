@@ -3,8 +3,9 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Calendar, Download, Loader2, Printer, Save } from "lucide-react";
+import { Calendar, Download, Loader2, Printer, Save } from "lucide-react";
 import { toast } from "sonner";
+import { BackLink } from "@/components/ui/back-link";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -17,25 +18,45 @@ import { saveExamSlotRoutine } from "@/lib/result-actions";
 const ADMIT_LABELS = {
   bn: {
     admitCard: "প্রবেশপত্র",
+    photo: "ছবি",
     studentName: "শিক্ষার্থীর নাম",
-    rollNumber: "রোল নম্বর",
+    fatherName: "পিতার নাম",
     className: "শ্রেণি",
-    subject: "বিষয়",
-    date: "তারিখ",
-    time: "সময়",
+    section: "শাখা",
+    rollNumber: "রোল",
+    studentId: "আইডি",
+    examSubjects: "পরীক্ষার বিষয়",
+    countUnit: "টি",
+    instructionsTitle: "পরীক্ষার্থীর জন্য নির্দেশনা",
+    instructions: [
+      "পরীক্ষা শুরুর অন্তত ১৫ মিনিট আগে হলে আসতে হবে।",
+      "প্রতিটি পরীক্ষায় এই প্রবেশপত্র সাথে আনতে হবে।",
+      "মোবাইল ফোন বা কোনো লেখা কাগজ সাথে আনা যাবে না।",
+      "অসদুপায় অবলম্বন করলে পরীক্ষা বাতিল হবে।",
+    ],
     classTeacher: "শ্রেণি শিক্ষক",
-    principal: "অধ্যক্ষ / প্রধান শিক্ষক",
+    principal: "প্রতিষ্ঠান প্রধান",
   },
   en: {
     admitCard: "Admit Card",
-    studentName: "Student name",
-    rollNumber: "Roll number",
+    photo: "Photo",
+    studentName: "Student Name",
+    fatherName: "Father's Name",
     className: "Class",
-    subject: "Subject",
-    date: "Date",
-    time: "Time",
+    section: "Section",
+    rollNumber: "Roll",
+    studentId: "ID",
+    examSubjects: "Exam Subjects",
+    countUnit: "",
+    instructionsTitle: "Instructions for Examinee",
+    instructions: [
+      "Arrive at the exam hall at least 15 minutes before start.",
+      "Bring this admit card to every examination.",
+      "Mobile phones or written papers are strictly prohibited.",
+      "Any unfair means will result in cancellation of the exam.",
+    ],
     classTeacher: "Class Teacher",
-    principal: "Controller / Principal",
+    principal: "Head of Institution",
   },
 } as const;
 
@@ -44,6 +65,7 @@ type RoutineItem = {
   subjectId: string;
   subjectName: string;
   subjectNameBn: string;
+  subjectCode: string | null;
   examDate: string;
   examTime: string;
 };
@@ -57,7 +79,9 @@ type AdmitStudent = {
   studentCode: string;
   name: string;
   nameBn: string | null;
+  fatherName: string | null;
   guardianName: string | null;
+  photoUrl: string | null;
 };
 
 const SELECT_CLASS =
@@ -94,6 +118,11 @@ export function AdmitCardsWorkspace({
   const t = useT();
   const router = useRouter();
   const [admitLang, setAdmitLang] = React.useState<"bn" | "en">("bn");
+  const [admitLayout, setAdmitLayout] = React.useState<
+    "1-portrait" | "2-landscape"
+  >("2-landscape");
+  const [showPhoto, setShowPhoto] = React.useState(true);
+  const [showCode, setShowCode] = React.useState(true);
   const [sectionFilter, setSectionFilter] = React.useState("");
   const [showRoutine, setShowRoutine] = React.useState(false);
   const [routine, setRoutine] = React.useState<RoutineItem[]>(initialRoutine);
@@ -123,7 +152,20 @@ export function AdmitCardsWorkspace({
     [students, sectionFilter],
   );
 
-  const datedRoutine = routine.filter((r) => r.examDate || r.examTime);
+  const orderedRoutine = React.useMemo(() => {
+    const hasDates = routine.some((r) => Boolean(r.examDate || r.examTime));
+    if (!hasDates) return routine;
+    return [...routine].sort((a, b) => {
+      if (a.examDate && !b.examDate) return -1;
+      if (!a.examDate && b.examDate) return 1;
+      if (a.examDate !== b.examDate) {
+        return a.examDate.localeCompare(b.examDate);
+      }
+      if (a.examTime && !b.examTime) return -1;
+      if (!a.examTime && b.examTime) return 1;
+      return (a.examTime || "").localeCompare(b.examTime || "");
+    });
+  }, [routine]);
 
   async function handleSaveRoutine() {
     setSavingRoutine(true);
@@ -151,13 +193,7 @@ export function AdmitCardsWorkspace({
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-4 print:hidden">
-        <Link
-          href={`/exams/${exam.id}`}
-          className="flex w-fit items-center gap-2 text-sm text-muted-foreground transition hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" />
-          {exam.name}
-        </Link>
+        <BackLink href={`/exams/${exam.id}`}>{exam.name}</BackLink>
 
         <PageHeader
           title={t("Admit cards")}
@@ -187,7 +223,7 @@ export function AdmitCardsWorkspace({
                 disabled={visibleStudents.length === 0}
               >
                 <a
-                  href={`/api/exams/${exam.id}/pdf?kind=admit-cards&classId=${encodeURIComponent(selectedClassId)}&section=${encodeURIComponent(sectionFilter)}&lang=${admitLang}`}
+                  href={`/api/exams/${exam.id}/pdf?kind=admit-cards&classId=${encodeURIComponent(selectedClassId)}&section=${encodeURIComponent(sectionFilter)}&lang=${admitLang}&showPhoto=${showPhoto ? "1" : "0"}&showCode=${showCode ? "1" : "0"}&layout=${admitLayout}`}
                 >
                   <Download />
                   {t("Export PDF")}
@@ -232,7 +268,52 @@ export function AdmitCardsWorkspace({
               </select>
             ) : null}
 
-            <div className="ml-auto inline-flex h-10 items-center rounded-full bg-surface p-1">
+            <label className="ml-auto inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-border/70 bg-background px-3.5 text-xs font-medium select-none">
+              <input
+                type="checkbox"
+                checked={showCode}
+                onChange={(e) => setShowCode(e.target.checked)}
+                className="accent-foreground"
+              />
+              {t("Show subject code")}
+            </label>
+
+            <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-border/70 bg-background px-3.5 text-xs font-medium select-none">
+              <input
+                type="checkbox"
+                checked={showPhoto}
+                onChange={(e) => setShowPhoto(e.target.checked)}
+                className="accent-foreground"
+              />
+              {t("Show photo")}
+            </label>
+
+            <div className="inline-flex h-10 items-center rounded-full bg-surface p-1">
+              <button
+                type="button"
+                onClick={() => setAdmitLayout("1-portrait")}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                  admitLayout === "1-portrait"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {t("1 / sheet (Portrait)")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAdmitLayout("2-landscape")}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                  admitLayout === "2-landscape"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {t("2 / sheet (Landscape)")}
+              </button>
+            </div>
+
+            <div className="inline-flex h-10 items-center rounded-full bg-surface p-1">
               <button
                 type="button"
                 onClick={() => setAdmitLang("bn")}
@@ -323,124 +404,298 @@ export function AdmitCardsWorkspace({
           {t("No active students in the source class.")}
         </p>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 print:grid-cols-2 print:gap-3">
-          {visibleStudents.map((student) => (
-            <div
-              key={student.enrollmentId}
-              className="relative break-inside-avoid overflow-hidden rounded-2xl border-2 border-foreground/80 bg-white p-4 text-black print:rounded-none print:border print:border-black"
-            >
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden p-6"
-              >
-                {institution.logoUrl ? (
-                  <img
-                    src={institution.logoUrl}
-                    alt=""
-                    className="max-h-28 max-w-28 object-contain opacity-10"
-                  />
-                ) : (
-                  <span className="font-bengali -rotate-12 text-center text-xl font-bold text-black/10 select-none">
-                    {admitLang === "bn"
-                      ? institution.nameBn || institution.name
-                      : institution.name}
-                  </span>
-                )}
-              </div>
+        <>
+          <style>{`@media print { @page { size: A4 ${admitLayout === "2-landscape" ? "landscape" : "portrait"}; margin: ${admitLayout === "2-landscape" ? "7mm" : "8mm"}; } }`}</style>
+          <div
+            className={
+              admitLayout === "2-landscape"
+                ? "grid grid-cols-1 gap-4 sm:grid-cols-2 print:grid-cols-2 print:gap-3"
+                : "mx-auto flex max-w-3xl flex-col gap-5 print:max-w-none print:gap-0"
+            }
+          >
+            {visibleStudents.map((student) => {
+              const compact = admitLayout === "2-landscape";
+              const instName =
+                admitLang === "bn"
+                  ? institution.nameBn || institution.name
+                  : institution.name;
+              const examTitle =
+                admitLang === "bn" ? exam.nameBn || exam.name : exam.name;
+              const studentDisplayName =
+                admitLang === "bn"
+                  ? student.nameBn || student.name
+                  : student.name;
+              const classDisplayName =
+                admitLang === "bn"
+                  ? student.classNameBn || student.className
+                  : student.className;
+              const hasPhoto = Boolean(showPhoto && student.photoUrl);
 
-              <div className="relative z-10">
-                <div className="border-b border-black/30 pb-2 text-center">
-                  <p className="text-base font-bold">
-                    {admitLang === "bn"
-                      ? institution.nameBn || institution.name
-                      : institution.name}
-                  </p>
-                  {institution.address ? (
-                    <p className="text-[11px] text-neutral-700">
-                      {institution.address}
-                    </p>
-                  ) : null}
-                  <p className="mt-1 inline-block rounded border border-black px-3 py-0.5 text-xs font-bold uppercase tracking-wide">
-                    {labels.admitCard} —{" "}
-                    {admitLang === "bn" ? exam.nameBn || exam.name : exam.name} (
-                    {num(exam.academicYear)})
-                  </p>
-                </div>
+              return (
+                <div
+                  key={student.enrollmentId}
+                  className={`border-2 border-[#7b7d5e] bg-white p-1 text-black break-inside-avoid ${
+                    admitLang === "bn" ? "font-bengali" : ""
+                  } ${!compact ? "print:break-after-page" : ""}`}
+                >
+                  <div
+                    className={`relative overflow-hidden border border-[#c9cbb4] ${
+                      compact ? "p-3 text-[10.5px]" : "p-5 text-xs"
+                    }`}
+                  >
+                    {/* Centered Watermark */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center opacity-[0.08]"
+                    >
+                      {institution.logoUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={institution.logoUrl}
+                          alt=""
+                          className={`object-contain grayscale ${
+                            compact ? "size-44" : "size-64"
+                          }`}
+                        />
+                      ) : (
+                        <span
+                          className={`-rotate-12 text-center font-bold text-neutral-700 select-none ${
+                            compact ? "text-3xl" : "text-5xl"
+                          }`}
+                        >
+                          {instName}
+                        </span>
+                      )}
+                    </div>
 
-                <div className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-                  <p className="col-span-2">
-                    <span className="font-semibold">{labels.studentName}:</span>{" "}
-                    {admitLang === "bn"
-                      ? student.nameBn || student.name
-                      : student.name}
-                  </p>
-                  <p>
-                    <span className="font-semibold">{labels.className}:</span>{" "}
-                    {admitLang === "bn"
-                      ? student.classNameBn || student.className
-                      : student.className}
-                    {student.section ? ` (${student.section})` : ""}
-                  </p>
-                  <p>
-                    <span className="font-semibold">{labels.rollNumber}:</span>{" "}
-                    <span className="font-bold">{num(student.rollNumber)}</span>
-                  </p>
-                </div>
+                    {/* Header: Logo on Left, Centered Text, Photo on Right */}
+                    <div className="relative flex flex-col items-center pb-2.5 text-center">
+                      {institution.logoUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={institution.logoUrl}
+                          alt=""
+                          className={`absolute top-0 left-0 object-contain ${
+                            compact ? "size-11" : "size-14"
+                          }`}
+                        />
+                      ) : null}
 
-                {datedRoutine.length > 0 ? (
-                  <table className="mt-2.5 w-full border-collapse text-[11px]">
-                    <thead>
-                      <tr className="bg-neutral-100/80">
-                        <th className="border border-black/40 px-2 py-0.5 text-left">
-                          {labels.subject}
-                        </th>
-                        <th className="border border-black/40 px-2 py-0.5 text-left">
-                          {labels.date}
-                        </th>
-                        <th className="border border-black/40 px-2 py-0.5 text-left">
-                          {labels.time}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {datedRoutine.map((r) => (
-                        <tr key={r.slotId}>
-                          <td className="border border-black/40 px-2 py-0.5">
-                            {admitLang === "bn"
-                              ? r.subjectNameBn || r.subjectName
-                              : r.subjectName}
+                      {hasPhoto ? (
+                        <div
+                          className={`absolute top-0 right-0 flex items-center justify-center overflow-hidden rounded border border-neutral-300 bg-neutral-50 ${
+                            compact ? "h-16 w-14" : "h-20 w-16"
+                          }`}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={student.photoUrl!}
+                            alt={studentDisplayName}
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                      ) : null}
+
+                      <div
+                        className={`text-center ${
+                          institution.logoUrl || hasPhoto
+                            ? compact
+                              ? "px-14"
+                              : "px-18"
+                            : ""
+                        }`}
+                      >
+                        <p
+                          className={`font-bold leading-tight ${
+                            compact ? "text-sm" : "text-lg"
+                          }`}
+                        >
+                          {instName}
+                        </p>
+                        {institution.address ? (
+                          <p
+                            className={`text-neutral-600 ${
+                              compact ? "text-[9px]" : "text-[11px]"
+                            }`}
+                          >
+                            {institution.address}
+                          </p>
+                        ) : null}
+                        <p
+                          className={`mt-0.5 font-semibold text-neutral-800 ${
+                            compact ? "text-[10.5px]" : "text-xs"
+                          }`}
+                        >
+                          {examTitle} — {num(exam.academicYear)}
+                        </p>
+                      </div>
+
+                      <span
+                        className={`mt-2 inline-block rounded bg-[#1e293b] font-bold tracking-wide text-white ${
+                          compact ? "px-5 py-0.5 text-[11px]" : "px-6 py-1 text-xs"
+                        }`}
+                      >
+                        {labels.admitCard}
+                      </span>
+                    </div>
+
+                    {/* Student Info Table */}
+                    <table
+                      className={`w-full border-collapse border border-neutral-300 ${
+                        compact ? "text-[10px]" : "text-[11.5px]"
+                      }`}
+                    >
+                      <tbody>
+                        <tr>
+                          <td className="w-[22%] border border-neutral-300 bg-neutral-50 px-2 py-1 font-medium text-neutral-600">
+                            {labels.studentName}
                           </td>
-                          <td className="border border-black/40 px-2 py-0.5">
-                            {r.examDate
+                          <td
+                            colSpan={3}
+                            className="border border-neutral-300 px-2 py-1 font-semibold"
+                          >
+                            {studentDisplayName}
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="border border-neutral-300 bg-neutral-50 px-2 py-1 font-medium text-neutral-600">
+                            {labels.fatherName}
+                          </td>
+                          <td
+                            colSpan={3}
+                            className="border border-neutral-300 px-2 py-1"
+                          >
+                            {student.fatherName || student.guardianName || "—"}
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="border border-neutral-300 bg-neutral-50 px-2 py-1 font-medium text-neutral-600">
+                            {labels.className}
+                          </td>
+                          <td className="w-[33%] border border-neutral-300 px-2 py-1 font-medium">
+                            {classDisplayName}
+                          </td>
+                          <td className="w-[18%] border border-neutral-300 bg-neutral-50 px-2 py-1 font-medium text-neutral-600">
+                            {labels.section}
+                          </td>
+                          <td className="w-[27%] border border-neutral-300 px-2 py-1">
+                            {student.section || "—"}
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="border border-neutral-300 bg-neutral-50 px-2 py-1 font-medium text-neutral-600">
+                            {labels.rollNumber}
+                          </td>
+                          <td className="border border-neutral-300 px-2 py-1 font-bold tabular-nums">
+                            {num(student.rollNumber)}
+                          </td>
+                          <td className="border border-neutral-300 bg-neutral-50 px-2 py-1 font-medium text-neutral-600">
+                            {labels.studentId}
+                          </td>
+                          <td className="border border-neutral-300 px-2 py-1 font-mono font-medium">
+                            {num(student.studentCode)}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+
+                    {/* Exam Subjects Box (Vertical Flow) */}
+                    {orderedRoutine.length > 0 ? (
+                      <div className="mt-2.5 rounded border border-neutral-300 px-2.5 py-2">
+                        <p
+                          className={`mb-1 font-bold text-neutral-800 ${
+                            compact ? "text-[10px]" : "text-[11px]"
+                          }`}
+                        >
+                          {labels.examSubjects} — {num(orderedRoutine.length)}
+                          {labels.countUnit}
+                        </p>
+                        <div
+                          className={
+                            compact
+                              ? "columns-2 gap-x-4 text-[9.5px] leading-snug"
+                              : "columns-2 sm:columns-3 gap-x-5 text-[10.5px] leading-relaxed"
+                          }
+                        >
+                          {orderedRoutine.map((r, idx) => {
+                            const subName =
+                              admitLang === "bn"
+                                ? r.subjectNameBn || r.subjectName
+                                : r.subjectName;
+                            const dateStr = r.examDate
                               ? num(
                                   formatDateWithDay(
                                     admitLang,
                                     `${r.examDate}T00:00:00.000Z`,
                                   ),
                                 )
-                              : "—"}
-                          </td>
-                          <td className="border border-black/40 px-2 py-0.5">
-                            {r.examTime ? num(r.examTime) : "—"}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                ) : null}
+                              : "";
+                            const timeStr = r.examTime ? num(r.examTime) : "";
+                            const dt = [dateStr, timeStr]
+                              .filter(Boolean)
+                              .join(", ");
+                            return (
+                              <div
+                                key={r.slotId}
+                                className="break-inside-avoid py-0.5"
+                              >
+                                <span className="font-medium">
+                                  {num(idx + 1)}. {subName}
+                                </span>
+                                {showCode && r.subjectCode ? (
+                                  <span className="ml-1 text-[8.5px] text-neutral-600">
+                                    {num(r.subjectCode)}
+                                  </span>
+                                ) : null}
+                                {dt ? (
+                                  <span className="ml-1 text-[8.5px] text-neutral-600">
+                                    ({dt})
+                                  </span>
+                                ) : null}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : null}
 
-                <div className="mt-6 flex items-end justify-between text-[11px]">
-                  <div className="border-t border-black px-3 pt-0.5">
-                    {labels.classTeacher}
-                  </div>
-                  <div className="border-t border-black px-3 pt-0.5">
-                    {institution.principalName || labels.principal}
+                    {/* Instructions */}
+                    <div
+                      className={`mt-2.5 leading-relaxed text-neutral-700 ${
+                        compact ? "text-[9px]" : "text-[10.5px]"
+                      }`}
+                    >
+                      <p className="font-bold text-neutral-900">
+                        {labels.instructionsTitle}
+                      </p>
+                      <div className="mt-0.5 grid grid-cols-2 gap-x-4 gap-y-0.5">
+                        {labels.instructions.map((inst, idx) => (
+                          <div key={idx}>
+                            {num(idx + 1)}. {inst}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Signatures */}
+                    <div
+                      className={`flex items-end justify-between ${
+                        compact ? "mt-7 text-[9.5px]" : "mt-10 text-[11px]"
+                      }`}
+                    >
+                      <div className="border-t border-neutral-500 px-3 pt-0.5">
+                        {labels.classTeacher}
+                      </div>
+                      <div className="border-t border-neutral-500 px-3 pt-0.5">
+                        {institution.principalName || labels.principal}
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </div>
-          ))}
-        </div>
+              );
+            })}
+          </div>
+        </>
       )}
     </div>
   );

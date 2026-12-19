@@ -72,7 +72,13 @@ export async function resolveClassSubject(classId: string, subjectId: string) {
   const owner = await curriculumOwnerClassId(classId);
   return db.classSubject.findUnique({
     where: { classId_subjectId: { classId: owner, subjectId } },
-    select: { id: true, classId: true, subjectId: true, isActive: true },
+    select: {
+      id: true,
+      classId: true,
+      subjectId: true,
+      subjectCode: true,
+      isActive: true,
+    },
   });
 }
 

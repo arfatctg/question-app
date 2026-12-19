@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, SquarePen } from "lucide-react";
+import { ArrowRight, SquarePen } from "lucide-react";
+import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -242,13 +243,9 @@ export default async function CreatePage({
   const marks = sets.reduce((sum, set) => sum + set.totalMarks, 0);
   return (
     <div className="flex flex-col gap-5">
-      <Link
-        href={`/exams/${slot.exam.id}?class=${slot.class.id}`}
-        className="flex w-fit items-center gap-2 text-sm text-muted-foreground transition hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" />
+      <BackLink href={`/exams/${slot.exam.id}?class=${slot.class.id}`}>
         {slot.exam.name}
-      </Link>
+      </BackLink>
 
       <PageHeader
         title={`${slot.class.name} · ${slot.subject.name}`}

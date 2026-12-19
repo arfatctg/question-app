@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  ArrowLeft,
   BookOpen,
   FileText,
   Pencil,
@@ -10,6 +9,7 @@ import {
   TriangleAlert,
   Upload,
 } from "lucide-react";
+import { BackLink } from "@/components/ui/back-link";
 import { ActionDialog } from "@/components/master/action-dialog";
 import { ActionForm } from "@/components/master/action-form";
 import { Field, FormGrid } from "@/components/master/form-fields";
@@ -175,13 +175,9 @@ export default async function SubjectBooksPage({ params }: Params) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <Link
-          href={`/master/books/${classroom.id}`}
-          className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" />
+        <BackLink href={`/master/books/${classroom.id}`}>
           {classroom.name}
-        </Link>
+        </BackLink>
         <PageHeader
           title={`${subject.name} — ${classroom.name}`}
           description={`${subject.nameBn} · ${subject.code}. ${t("Each version is its own book with its own chapters and text.")}`}

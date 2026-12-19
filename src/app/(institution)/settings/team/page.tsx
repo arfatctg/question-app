@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Settings2, Users } from "lucide-react";
+import { Settings2, Users } from "lucide-react";
+import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -86,7 +87,7 @@ export default async function TeamPage() {
       }),
       db.subject.findMany({
         where: { isActive: true },
-        orderBy: { name: "asc" },
+        orderBy: [{ order: "asc" }, { name: "asc" }],
         select: { id: true, name: true },
       }),
       classSubjectPairs(),
@@ -94,13 +95,7 @@ export default async function TeamPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <Link
-        href="/settings"
-        className="flex w-fit items-center gap-2 text-sm text-muted-foreground transition hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" />
-        {t("Setting")}
-      </Link>
+      <BackLink href="/settings">{t("Setting")}</BackLink>
 
       <PageHeader
         title={t("Team")}

@@ -279,7 +279,6 @@ describe("print options", () => {
       margin: "wide" as const,
       fontSize: 16,
       cuttingGuide: true,
-      showLogo: true,
     };
     const params = new URLSearchParams(printOptionsToQuery(options));
     expect(parsePrintOptions(Object.fromEntries(params))).toEqual(options);

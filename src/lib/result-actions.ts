@@ -1,11 +1,16 @@
 "use server";
 
+import type { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { getT } from "@/i18n/server";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
-import { resolveTotalObtained } from "@/lib/results";
+import {
+  parseGpaScale,
+  resolveTotalObtained,
+  type GpaScaleBand,
+} from "@/lib/results";
 import { can, requireTenant, type TenantContext } from "@/lib/tenant";
 
 function canManageResults(tenant: TenantContext) {
@@ -17,6 +22,8 @@ export type SaveMarkRow = {
   cqMarks: number | null;
   mcqMarks: number | null;
   practicalMarks: number | null;
+  cqFullMarks?: number | null;
+  mcqFullMarks?: number | null;
   obtainedMarks: number;
   fullMarks: number;
   isOptional: boolean;
@@ -28,6 +35,7 @@ export async function saveExamMarks(input: {
   examId: string;
   slotId?: string | null;
   subjectId: string;
+  separatePass?: boolean;
   rows: SaveMarkRow[];
 }): Promise<{ ok: true; saved: number } | { ok: false; error: string }> {
   const t = await getT();
@@ -51,6 +59,12 @@ export async function saveExamMarks(input: {
 
   let saved = 0;
   await db.$transaction(async (tx) => {
+    if (typeof input.separatePass === "boolean") {
+      await tx.exam.update({
+        where: { id: exam.id },
+        data: { separatePass: input.separatePass },
+      });
+    }
     for (const row of input.rows) {
       const fullMarks = Math.max(1, Number(row.fullMarks) || 100);
       const obtained = row.isAbsent
@@ -82,6 +96,8 @@ export async function saveExamMarks(input: {
           cqMarks: row.cqMarks,
           mcqMarks: row.mcqMarks,
           practicalMarks: row.practicalMarks,
+          cqFullMarks: row.cqFullMarks ?? null,
+          mcqFullMarks: row.mcqFullMarks ?? null,
           obtainedMarks: obtained,
           fullMarks,
           isOptional: Boolean(row.isOptional),
@@ -98,6 +114,8 @@ export async function saveExamMarks(input: {
           cqMarks: row.cqMarks,
           mcqMarks: row.mcqMarks,
           practicalMarks: row.practicalMarks,
+          cqFullMarks: row.cqFullMarks ?? null,
+          mcqFullMarks: row.mcqFullMarks ?? null,
           obtainedMarks: obtained,
           fullMarks,
           isOptional: Boolean(row.isOptional),
@@ -192,4 +210,48 @@ export async function saveExamSlotRoutine(input: {
 
   revalidatePath(`/exams/${exam.id}/admit-cards`);
   return { ok: true };
+}
+
+export async function updateExamGpaScale(input: {
+  examId: string;
+  gpaScale: GpaScaleBand[];
+  passMarkPercent?: number;
+}): Promise<{ ok: true; gpaScale: GpaScaleBand[] } | { ok: false; error: string }> {
+  const t = await getT();
+  const tenant = await requireTenant();
+  if (!canManageResults(tenant)) {
+    return { ok: false, error: t("Permission denied.") };
+  }
+
+  const exam = await db.exam.findFirst({
+    where: {
+      id: input.examId,
+      institutionId: tenant.institution.id,
+      deletedAt: null,
+    },
+    select: { id: true, passMarkPercent: true },
+  });
+  if (!exam) return { ok: false, error: t("Something went wrong.") };
+
+  const normalized = parseGpaScale(input.gpaScale);
+  const passMark =
+    typeof input.passMarkPercent === "number" &&
+    Number.isFinite(input.passMarkPercent) &&
+    input.passMarkPercent >= 0 &&
+    input.passMarkPercent <= 100
+      ? input.passMarkPercent
+      : exam.passMarkPercent;
+
+  await db.exam.update({
+    where: { id: exam.id },
+    data: {
+      gpaScale: normalized as unknown as Prisma.InputJsonValue,
+      passMarkPercent: passMark,
+    },
+  });
+
+  revalidatePath(`/exams/${exam.id}/marks`);
+  revalidatePath(`/exams/${exam.id}/results`);
+  revalidatePath("/results");
+  return { ok: true, gpaScale: normalized };
 }

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Sparkles } from "lucide-react";
+import { CheckCircle2, Sparkles } from "lucide-react";
+import { BackLink } from "@/components/ui/back-link";
 import {
   PrimaryScanReview,
 } from "@/components/primary/primary-scan-review";
@@ -165,12 +166,7 @@ export default async function GenerationReviewPage({
           .join(" · ")}
         actions={
           <>
-            <Button asChild variant="outline">
-              <Link href="/master/generate">
-                <ArrowLeft />
-                {t("All generations")}
-              </Link>
-            </Button>
+            <BackLink href="/master/generate">{t("All generations")}</BackLink>
             <Button asChild>
               <Link href="/master/generate">
                 <Sparkles />

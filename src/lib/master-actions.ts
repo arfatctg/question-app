@@ -1246,9 +1246,9 @@ export async function deleteClass(
   });
   if (!classroom) return { error: t("Class not found.") };
 
-  const [chapters, books] = await Promise.all([
-    db.chapter.count({ where: { classSubject: { classId } } }),
+  const [books, enrollments] = await Promise.all([
     db.book.count({ where: { classSubject: { classId } } }),
+    db.studentEnrollment.count({ where: { classId } }),
   ]);
 
   const blockers: string[] = [];
@@ -1265,15 +1265,17 @@ export async function deleteClass(
       t("{count} exam slot(s)", { count: classroom._count.examSlots }),
     );
   }
+  if (enrollments > 0) {
+    blockers.push(
+      t("{count} student(s)", { count: enrollments }),
+    );
+  }
   if (classroom._count.curriculumAliases > 0) {
     blockers.push(
       t("{count} class(es) sharing its curriculum", {
         count: classroom._count.curriculumAliases,
       }),
     );
-  }
-  if (chapters > 0) {
-    blockers.push(t("{count} curriculum chapter(s)", { count: chapters }));
   }
   if (books > 0) blockers.push(t("{count} textbook(s)", { count: books }));
 
@@ -1286,7 +1288,10 @@ export async function deleteClass(
     };
   }
 
-  await db.class.delete({ where: { id: classId } });
+  await db.$transaction([
+    db.classSubject.deleteMany({ where: { classId } }),
+    db.class.delete({ where: { id: classId } }),
+  ]);
   await recordAudit({
     action: "taxonomy.class_deleted",
     entityType: "Class",
@@ -1320,7 +1325,10 @@ export async function createSubject(
   const exists = await db.subject.findUnique({ where: { code }, select: { id: true } });
   if (exists) return { error: t("Code {code} is already used.", { code }) };
 
-  const created = await db.subject.create({ data: { name, nameBn, code } });
+  const maxOrder = await db.subject.aggregate({ _max: { order: true } });
+  const created = await db.subject.create({
+    data: { name, nameBn, code, order: (maxOrder._max.order ?? -1) + 1 },
+  });
   await recordAudit({
     action: "taxonomy.subject_created",
     entityType: "Subject",
@@ -1357,6 +1365,82 @@ export async function updateSubject(
 
   refresh();
   return { success: t("Subject updated.") };
+}
+
+export async function moveSubject(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const t = await getT();
+  const session = await requireMaster(PERMISSIONS.taxonomyManage);
+  const subjectId = text(formData, "subjectId");
+  const direction = text(formData, "direction");
+
+  const subjects = await db.subject.findMany({
+    orderBy: [{ order: "asc" }, { name: "asc" }],
+    select: { id: true, order: true },
+  });
+  const index = subjects.findIndex((item) => item.id === subjectId);
+  if (index === -1) return { error: t("Subject not found.") };
+
+  const targetIndex = direction === "up" ? index - 1 : index + 1;
+  if (targetIndex < 0 || targetIndex >= subjects.length) {
+    return { error: t("Already at the edge.") };
+  }
+
+  const reordered = [...subjects];
+  const [moved] = reordered.splice(index, 1);
+  reordered.splice(targetIndex, 0, moved);
+
+  await db.$transaction(
+    reordered.map((item, idx) =>
+      db.subject.update({
+        where: { id: item.id },
+        data: { order: idx },
+      }),
+    ),
+  );
+
+  await recordAudit({
+    action: "taxonomy.subject_moved",
+    entityType: "Subject",
+    entityId: subjectId,
+    actorId: session.user.id,
+    metadata: { direction },
+  });
+
+  refresh();
+  return { success: t("Subject moved.") };
+}
+
+export async function reorderSubjects(
+  subjectIds: string[],
+): Promise<{ ok: true } | { error: string }> {
+  const t = await getT();
+  const session = await requireMaster(PERMISSIONS.taxonomyManage);
+  if (!Array.isArray(subjectIds) || subjectIds.length === 0) {
+    return { error: t("Subject not found.") };
+  }
+
+  await db.$transaction(
+    subjectIds.map((id, idx) =>
+      db.subject.update({
+        where: { id },
+        data: { order: idx },
+      }),
+    ),
+  );
+
+  await recordAudit({
+    action: "taxonomy.subjects_reordered",
+    entityType: "Subject",
+    entityId: null,
+    actorId: session.user.id,
+    metadata: { count: subjectIds.length },
+  });
+
+  refresh();
+  return { ok: true };
 }
 
 export async function toggleSubject(
@@ -1407,15 +1491,14 @@ export async function deleteSubject(
       id: true,
       name: true,
       code: true,
-      _count: { select: { questions: true, papers: true, examSlots: true } },
+      _count: {
+        select: { questions: true, papers: true, examSlots: true, examMarks: true },
+      },
     },
   });
   if (!subject) return { error: t("Subject not found.") };
 
-  const [chapters, books] = await Promise.all([
-    db.chapter.count({ where: { classSubject: { subjectId } } }),
-    db.book.count({ where: { classSubject: { subjectId } } }),
-  ]);
+  const books = await db.book.count({ where: { classSubject: { subjectId } } });
 
   const blockers: string[] = [];
   if (subject._count.questions > 0) {
@@ -1427,8 +1510,8 @@ export async function deleteSubject(
   if (subject._count.examSlots > 0) {
     blockers.push(t("{count} exam slot(s)", { count: subject._count.examSlots }));
   }
-  if (chapters > 0) {
-    blockers.push(t("{count} curriculum chapter(s)", { count: chapters }));
+  if (subject._count.examMarks > 0) {
+    blockers.push(t("{count} mark(s)", { count: subject._count.examMarks }));
   }
   if (books > 0) blockers.push(t("{count} textbook(s)", { count: books }));
 
@@ -1441,7 +1524,10 @@ export async function deleteSubject(
     };
   }
 
-  await db.subject.delete({ where: { id: subjectId } });
+  await db.$transaction([
+    db.classSubject.deleteMany({ where: { subjectId } }),
+    db.subject.delete({ where: { id: subjectId } }),
+  ]);
   await recordAudit({
     action: "taxonomy.subject_deleted",
     entityType: "Subject",
@@ -1599,6 +1685,39 @@ export async function setClassSubject(
 
   refresh();
   return { success: active ? "Subject mapped to the class." : "Subject unmapped." };
+}
+
+export async function updateClassSubjectCode(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const t = await getT();
+  const session = await requireMaster(PERMISSIONS.taxonomyManage);
+  const classSubjectId = text(formData, "classSubjectId");
+  const rawCode = text(formData, "subjectCode");
+  if (!classSubjectId) {
+    return { error: t("Choose a class and a subject.") };
+  }
+  if (rawCode.length > 20) {
+    return { error: t("Subject code must be at most 20 characters.") };
+  }
+
+  const subjectCode = rawCode || null;
+  await db.classSubject.update({
+    where: { id: classSubjectId },
+    data: { subjectCode },
+  });
+
+  await recordAudit({
+    action: "taxonomy.class_subject_code_updated",
+    entityType: "ClassSubject",
+    entityId: classSubjectId,
+    actorId: session.user.id,
+    metadata: { subjectCode },
+  });
+
+  refresh();
+  return { success: t("Subject code saved.") };
 }
 
 export async function createChapter(

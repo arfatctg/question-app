@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
+import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
@@ -60,12 +61,7 @@ export default async function RoleDetailPage({
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/master/roles">
-            <ArrowLeft />
-            {t("All roles")}
-          </Link>
-        </Button>
+        <BackLink href="/master/roles">{t("All roles")}</BackLink>
       </div>
 
       <PageHeader

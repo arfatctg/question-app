@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, RotateCcw, TriangleAlert } from "lucide-react";
+import { RotateCcw, TriangleAlert } from "lucide-react";
+import { BackLink } from "@/components/ui/back-link";
 import { ActionForm } from "@/components/master/action-form";
 import { ExtractionProgress } from "@/components/master/books/extraction-progress";
 import { Badge } from "@/components/ui/badge";
@@ -119,13 +120,9 @@ export default async function ExtractionPage({ params }: Params) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <Link
-          href={base}
-          className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" />
+        <BackLink href={base}>
           {job.book.title} · {job.book.version}
-        </Link>
+        </BackLink>
         <PageHeader
           title={t("Extraction")}
           description={`${job.book.classSubject.class.name} · ${job.book.classSubject.subject.name} · ${t(

@@ -4,6 +4,11 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Award, ClipboardEdit, Download, Printer } from "lucide-react";
+import {
+  TranscriptCard,
+  type TranscriptLang,
+  type TranscriptStudentExtra,
+} from "@/components/exams/transcript-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -11,7 +16,11 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { useLocale, useT } from "@/i18n/client";
 import { toBengaliDigits } from "@/lib/pdf/print-options";
-import type { StudentResultSummary } from "@/lib/results";
+import {
+  computeHighestBySubject,
+  type GpaScaleBand,
+  type StudentResultSummary,
+} from "@/lib/results";
 
 const SELECT_CLASS =
   "h-10 rounded-xl border border-border/70 bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/25";
@@ -27,12 +36,14 @@ export function ResultsDirectory({
   selectedExamId,
   activeExam,
   summaries,
+  studentExtras = {},
 }: {
   institution: {
     name: string;
     nameBn: string | null;
     address: string | null;
     principalName: string | null;
+    logoUrl?: string | null;
   };
   years: string[];
   selectedYear: string;
@@ -49,21 +60,39 @@ export function ResultsDirectory({
   activeExam: {
     id: string;
     name: string;
+    nameBn?: string | null;
     academicYear: string;
     countsForResult: boolean;
+    gpaScale?: GpaScaleBand[];
   } | null;
   summaries: StudentResultSummary[];
+  studentExtras?: Record<string, TranscriptStudentExtra>;
 }) {
   const t = useT();
   const locale = useLocale();
   const router = useRouter();
   const [view, setView] = React.useState<"merit" | "cards">("merit");
+  const [cardLang, setCardLang] = React.useState<TranscriptLang>("bn");
+  const [cardLayout, setCardLayout] = React.useState<
+    "1-portrait" | "2-landscape"
+  >("1-portrait");
 
   const num = React.useCallback(
     (value: string | number) =>
       locale === "bn" ? toBengaliDigits(value) : String(value),
     [locale],
   );
+
+  const highestBySubject = React.useMemo(
+    () => computeHighestBySubject(summaries),
+    [summaries],
+  );
+
+  const activeClassObj = classes.find((c) => c.id === selectedClassId);
+  const classLabelForCard =
+    cardLang === "bn"
+      ? activeClassObj?.nameBn || selectedClassName
+      : activeClassObj?.name || selectedClassName;
 
   const meritOrdered = React.useMemo(() => {
     return [...summaries].sort((a, b) => {
@@ -111,7 +140,7 @@ export function ResultsDirectory({
                   disabled={summaries.length === 0}
                 >
                   <a
-                    href={`/api/exams/${activeExam.id}/pdf?kind=results&classId=${encodeURIComponent(selectedClassId)}&view=${view}`}
+                    href={`/api/exams/${activeExam.id}/pdf?kind=results&classId=${encodeURIComponent(selectedClassId)}&view=${view}&lang=${cardLang}&layout=${cardLayout}`}
                   >
                     <Download />
                     {t("Export PDF")}
@@ -207,8 +236,64 @@ export function ResultsDirectory({
               </div>
             ) : null}
           </div>
+          {activeExam && view === "cards" ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
+              <div className="inline-flex h-9 items-center rounded-full bg-surface p-1">
+                <button
+                  type="button"
+                  onClick={() => setCardLang("bn")}
+                  className={`font-bengali rounded-full px-3 py-1 text-xs font-medium transition ${
+                    cardLang === "bn"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  বাংলা
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCardLang("en")}
+                  className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                    cardLang === "en"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  English
+                </button>
+              </div>
+              <div className="inline-flex h-9 items-center rounded-full bg-surface p-1">
+                <button
+                  type="button"
+                  onClick={() => setCardLayout("1-portrait")}
+                  className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                    cardLayout === "1-portrait"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {t("1 / sheet (Portrait)")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCardLayout("2-landscape")}
+                  className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                    cardLayout === "2-landscape"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {t("2 / sheet (Landscape)")}
+                </button>
+              </div>
+            </div>
+          ) : null}
         </Card>
       </div>
+
+      {activeExam && view === "cards" ? (
+        <style media="print">{`@page { size: A4 ${cardLayout === "2-landscape" ? "landscape" : "portrait"}; margin: 8mm; }`}</style>
+      ) : null}
 
       {!activeExam ? (
         <Card className="p-6">
@@ -289,153 +374,38 @@ export function ResultsDirectory({
             </div>
           </CardContent>
         </Card>
-      ) : (
-        <div className="flex flex-col gap-6 print:gap-0">
+      ) : cardLayout === "2-landscape" ? (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 print:grid-cols-2 print:gap-3">
           {summaries.map((s) => (
-            <div
-              key={s.enrollmentId}
-              className="break-after-page rounded-2xl border-2 border-foreground/80 bg-white p-6 text-black print:rounded-none print:border print:border-black"
-            >
-              <div className="border-b-2 border-black pb-3 text-center">
-                <h2 className="text-lg font-bold">
-                  {institution.nameBn || institution.name}
-                </h2>
-                {institution.address ? (
-                  <p className="text-xs text-neutral-700">
-                    {institution.address}
-                  </p>
-                ) : null}
-                <p className="mt-1 text-sm font-semibold">
-                  {activeExam.name} ({num(activeExam.academicYear)})
-                </p>
-                <p className="mt-1 inline-block border border-black px-3 py-0.5 text-xs font-bold uppercase tracking-wider">
-                  {t("Academic Transcript / Result Card")}
-                </p>
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs sm:grid-cols-3">
-                <p>
-                  <span className="font-semibold">{t("Student name")}:</span>{" "}
-                  {s.nameBn || s.name}
-                </p>
-                <p>
-                  <span className="font-semibold">{t("Class")}:</span>{" "}
-                  {selectedClassName}
-                  {s.section ? ` (${s.section})` : ""}
-                </p>
-                <p>
-                  <span className="font-semibold">{t("Roll number")}:</span>{" "}
-                  <span className="font-bold">{num(s.rollNumber)}</span>
-                </p>
-                <p>
-                  <span className="font-semibold">{t("Student ID")}:</span>{" "}
-                  {num(s.studentCode)}
-                </p>
-                <p>
-                  <span className="font-semibold">{t("Merit Position")}:</span>{" "}
-                  <span className="font-bold">
-                    {s.meritPosition != null ? num(s.meritPosition) : "—"}
-                  </span>
-                </p>
-                <p>
-                  <span className="font-semibold">{t("Status")}:</span>{" "}
-                  <span className="font-bold">
-                    {s.passed ? t("Passed") : t("Failed")}
-                  </span>
-                </p>
-              </div>
-
-              <table className="mt-4 w-full border-collapse text-xs">
-                <thead>
-                  <tr className="bg-neutral-100">
-                    <th className="border border-black px-2 py-1.5 text-left">
-                      {t("Subject")}
-                    </th>
-                    <th className="border border-black px-2 py-1.5 text-center">
-                      {t("Full marks")}
-                    </th>
-                    <th className="border border-black px-2 py-1.5 text-center">
-                      {t("CQ")}
-                    </th>
-                    <th className="border border-black px-2 py-1.5 text-center">
-                      {t("MCQ marks")}
-                    </th>
-                    <th className="border border-black px-2 py-1.5 text-center">
-                      {t("Practical")}
-                    </th>
-                    <th className="border border-black px-2 py-1.5 text-center">
-                      {t("Obtained")}
-                    </th>
-                    <th className="border border-black px-2 py-1.5 text-center">
-                      {t("Grade")}
-                    </th>
-                    <th className="border border-black px-2 py-1.5 text-center">
-                      {t("GPA")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {s.subjects.map((sub) => (
-                    <tr key={sub.subjectId}>
-                      <td className="border border-black px-2 py-1">
-                        {sub.subjectNameBn || sub.subjectName}
-                        {sub.isOptional ? ` (${t("Optional")})` : ""}
-                      </td>
-                      <td className="border border-black px-2 py-1 text-center tabular-nums">
-                        {num(sub.fullMarks)}
-                      </td>
-                      <td className="border border-black px-2 py-1 text-center tabular-nums">
-                        {sub.cqMarks != null ? num(sub.cqMarks) : "—"}
-                      </td>
-                      <td className="border border-black px-2 py-1 text-center tabular-nums">
-                        {sub.mcqMarks != null ? num(sub.mcqMarks) : "—"}
-                      </td>
-                      <td className="border border-black px-2 py-1 text-center tabular-nums">
-                        {sub.practicalMarks != null ? num(sub.practicalMarks) : "—"}
-                      </td>
-                      <td className="border border-black px-2 py-1 text-center font-semibold tabular-nums">
-                        {sub.isAbsent ? t("Absent") : num(sub.obtainedMarks)}
-                      </td>
-                      <td className="border border-black px-2 py-1 text-center font-semibold">
-                        {sub.grade}
-                      </td>
-                      <td className="border border-black px-2 py-1 text-center tabular-nums">
-                        {num(sub.gpa.toFixed(2))}
-                      </td>
-                    </tr>
-                  ))}
-                  <tr className="bg-neutral-50 font-bold">
-                    <td className="border border-black px-2 py-1.5">
-                      {t("Total Marks")}
-                    </td>
-                    <td className="border border-black px-2 py-1.5 text-center tabular-nums">
-                      {num(s.totalFullMarks)}
-                    </td>
-                    <td colSpan={3} className="border border-black px-2 py-1.5" />
-                    <td className="border border-black px-2 py-1.5 text-center tabular-nums">
-                      {num(s.totalObtained)}
-                    </td>
-                    <td className="border border-black px-2 py-1.5 text-center">
-                      {s.grade}
-                    </td>
-                    <td className="border border-black px-2 py-1.5 text-center tabular-nums">
-                      {num(s.gpa.toFixed(2))}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-
-              <div className="mt-10 flex items-end justify-between text-xs">
-                <div className="border-t border-black px-4 pt-1">
-                  {t("Class Teacher")}
-                </div>
-                <div className="border-t border-black px-4 pt-1">
-                  {t("Guardian Signature")}
-                </div>
-                <div className="border-t border-black px-4 pt-1">
-                  {institution.principalName || t("Controller / Principal")}
-                </div>
-              </div>
+            <div key={s.enrollmentId} className="break-inside-avoid">
+              <TranscriptCard
+                institution={institution}
+                exam={activeExam}
+                classNameLabel={classLabelForCard}
+                summary={s}
+                studentExtra={studentExtras[s.studentId]}
+                highestBySubject={highestBySubject}
+                gpaScale={activeExam.gpaScale}
+                lang={cardLang}
+                compact
+              />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 print:max-w-none print:gap-0">
+          {summaries.map((s) => (
+            <div key={s.enrollmentId} className="break-after-page">
+              <TranscriptCard
+                institution={institution}
+                exam={activeExam}
+                classNameLabel={classLabelForCard}
+                summary={s}
+                studentExtra={studentExtras[s.studentId]}
+                highestBySubject={highestBySubject}
+                gpaScale={activeExam.gpaScale}
+                lang={cardLang}
+              />
             </div>
           ))}
         </div>

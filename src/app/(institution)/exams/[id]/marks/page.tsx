@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
+import { parseGpaScale } from "@/lib/results";
 import { ResultCardLocked } from "@/components/institution/result-card-locked";
 import { hasResultCardAccess } from "@/lib/result-card-access";
 import { can, requireTenant } from "@/lib/tenant";
@@ -44,6 +45,7 @@ export default async function ExamMarksPage({
       countsForResult: true,
       separatePass: true,
       passMarkPercent: true,
+      gpaScale: true,
       resultsLocked: true,
       slots: {
         orderBy: [{ class: { level: "asc" } }, { subject: { name: "asc" } }],
@@ -130,6 +132,8 @@ export default async function ExamMarksPage({
               cqMarks: true,
               mcqMarks: true,
               practicalMarks: true,
+              cqFullMarks: true,
+              mcqFullMarks: true,
               obtainedMarks: true,
               fullMarks: true,
               isOptional: true,
@@ -154,6 +158,7 @@ export default async function ExamMarksPage({
         countsForResult: exam.countsForResult,
         separatePass: exam.separatePass,
         passMarkPercent: exam.passMarkPercent,
+        gpaScale: parseGpaScale(exam.gpaScale),
         resultsLocked: exam.resultsLocked,
       }}
       classes={classes}
@@ -175,6 +180,8 @@ export default async function ExamMarksPage({
           cqMarks: mark?.cqMarks ?? null,
           mcqMarks: mark?.mcqMarks ?? null,
           practicalMarks: mark?.practicalMarks ?? null,
+          cqFullMarks: mark?.cqFullMarks ?? null,
+          mcqFullMarks: mark?.mcqFullMarks ?? null,
           obtainedMarks: mark?.obtainedMarks ?? 0,
           fullMarks: mark?.fullMarks ?? (selectedSlot?.fullMarks ?? 100),
           isOptional: mark?.isOptional ?? false,

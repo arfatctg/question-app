@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { BackLink } from "@/components/ui/back-link";
 import { PageHeader } from "@/components/ui/page-header";
 import { getLocale, getT } from "@/i18n/server";
 import { requireTenant } from "@/lib/tenant";
@@ -17,13 +16,7 @@ export default async function LanguageSettingsPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <Link
-        href="/settings"
-        className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" />
-        {t("Setting")}
-      </Link>
+      <BackLink href="/settings">{t("Setting")}</BackLink>
       <PageHeader
         title={t("Language")}
         description={t("Choose the language for menus, buttons and messages.")}

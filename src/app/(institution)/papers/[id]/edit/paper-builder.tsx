@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { QuestionBody } from "@/components/questions/question-body";
+import { BACK_LINK_CLASS } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -1117,9 +1118,9 @@ export function PaperBuilder({
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button
-          variant="outline"
-          size="sm"
+        <button
+          type="button"
+          className={BACK_LINK_CLASS}
           onClick={() => {
             if (window.history.length > 1) {
               router.back();
@@ -1128,9 +1129,9 @@ export function PaperBuilder({
             }
           }}
         >
-          <ArrowLeft />
+          <ArrowLeft className="size-3.5" />
           {paper.examName ?? t("Papers")}
-        </Button>
+        </button>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
             <Eye />

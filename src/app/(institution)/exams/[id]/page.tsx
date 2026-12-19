@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, Award, ClipboardEdit, IdCard, Pencil, Trash2 } from "lucide-react";
+import { BACK_LINK_CLASS } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -157,7 +158,7 @@ export default async function ExamDetailPage({
     }),
     db.subject.findMany({
       where: { isActive: true },
-      orderBy: { name: "asc" },
+      orderBy: [{ order: "asc" }, { name: "asc" }],
       select: { id: true, name: true },
     }),
     classSubjectPairs(),
@@ -317,13 +318,10 @@ export default async function ExamDetailPage({
           </nav>
         </div>
       ) : (
-        <Link
-          href="/exams"
-          className="flex w-fit items-center gap-2 text-sm text-muted-foreground transition hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" />
-          {t("Exams")}
-        </Link>
+          <Link href="/exams" className={BACK_LINK_CLASS}>
+            <ArrowLeft className="size-3.5" />
+            {t("Exams")}
+          </Link>
       )}
 
       <PageHeader

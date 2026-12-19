@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
 import { getT } from "@/i18n/server";
@@ -80,13 +80,9 @@ export default async function InstitutionDetailPage({
 
   return (
     <div className="flex flex-col gap-5">
-      <Link
-        href="/master/institutions"
-        className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" />
+      <BackLink href="/master/institutions">
         {t("All institutions")}
-      </Link>
+      </BackLink>
 
       <PageHeader
         title={institution.name}

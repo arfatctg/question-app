@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CheckCircle2, ScanLine } from "lucide-react";
+import { CheckCircle2, ScanLine } from "lucide-react";
+import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -114,12 +115,7 @@ export default async function ExtractionReviewPage({
         }${job.model ? ` · ${job.model}` : ""}`}
         actions={
           <>
-            <Button asChild variant="outline">
-              <Link href="/master/imports">
-                <ArrowLeft />
-                {t("All imports")}
-              </Link>
-            </Button>
+            <BackLink href="/master/imports">{t("All imports")}</BackLink>
             <Button asChild>
               <Link href="/master/imports">
                 <ScanLine />

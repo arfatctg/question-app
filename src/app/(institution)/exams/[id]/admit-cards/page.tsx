@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
 import { ResultCardLocked } from "@/components/institution/result-card-locked";
 import { hasResultCardAccess } from "@/lib/result-card-access";
+import { curriculumOwnerClassId } from "@/lib/taxonomy-alias";
 import { can, requireTenant } from "@/lib/tenant";
 import { AdmitCardsWorkspace } from "./admit-cards-workspace";
 
@@ -54,7 +55,11 @@ export default async function ExamAdmitCardsPage({
         nameBn: true,
         academicYear: true,
         slots: {
-          orderBy: [{ class: { level: "asc" } }, { subject: { name: "asc" } }],
+          orderBy: [
+            { class: { level: "asc" } },
+            { subject: { order: "asc" } },
+            { subject: { name: "asc" } },
+          ],
           select: {
             id: true,
             classId: true,
@@ -84,6 +89,19 @@ export default async function ExamAdmitCardsPage({
       ? query.classId
       : classes[0]?.id ?? "";
 
+  const ownerClassId = selectedClassId
+    ? await curriculumOwnerClassId(selectedClassId)
+    : "";
+  const classSubjects = ownerClassId
+    ? await db.classSubject.findMany({
+        where: { classId: ownerClassId },
+        select: { subjectId: true, subjectCode: true },
+      })
+    : [];
+  const codeBySubject = new Map(
+    classSubjects.map((cs) => [cs.subjectId, cs.subjectCode]),
+  );
+
   // Deduplicate slots per subject for the selected class
   const routineMap = new Map<
     string,
@@ -92,6 +110,7 @@ export default async function ExamAdmitCardsPage({
       subjectId: string;
       subjectName: string;
       subjectNameBn: string;
+      subjectCode: string | null;
       examDate: string;
       examTime: string;
     }
@@ -104,6 +123,7 @@ export default async function ExamAdmitCardsPage({
         subjectId: s.subjectId,
         subjectName: s.subject.name,
         subjectNameBn: s.subject.nameBn,
+        subjectCode: codeBySubject.get(s.subjectId) ?? null,
         examDate: s.examDate ? s.examDate.toISOString().slice(0, 10) : "",
         examTime: s.examTime ?? "",
       });
@@ -130,7 +150,9 @@ export default async function ExamAdmitCardsPage({
               studentCode: true,
               name: true,
               nameBn: true,
+              fatherName: true,
               guardianName: true,
+              photoUrl: true,
             },
           },
         },
@@ -163,7 +185,9 @@ export default async function ExamAdmitCardsPage({
         studentCode: e.student.studentCode,
         name: e.student.name,
         nameBn: e.student.nameBn,
+        fatherName: e.student.fatherName,
         guardianName: e.student.guardianName,
+        photoUrl: e.student.photoUrl,
       }))}
     />
   );

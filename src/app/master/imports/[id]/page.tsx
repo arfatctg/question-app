@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CheckCircle2, FileSpreadsheet } from "lucide-react";
+import { CheckCircle2, FileSpreadsheet } from "lucide-react";
+import { BackLink } from "@/components/ui/back-link";
 import type { ImportRowStatus } from "@prisma/client";
 import { ActionForm } from "@/components/master/action-form";
 import { Badge } from "@/components/ui/badge";
@@ -170,12 +171,7 @@ export default async function ImportRunPage({
         }`}
         actions={
           <>
-            <Button asChild variant="outline">
-              <Link href="/master/imports">
-                <ArrowLeft />
-                {t("All imports")}
-              </Link>
-            </Button>
+            <BackLink href="/master/imports">{t("All imports")}</BackLink>
             {job.status === "REVIEW" && readyCount > 0 ? (
               <ActionForm
                 action={commitQuestionImport}

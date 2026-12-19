@@ -3,7 +3,11 @@ import { redirect } from "next/navigation";
 import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
-import { computeClassResults, type MarkInput } from "@/lib/results";
+import {
+  computeClassResults,
+  parseGpaScale,
+  type MarkInput,
+} from "@/lib/results";
 import { ResultCardLocked } from "@/components/institution/result-card-locked";
 import { hasResultCardAccess } from "@/lib/result-card-access";
 import { can, requireTenant } from "@/lib/tenant";
@@ -32,7 +36,13 @@ export default async function ResultsPage({
   const [institution, classes, exams] = await Promise.all([
     db.institution.findUnique({
       where: { id: tenant.institution.id },
-      select: { name: true, nameBn: true, address: true, principalName: true },
+      select: {
+        name: true,
+        nameBn: true,
+        address: true,
+        principalName: true,
+        logoUrl: true,
+      },
     }),
     db.class.findMany({
       where: { isActive: true },
@@ -50,6 +60,7 @@ export default async function ResultsPage({
         countsForResult: true,
         separatePass: true,
         passMarkPercent: true,
+        gpaScale: true,
         resultsLocked: true,
         slots: {
           select: { classId: true },
@@ -94,6 +105,10 @@ export default async function ResultsPage({
     classes.find((c) => c.id === selectedClassId) ?? null;
 
   let summaries: ReturnType<typeof computeClassResults> = [];
+  const studentExtras: Record<
+    string,
+    { fatherName?: string | null; motherName?: string | null }
+  > = {};
   if (activeExam && selectedClassId) {
     const academicYear =
       activeExam.academicYear || String(new Date().getFullYear());
@@ -110,7 +125,14 @@ export default async function ResultsPage({
         section: true,
         rollNumber: true,
         student: {
-          select: { id: true, studentCode: true, name: true, nameBn: true },
+          select: {
+            id: true,
+            studentCode: true,
+            name: true,
+            nameBn: true,
+            fatherName: true,
+            motherName: true,
+          },
         },
         marks: {
           where: { examId: activeExam.id },
@@ -120,6 +142,8 @@ export default async function ResultsPage({
             cqMarks: true,
             mcqMarks: true,
             practicalMarks: true,
+            cqFullMarks: true,
+            mcqFullMarks: true,
             obtainedMarks: true,
             fullMarks: true,
             isOptional: true,
@@ -130,6 +154,13 @@ export default async function ResultsPage({
       },
     });
 
+    for (const e of enrollments) {
+      studentExtras[e.student.id] = {
+        fatherName: e.student.fatherName,
+        motherName: e.student.motherName,
+      };
+    }
+
     summaries = computeClassResults(
       enrollments.map((e) => {
         const marks: MarkInput[] = e.marks.map((m) => ({
@@ -139,6 +170,8 @@ export default async function ResultsPage({
           cqMarks: m.cqMarks,
           mcqMarks: m.mcqMarks,
           practicalMarks: m.practicalMarks,
+          cqFullMarks: m.cqFullMarks,
+          mcqFullMarks: m.mcqFullMarks,
           obtainedMarks: m.obtainedMarks,
           fullMarks: m.fullMarks,
           isOptional: m.isOptional,
@@ -158,6 +191,7 @@ export default async function ResultsPage({
       {
         separatePass: activeExam.separatePass,
         passMarkPercent: activeExam.passMarkPercent,
+        gpaScale: parseGpaScale(activeExam.gpaScale),
       },
     );
   }
@@ -189,13 +223,16 @@ export default async function ResultsPage({
           ? {
               id: activeExam.id,
               name: activeExam.name,
+              nameBn: activeExam.nameBn,
               academicYear:
                 activeExam.academicYear || String(new Date().getFullYear()),
               countsForResult: activeExam.countsForResult,
+              gpaScale: parseGpaScale(activeExam.gpaScale),
             }
           : null
       }
       summaries={summaries}
+      studentExtras={studentExtras}
     />
   );
 }

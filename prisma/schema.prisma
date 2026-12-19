@@ -504,6 +504,7 @@ model Subject {
   name      String
   nameBn    String
   code      String   @unique
+  order     Int      @default(0)
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -522,8 +523,9 @@ model Subject {
 model ClassSubject {
   id        String   @id @default(cuid())
   classId   String
-  subjectId String
-  isActive  Boolean  @default(true)
+  subjectId   String
+  subjectCode String?
+  isActive    Boolean  @default(true)
   createdAt DateTime @default(now())
 
   class     Class      @relation(fields: [classId], references: [id], onDelete: Cascade)
@@ -784,6 +786,7 @@ model Exam {
   weightage       Float      @default(100)
   separatePass    Boolean    @default(false)
   passMarkPercent Float      @default(33)
+  gpaScale        Json?
   resultsLocked   Boolean    @default(false)
   resultsLockedAt DateTime?
   createdById     String?
@@ -1448,6 +1451,8 @@ model ExamMark {
   cqMarks        Float?
   mcqMarks       Float?
   practicalMarks Float?
+  cqFullMarks    Float?
+  mcqFullMarks   Float?
   obtainedMarks  Float    @default(0)
   fullMarks      Float    @default(100)
   isOptional     Boolean  @default(false)

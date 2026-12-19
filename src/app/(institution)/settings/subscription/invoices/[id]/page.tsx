@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/i18n/format";
 import { getLocale, getT } from "@/i18n/server";
@@ -121,13 +120,7 @@ export default async function InvoicePage({ params }: InvoicePageProps) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <Link
-          href="/settings/subscription"
-          className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted-foreground transition hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" />
-          {t("Subscription")}
-        </Link>
+        <BackLink href="/settings/subscription">{t("Subscription")}</BackLink>
         <PrintInvoiceButton />
       </div>
 

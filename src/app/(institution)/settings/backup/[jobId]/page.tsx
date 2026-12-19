@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
-
+import { BackLink } from "@/components/ui/back-link";
 import { JobProgress } from "@/components/backup/job-progress";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
@@ -50,12 +48,9 @@ export default async function BackupJobPage({
           },
         )}
         actions={
-          <Button asChild variant="outline">
-            <Link href="/settings/backup">
-              <ArrowLeft />
-              {t("Back to Backup & restore")}
-            </Link>
-          </Button>
+          <BackLink href="/settings/backup">
+            {t("Back to Backup & restore")}
+          </BackLink>
         }
       />
 

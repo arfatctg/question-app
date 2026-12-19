@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  ArrowLeft,
   CalendarClock,
   CheckCircle2,
   CreditCard,
@@ -11,6 +10,7 @@ import {
   Sparkles,
   Ticket,
 } from "lucide-react";
+import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -542,13 +542,7 @@ export default async function SubscriptionPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <Link
-        href="/settings"
-        className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted-foreground transition hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" />
-        {t("Setting")}
-      </Link>
+      <BackLink href="/settings">{t("Setting")}</BackLink>
 
       <PageHeader
         title={t("Subscription")}

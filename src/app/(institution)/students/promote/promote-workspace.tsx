@@ -3,8 +3,9 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, Loader2 } from "lucide-react";
+import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -117,13 +118,9 @@ export function PromoteWorkspace({
 
   return (
     <div className="flex flex-col gap-5">
-      <Link
-        href={`/students?year=${encodeURIComponent(fromYear)}`}
-        className="flex w-fit items-center gap-2 text-sm text-muted-foreground transition hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" />
+      <BackLink href={`/students?year=${encodeURIComponent(fromYear)}`}>
         {t("Students & Sessions")}
-      </Link>
+      </BackLink>
 
       <PageHeader
         title={t("Promote students to next session")}

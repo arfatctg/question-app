@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import type { BookReportStatus } from "@prisma/client";
 import Link from "next/link";
-import { ArrowLeft, Check, Flag, X } from "lucide-react";
+import { Check, Flag, X } from "lucide-react";
+import { BackLink } from "@/components/ui/back-link";
 import { ActionForm } from "@/components/master/action-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -112,13 +113,7 @@ export default async function BookReportsPage({ searchParams }: Search) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <Link
-          href="/master/books"
-          className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" />
-          {t("Books")}
-        </Link>
+        <BackLink href="/master/books">{t("Books")}</BackLink>
         <PageHeader
           title={t("Textbook reports")}
           description={t("Institutions flag wrong or misspelled pages. Open a report to land on the exact page it came from.")}
