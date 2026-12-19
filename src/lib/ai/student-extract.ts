@@ -5,17 +5,22 @@ import {
 } from "@/lib/ai/provider";
 import type { BulkStudentRow } from "@/lib/student-actions";
 
-const STUDENT_LIST_PROMPT = `You are reading a school/coaching student register or list from one or more page images.
+const STUDENT_LIST_PROMPT = `You are reading a school/coaching student register or collection form (শিক্ষার্থীর তথ্য সংগ্রহ ফরম) from one or more page images.
 Extract every student row across all images in reading order and return ONLY valid JSON in this exact format:
-{"students":[{"rollNumber":1,"name":"...","nameBn":"...","fatherName":"...","motherName":"...","guardianName":"...","phone":"...","bloodGroup":"...","studentCode":"..."}]}
+{"students":[{"rollNumber":1,"name":"...","nameBn":"...","fatherName":"...","fatherNameBn":"...","motherName":"...","motherNameBn":"...","guardianName":"...","guardianNameBn":"...","dateOfBirth":"YYYY-MM-DD","phone":"...","address":"...","addressBn":"...","bloodGroup":"...","studentCode":"..."}]}
 
 Rules:
 - "rollNumber" must be a positive integer (convert Bengali digits ০-৯ to 0-9).
-- "name" is the English name (or Bengali name if only one name column exists).
-- "nameBn" is the Bengali name if printed; otherwise "".
-- "fatherName", "motherName", "guardianName", "phone", "bloodGroup", "studentCode" are optional strings (leave "" if blank or not present).
+- Bilingual auto-fill: For Student Name ("name" / "nameBn"), Father Name ("fatherName" / "fatherNameBn"), Mother Name ("motherName" / "motherNameBn"), Guardian Name ("guardianName" / "guardianNameBn"), and Address ("address" / "addressBn"):
+  - If BOTH English and Bengali are written in the image, extract both accurately.
+  - If ONLY Bengali is written, extract the Bengali field AND automatically transliterate/translate it into the English field.
+  - If ONLY English is written, extract the English field AND automatically transliterate/translate it into the Bengali field.
+  - If neither is written (the field is completely blank in the image), leave both "".
+- "dateOfBirth" should be normalized to YYYY-MM-DD if visible (converting DD-MM-YYYY or DD/MM/YYYY and Bengali digits ০-৯); otherwise "".
+- If Guardian Name ("guardianName" / "guardianNameBn") is blank/empty in the image, automatically set guardianName = fatherName and guardianNameBn = fatherNameBn.
+- "phone", "bloodGroup", "studentCode" are optional strings (leave "" if blank or not present).
 - Skip empty/blank grid rows and header rows.
-- Never invent students or values that are not visible in the image.`;
+- Never invent students or values that are not visible in the image (except transliterating/translating a present name or address into its missing English/Bengali counterpart).`;
 
 function extractJsonObject(raw: string): unknown {
   const cleaned = raw
@@ -71,14 +76,26 @@ export async function extractStudentsFromImages(
     const roll = Number.parseInt(String(row.rollNumber ?? ""), 10);
     const name = String(row.name ?? row.nameBn ?? "").trim();
     if (!Number.isFinite(roll) || roll < 1 || !name) continue;
+    const fatherName = String(row.fatherName ?? "").trim() || undefined;
+    const fatherNameBn = String(row.fatherNameBn ?? "").trim() || undefined;
+    const guardianName =
+      String(row.guardianName ?? "").trim() || fatherName || undefined;
+    const guardianNameBn =
+      String(row.guardianNameBn ?? "").trim() || fatherNameBn || undefined;
     students.push({
       rollNumber: roll,
       name,
       nameBn: String(row.nameBn ?? "").trim() || undefined,
-      fatherName: String(row.fatherName ?? "").trim() || undefined,
+      fatherName,
+      fatherNameBn,
       motherName: String(row.motherName ?? "").trim() || undefined,
-      guardianName: String(row.guardianName ?? "").trim() || undefined,
+      motherNameBn: String(row.motherNameBn ?? "").trim() || undefined,
+      guardianName,
+      guardianNameBn,
+      dateOfBirth: String(row.dateOfBirth ?? "").trim() || undefined,
       phone: String(row.phone ?? "").trim() || undefined,
+      address: String(row.address ?? "").trim() || undefined,
+      addressBn: String(row.addressBn ?? "").trim() || undefined,
       bloodGroup: String(row.bloodGroup ?? "").trim() || undefined,
       studentCode: String(row.studentCode ?? "").trim() || undefined,
     });

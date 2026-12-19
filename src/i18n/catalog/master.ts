@@ -1724,4 +1724,10 @@ export const master = {
   "{count} student(s)": "{count} জন শিক্ষার্থী",
   "{count} mark(s)": "{count}টি নম্বর",
   "Separate pass (CQ & MCQ)": "আলাদা পাস (CQ ও MCQ)",
+  "Father name (Bangla)": "পিতার নাম (বাংলা)",
+  "Mother name (Bangla)": "মাতার নাম (বাংলা)",
+  "Guardian name (Bangla)": "অভিভাবকের নাম (বাংলা)",
+  "Address (Bangla)": "ঠিকানা (বাংলা)",
+  "Date of birth": "জন্ম তারিখ",
+  "Download form": "ফরম ডাউনলোড",
 };

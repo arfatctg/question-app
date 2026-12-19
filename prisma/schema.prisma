@@ -1393,9 +1393,15 @@ model Student {
   name            String
   nameBn          String?
   fatherName      String?
+  fatherNameBn    String?
   motherName      String?
+  motherNameBn    String?
   guardianName    String?
+  guardianNameBn  String?
+  dateOfBirth     DateTime?
   phone           String?
+  address         String?
+  addressBn       String?
   bloodGroup      String?
   photoUrl        String?
   status          StudentStatus @default(ACTIVE)

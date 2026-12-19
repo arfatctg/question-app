@@ -66,7 +66,7 @@ const STATUS_VARIANT = {
 } as const;
 
 const cardClass =
-  "group flex flex-col gap-4 rounded-2xl border border-border/70 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition hover:border-brand/60";
+  "group flex min-w-0 flex-col gap-3 rounded-xl border border-border/70 bg-white p-4 shadow-2xs transition hover:border-brand/60";
 
 function dateRange(
   startDate: string | null,
@@ -120,7 +120,7 @@ export function ExamsBrowser({
     : exams;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="relative w-full max-w-md">
           <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -138,7 +138,7 @@ export function ExamsBrowser({
           method="get"
           className="flex flex-wrap items-center gap-2"
         >
-          <div className="w-40">
+          <div className="min-w-32 flex-1 sm:w-40 sm:flex-none">
             <Select name="status" defaultValue={status}>
               <SelectTrigger aria-label={t("Filter by status")}>
                 <SelectValue />
@@ -152,7 +152,7 @@ export function ExamsBrowser({
               </SelectContent>
             </Select>
           </div>
-          <div className="w-44">
+          <div className="min-w-32 flex-1 sm:w-44 sm:flex-none">
             <Select name="type" defaultValue={type}>
               <SelectTrigger aria-label={t("Filter by exam type")}>
                 <SelectValue />
@@ -197,7 +197,7 @@ export function ExamsBrowser({
           {t("No exams match your search.")}
         </p>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {visible.map((exam) => {
             const meta = [exam.examTypeName, exam.academicYear]
               .filter(Boolean)

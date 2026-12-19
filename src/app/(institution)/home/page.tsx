@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import { FileCheck2, FilePlus2, FileQuestion } from "lucide-react";
 import { LinkListCard } from "@/components/link-list-card";
 import { StatCard } from "@/components/stat-card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -180,16 +181,25 @@ export default async function HomePage({
 
       {showOnboarding ? <OnboardingChecklist steps={onboardingSteps} /> : null}
 
-      <div className="grid gap-6 md:grid-cols-3">
-        <StatCard label={t("Questions created")} value={questionCount} />
+      <div className="grid gap-4 md:grid-cols-3">
+        <StatCard
+          label={t("Questions created")}
+          value={questionCount}
+          icon={<FileQuestion />}
+        />
         <StatCard
           label={t("Questions added to papers")}
           value={paperQuestionCount}
+          icon={<FilePlus2 />}
         />
-        <StatCard label={t("Completed exams")} value={completedExams} />
+        <StatCard
+          label={t("Completed exams")}
+          value={completedExams}
+          icon={<FileCheck2 />}
+        />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
         <LinkListCard
           title={t("Recent Questions")}
           href="/library"
@@ -198,6 +208,7 @@ export default async function HomePage({
               (question.payload as QuestionPayload),
               30,
             ),
+            badge: true,
             value: `${question.class.name} · ${
               question.type === "MCQ" || question.type === "CQ"
                 ? t(question.type)
@@ -211,6 +222,10 @@ export default async function HomePage({
           href="/exams"
           items={recentExams.map((exam) => ({
             label: exam.name,
+            progress:
+              exam._count.slots > 0
+                ? Math.round((exam._count.papers / exam._count.slots) * 100)
+                : 0,
             value: t("{papers}/{slots} papers", {
               papers: exam._count.papers,
               slots: exam._count.slots,
@@ -221,10 +236,30 @@ export default async function HomePage({
         <LinkListCard
           title={t("Paper Status")}
           href="/papers"
+          segments={
+            totalPapers > 0
+              ? [
+                  { value: pendingPapers, className: "bg-amber-500" },
+                  { value: finalisedPapers, className: "bg-[#2f6f18]" },
+                ]
+              : undefined
+          }
           items={[
-            { label: t("Total papers"), value: totalPapers },
-            { label: t("Pending"), value: pendingPapers },
-            { label: t("Finalised"), value: finalisedPapers },
+            {
+              label: t("Total papers"),
+              value: totalPapers,
+              dotClassName: "bg-slate-400",
+            },
+            {
+              label: t("Pending"),
+              value: pendingPapers,
+              dotClassName: "bg-amber-500",
+            },
+            {
+              label: t("Finalised"),
+              value: finalisedPapers,
+              dotClassName: "bg-[#2f6f18]",
+            },
           ]}
           emptyLabel={t("No papers yet.")}
         />

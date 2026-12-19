@@ -32,6 +32,25 @@ function normalizeSection(value: string | null | undefined) {
   return (value ?? "").trim().slice(0, 40);
 }
 
+function parseDateInput(value: string | null | undefined): Date | null {
+  const trimmed = (value ?? "").trim();
+  if (!trimmed) return null;
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (isoMatch) {
+    const dt = new Date(`${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}T00:00:00.000Z`);
+    return Number.isNaN(dt.getTime()) ? null : dt;
+  }
+  const dmyMatch = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(trimmed);
+  if (dmyMatch) {
+    const d = dmyMatch[1].padStart(2, "0");
+    const m = dmyMatch[2].padStart(2, "0");
+    const dt = new Date(`${dmyMatch[3]}-${m}-${d}T00:00:00.000Z`);
+    return Number.isNaN(dt.getTime()) ? null : dt;
+  }
+  const dt = new Date(trimmed);
+  return Number.isNaN(dt.getTime()) ? null : dt;
+}
+
 function generateStudentCode(year: string) {
   const rand = Math.random().toString(36).slice(2, 7).toUpperCase();
   return `STD-${year.slice(-2)}-${rand}`;
@@ -63,9 +82,15 @@ export async function createStudentAndEnroll(input: {
   name: string;
   nameBn?: string;
   fatherName?: string;
+  fatherNameBn?: string;
   motherName?: string;
+  motherNameBn?: string;
   guardianName?: string;
+  guardianNameBn?: string;
+  dateOfBirth?: string;
   phone?: string;
+  address?: string;
+  addressBn?: string;
   bloodGroup?: string;
   photoUrl?: string;
 }): Promise<{ ok: true; studentId: string } | { ok: false; error: string }> {
@@ -121,9 +146,15 @@ export async function createStudentAndEnroll(input: {
         name,
         nameBn: input.nameBn?.trim() || null,
         fatherName: input.fatherName?.trim() || null,
+        fatherNameBn: input.fatherNameBn?.trim() || null,
         motherName: input.motherName?.trim() || null,
+        motherNameBn: input.motherNameBn?.trim() || null,
         guardianName: input.guardianName?.trim() || null,
+        guardianNameBn: input.guardianNameBn?.trim() || null,
+        dateOfBirth: parseDateInput(input.dateOfBirth),
         phone: input.phone?.trim() || null,
+        address: input.address?.trim() || null,
+        addressBn: input.addressBn?.trim() || null,
         bloodGroup: input.bloodGroup?.trim() || null,
         photoUrl: input.photoUrl?.trim() || null,
         status: StudentStatus.ACTIVE,
@@ -169,9 +200,15 @@ export async function updateStudentAndEnrollment(input: {
   name: string;
   nameBn?: string;
   fatherName?: string;
+  fatherNameBn?: string;
   motherName?: string;
+  motherNameBn?: string;
   guardianName?: string;
+  guardianNameBn?: string;
+  dateOfBirth?: string;
   phone?: string;
+  address?: string;
+  addressBn?: string;
   bloodGroup?: string;
   photoUrl?: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -239,9 +276,15 @@ export async function updateStudentAndEnrollment(input: {
         name,
         nameBn: input.nameBn?.trim() || null,
         fatherName: input.fatherName?.trim() || null,
+        fatherNameBn: input.fatherNameBn?.trim() || null,
         motherName: input.motherName?.trim() || null,
+        motherNameBn: input.motherNameBn?.trim() || null,
         guardianName: input.guardianName?.trim() || null,
+        guardianNameBn: input.guardianNameBn?.trim() || null,
+        dateOfBirth: parseDateInput(input.dateOfBirth),
         phone: input.phone?.trim() || null,
+        address: input.address?.trim() || null,
+        addressBn: input.addressBn?.trim() || null,
         bloodGroup: input.bloodGroup?.trim() || null,
         ...(input.photoUrl !== undefined
           ? { photoUrl: input.photoUrl.trim() || null }
@@ -310,9 +353,15 @@ export type BulkStudentRow = {
   name: string;
   nameBn?: string;
   fatherName?: string;
+  fatherNameBn?: string;
   motherName?: string;
+  motherNameBn?: string;
   guardianName?: string;
+  guardianNameBn?: string;
+  dateOfBirth?: string;
   phone?: string;
+  address?: string;
+  addressBn?: string;
   bloodGroup?: string;
   studentCode?: string;
 };
@@ -428,9 +477,15 @@ export async function bulkImportStudents(input: {
           name,
           nameBn: row.nameBn?.trim() || null,
           fatherName: row.fatherName?.trim() || null,
+          fatherNameBn: row.fatherNameBn?.trim() || null,
           motherName: row.motherName?.trim() || null,
+          motherNameBn: row.motherNameBn?.trim() || null,
           guardianName: row.guardianName?.trim() || null,
+          guardianNameBn: row.guardianNameBn?.trim() || null,
+          dateOfBirth: parseDateInput(row.dateOfBirth),
           phone: row.phone?.trim() || null,
+          address: row.address?.trim() || null,
+          addressBn: row.addressBn?.trim() || null,
           bloodGroup: row.bloodGroup?.trim() || null,
           status: StudentStatus.ACTIVE,
         },

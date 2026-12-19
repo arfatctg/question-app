@@ -62,7 +62,7 @@ type StudentMarkRow = {
 };
 
 const SELECT_CLASS =
-  "h-10 rounded-xl border border-border/70 bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/25";
+  "h-10 w-full min-w-0 max-w-full rounded-lg border border-border/70 bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/25 sm:w-auto";
 
 function parseNum(value: string): number | null {
   const trimmed = value.trim();
@@ -287,7 +287,7 @@ export function MarksEntryWorkspace({
   const disabled = !canManage || exam.resultsLocked;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-5">
       <BackLink href={`/exams/${exam.id}`}>{exam.name}</BackLink>
 
       <PageHeader

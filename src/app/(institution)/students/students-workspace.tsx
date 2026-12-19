@@ -74,9 +74,15 @@ export type StudentEnrollmentRow = {
     name: string;
     nameBn: string | null;
     fatherName: string | null;
+    fatherNameBn: string | null;
     motherName: string | null;
+    motherNameBn: string | null;
     guardianName: string | null;
+    guardianNameBn: string | null;
+    dateOfBirth: string | null;
     phone: string | null;
+    address: string | null;
+    addressBn: string | null;
     bloodGroup: string | null;
     photoUrl: string | null;
     status: "ACTIVE" | "INACTIVE" | "TRANSFERRED";
@@ -169,9 +175,15 @@ export function StudentsWorkspace({
   const [formName, setFormName] = React.useState("");
   const [formNameBn, setFormNameBn] = React.useState("");
   const [formFather, setFormFather] = React.useState("");
+  const [formFatherBn, setFormFatherBn] = React.useState("");
   const [formMother, setFormMother] = React.useState("");
+  const [formMotherBn, setFormMotherBn] = React.useState("");
   const [formGuardian, setFormGuardian] = React.useState("");
+  const [formGuardianBn, setFormGuardianBn] = React.useState("");
+  const [formDob, setFormDob] = React.useState("");
   const [formPhone, setFormPhone] = React.useState("");
+  const [formAddress, setFormAddress] = React.useState("");
+  const [formAddressBn, setFormAddressBn] = React.useState("");
   const [formBloodGroup, setFormBloodGroup] = React.useState("");
   const [formPhotoUrl, setFormPhotoUrl] = React.useState("");
   const [uploadingPhoto, setUploadingPhoto] = React.useState(false);
@@ -277,9 +289,15 @@ export function StudentsWorkspace({
     setFormName("");
     setFormNameBn("");
     setFormFather("");
+    setFormFatherBn("");
     setFormMother("");
+    setFormMotherBn("");
     setFormGuardian("");
+    setFormGuardianBn("");
+    setFormDob("");
     setFormPhone("");
+    setFormAddress("");
+    setFormAddressBn("");
     setFormBloodGroup("");
     setFormPhotoUrl("");
     setAddOpen(true);
@@ -294,9 +312,15 @@ export function StudentsWorkspace({
     setFormName(row.student.name);
     setFormNameBn(row.student.nameBn ?? "");
     setFormFather(row.student.fatherName ?? "");
+    setFormFatherBn(row.student.fatherNameBn ?? "");
     setFormMother(row.student.motherName ?? "");
+    setFormMotherBn(row.student.motherNameBn ?? "");
     setFormGuardian(row.student.guardianName ?? "");
+    setFormGuardianBn(row.student.guardianNameBn ?? "");
+    setFormDob(row.student.dateOfBirth ?? "");
     setFormPhone(row.student.phone ?? "");
+    setFormAddress(row.student.address ?? "");
+    setFormAddressBn(row.student.addressBn ?? "");
     setFormBloodGroup(row.student.bloodGroup ?? "");
     setFormPhotoUrl(row.student.photoUrl ?? "");
     setAddOpen(true);
@@ -318,9 +342,15 @@ export function StudentsWorkspace({
           name: formName,
           nameBn: formNameBn,
           fatherName: formFather,
+          fatherNameBn: formFatherBn,
           motherName: formMother,
+          motherNameBn: formMotherBn,
           guardianName: formGuardian,
+          guardianNameBn: formGuardianBn,
+          dateOfBirth: formDob || undefined,
           phone: formPhone,
+          address: formAddress,
+          addressBn: formAddressBn,
           bloodGroup: formBloodGroup,
           photoUrl: formPhotoUrl,
         });
@@ -339,9 +369,15 @@ export function StudentsWorkspace({
           name: formName,
           nameBn: formNameBn,
           fatherName: formFather,
+          fatherNameBn: formFatherBn,
           motherName: formMother,
+          motherNameBn: formMotherBn,
           guardianName: formGuardian,
+          guardianNameBn: formGuardianBn,
+          dateOfBirth: formDob || undefined,
           phone: formPhone,
+          address: formAddress,
+          addressBn: formAddressBn,
           bloodGroup: formBloodGroup,
           photoUrl: formPhotoUrl || undefined,
         });
@@ -801,189 +837,272 @@ export function StudentsWorkspace({
 
       {/* Add / Edit Student Dialog */}
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>
+        <DialogContent className="flex max-h-[90vh] w-full max-w-3xl flex-col gap-0 overflow-hidden rounded-xl border border-border/80 p-0">
+          <DialogHeader className="shrink-0 border-b border-border/60 px-6 py-4">
+            <DialogTitle className="text-base font-semibold">
               {editing ? t("Edit student") : t("Add student")} ({selectedYear})
             </DialogTitle>
           </DialogHeader>
-          <form onSubmit={saveStudent} className="flex flex-col gap-3">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <label className="flex flex-col gap-1 text-xs">
-                <span className="font-medium text-muted-foreground">{t("Class")}</span>
-                <select
-                  value={formClassId}
-                  onChange={(e) => setFormClassId(e.target.value)}
-                  required
-                  className={SELECT_CLASS}
-                >
-                  {classes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nameBn} · {c.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex flex-col gap-1 text-xs">
-                <span className="font-medium text-muted-foreground">
-                  {t("Section")}
-                </span>
-                <Input
-                  value={formSection}
-                  onChange={(e) => setFormSection(e.target.value)}
-                  placeholder="A"
-                />
-              </label>
-              <label className="flex flex-col gap-1 text-xs">
-                <span className="font-medium text-muted-foreground">
-                  {t("Roll number")}
-                </span>
-                <Input
-                  type="number"
-                  min={1}
-                  required
-                  value={formRoll}
-                  onChange={(e) => setFormRoll(e.target.value)}
-                />
-              </label>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="flex flex-col gap-1 text-xs">
-                <span className="font-medium text-muted-foreground">
-                  {t("Student name")} *
-                </span>
-                <Input
-                  required
-                  value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                />
-              </label>
-              <label className="flex flex-col gap-1 text-xs">
-                <span className="font-medium text-muted-foreground">
-                  {t("Bengali name")}
-                </span>
-                <Input
-                  value={formNameBn}
-                  onChange={(e) => setFormNameBn(e.target.value)}
-                  className="font-bengali"
-                />
-              </label>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="flex flex-col gap-1 text-xs">
-                <span className="font-medium text-muted-foreground">
-                  {t("Father name")}
-                </span>
-                <Input
-                  value={formFather}
-                  onChange={(e) => setFormFather(e.target.value)}
-                />
-              </label>
-              <label className="flex flex-col gap-1 text-xs">
-                <span className="font-medium text-muted-foreground">
-                  {t("Mother name")}
-                </span>
-                <Input
-                  value={formMother}
-                  onChange={(e) => setFormMother(e.target.value)}
-                />
-              </label>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <label className="flex flex-col gap-1 text-xs">
-                <span className="font-medium text-muted-foreground">
-                  {t("Student ID")}
-                </span>
-                <Input
-                  value={formCode}
-                  onChange={(e) => setFormCode(e.target.value)}
-                  placeholder="Auto"
-                />
-              </label>
-              <label className="flex flex-col gap-1 text-xs">
-                <span className="font-medium text-muted-foreground">
-                  {t("Guardian name")}
-                </span>
-                <Input
-                  value={formGuardian}
-                  onChange={(e) => setFormGuardian(e.target.value)}
-                />
-              </label>
-              <label className="flex flex-col gap-1 text-xs">
-                <span className="font-medium text-muted-foreground">
-                  {t("Phone")}
-                </span>
-                <Input
-                  value={formPhone}
-                  onChange={(e) => setFormPhone(e.target.value)}
-                />
-              </label>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="flex flex-col gap-1 text-xs">
-                <span className="font-medium text-muted-foreground">
-                  {t("Blood group")}
-                </span>
-                <select
-                  value={formBloodGroup}
-                  onChange={(e) => setFormBloodGroup(e.target.value)}
-                  className={SELECT_CLASS}
-                >
-                  <option value="">—</option>
-                  {BLOOD_GROUPS.map((bg) => (
-                    <option key={bg} value={bg}>
-                      {bg}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="flex flex-col gap-1 text-xs">
-                <span className="font-medium text-muted-foreground">
-                  {t("Photo")}
-                </span>
-                <div className="flex items-center gap-2">
-                  {formPhotoUrl ? (
-                    <img
-                      src={formPhotoUrl}
-                      alt=""
-                      className="size-9 rounded-full object-cover"
-                    />
-                  ) : null}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    disabled={uploadingPhoto}
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      setUploadingPhoto(true);
-                      try {
-                        const fd = new FormData();
-                        fd.append("file", file);
-                        const res = await uploadStudentPhoto(fd);
-                        if (!res.ok) {
-                          toast.error(res.error);
-                          return;
-                        }
-                        setFormPhotoUrl(res.url);
-                      } finally {
-                        setUploadingPhoto(false);
-                      }
-                    }}
-                    className="min-w-0 flex-1 text-xs"
+          <form onSubmit={saveStudent} className="flex min-h-0 flex-1 flex-col">
+            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-muted-foreground">{t("Class")}</span>
+                  <select
+                    value={formClassId}
+                    onChange={(e) => setFormClassId(e.target.value)}
+                    required
+                    className="h-9 rounded-lg border border-border/80 bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+                  >
+                    {classes.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nameBn} · {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-muted-foreground">
+                    {t("Section")}
+                  </span>
+                  <Input
+                    value={formSection}
+                    onChange={(e) => setFormSection(e.target.value)}
+                    placeholder="A"
+                    className="h-9 rounded-lg border-border/80 bg-background px-3"
                   />
+                </label>
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-muted-foreground">
+                    {t("Roll number")}
+                  </span>
+                  <Input
+                    type="number"
+                    min={1}
+                    required
+                    value={formRoll}
+                    onChange={(e) => setFormRoll(e.target.value)}
+                    className="h-9 rounded-lg border-border/80 bg-background px-3"
+                  />
+                </label>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-muted-foreground">
+                    {t("Student name")} *
+                  </span>
+                  <Input
+                    required
+                    value={formName}
+                    onChange={(e) => setFormName(e.target.value)}
+                    className="h-9 rounded-lg border-border/80 bg-background px-3"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-muted-foreground">
+                    {t("Bengali name")}
+                  </span>
+                  <Input
+                    value={formNameBn}
+                    onChange={(e) => setFormNameBn(e.target.value)}
+                    className="font-bengali h-9 rounded-lg border-border/80 bg-background px-3"
+                  />
+                </label>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-muted-foreground">
+                    {t("Father name")}
+                  </span>
+                  <Input
+                    value={formFather}
+                    onChange={(e) => setFormFather(e.target.value)}
+                    className="h-9 rounded-lg border-border/80 bg-background px-3"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-muted-foreground">
+                    {t("Father name (Bangla)")}
+                  </span>
+                  <Input
+                    value={formFatherBn}
+                    onChange={(e) => setFormFatherBn(e.target.value)}
+                    className="font-bengali h-9 rounded-lg border-border/80 bg-background px-3"
+                  />
+                </label>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-muted-foreground">
+                    {t("Mother name")}
+                  </span>
+                  <Input
+                    value={formMother}
+                    onChange={(e) => setFormMother(e.target.value)}
+                    className="h-9 rounded-lg border-border/80 bg-background px-3"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-muted-foreground">
+                    {t("Mother name (Bangla)")}
+                  </span>
+                  <Input
+                    value={formMotherBn}
+                    onChange={(e) => setFormMotherBn(e.target.value)}
+                    className="font-bengali h-9 rounded-lg border-border/80 bg-background px-3"
+                  />
+                </label>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-muted-foreground">
+                    {t("Guardian name")}
+                  </span>
+                  <Input
+                    value={formGuardian}
+                    onChange={(e) => setFormGuardian(e.target.value)}
+                    className="h-9 rounded-lg border-border/80 bg-background px-3"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-muted-foreground">
+                    {t("Guardian name (Bangla)")}
+                  </span>
+                  <Input
+                    value={formGuardianBn}
+                    onChange={(e) => setFormGuardianBn(e.target.value)}
+                    className="font-bengali h-9 rounded-lg border-border/80 bg-background px-3"
+                  />
+                </label>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-muted-foreground">
+                    {t("Student ID")}
+                  </span>
+                  <Input
+                    value={formCode}
+                    onChange={(e) => setFormCode(e.target.value)}
+                    placeholder="Auto"
+                    className="h-9 rounded-lg border-border/80 bg-background px-3"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-muted-foreground">
+                    {t("Date of birth")}
+                  </span>
+                  <Input
+                    type="date"
+                    value={formDob}
+                    onChange={(e) => setFormDob(e.target.value)}
+                    className="h-9 rounded-lg border-border/80 bg-background px-3"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-muted-foreground">
+                    {t("Phone")}
+                  </span>
+                  <Input
+                    value={formPhone}
+                    onChange={(e) => setFormPhone(e.target.value)}
+                    className="h-9 rounded-lg border-border/80 bg-background px-3"
+                  />
+                </label>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-muted-foreground">
+                    {t("Address")}
+                  </span>
+                  <Input
+                    value={formAddress}
+                    onChange={(e) => setFormAddress(e.target.value)}
+                    className="h-9 rounded-lg border-border/80 bg-background px-3"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-muted-foreground">
+                    {t("Address (Bangla)")}
+                  </span>
+                  <Input
+                    value={formAddressBn}
+                    onChange={(e) => setFormAddressBn(e.target.value)}
+                    className="font-bengali h-9 rounded-lg border-border/80 bg-background px-3"
+                  />
+                </label>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-muted-foreground">
+                    {t("Blood group")}
+                  </span>
+                  <select
+                    value={formBloodGroup}
+                    onChange={(e) => setFormBloodGroup(e.target.value)}
+                    className="h-9 rounded-lg border border-border/80 bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+                  >
+                    <option value="">—</option>
+                    {BLOOD_GROUPS.map((bg) => (
+                      <option key={bg} value={bg}>
+                        {bg}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-muted-foreground">
+                    {t("Photo")}
+                  </span>
+                  <div className="flex h-9 items-center gap-2 rounded-lg border border-border/80 bg-background px-2.5">
+                    {formPhotoUrl ? (
+                      <img
+                        src={formPhotoUrl}
+                        alt=""
+                        className="size-6 rounded-md object-cover"
+                      />
+                    ) : null}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={uploadingPhoto}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        setUploadingPhoto(true);
+                        try {
+                          const fd = new FormData();
+                          fd.append("file", file);
+                          const res = await uploadStudentPhoto(fd);
+                          if (!res.ok) {
+                            toast.error(res.error);
+                            return;
+                          }
+                          setFormPhotoUrl(res.url);
+                        } finally {
+                          setUploadingPhoto(false);
+                        }
+                      }}
+                      className="min-w-0 flex-1 text-xs"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
-            <DialogFooter>
+            <DialogFooter className="sticky bottom-0 z-10 shrink-0 border-t border-border/60 bg-background px-6 py-3.5">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setAddOpen(false)}
+                className="rounded-lg"
               >
                 {t("Cancel")}
               </Button>
-              <Button type="submit" variant="brand" disabled={busy}>
+              <Button
+                type="submit"
+                variant="brand"
+                disabled={busy}
+                className="rounded-lg"
+              >
                 {busy ? <Loader2 className="animate-spin" /> : null}
                 {t("Save")}
               </Button>
@@ -1129,6 +1248,14 @@ export function StudentsWorkspace({
                         )}
                         {extractingScan ? t("Extracting…") : t("Extract with AI")}
                       </Button>
+                      <Button asChild type="button" variant="ghost" size="sm">
+                        <a
+                          href={`/api/students/scan-form-pdf?classId=${encodeURIComponent(bulkClassId)}&section=${encodeURIComponent(bulkSection)}`}
+                        >
+                          <Download className="size-3.5" />
+                          {t("Download form")}
+                        </a>
+                      </Button>
                     </div>
                   </div>
 
@@ -1194,16 +1321,24 @@ export function StudentsWorkspace({
                 )}
 
                 {scannedRows.length > 0 ? (
-                  <div className="max-h-64 overflow-auto rounded-2xl border border-border/70">
+                  <div className="max-h-72 overflow-auto rounded-2xl border border-border/70">
                     <table className="w-full text-left text-xs">
-                      <thead className="border-b border-border/60 bg-surface/70 text-muted-foreground">
+                      <thead className="sticky top-0 z-10 border-b border-border/60 bg-surface text-muted-foreground">
                         <tr>
                           <th className="px-2 py-2">{t("Roll")}</th>
                           <th className="px-2 py-2">{t("Student name")}</th>
                           <th className="px-2 py-2">{t("Bengali name")}</th>
                           <th className="px-2 py-2">{t("Father name")}</th>
+                          <th className="px-2 py-2">{t("Father name (Bangla)")}</th>
                           <th className="px-2 py-2">{t("Mother name")}</th>
+                          <th className="px-2 py-2">{t("Mother name (Bangla)")}</th>
+                          <th className="px-2 py-2">{t("Guardian name")}</th>
+                          <th className="px-2 py-2">{t("Guardian name (Bangla)")}</th>
+                          <th className="px-2 py-2">{t("Date of birth")}</th>
+                          <th className="px-2 py-2">{t("Blood group")}</th>
                           <th className="px-2 py-2">{t("Phone")}</th>
+                          <th className="px-2 py-2">{t("Address")}</th>
+                          <th className="px-2 py-2">{t("Address (Bangla)")}</th>
                           <th className="px-2 py-2" />
                         </tr>
                       </thead>
@@ -1262,7 +1397,20 @@ export function StudentsWorkspace({
                                     ),
                                   )
                                 }
-                                className="h-7 min-w-24 px-2"
+                                className="h-7 min-w-28 px-2"
+                              />
+                            </td>
+                            <td className="px-2 py-1.5">
+                              <Input
+                                value={row.fatherNameBn ?? ""}
+                                onChange={(e) =>
+                                  setScannedRows((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, fatherNameBn: e.target.value } : r,
+                                    ),
+                                  )
+                                }
+                                className="font-bengali h-7 min-w-28 px-2"
                               />
                             </td>
                             <td className="px-2 py-1.5">
@@ -1280,6 +1428,72 @@ export function StudentsWorkspace({
                             </td>
                             <td className="px-2 py-1.5">
                               <Input
+                                value={row.motherNameBn ?? ""}
+                                onChange={(e) =>
+                                  setScannedRows((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, motherNameBn: e.target.value } : r,
+                                    ),
+                                  )
+                                }
+                                className="font-bengali h-7 min-w-24 px-2"
+                              />
+                            </td>
+                            <td className="px-2 py-1.5">
+                              <Input
+                                value={row.guardianName ?? ""}
+                                onChange={(e) =>
+                                  setScannedRows((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, guardianName: e.target.value } : r,
+                                    ),
+                                  )
+                                }
+                                className="h-7 min-w-24 px-2"
+                              />
+                            </td>
+                            <td className="px-2 py-1.5">
+                              <Input
+                                value={row.guardianNameBn ?? ""}
+                                onChange={(e) =>
+                                  setScannedRows((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, guardianNameBn: e.target.value } : r,
+                                    ),
+                                  )
+                                }
+                                className="font-bengali h-7 min-w-24 px-2"
+                              />
+                            </td>
+                            <td className="px-2 py-1.5">
+                              <Input
+                                type="date"
+                                value={row.dateOfBirth ?? ""}
+                                onChange={(e) =>
+                                  setScannedRows((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, dateOfBirth: e.target.value } : r,
+                                    ),
+                                  )
+                                }
+                                className="h-7 min-w-28 px-2"
+                              />
+                            </td>
+                            <td className="px-2 py-1.5">
+                              <Input
+                                value={row.bloodGroup ?? ""}
+                                onChange={(e) =>
+                                  setScannedRows((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, bloodGroup: e.target.value } : r,
+                                    ),
+                                  )
+                                }
+                                className="h-7 w-16 px-2"
+                              />
+                            </td>
+                            <td className="px-2 py-1.5">
+                              <Input
                                 value={row.phone ?? ""}
                                 onChange={(e) =>
                                   setScannedRows((prev) =>
@@ -1289,6 +1503,32 @@ export function StudentsWorkspace({
                                   )
                                 }
                                 className="h-7 min-w-24 px-2"
+                              />
+                            </td>
+                            <td className="px-2 py-1.5">
+                              <Input
+                                value={row.address ?? ""}
+                                onChange={(e) =>
+                                  setScannedRows((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, address: e.target.value } : r,
+                                    ),
+                                  )
+                                }
+                                className="h-7 min-w-28 px-2"
+                              />
+                            </td>
+                            <td className="px-2 py-1.5">
+                              <Input
+                                value={row.addressBn ?? ""}
+                                onChange={(e) =>
+                                  setScannedRows((prev) =>
+                                    prev.map((r, i) =>
+                                      i === idx ? { ...r, addressBn: e.target.value } : r,
+                                    ),
+                                  )
+                                }
+                                className="font-bengali h-7 min-w-28 px-2"
                               />
                             </td>
                             <td className="px-2 py-1.5">

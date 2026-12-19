@@ -103,9 +103,15 @@ export default async function StudentsPage({
           name: true,
           nameBn: true,
           fatherName: true,
+          fatherNameBn: true,
           motherName: true,
+          motherNameBn: true,
           guardianName: true,
+          guardianNameBn: true,
+          dateOfBirth: true,
           phone: true,
+          address: true,
+          addressBn: true,
           bloodGroup: true,
           photoUrl: true,
           status: true,
@@ -143,7 +149,12 @@ export default async function StudentsPage({
         section: e.section,
         rollNumber: e.rollNumber,
         enrollmentStatus: e.status,
-        student: e.student,
+        student: {
+          ...e.student,
+          dateOfBirth: e.student.dateOfBirth
+            ? e.student.dateOfBirth.toISOString().slice(0, 10)
+            : null,
+        },
       }))}
     />
   );

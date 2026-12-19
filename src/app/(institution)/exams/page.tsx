@@ -192,7 +192,7 @@ export default async function ExamsPage({
   });
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-5">
       <PageHeader
         title={t("Exams")}
         description={t(
@@ -214,7 +214,7 @@ export default async function ExamsPage({
         }
       />
 
-      <div className="grid gap-6 md:grid-cols-3">
+      <div className="hidden gap-4 md:grid md:grid-cols-3">
         <StatCard label={t("Total exams created")} value={total} />
         <StatCard label={t("Completed exams")} value={completed} />
         <StatCard label={t("Running exams")} value={running} />

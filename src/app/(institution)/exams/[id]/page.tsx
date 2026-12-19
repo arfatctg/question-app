@@ -434,7 +434,7 @@ export default async function ExamDetailPage({
         </div>
       )}
 
-      <div className="grid gap-6 md:grid-cols-3">
+      <div className="hidden gap-4 md:grid md:grid-cols-3">
         <StatCard
           label={t("Paper slots")}
           value={activeClass ? activeClass.slots.length : visibleSlots.length}
