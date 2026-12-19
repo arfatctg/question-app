@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { getT } from "@/i18n/server";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { curriculumOwnerClassId } from "@/lib/taxonomy-alias";
 import { SHAPE_STORAGE_TYPE } from "@/lib/group-kinds";
 import { canAccessExam, examScopeWhere, resolveExamScope, type ExamViewer } from "@/lib/exam-access";
 import type { ActionState } from "@/lib/form-state";
@@ -50,7 +51,7 @@ import {
   type PaperVersionSnapshot,
 } from "@/lib/paper-types";
 import { PERMISSIONS, permissionScope } from "@/lib/permissions";
-import { paperCapacity, questionCapacity } from "@/lib/quota";
+import { consumePaperCredit, paperCapacity, questionCapacity } from "@/lib/quota";
 import {
   buildSearchText,
   parseQuestionPayload,
@@ -188,7 +189,10 @@ export async function createPaperFromSlot(
   const setName = String(formData.get("setName") ?? "").trim().slice(0, 40);
   const setNameBn = String(formData.get("setNameBn") ?? "").trim().slice(0, 40);
 
-  const capacity = await paperCapacity(tenant.institution.id);
+  const capacity = await paperCapacity(tenant.institution.id, 1, {
+    classId: slot.classId,
+    subjectId: slot.subjectId,
+  });
   if (!capacity.ok) return { error: t.text(capacity.error) };
 
   // A single paper for the slot needs no set name; only print one when given.
@@ -212,6 +216,10 @@ export async function createPaperFromSlot(
     select: { id: true },
   });
 
+  if (capacity.usesCredit) {
+    await consumePaperCredit(tenant.institution.id);
+  }
+
   await recordAudit({
     action: "paper.created",
     entityType: "Paper",
@@ -225,6 +233,106 @@ export async function createPaperFromSlot(
   revalidatePath("/exams");
   revalidatePath("/create");
   redirect(`/papers/${paper.id}/edit`);
+}
+
+export async function createStandalonePaper(input: {
+  classId: string;
+  subjectId: string;
+  paperType: "CQ" | "MCQ" | "MIXED";
+  setName?: string;
+  title?: string;
+}): Promise<{ ok: true; paperId: string } | { error: string }> {
+  const t = await getT();
+  const tenant = await getTenantContext();
+  if (!tenant) redirect("/login?callbackUrl=/papers");
+  if (!can(tenant, PERMISSIONS.paperCreate)) {
+    return { error: t("You do not have permission to create papers.") };
+  }
+
+  const classId = String(input.classId ?? "").trim();
+  const subjectId = String(input.subjectId ?? "").trim();
+  if (!classId || !subjectId) {
+    return { error: t("Class and subject are required.") };
+  }
+
+  const cls = await db.class.findFirst({
+    where: { id: classId, isActive: true },
+    select: { id: true, name: true, level: true },
+  });
+  if (!cls) return { error: t("Class not found.") };
+
+  const ownerClassId = await curriculumOwnerClassId(cls.id);
+  const classSubject = await db.classSubject.findFirst({
+    where: {
+      classId: ownerClassId,
+      subjectId,
+      isActive: true,
+      subject: { isActive: true },
+    },
+    select: { subject: { select: { id: true, name: true } } },
+  });
+  const subject = classSubject?.subject;
+  if (!subject) return { error: t("Subject not found.") };
+
+  const effectivePaperType =
+    cls.level <= 5
+      ? "MIXED"
+      : input.paperType === "MCQ"
+        ? "MCQ"
+        : input.paperType === "MIXED"
+          ? "MIXED"
+          : "CQ";
+
+  const capacity = await paperCapacity(tenant.institution.id, 1, {
+    classId: cls.id,
+    subjectId: subject.id,
+  });
+  if (!capacity.ok) return { error: t.text(capacity.error) };
+
+  const setName = String(input.setName ?? "").trim().slice(0, 40);
+  const customTitle = String(input.title ?? "").trim().slice(0, 120);
+  const baseTitle = `${cls.name} ${subject.name} — ${effectivePaperType}`;
+  const title = customTitle || (setName ? `${baseTitle} · ${setName}` : baseTitle);
+
+  const paper = await db.paper.create({
+    data: {
+      institutionId: tenant.institution.id,
+      examId: null,
+      slotId: null,
+      classId: cls.id,
+      subjectId: subject.id,
+      paperType: effectivePaperType,
+      setName: setName || null,
+      setNameBn: null,
+      title,
+      status: "DRAFT",
+      totalMarks: 0,
+      createdById: tenant.user.id,
+    },
+    select: { id: true },
+  });
+
+  if (capacity.usesCredit) {
+    await consumePaperCredit(tenant.institution.id);
+  }
+
+  await recordAudit({
+    action: "paper.created",
+    entityType: "Paper",
+    entityId: paper.id,
+    institutionId: tenant.institution.id,
+    actorId: tenant.user.id,
+    metadata: {
+      standalone: true,
+      classId: cls.id,
+      subjectId: subject.id,
+      paperType: effectivePaperType,
+      setName: setName || null,
+    },
+  });
+
+  revalidatePath("/papers");
+  return { ok: true, paperId: paper.id };
 }
 
 export async function autosavePaper(

@@ -23,6 +23,7 @@ const SLOT_GAP_MM = 6;
 type PageSlice = {
   startY: number;
   endY: number;
+  pageNode?: HTMLElement;
 };
 
 const MARGIN_NUM_MM = {
@@ -95,7 +96,7 @@ function findLineBreakInBlock(
 
   let lastFitting = -1;
   for (let i = 0; i < lines.length; i += 1) {
-    if (lines[i].bottom <= maxBottom) {
+    if (lines[i].bottom <= maxBottom - 3) {
       lastFitting = i;
     } else {
       break;
@@ -204,7 +205,17 @@ function SlicedPage({
     const mount = mountRef.current;
     if (!mount) return;
     mount.innerHTML = "";
-    if (!source || !slice) return;
+    if (!slice) return;
+
+    if (slice.pageNode) {
+      const clone = slice.pageNode.cloneNode(true) as HTMLElement;
+      clone.style.margin = "0";
+      clone.style.width = `${pageWpx}px`;
+      mount.appendChild(clone);
+      return;
+    }
+
+    if (!source) return;
 
     const clone = source.cloneNode(true) as HTMLElement;
     clone.style.margin = "0";
@@ -311,6 +322,160 @@ export function PrintImposition({
     if (!root) return;
 
     const compute = () => {
+      if (options.columns > 1) {
+        const colCount = options.columns;
+        const colGapPx = 8 * MM_TO_PX;
+        const colWpx = (dims.pageWpx - colGapPx * (colCount - 1)) / colCount;
+        const hostParent = root.parentElement;
+        if (!hostParent) return;
+
+        const headerEl = root.querySelector(`:scope > .${styles.header}`) as HTMLElement | null;
+        const headerH = headerEl
+          ? Math.ceil(headerEl.getBoundingClientRect().height) + 8
+          : 0;
+
+        // Measure all group headers & question items at single-column width
+        const colProbe = document.createElement("div");
+        colProbe.style.width = `${colWpx}px`;
+        colProbe.style.visibility = "hidden";
+        colProbe.style.position = "absolute";
+        colProbe.style.top = "0";
+        colProbe.style.left = "0";
+        colProbe.className = [
+          styles.content,
+          options.boldQuestionTitles ? styles.boldQuestionTitles : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+
+        const groupsEl = root.querySelector(`:scope > .${styles.groups}`) as HTMLElement | null;
+        const answerKeyEl = root.querySelector(`:scope > .${styles.answerKey}`) as HTMLElement | null;
+
+        type ColItem = { node: HTMLElement; height: number; isBanner?: boolean };
+        const items: ColItem[] = [];
+
+        if (groupsEl) {
+          const cloneGroups = groupsEl.cloneNode(true) as HTMLElement;
+          colProbe.appendChild(cloneGroups);
+          hostParent.appendChild(colProbe);
+
+          try {
+            for (const grp of Array.from(cloneGroups.children) as HTMLElement[]) {
+              const qList = grp.querySelector(`:scope > .${styles.questions}`) as HTMLElement | null;
+              if (!qList) {
+                const h = Math.ceil(grp.getBoundingClientRect().height) + 6;
+                items.push({ node: grp.cloneNode(true) as HTMLElement, height: h });
+                continue;
+              }
+              // Collect group header elements (banners, titles, passage, pick notes)
+              for (const child of Array.from(grp.children) as HTMLElement[]) {
+                if (child === qList) {
+                  for (const qItem of Array.from(qList.children) as HTMLElement[]) {
+                    const h = Math.ceil(qItem.getBoundingClientRect().height) + 6;
+                    const wrap = document.createElement("div");
+                    wrap.className = styles.questions;
+                    wrap.style.columnCount = "1";
+                    wrap.appendChild(qItem.cloneNode(true));
+                    items.push({ node: wrap, height: h });
+                  }
+                } else {
+                  const h = Math.ceil(child.getBoundingClientRect().height) + 4;
+                  const isBanner =
+                    child.classList.contains(styles.partBanner) ||
+                    child.classList.contains(styles.groupHeader);
+                  items.push({
+                    node: child.cloneNode(true) as HTMLElement,
+                    height: h,
+                    isBanner,
+                  });
+                }
+              }
+            }
+          } finally {
+            hostParent.removeChild(colProbe);
+          }
+        }
+
+        if (answerKeyEl) {
+          const akClone = answerKeyEl.cloneNode(true) as HTMLElement;
+          const akProbe = document.createElement("div");
+          akProbe.style.width = `${colWpx}px`;
+          akProbe.className = styles.content;
+          akProbe.appendChild(akClone);
+          hostParent.appendChild(akProbe);
+          try {
+            const h = Math.ceil(akClone.getBoundingClientRect().height) + 8;
+            items.push({ node: akClone.cloneNode(true) as HTMLElement, height: h });
+          } finally {
+            hostParent.removeChild(akProbe);
+          }
+        }
+
+        // Pack into Page -> Column (Col 1 -> Col 2 -> ... -> Next Page)
+        type PageCols = HTMLElement[][];
+        const pages: PageCols[] = [
+          Array.from({ length: colCount }, () => [] as HTMLElement[]),
+        ];
+        let pageIdx = 0;
+        let colIdx = 0;
+        let colUsed = 0;
+        const pageColMax = (p: number) =>
+          Math.max(80, dims.pageHpx - (p === 0 ? headerH : 0) - 4);
+
+        for (let i = 0; i < items.length; i += 1) {
+          const item = items[i];
+          const nextItem = items[i + 1];
+          const effectiveH =
+            item.isBanner && nextItem ? item.height + nextItem.height : item.height;
+
+          if (colUsed > 0 && colUsed + effectiveH > pageColMax(pageIdx)) {
+            colIdx += 1;
+            colUsed = 0;
+            if (colIdx >= colCount) {
+              pageIdx += 1;
+              colIdx = 0;
+              pages.push(
+                Array.from({ length: colCount }, () => [] as HTMLElement[]),
+              );
+            }
+          }
+          pages[pageIdx][colIdx].push(item.node);
+          colUsed += item.height;
+        }
+
+        const nextSlices: PageSlice[] = pages.map((colsArr, pIdx) => {
+          const pageNode = document.createElement("div");
+          pageNode.className = [
+            styles.content,
+            options.boldQuestionTitles ? styles.boldQuestionTitles : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
+          if (pIdx === 0 && headerEl) {
+            pageNode.appendChild(headerEl.cloneNode(true));
+          }
+          const grid = document.createElement("div");
+          grid.style.display = "grid";
+          grid.style.gridTemplateColumns = `repeat(${colCount}, minmax(0, 1fr))`;
+          grid.style.columnGap = `${colGapPx}px`;
+          grid.style.alignItems = "start";
+          for (const colNodes of colsArr) {
+            const colDiv = document.createElement("div");
+            colDiv.style.display = "flex";
+            colDiv.style.flexDirection = "column";
+            colDiv.style.gap = "4px";
+            for (const n of colNodes) colDiv.appendChild(n);
+            grid.appendChild(colDiv);
+          }
+          pageNode.appendChild(grid);
+          return { startY: 0, endY: dims.pageHpx, pageNode };
+        });
+
+        setSlices(nextSlices);
+        setSourceNode(root);
+        return;
+      }
+
       const rootRect = root.getBoundingClientRect();
       const blocks = collectBreakableBlocks(root);
       const pageMaxH = dims.pageHpx;
@@ -338,7 +503,7 @@ export function PrintImposition({
               Math.max(pageStart + 1, Math.ceil(lineBreak.fitBottom) + 1),
             );
             nextSlices.push({ startY: pageStart, endY });
-            pageStart = Math.floor(lineBreak.nextTop);
+            pageStart = Math.max(endY, Math.floor(lineBreak.nextTop));
             prevBottom = pageStart;
             continue;
           }
@@ -349,7 +514,7 @@ export function PrintImposition({
               Math.max(pageStart + 1, Math.ceil(prevBottom) + 1),
             );
             nextSlices.push({ startY: pageStart, endY });
-            pageStart = Math.floor(top);
+            pageStart = Math.max(endY, Math.floor(top));
           } else {
             break;
           }

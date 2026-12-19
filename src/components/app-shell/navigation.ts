@@ -9,7 +9,10 @@ export type NavItem = {
 };
 
 /** The same item once its label has been translated for the current locale. */
-export type ShellNavItem = Omit<NavItem, "label"> & { label: string };
+export type ShellNavItem = Omit<NavItem, "label"> & {
+  label: string;
+  badgeCount?: number;
+};
 
 export const institutionNav: NavItem[] = [
   { label: "Home", href: "/home" },

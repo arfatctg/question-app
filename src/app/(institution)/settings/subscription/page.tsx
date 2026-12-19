@@ -1,6 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, CreditCard, Receipt } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarClock,
+  CheckCircle2,
+  CreditCard,
+  Layers,
+  Lock,
+  Receipt,
+  Sparkles,
+  Ticket,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -17,9 +27,20 @@ import type { Locale } from "@/i18n/locales";
 import { getLocale, getT } from "@/i18n/server";
 import type { Translate } from "@/i18n/translate";
 import { bdt, invoiceStatus } from "@/lib/master-labels";
+import { db } from "@/lib/db";
+import { paymentProviders } from "@/lib/payments";
+import {
+  CLASS_GROUP_LABEL,
+  parseEntitlements,
+  PLAN_TIER_LABEL,
+  type ClassGroupKey,
+} from "@/lib/plan-pricing";
+import { loadPlanPricingConfig } from "@/lib/plan-pricing-server";
 import { PERMISSIONS } from "@/lib/permissions";
+import { QUOTA } from "@/lib/quota";
 import { loadInvoices, loadSubscription } from "@/lib/subscription";
 import type { InvoiceSummary } from "@/lib/subscription";
+import { PlanCalculator, type CalculatorClassItem } from "./plan-calculator";
 import {
   accessLevel,
   DAY,
@@ -60,17 +81,6 @@ const money = new Intl.NumberFormat("en-BD", {
   currency: "BDT",
   maximumFractionDigits: 0,
 });
-
-function Detail({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1 border-b border-border/60 py-3 last:border-0">
-      <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-        {label}
-      </dt>
-      <dd className="text-sm">{value || "—"}</dd>
-    </div>
-  );
-}
 
 function UsageBar({
   t,
@@ -121,10 +131,24 @@ function PlanBody({
   t,
   locale,
   summary,
+  effectivePriceBdt,
+  entitlements,
+  groupUsages,
+  paperCredits,
 }: {
   t: Translate;
   locale: Locale;
   summary: SubscriptionSummary;
+  effectivePriceBdt: number;
+  entitlements: ReturnType<typeof parseEntitlements>;
+  groupUsages: {
+    group: ClassGroupKey;
+    papersUsed: number;
+    papersLimit: number | null;
+    scansUsed: number;
+    scansLimit: number | null;
+  }[];
+  paperCredits: number;
 }) {
   const level = accessLevel(summary);
   const status = effectiveStatus(summary);
@@ -139,8 +163,17 @@ function PlanBody({
     new Date(periodEnd.getTime() + GRACE_DAYS * DAY),
   );
 
+  const planHeading = entitlements
+    ? entitlements.mode === "BUNDLE"
+      ? `${PLAN_TIER_LABEL[entitlements.tier ?? "STANDARD"]} · ${(entitlements.classGroups ?? []).map((g) => CLASS_GROUP_LABEL[g]).join(", ") || t("No groups")}`
+      : t("Custom ({classes} classes, {subjects} subjects)", {
+          classes: entitlements.allowedClassIds?.length ?? 0,
+          subjects: entitlements.allowedSubjects?.length ?? 0,
+        })
+    : summary.planName;
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       {notice ? (
         <div
           className={`flex flex-col gap-0.5 rounded-2xl px-4 py-3 text-sm ${NOTICE_TONE[notice.tone]}`}
@@ -150,36 +183,77 @@ function PlanBody({
         </div>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <Card className="gap-3 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-xl font-medium">{summary.planName}</h2>
-              <p className="text-sm text-muted-foreground">
-                {t("{days}-day yearly package · plan {plan}", {
-                  days: summary.durationDays,
-                  plan: summary.planCode,
-                })}
-              </p>
+      {/* Modern Hero Plan Card */}
+      <Card className="gap-5 border-border/80 bg-white p-6 shadow-xs">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand">
+              <Sparkles className="size-5" />
             </div>
-            <Badge variant={meta.variant}>{meta.label}</Badge>
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-xl font-semibold tracking-tight">
+                  {planHeading}
+                </h2>
+                <Badge variant={meta.variant}>{meta.label}</Badge>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                {entitlements ? (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-muted/30 px-2.5 py-0.5 font-medium text-foreground">
+                    {entitlements.resultCardEnabled ? (
+                      <>
+                        <CheckCircle2 className="size-3.5 text-emerald-600" />
+                        {t("Result Card: Enabled")}
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="size-3.5 text-muted-foreground" />
+                        {t("Result Card: Locked")}
+                      </>
+                    )}
+                  </span>
+                ) : null}
+                <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-muted/30 px-2.5 py-0.5 font-medium text-foreground">
+                  <Ticket className="size-3.5 text-brand" />
+                  {t("Pay-per-paper credits")}: {paperCredits}
+                </span>
+              </div>
+            </div>
           </div>
 
-          <dl className="mt-1 grid gap-x-8 sm:grid-cols-2">
-            <Detail
-              label={t("Price")}
-              value={t("{price} / year", {
-                price: money.format(summary.priceBdt),
-              })}
-            />
-            <Detail
-              label={status === "TRIAL" ? t("Trial ends") : t("Renews on")}
-              value={formatDate(locale, periodEnd)}
-            />
-            <Detail
-              label={t("Days remaining")}
-              value={
-                level === "GRACE"
+          <div className="text-left sm:text-right">
+            <div className="text-2xl font-bold tracking-tight tabular-nums">
+              {t("{price} / year", { price: money.format(effectivePriceBdt) })}
+            </div>
+            <div className="text-xs text-muted-foreground">
+              {summary.cancelAtPeriodEnd
+                ? t("Ends at the current period")
+                : t("Auto-renews")}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid gap-3 border-t border-border/60 pt-4 sm:grid-cols-3">
+          <div className="flex items-center gap-3 rounded-xl bg-muted/30 px-4 py-3">
+            <CalendarClock className="size-4 shrink-0 text-brand" />
+            <div>
+              <div className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                {status === "TRIAL" ? t("Trial ends") : t("Renews on")}
+              </div>
+              <div className="text-sm font-semibold">
+                {formatDate(locale, periodEnd)}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 rounded-xl bg-muted/30 px-4 py-3">
+            <Layers className="size-4 shrink-0 text-brand" />
+            <div>
+              <div className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                {t("Days remaining")}
+              </div>
+              <div className="text-sm font-semibold tabular-nums">
+                {level === "GRACE"
                   ? t.plural(graceLeft, {
                       one: "{count} day of grace",
                       other: "{count} days of grace",
@@ -189,46 +263,99 @@ function PlanBody({
                         one: "{count} day",
                         other: "{count} days",
                       })
-                    : t("Expired")
-              }
-            />
-            <Detail
-              label={t("Cancellation")}
-              value={
-                summary.cancelAtPeriodEnd
-                  ? t("Ends at the current period")
-                  : t("Auto-renews")
-              }
-            />
-          </dl>
+                    : t("Expired")}
+              </div>
+            </div>
+          </div>
 
-          <p className="mt-2 text-sm text-muted-foreground">
-            {t(
-              "Renewals are approved by the platform team after payment. Contact them with your institution ID when you are ready to renew — online payment will be available soon.",
-            )}
-          </p>
-        </Card>
+          <div className="flex items-center gap-3 rounded-xl bg-muted/30 px-4 py-3">
+            <CreditCard className="size-4 shrink-0 text-brand" />
+            <div>
+              <div className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                {t("Questions")}
+              </div>
+              <div className="text-sm font-semibold tabular-nums">
+                {summary.questionCount.toLocaleString("en-US")} ·{" "}
+                {entitlements || summary.maxQuestions === null
+                  ? t("unlimited")
+                  : summary.maxQuestions.toLocaleString("en-US")}
+              </div>
+            </div>
+          </div>
+        </div>
+      </Card>
 
-        <Card className="gap-5 p-5">
-          <h2 className="text-xl font-medium">{t("Usage")}</h2>
-          <UsageBar
-            t={t}
-            label={t("Questions")}
-            used={summary.questionCount}
-            limit={summary.maxQuestions}
-          />
-          <UsageBar
-            t={t}
-            label={t("Papers")}
-            used={summary.paperCount}
-            limit={summary.maxPapers}
-          />
+      {/* Quota Cards Grid */}
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {entitlements?.mode === "BUNDLE" ? (
+          groupUsages.map((gu) => (
+            <Card
+              key={gu.group}
+              className="gap-4 border-border/80 bg-white p-5 shadow-xs"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-base font-semibold">
+                  {CLASS_GROUP_LABEL[gu.group]}
+                </span>
+                <Badge variant="muted">{t("Yearly")}</Badge>
+              </div>
+              <UsageBar
+                t={t}
+                label={t("Question papers (yearly)")}
+                used={gu.papersUsed}
+                limit={gu.papersLimit}
+              />
+              <UsageBar
+                t={t}
+                label={t("AI Scans (yearly)")}
+                used={gu.scansUsed}
+                limit={gu.scansLimit}
+              />
+            </Card>
+          ))
+        ) : entitlements?.mode === "CUSTOM" ? (
+          <Card className="gap-3 border-border/80 bg-white p-5 shadow-xs md:col-span-2">
+            <div className="flex items-center justify-between">
+              <span className="text-base font-semibold">
+                {t("Custom (Per Class / Per Subject)")}
+              </span>
+              <Badge variant="success">{t("Unlimited")}</Badge>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {t(
+                "Your selected classes & subjects have unlimited question papers and AI scans for the year.",
+              )}
+            </p>
+          </Card>
+        ) : (
+          <Card className="gap-4 border-border/80 bg-white p-5 shadow-xs">
+            <span className="text-base font-semibold">{t("Usage")}</span>
+            <UsageBar
+              t={t}
+              label={t("Papers")}
+              used={summary.paperCount}
+              limit={summary.maxPapers}
+            />
+          </Card>
+        )}
+
+        <Card className="gap-4 border-border/80 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-base font-semibold">{t("Staff accounts")}</span>
+            <Badge variant="muted">{t("Workspace")}</Badge>
+          </div>
           <UsageBar
             t={t}
             label={t("Staff accounts")}
             used={summary.staffCount}
             limit={summary.maxStaff}
           />
+          <div className="flex items-center justify-between border-t border-border/60 pt-3 text-sm">
+            <span className="text-muted-foreground">
+              {t("Pay-per-paper credits")}
+            </span>
+            <span className="font-semibold tabular-nums">{paperCredits}</span>
+          </div>
         </Card>
       </div>
     </div>
@@ -245,7 +372,7 @@ function InvoiceHistory({
   invoices: InvoiceSummary[];
 }) {
   return (
-    <Card className="overflow-hidden">
+    <Card className="overflow-hidden border-border/80 bg-white shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-4">
         <div>
           <h2 className="text-xl font-medium">{t("Invoices & payments")}</h2>
@@ -317,10 +444,101 @@ export default async function SubscriptionPage() {
   const tenant = await requireTenant();
   const [t, locale] = await Promise.all([getT(), getLocale()]);
   requirePermission(tenant, PERMISSIONS.subscriptionView);
-  const [summary, invoices] = await Promise.all([
-    loadSubscription(tenant.institution.id),
-    loadInvoices(tenant.institution.id),
-  ]);
+  const [summary, invoices, pricingConfig, instRow, subRow, classRows] =
+    await Promise.all([
+      loadSubscription(tenant.institution.id),
+      loadInvoices(tenant.institution.id),
+      loadPlanPricingConfig(),
+      db.institution.findUnique({
+        where: { id: tenant.institution.id },
+        select: { paperCredits: true },
+      }),
+      db.subscription.findFirst({
+        where: { institutionId: tenant.institution.id, status: { not: "EXPIRED" } },
+        orderBy: [{ createdAt: "desc" }],
+        select: { startedAt: true, currentPeriodStart: true, currentPeriodEnd: true, entitlements: true },
+      }),
+      db.class.findMany({
+        where: { isActive: true },
+        orderBy: { level: "asc" },
+        select: {
+          id: true,
+          name: true,
+          level: true,
+          subjects: {
+            where: { isActive: true, subject: { isActive: true } },
+            orderBy: { subject: { name: "asc" } },
+            select: { subject: { select: { id: true, name: true } } },
+          },
+        },
+      }),
+    ]);
+
+  const entitlements = subRow ? parseEntitlements(subRow.entitlements) : null;
+  const paperCredits = instRow?.paperCredits ?? 0;
+  const calculatorClasses: CalculatorClassItem[] = classRows.map((c) => ({
+    id: c.id,
+    name: c.name,
+    level: c.level,
+    subjects: c.subjects.map((cs) => cs.subject),
+  }));
+
+  type GroupUsage = {
+    group: ClassGroupKey;
+    papersUsed: number;
+    papersLimit: number | null;
+    scansUsed: number;
+    scansLimit: number | null;
+  };
+
+  let groupUsages: GroupUsage[] = [];
+  if (entitlements?.mode === "BUNDLE" && subRow) {
+    const periodStart = subRow.currentPeriodStart ?? subRow.startedAt;
+    const periodEnd = subRow.currentPeriodEnd;
+    const groups = entitlements.classGroups ?? [];
+    const tier = entitlements.tier ?? "STANDARD";
+
+    groupUsages = await Promise.all(
+      groups.map(async (g) => {
+        const levelFilter =
+          g === "PLAY_5" ? { lte: 5 } : g === "SIX_10" ? { gte: 6, lte: 10 } : { gte: 11 };
+        const [papersUsed, scanCounter] = await Promise.all([
+          db.paper.count({
+            where: {
+              institutionId: tenant.institution.id,
+              deletedAt: null,
+              createdAt: { gte: periodStart, lt: periodEnd },
+              class: { level: levelFilter },
+            },
+          }),
+          db.usageCounter.findUnique({
+            where: {
+              institutionId_key_periodStart: {
+                institutionId: tenant.institution.id,
+                key: `${QUOTA.extraction}:${g}`,
+                periodStart,
+              },
+            },
+            select: { used: true },
+          }),
+        ]);
+        const customLim = entitlements.customLimits?.[g];
+        return {
+          group: g,
+          papersUsed,
+          papersLimit:
+            customLim?.papers !== undefined
+              ? customLim.papers
+              : pricingConfig.tiers[tier].limits[g].papers,
+          scansUsed: scanCounter?.used ?? 0,
+          scansLimit:
+            customLim?.scans !== undefined
+              ? customLim.scans
+              : pricingConfig.tiers[tier].limits[g].scans,
+        };
+      }),
+    );
+  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -341,10 +559,22 @@ export default async function SubscriptionPage() {
       />
 
       {summary ? (
-        <PlanBody t={t} locale={locale} summary={summary} />
+        <PlanBody
+          t={t}
+          locale={locale}
+          summary={summary}
+          effectivePriceBdt={
+            summary.priceBdt > 0
+              ? summary.priceBdt
+              : (invoices[0]?.amountBdt ?? 0)
+          }
+          entitlements={entitlements}
+          groupUsages={groupUsages}
+          paperCredits={paperCredits}
+        />
       ) : (
-        <Card className="items-start gap-3 p-6">
-          <span className="flex size-11 items-center justify-center rounded-full bg-white">
+        <Card className="items-start gap-3 border-border/80 bg-white p-6 shadow-xs">
+          <span className="flex size-11 items-center justify-center rounded-2xl bg-brand-50 text-brand">
             <CreditCard className="size-5" />
           </span>
           <h2 className="text-xl font-medium">{t("No plan on record")}</h2>
@@ -357,8 +587,27 @@ export default async function SubscriptionPage() {
               },
             )}
           </p>
+          {paperCredits > 0 ? (
+            <Badge variant="brand">
+              {t("Pay-per-paper credits")}: {paperCredits}
+            </Badge>
+          ) : null}
         </Card>
       )}
+
+      <PlanCalculator
+        pricingConfig={pricingConfig}
+        classes={calculatorClasses}
+        piprapayEnabled={paymentProviders.PIPRAPAY.configured()}
+        activePlanNotice={
+          summary && effectiveStatus(summary) === "ACTIVE"
+            ? t(
+                "You currently have an active plan (valid until {date}). Submitting a new plan purchase will replace it once approved.",
+                { date: formatDate(locale, periodEndOf(summary)) },
+              )
+            : undefined
+        }
+      />
 
       <InvoiceHistory t={t} locale={locale} invoices={invoices} />
     </div>

@@ -2,6 +2,14 @@ import { db } from "@/lib/db";
 import { loadGenerationGrant } from "@/lib/ai/generation-grant";
 import { getBooksEnabled } from "@/lib/platform-settings";
 import {
+  classGroupForLevel,
+  CLASS_GROUP_LABEL,
+  parseEntitlements,
+  type ClassGroupKey,
+  type SubscriptionEntitlements,
+} from "@/lib/plan-pricing";
+import { loadPlanPricingConfig } from "@/lib/plan-pricing-server";
+import {
   getSubscriptionAccess,
   readOnlyMessage,
 } from "@/lib/subscription-access";
@@ -71,42 +79,107 @@ export type PlanLimits = {
   maxPapers: number | null;
   maxStaff: number | null;
   features: Record<string, unknown>;
+  entitlements: SubscriptionEntitlements | null;
+  periodStart: Date | null;
+  periodEnd: Date | null;
+  paperCredits: number;
 };
 
 /** The newest plan for one institution, or null once every row has expired. */
 export async function loadPlanLimits(
   institutionId: string,
 ): Promise<PlanLimits | null> {
-  const subscription = await db.subscription.findFirst({
-    where: {
-      institutionId,
-      status: { not: "EXPIRED" },
-    },
-    orderBy: [{ createdAt: "desc" }],
-    select: {
-      plan: {
-        select: {
-          maxQuestions: true,
-          maxPapers: true,
-          maxStaff: true,
-          features: true,
+  const [subscription, institution] = await Promise.all([
+    db.subscription.findFirst({
+      where: {
+        institutionId,
+        status: { not: "EXPIRED" },
+      },
+      orderBy: [{ createdAt: "desc" }],
+      select: {
+        startedAt: true,
+        currentPeriodStart: true,
+        currentPeriodEnd: true,
+        entitlements: true,
+        plan: {
+          select: {
+            maxQuestions: true,
+            maxPapers: true,
+            maxStaff: true,
+            features: true,
+          },
         },
       },
-    },
-  });
+    }),
+    db.institution.findUnique({
+      where: { id: institutionId },
+      select: { paperCredits: true },
+    }),
+  ]);
   if (!subscription) return null;
 
+  const entitlements = parseEntitlements(subscription.entitlements);
   return {
-    maxQuestions: subscription.plan.maxQuestions ?? null,
+    maxQuestions: entitlements ? null : (subscription.plan.maxQuestions ?? null),
     maxPapers: subscription.plan.maxPapers ?? null,
     maxStaff: subscription.plan.maxStaff ?? null,
     features: (subscription.plan.features ?? {}) as Record<string, unknown>,
+    entitlements,
+    periodStart: subscription.currentPeriodStart ?? subscription.startedAt,
+    periodEnd: subscription.currentPeriodEnd,
+    paperCredits: institution?.paperCredits ?? 0,
   };
+}
+
+export type QuotaScope = {
+  classId?: string;
+  subjectId?: string;
+  classGroup?: ClassGroupKey;
+};
+
+function levelWhereForGroup(group: ClassGroupKey) {
+  if (group === "PLAY_5") return { lte: 5 };
+  if (group === "SIX_10") return { gte: 6, lte: 10 };
+  return { gte: 11 };
+}
+
+async function resolveScopeGroup(scope?: QuotaScope): Promise<ClassGroupKey | null> {
+  if (!scope) return null;
+  if (scope.classGroup) return scope.classGroup;
+  if (!scope.classId) return null;
+  const cls = await db.class.findUnique({
+    where: { id: scope.classId },
+    select: { level: true },
+  });
+  return cls ? classGroupForLevel(cls.level) : null;
+}
+
+function isCustomCovered(
+  entitlements: SubscriptionEntitlements,
+  scope?: QuotaScope,
+): boolean {
+  if (!scope?.classId) {
+    return (
+      (entitlements.allowedClassIds?.length ?? 0) > 0 ||
+      (entitlements.allowedSubjects?.length ?? 0) > 0
+    );
+  }
+  if (entitlements.allowedClassIds?.includes(scope.classId)) return true;
+  if (
+    scope.subjectId &&
+    entitlements.allowedSubjects?.some(
+      (s) => s.classId === scope.classId && s.subjectId === scope.subjectId,
+    )
+  ) {
+    return true;
+  }
+  return false;
 }
 
 export async function quotaLimit(
   institutionId: string,
   key: QuotaKey,
+  scope?: QuotaScope,
 ): Promise<number | null> {
   // A generation grant is the only thing that meters AI generation: it applies
   // even without a plan, and no grant leaves the platform's own spending uncapped.
@@ -124,6 +197,38 @@ export async function quotaLimit(
 
   const plan = await loadPlanLimits(institutionId);
   if (!plan) return 0;
+
+  if (key === QUOTA.extraction && plan.entitlements) {
+    const ent = plan.entitlements;
+    if (ent.mode === "CUSTOM") {
+      return isCustomCovered(ent, scope) ? null : 0;
+    }
+    const group = await resolveScopeGroup(scope);
+    const groups = ent.classGroups ?? [];
+    if (group) {
+      if (!groups.includes(group)) return 0;
+      const custom = ent.customLimits?.[group]?.scans;
+      if (custom !== undefined) return custom;
+      const config = await loadPlanPricingConfig();
+      const tier = ent.tier ?? "STANDARD";
+      return config.tiers[tier].limits[group].scans;
+    }
+    // No specific class/group provided (e.g. summary view): pick first included group
+    if (groups.length === 0) return 0;
+    const config = await loadPlanPricingConfig();
+    const tier = ent.tier ?? "STANDARD";
+    let sum = 0;
+    for (const g of groups) {
+      const lim =
+        ent.customLimits?.[g]?.scans !== undefined
+          ? ent.customLimits[g]!.scans
+          : config.tiers[tier].limits[g].scans;
+      if (lim === null) return null;
+      sum += lim;
+    }
+    return sum;
+  }
+
   return featureLimit(plan.features, QUOTA_FEATURE[key]);
 }
 
@@ -136,17 +241,50 @@ export type QuotaState = {
   periodEnd: Date;
 };
 
+async function resolveQuotaWindowAndKey(
+  institutionId: string,
+  key: QuotaKey,
+  now: Date,
+  scope?: QuotaScope,
+): Promise<{
+  periodStart: Date;
+  periodEnd: Date;
+  counterKey: string;
+  yearly: boolean;
+}> {
+  if (key === QUOTA.extraction) {
+    const plan = await loadPlanLimits(institutionId);
+    if (plan?.entitlements && plan.periodStart && plan.periodEnd) {
+      const group = await resolveScopeGroup(scope);
+      return {
+        periodStart: plan.periodStart,
+        periodEnd: plan.periodEnd,
+        counterKey: group ? `${key}:${group}` : key,
+        yearly: true,
+      };
+    }
+  }
+  const { periodStart, periodEnd } = quotaWindow(now);
+  return { periodStart, periodEnd, counterKey: key, yearly: false };
+}
+
 export async function readQuota(
   institutionId: string,
   key: QuotaKey,
   now: Date = new Date(),
+  scope?: QuotaScope,
 ): Promise<QuotaState> {
-  const { periodStart, periodEnd } = quotaWindow(now);
+  const { periodStart, periodEnd, counterKey } =
+    await resolveQuotaWindowAndKey(institutionId, key, now, scope);
   const [limit, counter] = await Promise.all([
-    quotaLimit(institutionId, key),
+    quotaLimit(institutionId, key, scope),
     db.usageCounter.findUnique({
       where: {
-        institutionId_key_periodStart: { institutionId, key, periodStart },
+        institutionId_key_periodStart: {
+          institutionId,
+          key: counterKey,
+          periodStart,
+        },
       },
       select: { used: true },
     }),
@@ -176,13 +314,19 @@ export async function consumeQuota(
   key: QuotaKey,
   amount = 1,
   now: Date = new Date(),
+  scope?: QuotaScope,
 ): Promise<QuotaConsumeResult> {
-  const { periodStart, periodEnd } = quotaWindow(now);
-  const limit = await quotaLimit(institutionId, key);
+  const { periodStart, periodEnd, counterKey, yearly } =
+    await resolveQuotaWindowAndKey(institutionId, key, now, scope);
+  const limit = await quotaLimit(institutionId, key, scope);
 
   const existing = await db.usageCounter.findUnique({
     where: {
-      institutionId_key_periodStart: { institutionId, key, periodStart },
+      institutionId_key_periodStart: {
+        institutionId,
+        key: counterKey,
+        periodStart,
+      },
     },
     select: { used: true },
   });
@@ -199,7 +343,9 @@ export async function consumeQuota(
   if (limit !== null && used + amount > limit) {
     return {
       ok: false,
-      error: `${QUOTA_LABEL[key]} limit reached for this month (${used} of ${limit}). It resets on the 1st.`,
+      error: yearly
+        ? `${QUOTA_LABEL[key]} limit reached for this year (${used} of ${limit}).`
+        : `${QUOTA_LABEL[key]} limit reached for this month (${used} of ${limit}). It resets on the 1st.`,
       used,
       limit,
     };
@@ -207,11 +353,15 @@ export async function consumeQuota(
 
   const counter = await db.usageCounter.upsert({
     where: {
-      institutionId_key_periodStart: { institutionId, key, periodStart },
+      institutionId_key_periodStart: {
+        institutionId,
+        key: counterKey,
+        periodStart,
+      },
     },
     create: {
       institutionId,
-      key,
+      key: counterKey,
       periodStart,
       periodEnd,
       used: amount,
@@ -234,10 +384,21 @@ export async function releaseQuota(
   key: QuotaKey,
   amount = 1,
   now: Date = new Date(),
+  scope?: QuotaScope,
 ) {
-  const { periodStart } = quotaWindow(now);
+  const { periodStart, counterKey } = await resolveQuotaWindowAndKey(
+    institutionId,
+    key,
+    now,
+    scope,
+  );
   await db.usageCounter.updateMany({
-    where: { institutionId, key, periodStart, used: { gte: amount } },
+    where: {
+      institutionId,
+      key: counterKey,
+      periodStart,
+      used: { gte: amount },
+    },
     data: { used: { decrement: amount } },
   });
 }
@@ -341,12 +502,127 @@ export async function questionCapacity(
   return capacity(institutionId, "questions", additional);
 }
 
-/** Checks the plan's paper allowance before creating another paper. */
+export type PaperCapacityResult = CapacityResult & {
+  usesCredit?: boolean;
+};
+
+/** Checks the plan's paper allowance (or pay-per-paper credits) before creating another paper. */
 export async function paperCapacity(
   institutionId: string,
   additional = 1,
-): Promise<CapacityResult> {
-  return capacity(institutionId, "papers", additional);
+  scope?: QuotaScope,
+): Promise<PaperCapacityResult> {
+  const [access, plan, inst] = await Promise.all([
+    getSubscriptionAccess(institutionId),
+    loadPlanLimits(institutionId),
+    db.institution.findUnique({
+      where: { id: institutionId },
+      select: { paperCredits: true },
+    }),
+  ]);
+  const paperCredits = inst?.paperCredits ?? 0;
+
+  if (access.readOnly || !plan) {
+    if (paperCredits >= additional) {
+      return { ok: true, used: 0, limit: null, usesCredit: true };
+    }
+    if (access.readOnly && access.status !== "NONE") {
+      return { ok: false, error: readOnlyMessage(access), used: 0, limit: 0 };
+    }
+    return {
+      ok: false,
+      error:
+        "No active subscription was found for this institution. Subscribe to a plan or purchase pay-per-paper credits.",
+      used: 0,
+      limit: 0,
+    };
+  }
+
+  const ent = plan.entitlements;
+  if (!ent) {
+    const legacy = await capacity(institutionId, "papers", additional);
+    if (!legacy.ok && paperCredits >= additional) {
+      return { ok: true, used: legacy.used, limit: legacy.limit, usesCredit: true };
+    }
+    return legacy;
+  }
+
+  if (ent.mode === "CUSTOM") {
+    if (isCustomCovered(ent, scope)) {
+      return { ok: true, used: 0, limit: null };
+    }
+    if (paperCredits >= additional) {
+      return { ok: true, used: 0, limit: null, usesCredit: true };
+    }
+    return {
+      ok: false,
+      error:
+        "Your custom plan does not include this class or subject. Upgrade your plan or use a pay-per-paper credit.",
+      used: 0,
+      limit: 0,
+    };
+  }
+
+  const group = await resolveScopeGroup(scope);
+  const groups = ent.classGroups ?? [];
+  if (group) {
+    if (!groups.includes(group)) {
+      if (paperCredits >= additional) {
+        return { ok: true, used: 0, limit: null, usesCredit: true };
+      }
+      return {
+        ok: false,
+        error: `Your plan does not include ${CLASS_GROUP_LABEL[group]}. Upgrade your plan or use a pay-per-paper credit.`,
+        used: 0,
+        limit: 0,
+      };
+    }
+
+    const customLim = ent.customLimits?.[group]?.papers;
+    const limit =
+      customLim !== undefined
+        ? customLim
+        : (await loadPlanPricingConfig()).tiers[ent.tier ?? "STANDARD"].limits[
+            group
+          ].papers;
+
+    const used = await db.paper.count({
+      where: {
+        institutionId,
+        deletedAt: null,
+        ...(plan.periodStart && plan.periodEnd
+          ? { createdAt: { gte: plan.periodStart, lt: plan.periodEnd } }
+          : {}),
+        class: { level: levelWhereForGroup(group) },
+      },
+    });
+
+    if (limit !== null && used + additional > limit) {
+      if (paperCredits >= additional) {
+        return { ok: true, used, limit, usesCredit: true };
+      }
+      return {
+        ok: false,
+        error: `Your plan includes ${limit} question papers for ${CLASS_GROUP_LABEL[group]} this year and ${used} are used.`,
+        used,
+        limit,
+      };
+    }
+    return { ok: true, used, limit };
+  }
+
+  return { ok: true, used: 0, limit: null };
+}
+
+export async function consumePaperCredit(
+  institutionId: string,
+  amount = 1,
+): Promise<boolean> {
+  const res = await db.institution.updateMany({
+    where: { id: institutionId, paperCredits: { gte: amount } },
+    data: { paperCredits: { decrement: amount } },
+  });
+  return res.count > 0;
 }
 
 /**

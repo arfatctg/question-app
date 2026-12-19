@@ -4,6 +4,8 @@ import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
 import { computeClassResults, type MarkInput } from "@/lib/results";
+import { ResultCardLocked } from "@/components/institution/result-card-locked";
+import { hasResultCardAccess } from "@/lib/result-card-access";
 import { can, requireTenant } from "@/lib/tenant";
 import { ResultsDirectory } from "./results-directory";
 
@@ -20,6 +22,9 @@ export default async function ResultsPage({
   const tenant = await requireTenant();
   if (!can(tenant, PERMISSIONS.resultView) && !can(tenant, PERMISSIONS.examView)) {
     redirect("/home?denied=1");
+  }
+  if (!(await hasResultCardAccess(tenant.institution.id))) {
+    return <ResultCardLocked />;
   }
 
   const query = await searchParams;

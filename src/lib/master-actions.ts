@@ -13,6 +13,14 @@ import {
   PLATFORM_DEFAULTS_KEY,
 } from "@/lib/branding";
 import { db } from "@/lib/db";
+import {
+  parseEntitlements,
+  parsePlanPricingConfig,
+  type PlanPricingConfig,
+  type SubscriptionEntitlements,
+} from "@/lib/plan-pricing";
+import { savePlanPricingConfig } from "@/lib/plan-pricing-server";
+import { fulfillPurchasePayment } from "@/lib/purchase-fulfillment";
 import { getT } from "@/i18n/server";
 import { sendMail } from "@/lib/mailer";
 import { hashPassword } from "@/lib/password";
@@ -2657,4 +2665,201 @@ export async function clearVoiceKey(
 
   refresh();
   return { success: t("Stored voice key removed.") };
+}
+
+export async function updatePlanPricingConfigAction(
+  config: PlanPricingConfig,
+): Promise<{ ok: true; config: PlanPricingConfig } | { error: string }> {
+  const session = await requireMaster(PERMISSIONS.subscriptionManage);
+  const saved = await savePlanPricingConfig(parsePlanPricingConfig(config));
+  await recordAudit({
+    action: "plan.pricing_config_updated",
+    entityType: "PlatformSetting",
+    entityId: "plan_pricing_config",
+    actorId: session.user.id,
+    metadata: saved as unknown as Prisma.InputJsonObject,
+  });
+  refresh();
+  return { ok: true, config: saved };
+}
+
+export async function assignModularSubscription(input: {
+  institutionId: string;
+  entitlements: SubscriptionEntitlements;
+  priceBdt: number;
+  days?: number;
+  status?: "TRIAL" | "ACTIVE" | "PAST_DUE";
+  notes?: string;
+}): Promise<{ ok: true; subscriptionId: string } | { error: string }> {
+  const t = await getT();
+  const session = await requireMaster(PERMISSIONS.subscriptionManage);
+
+  const institution = await db.institution.findUnique({
+    where: { id: input.institutionId },
+    select: { id: true, name: true },
+  });
+  if (!institution) return { error: t("Institution not found.") };
+
+  const parsedEnt = parseEntitlements(input.entitlements);
+  if (!parsedEnt) return { error: t("Invalid plan entitlements.") };
+
+  const days = Math.max(1, Math.min(3650, Math.round(input.days ?? 365)));
+  const priceBdt = Math.max(0, Math.round(input.priceBdt));
+  const status = input.status ?? "ACTIVE";
+  const now = new Date();
+  const end = new Date(now.getTime() + days * 86_400_000);
+
+  let basePlan = await db.plan.findFirst({
+    where: { code: "modular-plan" },
+    select: { id: true },
+  });
+  if (!basePlan) {
+    basePlan = await db.plan.create({
+      data: {
+        code: "modular-plan",
+        name: "Modular Subscription",
+        description: "Class-group and custom modular subscription.",
+        priceBdt: 0,
+        durationDays: 365,
+        trialDays: 0,
+        isActive: false,
+      },
+      select: { id: true },
+    });
+  }
+
+  await db.subscription.updateMany({
+    where: {
+      institutionId: institution.id,
+      status: { in: ["TRIAL", "ACTIVE", "PAST_DUE"] },
+    },
+    data: { status: "EXPIRED" },
+  });
+
+  const sub = await db.subscription.create({
+    data: {
+      institutionId: institution.id,
+      planId: basePlan.id,
+      status,
+      startedAt: now,
+      currentPeriodStart: now,
+      currentPeriodEnd: end,
+      trialEndsAt: status === "TRIAL" ? end : null,
+      entitlements: parsedEnt as unknown as Prisma.InputJsonObject,
+      notes: input.notes?.trim() || null,
+      createdById: session.user.id,
+    },
+    select: { id: true },
+  });
+
+  await db.institution.update({
+    where: { id: institution.id },
+    data: {
+      subscriptionEndsAt: end,
+      trialEndsAt: status === "TRIAL" ? end : null,
+    },
+  });
+
+  if (priceBdt > 0) {
+    const invoiceNumber = `INV-${now.getFullYear()}-${String(Date.now()).slice(-6)}`;
+    await db.invoice.create({
+      data: {
+        institutionId: institution.id,
+        subscriptionId: sub.id,
+        number: invoiceNumber,
+        amountBdt: priceBdt,
+        status: status === "ACTIVE" ? "PAID" : "OPEN",
+        paidAt: status === "ACTIVE" ? now : null,
+      },
+    });
+  }
+
+  await recordAudit({
+    action: "subscription.modular_assigned",
+    entityType: "Subscription",
+    entityId: sub.id,
+    institutionId: institution.id,
+    actorId: session.user.id,
+    metadata: {
+      priceBdt,
+      days,
+      status,
+      entitlements: parsedEnt as unknown as Prisma.InputJsonObject,
+    },
+  });
+
+  refresh();
+  return { ok: true, subscriptionId: sub.id };
+}
+
+export async function grantPaperCredits(input: {
+  institutionId: string;
+  credits: number;
+  notes?: string;
+}): Promise<{ ok: true; paperCredits: number } | { error: string }> {
+  const t = await getT();
+  const session = await requireMaster(PERMISSIONS.subscriptionManage);
+  const credits = Math.max(1, Math.min(10000, Math.round(input.credits)));
+
+  const inst = await db.institution.findUnique({
+    where: { id: input.institutionId },
+    select: { id: true },
+  });
+  if (!inst) return { error: t("Institution not found.") };
+
+  const updated = await db.institution.update({
+    where: { id: inst.id },
+    data: { paperCredits: { increment: credits } },
+    select: { paperCredits: true },
+  });
+
+  await recordAudit({
+    action: "institution.paper_credits_granted",
+    entityType: "Institution",
+    entityId: inst.id,
+    institutionId: inst.id,
+    actorId: session.user.id,
+    metadata: { credits, totalAfter: updated.paperCredits, notes: input.notes?.trim() || null },
+  });
+
+  refresh();
+  return { ok: true, paperCredits: updated.paperCredits };
+}
+
+export async function approvePendingPurchase(
+  paymentId: string,
+): Promise<{ ok: true } | { error: string }> {
+  const session = await requireMaster(PERMISSIONS.subscriptionManage);
+  const res = await fulfillPurchasePayment(paymentId, session.user.id);
+  if ("error" in res) return res;
+  refresh();
+  return { ok: true };
+}
+
+export async function rejectPendingPurchase(
+  paymentId: string,
+): Promise<{ ok: true } | { error: string }> {
+  const t = await getT();
+  const session = await requireMaster(PERMISSIONS.subscriptionManage);
+  const payment = await db.payment.findUnique({
+    where: { id: paymentId },
+    select: { id: true, institutionId: true, status: true },
+  });
+  if (!payment) return { error: t("Payment not found.") };
+  if (payment.status !== "PENDING") {
+    return { error: t("Payment is no longer pending.") };
+  }
+  await db.payment.update({
+    where: { id: payment.id },
+    data: { status: "FAILED" },
+  });
+  await recordAudit({
+    action: "purchase.rejected",
+    entityType: "Payment",
+    entityId: payment.id,
+    institutionId: payment.institutionId,
+    actorId: session.user.id,
+  });
+  refresh();
+  return { ok: true };
 }

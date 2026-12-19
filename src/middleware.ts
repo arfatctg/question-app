@@ -8,6 +8,7 @@ const AUTH_ENTRY_PAGES = new Set([
 ]);
 
 const PUBLIC_PAGES = new Set([
+  "/",
   ...AUTH_ENTRY_PAGES,
   "/accept-invite",
   "/no-access",
@@ -36,10 +37,6 @@ export async function middleware(request: NextRequest) {
   });
   const isPlatformAdmin = Boolean(token?.isPlatformAdmin);
   const landing = isPlatformAdmin ? "/master" : "/home";
-
-  if (pathname === "/") {
-    return NextResponse.redirect(publicUrl(token ? landing : "/login", request));
-  }
 
   if (AUTH_ENTRY_PAGES.has(pathname) && token) {
     return NextResponse.redirect(publicUrl(landing, request));

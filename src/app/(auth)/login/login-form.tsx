@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useActionState } from "react";
 import { AlertCircle, Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
+import { RegisterForm } from "@/components/auth/register-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,6 +20,7 @@ export function LoginForm({
   resetSuccess?: boolean;
 }) {
   const t = useT();
+  const [tab, setTab] = React.useState<"login" | "register">("login");
   const [state, dispatch, actionPending] = useActionState(
     authenticate,
     emptyActionState,
@@ -42,7 +44,46 @@ export function LoginForm({
   }, [state.requires2fa]);
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5">
+      <div className="grid grid-cols-2 rounded-xl border border-border/70 bg-muted/40 p-1">
+        <button
+          type="button"
+          onClick={() => setTab("login")}
+          className={`rounded-lg py-2 text-sm font-medium transition-colors ${
+            tab === "login"
+              ? "bg-white text-foreground shadow-xs"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {t("Sign in")}
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("register")}
+          className={`rounded-lg py-2 text-sm font-medium transition-colors ${
+            tab === "register"
+              ? "bg-white text-foreground shadow-xs"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {t("Register")}
+        </button>
+      </div>
+
+      {tab === "register" ? (
+        <div className="flex flex-col gap-4">
+          <div>
+            <h1 className="text-3xl font-semibold tracking-tight">
+              {t("Register")}
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {t("Create your institution account to start building papers or purchasing a plan.")}
+            </p>
+          </div>
+          <RegisterForm callbackUrl={callbackUrl} />
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">{t("Sign in")}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -145,5 +186,7 @@ export function LoginForm({
         {pending ? t("Signing in…") : t("Sign in")}
       </Button>
     </form>
+      )}
+    </div>
   );
 }

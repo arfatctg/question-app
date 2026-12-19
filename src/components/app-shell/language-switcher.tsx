@@ -36,7 +36,7 @@ export function LanguageSwitcher({ className }: { className?: string }) {
       <SelectTrigger
         aria-label={t("Language")}
         className={cn(
-          "h-[72px] w-auto shrink-0 gap-2 rounded-full border-transparent bg-surface px-6 text-sm font-medium",
+          "h-10 w-auto shrink-0 gap-2 rounded-xl border-border/80 bg-white px-3.5 text-sm font-medium shadow-xs",
           className,
         )}
       >

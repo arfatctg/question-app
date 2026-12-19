@@ -1432,4 +1432,264 @@ export const master = {
   "Textbook questions this month": "এই মাসের পাঠ্যবই প্রশ্ন",
   "Curriculum generation uses the NCTB syllabus. Textbook generation reads the text of published books only, and chapters without text are skipped. Every run is reviewed before questions reach the institution's library.":
     "কারিকুলাম জেনারেশন NCTB সিলেবাস ব্যবহার করে। পাঠ্যবই জেনারেশন শুধু প্রকাশিত বইয়ের লেখা পড়ে, আর লেখা নেই এমন অধ্যায় বাদ পড়ে। প্রশ্ন প্রতিষ্ঠানের লাইব্রেরিতে যাওয়ার আগে প্রতিটি রান রিভিউ করা হয়।",
+
+  // Modular plans & pricing
+  "Add credits": "ক্রেডিট যোগ করুন",
+  "AI Scans (yearly)": "AI স্ক্যান (বার্ষিক)",
+  "All (auto)": "সকল (স্বয়ংক্রিয়)",
+  "Assign modular plan — {name}": "মডুলার প্ল্যান নির্ধারণ করুন — {name}",
+  "Assign modular plan": "মডুলার প্ল্যান নির্ধারণ",
+  "Assign plan": "প্ল্যান নির্ধারণ করুন",
+  "Bundle (Basic / Standard / Premium)": "বান্ডিল (বেসিক / স্ট্যান্ডার্ড / প্রিমিয়াম)",
+  "Bundle Prices (TK / year)": "বান্ডিল মূল্য (টাকা / বছর)",
+  "Calculate yearly bundle or per-class/subject pricing, or pay ৳{perSet} per paper set without a yearly plan.":
+    "বার্ষিক বান্ডিল বা শ্রেণি/বিষয়ভিত্তিক মূল্য হিসাব করুন, অথবা বার্ষিক প্ল্যান ছাড়াই প্রতি প্রশ্নপত্র সেটে ৳{perSet} পরিশোধ করুন।",
+  "Choose a class-group bundle or pick individual classes & subjects (no service fee, unlimited papers & scans).":
+    "শ্রেণি-গ্রুপ বান্ডিল বেছে নিন অথবা নির্দিষ্ট শ্রেণি ও বিষয় নির্বাচন করুন (কোনো সার্ভিস ফি নেই, সীমাহীন প্রশ্নপত্র ও স্ক্যান)।",
+  "Class groups": "শ্রেণি গ্রুপ",
+  "Configure bundle prices, yearly paper & scan limits (leave blank for unlimited), Result Card fee, and pay-per-class/subject/set rates.":
+    "বান্ডিল মূল্য, বার্ষিক প্রশ্নপত্র ও স্ক্যান সীমা (সীমাহীন রাখতে খালি রাখুন), রেজাল্ট কার্ড ফি এবং শ্রেণি/বিষয়/সেটভিত্তিক হার নির্ধারণ করুন।",
+  "Credits to add": "যোগ করার ক্রেডিট",
+  "Custom ({classes} classes, {subjects} subjects)":
+    "কাস্টম ({classes}টি শ্রেণি, {subjects}টি বিষয়)",
+  "Custom (Per Class / Per Subject)": "কাস্টম (শ্রেণি / বিষয়ভিত্তিক)",
+  "Custom: {classes} classes · {subjects} subjects":
+    "কাস্টম: {classes}টি শ্রেণি · {subjects}টি বিষয়",
+  "Each credit allows creating 1 question paper set (৳{price} / set).":
+    "প্রতিটি ক্রেডিটে ১টি প্রশ্নপত্র সেট তৈরি করা যাবে (৳{price} / সেট)।",
+  "Estimated total": "আনুমানিক মোট",
+  "Estimated yearly total": "আনুমানিক বার্ষিক মোট",
+  "Final price (TK)": "চূড়ান্ত মূল্য (টাকা)",
+  "Grant pay-per-paper credits": "পে-পার-পেপার ক্রেডিট প্রদান করুন",
+  "Granted {count} paper credits (total: {total}).":
+    "{count}টি প্রশ্নপত্র ক্রেডিট প্রদান করা হয়েছে (মোট: {total})।",
+  "Include Result Card Module": "রেজাল্ট কার্ড মডিউল অন্তর্ভুক্ত করুন",
+  "Includes ৳{fee} annual service fee when any class group is selected.":
+    "যেকোনো শ্রেণি গ্রুপ নির্বাচন করলে ৳{fee} বার্ষিক সার্ভিস ফি যুক্ত হয়।",
+  "Invalid plan entitlements.": "অবৈধ প্ল্যান তথ্য।",
+  "Modular Plan & Yearly Quotas": "মডুলার প্ল্যান ও বার্ষিক সীমা",
+  "Modular Plan Pricing & Yearly Limits": "মডুলার প্ল্যান মূল্য ও বার্ষিক সীমা",
+  "Modular subscription assigned.": "মডুলার সাবস্ক্রিপশন নির্ধারণ করা হয়েছে।",
+  "No groups": "কোনো গ্রুপ নেই",
+  "No service fee · Unlimited papers & scans · ৳{p5}/yr Play–5 class, ৳{p6}/yr 6–12 class, ৳{sub}/yr per subject.":
+    "কোনো সার্ভিস ফি নেই · সীমাহীন প্রশ্নপত্র ও স্ক্যান · প্লে–৫ শ্রেণি ৳{p5}/বছর, ৬–১২ শ্রেণি ৳{p6}/বছর, প্রতি বিষয় ৳{sub}/বছর।",
+  "Paper credits": "প্রশ্নপত্র ক্রেডিট",
+  "Papers / Scans": "প্রশ্নপত্র / স্ক্যান",
+  "papers": "প্রশ্নপত্র",
+  "papers/yr": "প্রশ্নপত্র/বছর",
+  "Payment reference or note": "পেমেন্ট রেফারেন্স বা নোট",
+  "Pay-per-paper credits": "পে-পার-পেপার ক্রেডিট",
+  "Per Class 6–12 (TK/yr)": "প্রতি শ্রেণি ৬–১২ (টাকা/বছর)",
+  "Per Class Play–5 (TK/yr)": "প্রতি শ্রেণি প্লে–৫ (টাকা/বছর)",
+  "Per Set Question (TK)": "প্রতি সেট প্রশ্ন (টাকা)",
+  "Per Subject Play–12 (TK/yr)": "প্রতি বিষয় প্লে–১২ (টাকা/বছর)",
+  "Plan Estimator": "প্ল্যান হিসাবকারী",
+  "Plan pricing & limits updated.": "প্ল্যান মূল্য ও সীমা হালনাগাদ হয়েছে।",
+  "Play–10 (auto)": "প্লে–১০ (স্বয়ংক্রিয়)",
+  "Question papers (yearly)": "প্রশ্নপত্র (বার্ষিক)",
+  "Result Card (TK/yr)": "রেজাল্ট কার্ড (টাকা/বছর)",
+  "Result Card module is locked": "রেজাল্ট কার্ড মডিউল লক করা আছে",
+  "Result Card Module": "রেজাল্ট কার্ড মডিউল",
+  "Result Card: Enabled": "রেজাল্ট কার্ড: সক্রিয়",
+  "Result Card: Locked": "রেজাল্ট কার্ড: লক করা",
+  "Save pricing": "মূল্য সংরক্ষণ করুন",
+  "scans": "স্ক্যান",
+  "scans/yr": "স্ক্যান/বছর",
+  "Select at least one class group or Result Card.":
+    "অন্তত একটি শ্রেণি গ্রুপ বা রেজাল্ট কার্ড নির্বাচন করুন।",
+  "Select at least one class, subject, or Result Card.":
+    "অন্তত একটি শ্রেণি, বিষয় বা রেজাল্ট কার্ড নির্বাচন করুন।",
+  "Select classes (৳{p5}/yr Play–5, ৳{p6}/yr 6–12) or individual subjects (৳{sub}/yr)":
+    "শ্রেণি (প্লে–৫: ৳{p5}/বছর, ৬–১২: ৳{p6}/বছর) অথবা আলাদা বিষয় (৳{sub}/বছর) নির্বাচন করুন",
+  "Service Fee (TK/yr)": "সার্ভিস ফি (টাকা/বছর)",
+  "Tier": "স্তর",
+  "Unlocks Students, Marks Entry, Admit Cards, Results & Promotion.":
+    "শিক্ষার্থী, নম্বর এন্ট্রি, প্রবেশপত্র, ফলাফল ও প্রমোশন আনলক করে।",
+  "Yearly Limits (Papers / Scans — blank = Unlimited)":
+    "বার্ষিক সীমা (প্রশ্নপত্র / স্ক্যান — সীমাহীন রাখতে খালি রাখুন)",
+  "Your current plan does not include the Result Card module (Students, Marks, Admit Cards, Results & Promotion). Upgrade your plan to unlock it.":
+    "আপনার বর্তমান প্ল্যানে রেজাল্ট কার্ড মডিউল (শিক্ষার্থী, নম্বর, প্রবেশপত্র, ফলাফল ও প্রমোশন) অন্তর্ভুক্ত নেই। এটি আনলক করতে প্ল্যান আপগ্রেড করুন।",
+  "Your selected classes & subjects have unlimited question papers and AI scans for the year.":
+    "আপনার নির্বাচিত শ্রেণি ও বিষয়গুলোতে সারা বছরের জন্য সীমাহীন প্রশ্নপত্র ও AI স্ক্যান রয়েছে।",
+
+  // Self-purchase & approval
+  "{count} Pay-per-paper credits": "{count}টি পে-পার-পেপার ক্রেডিট",
+  "Approve & activate": "অনুমোদন ও সক্রিয় করুন",
+  "bKash / Nagad / Bank Transaction ID": "বিকাশ / নগদ / ব্যাংক ট্রানজেকশন আইডি",
+  "Buy Pay-Per-Paper Credits": "পে-পার-পেপার ক্রেডিট কিনুন",
+  "Create individual question papers anytime without a yearly subscription.":
+    "বার্ষিক সাবস্ক্রিপশন ছাড়াই যেকোনো সময় আলাদা প্রশ্নপত্র তৈরি করুন।",
+  "Credit purchase request submitted! Credits will be added once verified.":
+    "ক্রেডিট ক্রয়ের অনুরোধ জমা হয়েছে! যাচাই করার পর ক্রেডিট যোগ হবে।",
+  "e.g. TXN12345678": "যেমন: TXN12345678",
+  "Enter your payment transaction ID or reference.":
+    "আপনার পেমেন্ট ট্রানজেকশন আইডি বা রেফারেন্স লিখুন।",
+  "Invalid plan selection.": "অবৈধ প্ল্যান নির্বাচন।",
+  "No transaction ID": "কোনো ট্রানজেকশন আইডি নেই",
+  "Notes (optional)": "নোট (ঐচ্ছিক)",
+  "Number of paper sets": "প্রশ্নপত্র সেটের সংখ্যা",
+  "Pay online (PipraPay)": "অনলাইনে পরিশোধ করুন (PipraPay)",
+  "Payment is no longer pending.": "পেমেন্টটি আর অপেক্ষমাণ নেই।",
+  "Payment not found.": "পেমেন্ট পাওয়া যায়নি।",
+  "Pending purchase requests": "অপেক্ষমাণ ক্রয় অনুরোধ",
+  "Purchase approved and activated.": "ক্রয় অনুমোদিত ও সক্রিয় হয়েছে।",
+  "Purchase request rejected.": "ক্রয় অনুরোধ বাতিল করা হয়েছে।",
+  "Purchase request submitted! Our team will verify and activate it shortly.":
+    "ক্রয় অনুরোধ জমা হয়েছে! আমাদের দল যাচাই করে শীঘ্রই সক্রিয় করবে।",
+  "Purchase selected plan": "নির্বাচিত প্ল্যান কিনুন",
+  "Reject": "বাতিল করুন",
+  "Request {count} credits": "{count}টি ক্রেডিটের অনুরোধ করুন",
+  "Result Card": "রেজাল্ট কার্ড",
+  "Sender number or note": "প্রেরকের নম্বর বা নোট",
+  "set": "সেট",
+  "Submit purchase request": "ক্রয় অনুরোধ জমা দিন",
+
+  // Public homepage, registration & table class picker
+  "AI Paper Scan": "AI প্রশ্নপত্র স্ক্যান",
+  "An account with this email already exists.":
+    "এই ইমেইলে ইতিমধ্যেই একটি অ্যাকাউন্ট রয়েছে।",
+  "At least 8 characters": "কমপক্ষে ৮টি অক্ষর",
+  "Build CQ, MCQ & Mixed papers from NCTB curricula, scan printed papers with AI, and manage students, admit cards, marks & result cards — all in one place.":
+    "NCTB কারিকুলাম থেকে CQ, MCQ ও মিশ্র প্রশ্নপত্র তৈরি করুন, AI দিয়ে ছাপানো প্রশ্নপত্র স্ক্যান করুন এবং শিক্ষার্থী, প্রবেশপত্র, নম্বর ও রেজাল্ট কার্ড পরিচালনা করুন — এক জায়গায়।",
+  "Choose a yearly class-group bundle, pick individual classes or subjects, or pay per paper set.":
+    "বার্ষিক শ্রেণি-গ্রুপ বান্ডিল বেছে নিন, আলাদা শ্রেণি বা বিষয় নির্বাচন করুন, অথবা প্রতি প্রশ্নপত্র সেট অনুযায়ী পরিশোধ করুন।",
+  "Choose Plan & Purchase": "প্ল্যান বেছে নিন ও কিনুন",
+  "Coaching center": "কোচিং সেন্টার",
+  "Create an institution account or sign in so we can attach this purchase to your institution.":
+    "আপনার প্রতিষ্ঠানের সাথে এই ক্রয় যুক্ত করতে একটি প্রতিষ্ঠান অ্যাকাউন্ট তৈরি করুন অথবা সাইন ইন করুন।",
+  "Create Board-Ready Question Papers & Exam Results in Minutes":
+    "মিনিটের মধ্যে বোর্ড-মানের প্রশ্নপত্র ও পরীক্ষার ফলাফল তৈরি করুন",
+  "Create institution account": "প্রতিষ্ঠান অ্যাকাউন্ট তৈরি করুন",
+  "Create your institution account to start building papers or purchasing a plan.":
+    "প্রশ্নপত্র তৈরি বা প্ল্যান কিনতে আপনার প্রতিষ্ঠান অ্যাকাউন্ট তৈরি করুন।",
+  "Creating account…": "অ্যাকাউন্ট তৈরি হচ্ছে…",
+  "e.g. Sunrise High School": "যেমন: সানরাইজ উচ্চ বিদ্যালয়",
+  "For Schools, Colleges, Madrasahs & Coaching":
+    "স্কুল, কলেজ, মাদ্রাসা ও কোচিংয়ের জন্য",
+  "Full class": "সম্পূর্ণ শ্রেণি",
+  "Included": "অন্তর্ভুক্ত",
+  "Institution registration is temporarily unavailable.":
+    "প্রতিষ্ঠান নিবন্ধন সাময়িকভাবে বন্ধ রয়েছে।",
+  "Institution type": "প্রতিষ্ঠানের ধরন",
+  "Invalid registration details.": "অবৈধ নিবন্ধন তথ্য।",
+  "Login / Register": "লগইন / নিবন্ধন",
+  "Manage student sessions, bulk marks entry, admit cards, tabulations, PDF result cards & yearly promotion.":
+    "শিক্ষার্থীর সেশন, নম্বর এন্ট্রি, প্রবেশপত্র, ট্যাবুলেশন, PDF রেজাল্ট কার্ড ও বার্ষিক প্রমোশন পরিচালনা করুন।",
+  "No subjects configured for this class.":
+    "এই শ্রেণির জন্য কোনো বিষয় নির্ধারিত নেই।",
+  "Per Class 6–12": "প্রতি শ্রেণি ৬–১২",
+  "Per Class Play–5": "প্রতি শ্রেণি প্লে–৫",
+  "Per Set Question": "প্রতি সেট প্রশ্ন",
+  "Per Subject Play–12": "প্রতি বিষয় প্লে–১২",
+  "Phone (optional)": "ফোন (ঐচ্ছিক)",
+  "Plans & Pricing": "প্ল্যান ও মূল্য",
+  "Play–10": "প্লে–১০",
+  "Price / yr": "মূল্য / বছর",
+  "Question Paper Builder": "প্রশ্নপত্র নির্মাতা",
+  "Register & continue checkout": "নিবন্ধন করুন ও চেকআউট চালিয়ে যান",
+  "Register": "নিবন্ধন",
+  "selected": "নির্বাচিত",
+  "Service Fee": "সার্ভিস ফি",
+  "Sign in & continue checkout": "সাইন ইন করুন ও চেকআউট চালিয়ে যান",
+  "Sign in or register to continue": "চালিয়ে যেতে সাইন ইন বা নিবন্ধন করুন",
+  "subjects": "টি বিষয়",
+  "Upload photos or PDFs of printed papers and extract structured questions directly into your library or paper.":
+    "ছাপানো প্রশ্নপত্রের ছবি বা PDF আপলোড করে সরাসরি আপনার লাইব্রেরি বা প্রশ্নপত্রে প্রশ্ন যুক্ত করুন।",
+  "Visual & card editor with Booklet, Divided & General print layouts, math fractions, and unlimited My Library questions.":
+    "বুকলেট, ডিভাইডেড ও সাধারণ প্রিন্ট লেআউট, গণিত ভগ্নাংশ এবং সীমাহীন আমার লাইব্রেরি প্রশ্নসহ ভিজ্যুয়াল ও কার্ড এডিটর।",
+  "Your name": "আপনার নাম",
+  "yr": "বছর",
+  "You currently have an active plan (valid until {date}). Submitting a new plan purchase will replace it once approved.":
+    "আপনার বর্তমানে একটি সক্রিয় প্ল্যান রয়েছে (মেয়াদ {date} পর্যন্ত)। নতুন প্ল্যান ক্রয়ের অনুরোধ অনুমোদিত হলে বর্তমান প্ল্যানটি প্রতিস্থাপিত হবে।",
+
+  // Homepage showcase, features, workflow, FAQ & footer
+  "Add or scan questions": "প্রশ্ন যোগ বা স্ক্যান করুন",
+  "Admit Cards": "প্রবেশপত্র",
+  "AI Scan": "AI স্ক্যান",
+  "All Classes": "সকল শ্রেণি",
+  "All rights reserved.": "সর্বস্বত্ব সংরক্ষিত।",
+  "Auto Promotion": "স্বয়ংক্রিয় প্রমোশন",
+  "Auto-detects CQ, MCQ, Passages, Math & Tables":
+    "CQ, MCQ, প্যাসেজ, গণিত ও টেবিল স্বয়ংক্রিয়ভাবে শনাক্ত করে",
+  "Bilingual UI": "দ্বিভাষিক ইন্টারফেস",
+  "Booklet, Divided & General Print": "বুকলেট, ডিভাইডেড ও সাধারণ প্রিন্ট",
+  "Build CQ, MCQ, and Mixed papers with drag-and-drop reordering, part dividers, and live visual editing.":
+    "ড্র্যাগ-অ্যান্ড-ড্রপ ক্রমবিন্যাস, অংশ বিভাজক এবং লাইভ ভিজ্যুয়াল এডিটরসহ CQ, MCQ ও মিশ্র প্রশ্নপত্র তৈরি করুন।",
+  "Built for Teachers, Exam Controllers & Admins":
+    "শিক্ষক, পরীক্ষা নিয়ন্ত্রক ও অ্যাডমিনদের জন্য নির্মিত",
+  "Bulk student import via CSV or QR phone camera, admit cards, bulk marks entry, PDF results & yearly promotion.":
+    "CSV বা QR ফোন ক্যামেরায় বাল্ক শিক্ষার্থী আমদানি, প্রবেশপত্র, বাল্ক নম্বর এন্ট্রি, PDF ফলাফল ও বার্ষিক প্রমোশন।",
+  "Calculate your exact price below and submit your purchase — register or sign in right from checkout.":
+    "নিচে আপনার সঠিক মূল্য হিসাব করুন এবং ক্রয় অনুরোধ জমা দিন — চেকআউট থেকেই নিবন্ধন বা সাইন ইন করা যাবে।",
+  "Can we create question papers without buying a yearly bundle?":
+    "বার্ষিক বান্ডিল না কিনেই কি আমরা প্রশ্নপত্র তৈরি করতে পারব?",
+  "Yes. You can purchase Pay-Per-Paper credits (৳25 per paper set) or pick only the specific classes or subjects you need under the Custom tab with zero service fee.":
+    "হ্যাঁ। আপনি পে-পার-পেপার ক্রেডিট (প্রতি সেট ৳২৫) কিনতে পারেন অথবা কাস্টম ট্যাব থেকে কোনো সার্ভিস ফি ছাড়াই শুধু প্রয়োজনীয় শ্রেণি বা বিষয় বেছে নিতে পারেন।",
+  "How do Play–5, 6–10, and 11–12 limits work in a Bundle plan?":
+    "বান্ডিল প্ল্যানে প্লে–৫, ৬–১০ এবং ১১–১২ সীমা কীভাবে কাজ করে?",
+  "Each class group has its own separate yearly Question Paper and AI Scan allowance. For example, Standard Play–10 gives 300 papers + 150 scans for Play–5 AND 400 papers + 200 scans for 6–10.":
+    "প্রতিটি শ্রেণি গ্রুপের জন্য আলাদা বার্ষিক প্রশ্নপত্র ও AI স্ক্যান সীমা থাকে। যেমন, স্ট্যান্ডার্ড প্লে–১০ প্ল্যানে প্লে–৫ এর জন্য ৩০০ প্রশ্নপত্র + ১৫০ স্ক্যান এবং ৬–১০ এর জন্য ৪০০ প্রশ্নপত্র + ২০০ স্ক্যান পাওয়া যায়।",
+  "Is My Library question storage limited?":
+    "আমার লাইব্রেরিতে প্রশ্ন সংরক্ষণের কোনো সীমা আছে কি?",
+  "No. On all modular plans, saving questions to My Library is unlimited.":
+    "না। সকল মডুলার প্ল্যানে আমার লাইব্রেরিতে প্রশ্ন সংরক্ষণ সম্পূর্ণ সীমাহীন।",
+  "What does the Result Card module include?":
+    "রেজাল্ট কার্ড মডিউলে কী কী সুবিধা অন্তর্ভুক্ত?",
+  "It unlocks Student Management, QR Phone Camera Student List Import, Admit Cards (EN/BN), Bulk Marks Entry, Tabulation & PDF Result Cards, and Automatic Year-End Promotion.":
+    "এটি শিক্ষার্থী ব্যবস্থাপনা, QR ফোন ক্যামেরায় তালিকা আমদানি, প্রবেশপত্র (বাংলা/ইংরেজি), বাল্ক নম্বর এন্ট্রি, ট্যাবুলেশন ও PDF রেজাল্ট কার্ড এবং বছর শেষে স্বয়ংক্রিয় প্রমোশন আনলক করে।",
+  "How do we pay and activate a plan?":
+    "আমরা কীভাবে পেমেন্ট করে প্ল্যান সক্রিয় করব?",
+  "Select your plan or credits in the checkout calculator below, submit your bKash/Nagad/Bank Transaction ID (or pay online via PipraPay when enabled), and your account is activated right after verification.":
+    "নিচের চেকআউট ক্যালকুলেটরে আপনার প্ল্যান বা ক্রেডিট নির্বাচন করে বিকাশ/নগদ/ব্যাংক ট্রানজেকশন আইডি জমা দিন (অথবা চালু থাকলে PipraPay-তে পরিশোধ করুন), যাচাইয়ের পরপরই আপনার অ্যাকাউন্ট সক্রিয় হবে।",
+  "Checkout": "চেকআউট",
+  "Choose a yearly bundle, pick individual classes or subjects, or buy pay-per-paper credits at ৳25/set.":
+    "বার্ষিক বান্ডিল বেছে নিন, আলাদা শ্রেণি বা বিষয় নির্বাচন করুন, অথবা প্রতি সেট ৳২৫ দরে ক্রেডিট কিনুন।",
+  "Complete Result Card System": "সম্পূর্ণ রেজাল্ট কার্ড সিস্টেম",
+  "Configure Your Plan & Checkout": "আপনার প্ল্যান সাজান ও চেকআউট করুন",
+  "Everything Your Institution Needs": "আপনার প্রতিষ্ঠানের প্রয়োজনীয় সবকিছু",
+  "extracted": "টি প্রশ্ন শনাক্ত",
+  "FAQ": "সাধারণ প্রশ্নাবলি",
+  "Features": "বৈশিষ্ট্যসমূহ",
+  "Fine-tune margins, font size, columns, and Booklet/Divided/General mode, then print or export PDF.":
+    "মার্জিন, ফন্ট সাইজ, কলাম এবং বুকলেট/ডিভাইডেড/সাধারণ মোড ঠিক করে প্রিন্ট বা PDF এক্সপোর্ট করুন।",
+  "Frequently Asked Questions": "সচরাচর জিজ্ঞাসিত প্রশ্ন",
+  "From Setup to Printed Papers & Result Cards":
+    "সেটআপ থেকে ছাপানো প্রশ্নপত্র ও রেজাল্ট কার্ড",
+  "Full support for fractions, powers, roots, symbols, and structured table questions in editor, AI scan, and print.":
+    "এডিটর, AI স্ক্যান ও প্রিন্টে ভগ্নাংশ, ঘাত, বর্গমূল, চিহ্ন এবং টেবিল প্রশ্নের পূর্ণ সমর্থন।",
+  "Generate bilingual admit cards, enter subject marks in bulk, export result cards, and promote classes.":
+    "দ্বিভাষিক প্রবেশপত্র তৈরি করুন, একসাথে নম্বর এন্ট্রি দিন, রেজাল্ট কার্ড এক্সপোর্ট করুন এবং শ্রেণি প্রমোশন দিন।",
+  "Go to Dashboard": "ড্যাশবোর্ডে যান",
+  "How it works": "কাজের ধাপ",
+  "Math Equations & Tables": "গণিত সমীকরণ ও টেবিল",
+  "PDF Export": "PDF এক্সপোর্ট",
+  "Photo & PDF": "ছবি ও PDF",
+  "Pick a plan or credits": "প্ল্যান বা ক্রেডিট বেছে নিন",
+  "Popular": "জনপ্রিয়",
+  "Preview & print": "প্রিভিউ ও প্রিন্ট",
+  "Print 4-page landscape booklets, 2-up divided sheets with cutting guides, or standard multi-column layouts.":
+    "৪-পৃষ্ঠার ল্যান্ডস্কেপ বুকলেট, কাটিং গাইডসহ ২-আপ ডিভাইডেড শিট বা সাধারণ মাল্টি-কলাম লেআউটে প্রিন্ট করুন।",
+  "Print Layouts": "প্রিন্ট লেআউট",
+  "Printed Paper Photo / PDF": "ছাপানো প্রশ্নপত্রের ছবি / PDF",
+  "Product": "পণ্য",
+  "Publish results": "ফলাফল প্রকাশ করুন",
+  "Ready to Modernize Your Institution's Exams?":
+    "আপনার প্রতিষ্ঠানের পরীক্ষা ব্যবস্থাপনা আধুনিক করতে প্রস্তুত?",
+  "Save unlimited questions to your institution library and browse curriculum-aligned NCTB questions.":
+    "আপনার প্রতিষ্ঠানের লাইব্রেরিতে সীমাহীন প্রশ্ন সংরক্ষণ করুন এবং NCTB সিলেবাস অনুযায়ী প্রশ্ন দেখুন।",
+  "Select from the Global Bank, type with math & table support, or scan printed papers with AI.":
+    "গ্লোবাল ব্যাংক থেকে বেছে নিন, গণিত ও টেবিলসহ টাইপ করুন, অথবা AI দিয়ে ছাপানো প্রশ্নপত্র স্ক্যান করুন।",
+  "Simple Workflow": "সহজ কর্মপ্রবাহ",
+  "Smart question paper builder, AI paper scanner, and exam result card management for educational institutions.":
+    "শিক্ষা প্রতিষ্ঠানের জন্য স্মার্ট প্রশ্নপত্র নির্মাতা, AI প্রশ্নপত্র স্ক্যানার এবং পরীক্ষার ফলাফল ব্যবস্থাপনা।",
+  "Start with a Pay-Per-Paper credit or unlock a full yearly bundle in minutes.":
+    "পে-পার-পেপার ক্রেডিট দিয়ে শুরু করুন অথবা মিনিটের মধ্যে সম্পূর্ণ বার্ষিক বান্ডিল আনলক করুন।",
+  "Subscription & Billing": "সাবস্ক্রিপশন ও বিলিং",
+  "Transparent Pricing": "স্বচ্ছ মূল্য তালিকা",
+  "Unlimited My Library & Global Bank": "সীমাহীন আমার লাইব্রেরি ও গ্লোবাল ব্যাংক",
+  "Visual & Card Paper Builder": "ভিজ্যুয়াল ও কার্ড প্রশ্নপত্র নির্মাতা",
+  "Workspace": "ওয়ার্কস্পেস",
+  "Yearly": "বার্ষিক",
+  "Search by institution or code…": "প্রতিষ্ঠান বা কোড দিয়ে খুঁজুন…",
+  "Showing {from}–{to} of {total}": "মোট {total}টির মধ্যে {from}–{to} দেখানো হচ্ছে",
 };

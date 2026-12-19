@@ -11,6 +11,7 @@ import type { PaperListFilters } from "@/lib/paper-list-filters";
 import { paperListWhere, parsePaperListFilters } from "@/lib/paper-list-filters";
 import { PERMISSIONS } from "@/lib/permissions";
 import { can, requirePermission, requireTenant, tenantViewer } from "@/lib/tenant";
+import { NewPaperDialog } from "./new-paper-dialog";
 import {
   PapersBrowser,
   type ClassCard,
@@ -75,7 +76,7 @@ async function loadPapers(filters: PaperListFilters) {
     db.class.findMany({
       where: { isActive: true },
       orderBy: { level: "asc" },
-      select: { id: true, name: true },
+      select: { id: true, name: true, nameBn: true, level: true },
     }),
     db.exam.findMany({
       where: { institutionId, deletedAt: null },
@@ -98,6 +99,7 @@ async function loadPapers(filters: PaperListFilters) {
     classes,
     exams,
     years,
+    canCreatePaper: can(tenant, PERMISSIONS.paperCreate),
     canDeletePaper: can(tenant, PERMISSIONS.paperDelete),
   };
 }
@@ -115,7 +117,7 @@ export default async function PapersPage({
     classId: parsed.examId ? parsed.classId : "",
   };
   const t = await getT();
-  const { papers, classes, exams, years, canDeletePaper } =
+  const { papers, classes, exams, years, canCreatePaper, canDeletePaper } =
     await loadPapers(filters);
 
   const level = filters.examId
@@ -304,9 +306,12 @@ export default async function PapersPage({
           " · ",
         )}
         actions={
-          <Button asChild variant="brand" size="sm">
-            <Link href="/exams">{t("Create from exam")}</Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {canCreatePaper ? <NewPaperDialog classes={classes} /> : null}
+            <Button asChild variant={canCreatePaper ? "outline" : "brand"} size="sm">
+              <Link href="/exams">{t("Create from exam")}</Link>
+            </Button>
+          </div>
         }
       />
 

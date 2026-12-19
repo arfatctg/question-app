@@ -1,12 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock, Plus } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarClock,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Search,
+  X,
+} from "lucide-react";
 import { ActionDialog } from "@/components/master/action-dialog";
 import { Field, FormGrid } from "@/components/master/form-fields";
-import { StatCard } from "@/components/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
@@ -25,7 +32,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
 import { formatDate } from "@/i18n/format";
 import { getLocale, getT } from "@/i18n/server";
 import type { MessageKey } from "@/i18n/translate";
@@ -35,8 +41,16 @@ import {
   extendSubscription,
   recordManualPayment,
   setSubscriptionStatus,
-  startSubscription,
 } from "@/lib/master-actions";
+import {
+  CLASS_GROUP_LABEL,
+  parseEntitlements,
+  PLAN_TIER_LABEL,
+} from "@/lib/plan-pricing";
+import {
+  PendingPurchasesCard,
+  type PendingPurchaseRow,
+} from "@/app/master/institutions/[id]/pending-purchases-card";
 import { cn } from "@/lib/utils";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -57,49 +71,111 @@ const FILTERS: { key: "ALL" | StatusKey; label: MessageKey }[] = [
 ];
 
 const DAY_MS = 86_400_000;
+const PAGE_SIZE = 20;
+
+function subscriptionsHref(params: {
+  status?: string;
+  q?: string;
+  page?: number;
+}) {
+  const sp = new URLSearchParams();
+  if (params.status && params.status !== "ALL") sp.set("status", params.status);
+  if (params.q) sp.set("q", params.q);
+  if (params.page && params.page > 1) sp.set("page", String(params.page));
+  const qs = sp.toString();
+  return qs ? `/master/subscriptions?${qs}` : "/master/subscriptions";
+}
 
 export default async function SubscriptionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; page?: string }>;
 }) {
   const t = await getT();
   const locale = await getLocale();
-  const { status: statusParam } = await searchParams;
+  const { status: statusParam, q: qParam, page: pageParam } = await searchParams;
   const activeFilter = (FILTERS.find((item) => item.key === statusParam) ??
     FILTERS[0]) as { key: "ALL" | StatusKey; label: MessageKey };
+  const q = (qParam ?? "").trim();
+  const requestedPage = Math.max(1, Number.parseInt(pageParam ?? "1", 10) || 1);
 
   const now = new Date();
   const in30Days = new Date(now.getTime() + 30 * DAY_MS);
 
-  const [subscriptions, grouped, institutions, plans] = await Promise.all([
+  const where = {
+    ...(activeFilter.key === "ALL" ? {} : { status: activeFilter.key }),
+    ...(q
+      ? {
+          institution: {
+            OR: [
+              { name: { contains: q, mode: "insensitive" as const } },
+              { code: { contains: q, mode: "insensitive" as const } },
+            ],
+          },
+        }
+      : {}),
+  };
+
+  const filteredTotal = await db.subscription.count({ where });
+  const totalPages = Math.max(1, Math.ceil(filteredTotal / PAGE_SIZE));
+  const currentPage = Math.min(requestedPage, totalPages);
+
+  const [subscriptions, grouped, pendingPayments] = await Promise.all([
     db.subscription.findMany({
-      where: activeFilter.key === "ALL" ? {} : { status: activeFilter.key },
+      where,
       orderBy: { currentPeriodEnd: "asc" },
-      take: 100,
+      skip: (currentPage - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
       select: {
         id: true,
         status: true,
         startedAt: true,
         currentPeriodEnd: true,
+        entitlements: true,
         notes: true,
         institution: { select: { id: true, name: true, code: true } },
         plan: {
           select: { id: true, name: true, priceBdt: true, durationDays: true },
         },
+        invoices: {
+          orderBy: { issuedAt: "desc" },
+          take: 1,
+          select: { amountBdt: true },
+        },
       },
     }),
     db.subscription.groupBy({ by: ["status"], _count: { _all: true } }),
-    db.institution.findMany({
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, code: true },
-    }),
-    db.plan.findMany({
-      where: { isActive: true },
-      orderBy: [{ priceBdt: "asc" }, { name: "asc" }],
-      select: { id: true, name: true, priceBdt: true, durationDays: true },
+    db.payment.findMany({
+      where: { status: "PENDING" },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      select: {
+        id: true,
+        amountBdt: true,
+        transactionId: true,
+        createdAt: true,
+        metadata: true,
+        institution: { select: { id: true, name: true, code: true } },
+      },
     }),
   ]);
+
+  const pendingPurchases: PendingPurchaseRow[] = pendingPayments
+    .filter((p) => {
+      const meta =
+        p.metadata && typeof p.metadata === "object"
+          ? (p.metadata as Record<string, unknown>)
+          : {};
+      return meta.purchaseKind === "PLAN" || meta.purchaseKind === "CREDITS";
+    })
+    .map((p) => ({
+      id: p.id,
+      amountBdt: p.amountBdt,
+      transactionId: p.transactionId,
+      createdAt: p.createdAt.toISOString(),
+      metadata: p.metadata,
+      institution: p.institution,
+    }));
 
   const counts = { TRIAL: 0, ACTIVE: 0, PAST_DUE: 0, EXPIRED: 0, CANCELLED: 0 };
   for (const row of grouped) counts[row.status] = row._count._all;
@@ -117,157 +193,142 @@ export default async function SubscriptionsPage({
     }),
   ]);
 
-  const canStart = institutions.length > 0 && plans.length > 0;
-
-  const startButton = canStart ? (
-    <ActionDialog
-      trigger={
-        <Button>
-          <Plus />
-          {t("New subscription")}
-        </Button>
-      }
-      title={t("Start a subscription")}
-      description={t("Each institution runs one subscription at a time. Starting a new one replaces its billing record from today.")}
-      action={startSubscription}
-      submitLabel={t("Start subscription")}
-      wide
-    >
-      <FormGrid>
-        <Field label={t("Institution")} htmlFor="start-institution">
-          <Select name="institutionId" defaultValue={institutions[0]?.id}>
-            <SelectTrigger id="start-institution">
-              <SelectValue placeholder={t("Choose an institution")} />
-            </SelectTrigger>
-            <SelectContent>
-              {institutions.map((institution) => (
-                <SelectItem key={institution.id} value={institution.id}>
-                  {institution.name} ({institution.code})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field label={t("Plan")} htmlFor="start-plan">
-          <Select name="planId" defaultValue={plans[0]?.id}>
-            <SelectTrigger id="start-plan">
-              <SelectValue placeholder={t("Choose a plan")} />
-            </SelectTrigger>
-            <SelectContent>
-              {plans.map((plan) => (
-                <SelectItem key={plan.id} value={plan.id}>
-                  {plan.name} — {bdt(plan.priceBdt)} / {plan.durationDays}d
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field label={t("Status")} htmlFor="start-mode">
-          <Select name="mode" defaultValue="TRIAL">
-            <SelectTrigger id="start-mode">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="TRIAL">{t("Trial")}</SelectItem>
-              <SelectItem value="ACTIVE">{t("Paid / active")}</SelectItem>
-              <SelectItem value="PAST_DUE">{t("Past due")}</SelectItem>
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field
-          label={t("Period length (days)")}
-          htmlFor="start-days"
-          hint={t("Defaults to the plan's duration. Use the trial length for a trial.")}
-        >
-          <Input
-            id="start-days"
-            name="days"
-            type="number"
-            min={1}
-            max={3650}
-            defaultValue={plans[0]?.durationDays ?? 365}
-            required
-          />
-        </Field>
-        <Field
-          label={t("Notes")}
-          htmlFor="start-notes"
-          className="sm:col-span-2"
-        >
-          <Textarea
-            id="start-notes"
-            name="notes"
-            rows={2}
-            placeholder={t("Payment reference or anything the team should know.")}
-          />
-        </Field>
-      </FormGrid>
-    </ActionDialog>
-  ) : (
-    <Button disabled>
-      <Plus />
-      {t("New subscription")}
-    </Button>
-  );
-
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
         title={t("Subscriptions")}
         description={t("Activate payments, extend trials and track renewals for every institution.")}
-        actions={startButton}
       />
 
-      {!canStart ? (
-        <Card className="gap-1 p-4 text-sm text-muted-foreground">
-          {institutions.length === 0
-            ? t("Add an institution before starting a subscription.")
-            : t("Create an active plan before starting a subscription.")}
-        </Card>
-      ) : null}
+      <PendingPurchasesCard rows={pendingPurchases} />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label={t("Paid & active")}
-          value={counts.ACTIVE}
-          hint={t("{count} total", { count: total })}
-        />
-        <StatCard label={t("On trial")} value={counts.TRIAL} />
-        <StatCard label={t("Renewing in 30 days")} value={renewingSoon} />
-        <StatCard
-          label={t("Needs attention")}
-          value={openPastDue}
-          hint={t("Past due or expired")}
-        />
+        <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-white px-4 py-3 shadow-xs">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+            <CheckCircle2 className="size-4.5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-muted-foreground">
+              {t("Paid & active")}
+            </p>
+            <div className="flex items-baseline gap-2">
+              <span className="text-xl font-bold tracking-tight tabular-nums">
+                {counts.ACTIVE}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {t("{count} total", { count: total })}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-white px-4 py-3 shadow-xs">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand">
+            <Clock className="size-4.5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-muted-foreground">
+              {t("On trial")}
+            </p>
+            <p className="text-xl font-bold tracking-tight tabular-nums">
+              {counts.TRIAL}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-white px-4 py-3 shadow-xs">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
+            <CalendarClock className="size-4.5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-muted-foreground">
+              {t("Renewing in 30 days")}
+            </p>
+            <p className="text-xl font-bold tracking-tight tabular-nums">
+              {renewingSoon}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-white px-4 py-3 shadow-xs">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700">
+            <AlertTriangle className="size-4.5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-muted-foreground">
+              {t("Needs attention")}
+            </p>
+            <div className="flex items-baseline gap-2">
+              <span className="text-xl font-bold tracking-tight tabular-nums">
+                {openPastDue}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {t("Past due or expired")}
+              </span>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <nav aria-label={t("Filter by status")} className="flex flex-wrap gap-1 rounded-full bg-surface p-1">
-        {FILTERS.map((filter) => {
-          const isActive = filter.key === activeFilter.key;
-          const count =
-            filter.key === "ALL" ? total : counts[filter.key as StatusKey];
-          return (
-            <Link
-              key={filter.key}
-              href={
-                filter.key === "ALL"
-                  ? "/master/subscriptions"
-                  : `/master/subscriptions?status=${filter.key}`
-              }
-              aria-current={isActive ? "page" : undefined}
-              className={cn(
-                "rounded-full px-3.5 py-2 text-sm transition",
-                isActive
-                  ? "bg-white font-medium text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {t(filter.label)}
-              <span className="ml-1.5 text-xs tabular-nums opacity-60">{count}</span>
-            </Link>
-          );
-        })}
-      </nav>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <nav
+          aria-label={t("Filter by status")}
+          className="flex w-fit flex-wrap gap-1 rounded-xl border border-border/70 bg-muted/40 p-1"
+        >
+          {FILTERS.map((filter) => {
+            const isActive = filter.key === activeFilter.key;
+            const count =
+              filter.key === "ALL" ? total : counts[filter.key as StatusKey];
+            return (
+              <Link
+                key={filter.key}
+                href={subscriptionsHref({ status: filter.key, q })}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  "rounded-lg px-3.5 py-1.5 text-sm transition",
+                  isActive
+                    ? "bg-white font-medium text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {t(filter.label)}
+                <span className="ml-1.5 text-xs tabular-nums opacity-60">{count}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        <form
+          method="GET"
+          action="/master/subscriptions"
+          className="flex w-full items-center gap-2 sm:w-auto"
+        >
+          {activeFilter.key !== "ALL" ? (
+            <input type="hidden" name="status" value={activeFilter.key} />
+          ) : null}
+          <div className="relative flex-1 sm:w-64">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              name="q"
+              defaultValue={q}
+              placeholder={t("Search by institution or code…")}
+              className="h-9 rounded-xl bg-white pl-9 pr-8 text-sm"
+            />
+            {q ? (
+              <Link
+                href={subscriptionsHref({ status: activeFilter.key })}
+                aria-label={t("Clear search")}
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-3.5" />
+              </Link>
+            ) : null}
+          </div>
+          <Button type="submit" variant="outline" size="sm" className="h-9 rounded-xl">
+            {t("Search")}
+          </Button>
+        </form>
+      </div>
 
       {subscriptions.length === 0 ? (
         <EmptyState
@@ -287,10 +348,10 @@ export default async function SubscriptionsPage({
           description={t("Subscriptions appear here once an institution is onboarded onto a plan.")}
         />
       ) : (
-        <Card className="p-0">
+        <div className="overflow-x-auto rounded-xl border border-border/80 bg-white shadow-xs">
           <Table>
             <TableHeader>
-              <TableRow className="hover:bg-transparent">
+              <TableRow className="bg-muted/30 hover:bg-muted/30">
                 <TableHead>{t("Institution")}</TableHead>
                 <TableHead>{t("Plan")}</TableHead>
                 <TableHead>{t("Status")}</TableHead>
@@ -319,13 +380,32 @@ export default async function SubscriptionsPage({
                       </p>
                     </TableCell>
                     <TableCell>
-                      <p>{row.plan.name}</p>
-                      <p className="text-xs text-muted-foreground tabular-nums">
-                        {t("{price} · {days}d", {
-                          price: bdt(row.plan.priceBdt),
-                          days: row.plan.durationDays,
-                        })}
-                      </p>
+                      {(() => {
+                        const ent = parseEntitlements(row.entitlements);
+                        const planLabel = ent
+                          ? ent.mode === "BUNDLE"
+                            ? `${PLAN_TIER_LABEL[ent.tier ?? "STANDARD"]} · ${(ent.classGroups ?? []).map((g) => CLASS_GROUP_LABEL[g]).join(", ")}${ent.resultCardEnabled ? ` + ${t("Result Card")}` : ""}`
+                            : `${t("Custom ({classes} classes, {subjects} subjects)", {
+                                classes: ent.allowedClassIds?.length ?? 0,
+                                subjects: ent.allowedSubjects?.length ?? 0,
+                              })}${ent.resultCardEnabled ? ` + ${t("Result Card")}` : ""}`
+                          : row.plan.name;
+                        const price =
+                          row.plan.priceBdt > 0
+                            ? row.plan.priceBdt
+                            : (row.invoices[0]?.amountBdt ?? 0);
+                        return (
+                          <>
+                            <p>{planLabel}</p>
+                            <p className="text-xs text-muted-foreground tabular-nums">
+                              {t("{price} · {days}d", {
+                                price: bdt(price),
+                                days: row.plan.durationDays,
+                              })}
+                            </p>
+                          </>
+                        );
+                      })()}
                     </TableCell>
                     <TableCell>
                       <Badge variant={badge.variant}>{t(badge.label)}</Badge>
@@ -347,10 +427,14 @@ export default async function SubscriptionsPage({
                       </span>
                     </TableCell>
                     <TableCell>
-                      <div className="flex flex-wrap items-center justify-end gap-1">
+                      <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                         <ActionDialog
                           trigger={
-                            <Button variant="ghost" size="sm">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 rounded-lg px-2.5 text-xs"
+                            >
                               {t("Extend")}
                             </Button>
                           }
@@ -375,7 +459,11 @@ export default async function SubscriptionsPage({
 
                         <ActionDialog
                           trigger={
-                            <Button variant="ghost" size="sm">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 rounded-lg px-2.5 text-xs"
+                            >
                               {t("Status")}
                             </Button>
                           }
@@ -403,7 +491,11 @@ export default async function SubscriptionsPage({
 
                         <ActionDialog
                           trigger={
-                            <Button variant="ghost" size="sm">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 rounded-lg px-2.5 text-xs"
+                            >
                               {t("Payment")}
                             </Button>
                           }
@@ -455,7 +547,62 @@ export default async function SubscriptionsPage({
               })}
             </TableBody>
           </Table>
-        </Card>
+
+          {filteredTotal > PAGE_SIZE ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 py-3 text-xs text-muted-foreground">
+              <span className="tabular-nums">
+                {t("Showing {from}–{to} of {total}", {
+                  from: (currentPage - 1) * PAGE_SIZE + 1,
+                  to: Math.min(currentPage * PAGE_SIZE, filteredTotal),
+                  total: filteredTotal,
+                })}
+              </span>
+              <div className="flex items-center gap-1.5">
+                {currentPage > 1 ? (
+                  <Button asChild variant="outline" size="sm" className="h-7 rounded-lg px-2.5 text-xs">
+                    <Link
+                      href={subscriptionsHref({
+                        status: activeFilter.key,
+                        q,
+                        page: currentPage - 1,
+                      })}
+                    >
+                      <ChevronLeft className="size-3.5" />
+                      {t("Previous")}
+                    </Link>
+                  </Button>
+                ) : (
+                  <Button variant="outline" size="sm" disabled className="h-7 rounded-lg px-2.5 text-xs">
+                    <ChevronLeft className="size-3.5" />
+                    {t("Previous")}
+                  </Button>
+                )}
+                <span className="px-2 font-medium text-foreground tabular-nums">
+                  {currentPage} / {totalPages}
+                </span>
+                {currentPage < totalPages ? (
+                  <Button asChild variant="outline" size="sm" className="h-7 rounded-lg px-2.5 text-xs">
+                    <Link
+                      href={subscriptionsHref({
+                        status: activeFilter.key,
+                        q,
+                        page: currentPage + 1,
+                      })}
+                    >
+                      {t("Next")}
+                      <ChevronRight className="size-3.5" />
+                    </Link>
+                  </Button>
+                ) : (
+                  <Button variant="outline" size="sm" disabled className="h-7 rounded-lg px-2.5 text-xs">
+                    {t("Next")}
+                    <ChevronRight className="size-3.5" />
+                  </Button>
+                )}
+              </div>
+            </div>
+          ) : null}
+        </div>
       )}
     </div>
   );

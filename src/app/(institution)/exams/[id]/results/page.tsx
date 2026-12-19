@@ -4,6 +4,8 @@ import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
 import { computeClassResults, type MarkInput } from "@/lib/results";
+import { ResultCardLocked } from "@/components/institution/result-card-locked";
+import { hasResultCardAccess } from "@/lib/result-card-access";
 import { can, requireTenant } from "@/lib/tenant";
 import { ResultsWorkspace } from "./results-workspace";
 
@@ -22,6 +24,9 @@ export default async function ExamResultsPage({
   const tenant = await requireTenant();
   if (!can(tenant, PERMISSIONS.resultView) && !can(tenant, PERMISSIONS.examView)) {
     redirect("/home?denied=1");
+  }
+  if (!(await hasResultCardAccess(tenant.institution.id))) {
+    return <ResultCardLocked />;
   }
 
   const { id } = await params;

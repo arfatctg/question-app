@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
+import { ResultCardLocked } from "@/components/institution/result-card-locked";
+import { hasResultCardAccess } from "@/lib/result-card-access";
 import { can, requireTenant } from "@/lib/tenant";
 import { PromoteWorkspace } from "./promote-workspace";
 
@@ -19,6 +21,9 @@ export default async function PromoteStudentsPage({
   const tenant = await requireTenant();
   if (!can(tenant, PERMISSIONS.studentManage) && !can(tenant, PERMISSIONS.examUpdate)) {
     redirect("/students?denied=1");
+  }
+  if (!(await hasResultCardAccess(tenant.institution.id))) {
+    return <ResultCardLocked />;
   }
 
   const params = await searchParams;

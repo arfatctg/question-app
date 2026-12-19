@@ -129,12 +129,19 @@ function NavLinks({
             )}
           >
             <span className="truncate">{item.label}</span>
-            <ArrowRight
-              className={cn(
-                "size-4 shrink-0 transition-opacity",
-                active ? "opacity-100" : "opacity-0",
-              )}
-            />
+            <span className="flex shrink-0 items-center gap-1.5">
+              {item.badgeCount && item.badgeCount > 0 ? (
+                <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[11px] leading-none font-semibold text-white tabular-nums">
+                  {item.badgeCount}
+                </span>
+              ) : null}
+              <ArrowRight
+                className={cn(
+                  "size-4 shrink-0 transition-opacity",
+                  active ? "opacity-100" : "opacity-0",
+                )}
+              />
+            </span>
           </Link>
         );
       })}
@@ -459,19 +466,19 @@ export function AppShell({
                   t("Search will be connected to the question database."),
                 );
               }}
-              className="flex h-[72px] min-w-0 flex-1 items-center rounded-full bg-surface pr-2 pl-7"
+              className="flex h-10 min-w-0 flex-1 items-center rounded-xl border border-border/80 bg-white pr-1 pl-3.5 shadow-xs"
             >
               <Input
                 aria-label={t("Search")}
                 placeholder={t(searchPlaceholder)}
-                className="h-full flex-1 border-0 bg-transparent px-0 focus-visible:bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0"
+                className="h-full flex-1 border-0 bg-transparent px-0 text-sm focus-visible:bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0"
               />
               <button
                 type="submit"
                 aria-label={t("Search")}
-                className="flex size-[60px] shrink-0 items-center justify-center rounded-full bg-ink-soft text-white transition hover:bg-black focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
+                className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-ink-soft text-white transition hover:bg-black focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
               >
-                <Search className="size-5" />
+                <Search className="size-4" />
               </button>
             </form>
 
@@ -484,10 +491,10 @@ export function AppShell({
                   t("The tutorial will be added with the help centre."),
                 )
               }
-              className="hidden h-[72px] shrink-0 px-8 text-lg lg:inline-flex"
+              className="hidden h-10 shrink-0 rounded-xl px-4 text-sm font-medium lg:inline-flex"
             >
               {t("Tutorial")}
-              <ArrowUpRight />
+              <ArrowUpRight className="size-4" />
             </Button>
           </header>
 

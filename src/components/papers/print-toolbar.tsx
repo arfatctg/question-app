@@ -564,6 +564,17 @@ export function PrintToolbar({
                 </label>
 
                 <label className="flex cursor-pointer items-center justify-between rounded-xl border border-border/70 bg-surface/50 px-3 py-2 text-xs font-medium">
+                  <span>{t("Show logo")}</span>
+                  <Checkbox
+                    checked={options.showLogo}
+                    onCheckedChange={(checked) =>
+                      updateOptions({ showLogo: checked === true })
+                    }
+                    aria-label={t("Show logo")}
+                  />
+                </label>
+
+                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-border/70 bg-surface/50 px-3 py-2 text-xs font-medium">
                   <span>{t("Bold question titles")}</span>
                   <Checkbox
                     checked={options.boldQuestionTitles}

@@ -4,6 +4,7 @@ import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { paymentProviders } from "@/lib/payments";
+import { fulfillPurchasePayment } from "@/lib/purchase-fulfillment";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -68,14 +69,23 @@ export async function POST(request: Request) {
     event.status === "PENDING" ? null : event.status;
 
   if (status && payment.status !== status) {
-    await db.payment.update({
-      where: { id: payment.id },
-      data: {
-        status,
-        transactionId: event.transactionId ?? undefined,
-        paidAt: status === "SUCCEEDED" ? new Date() : undefined,
-      },
-    });
+    if (status === "SUCCEEDED") {
+      await fulfillPurchasePayment(payment.id);
+      if (event.transactionId) {
+        await db.payment.update({
+          where: { id: payment.id },
+          data: { transactionId: event.transactionId },
+        });
+      }
+    } else {
+      await db.payment.update({
+        where: { id: payment.id },
+        data: {
+          status,
+          transactionId: event.transactionId ?? undefined,
+        },
+      });
+    }
   }
 
   await recordAudit({

@@ -702,11 +702,28 @@ export async function readInstitutionScanPage(
     return { ok: false, error: t("That page could not be read.") };
   }
 
-  const quota = await consumeQuota(tenant.institution.id, QUOTA.extraction);
+  const scanScope = {
+    classId: output.classId ?? undefined,
+  };
+  const quota = await consumeQuota(
+    tenant.institution.id,
+    QUOTA.extraction,
+    1,
+    new Date(),
+    scanScope,
+  );
   if (!quota.ok) return { ok: false, error: t.text(quota.error) };
 
   async function fail(error: string, release: boolean): Promise<ScanPageResult> {
-    if (release) await releaseQuota(tenant.institution.id, QUOTA.extraction);
+    if (release) {
+      await releaseQuota(
+        tenant.institution.id,
+        QUOTA.extraction,
+        1,
+        new Date(),
+        scanScope,
+      );
+    }
     const failedPages = pages.map((row, rowIndex) =>
       rowIndex === index
         ? {

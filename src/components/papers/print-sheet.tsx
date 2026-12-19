@@ -839,7 +839,7 @@ export function PrintSheet({
     <>
       <header className={styles.header}>
               <div className={styles.brandRow}>
-                {paper.institution.logoUrl ? (
+                {options.showLogo && paper.institution.logoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={paper.institution.logoUrl} alt="" className={styles.logo} />
                 ) : null}

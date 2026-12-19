@@ -791,3 +791,191 @@ export async function disableTwoFactor(
   revalidatePath("/profile");
   return { success: t("Two-factor authentication has been disabled.") };
 }
+
+const registerSchema = z.object({
+  institutionName: z.string().trim().min(2, "Enter your institution name.").max(120),
+  institutionType: z.enum(["SCHOOL", "COACHING_CENTER"]),
+  name: z.string().trim().min(2, "Enter your full name.").max(100),
+  email: emailSchema,
+  password: passwordSchema,
+  phone: z.string().trim().max(30).optional(),
+});
+
+function slugifyName(name: string) {
+  return (
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 48) || "institution"
+  );
+}
+
+async function generateUniqueSlug(base: string) {
+  let candidate = base;
+  let suffix = 2;
+  while (
+    await db.institution.findUnique({
+      where: { slug: candidate },
+      select: { id: true },
+    })
+  ) {
+    candidate = `${base}-${suffix++}`;
+    if (suffix > 60) {
+      candidate = `${base}-${Date.now().toString(36)}`;
+      break;
+    }
+  }
+  return candidate;
+}
+
+async function generateInstitutionCode() {
+  const year = new Date().getFullYear();
+  const prefix = `INS-${year}-`;
+  const latest = await db.institution.findFirst({
+    where: { code: { startsWith: prefix } },
+    orderBy: { code: "desc" },
+    select: { code: true },
+  });
+  const next = latest
+    ? Number.parseInt(latest.code.slice(prefix.length), 10) + 1
+    : 1;
+  return `${prefix}${String(next).padStart(5, "0")}`;
+}
+
+export async function signInInline(input: {
+  email: string;
+  password: string;
+  totp?: string;
+}): Promise<{ ok: true } | { error: string; requires2fa?: boolean }> {
+  const t = await getT();
+  const parsed = loginSchema.safeParse({
+    email: input.email,
+    password: input.password,
+    totp: input.totp?.trim() || undefined,
+  });
+  if (!parsed.success) {
+    return { error: t("Enter a valid email and password.") };
+  }
+  const { email, password, totp } = parsed.data;
+  try {
+    const result = await authSignIn("credentials", {
+      email,
+      password,
+      totp: totp ?? "",
+      redirect: false,
+    });
+    const resultUrl = new URL(result, env().APP_URL);
+    if (resultUrl.searchParams.get("error")) {
+      const fail = signInFailure(t, resultUrl.searchParams.get("code"));
+      return { error: fail.error ?? t("Email or password is incorrect."), requires2fa: fail.requires2fa };
+    }
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof AuthError) {
+      const fail = signInFailure(t, (error as { code?: unknown }).code);
+      return { error: fail.error ?? t("Email or password is incorrect."), requires2fa: fail.requires2fa };
+    }
+    throw error;
+  }
+}
+
+export async function registerInstitutionAccount(input: {
+  institutionName: string;
+  institutionType: "SCHOOL" | "COACHING_CENTER";
+  name: string;
+  email: string;
+  password: string;
+  phone?: string;
+  callbackUrl?: string;
+}): Promise<{ ok: true; redirectTo: string } | { error: string }> {
+  const t = await getT();
+  const parsed = registerSchema.safeParse(input);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { error: issue ? t.text(issue.message) : t("Invalid registration details.") };
+  }
+
+  const { institutionName, institutionType, name, email, password, phone } =
+    parsed.data;
+
+  const existing = await db.user.findUnique({
+    where: { email },
+    select: { id: true },
+  });
+  if (existing) {
+    return { error: t("An account with this email already exists.") };
+  }
+
+  const adminRole = await db.role.findFirst({
+    where: { institutionId: null, scope: "INSTITUTION", key: "institution_admin" },
+    select: { id: true },
+  });
+  if (!adminRole) {
+    return { error: t("Institution registration is temporarily unavailable.") };
+  }
+
+  const passwordHash = await hashPassword(password);
+  const slug = await generateUniqueSlug(slugifyName(institutionName));
+  const code = await generateInstitutionCode();
+  const defaultLocale = await getDefaultLocale();
+
+  const created = await db.$transaction(async (tx) => {
+    const institution = await tx.institution.create({
+      data: {
+        name: institutionName,
+        slug,
+        code,
+        type: institutionType,
+        phone: phone || null,
+        email,
+        locale: defaultLocale,
+      },
+      select: { id: true },
+    });
+
+    const user = await tx.user.create({
+      data: {
+        email,
+        name,
+        passwordHash,
+        locale: defaultLocale,
+      },
+      select: { id: true },
+    });
+
+    await tx.membership.create({
+      data: {
+        userId: user.id,
+        institutionId: institution.id,
+        roleId: adminRole.id,
+        status: "ACTIVE",
+      },
+    });
+
+    return { institutionId: institution.id, userId: user.id };
+  });
+
+  await authSignIn("credentials", {
+    email,
+    password,
+    totp: "",
+    redirect: false,
+  });
+
+  await writeLocaleCookie(isLocale(defaultLocale) ? defaultLocale : "bn");
+
+  await recordAudit({
+    action: "auth.institution_registered",
+    entityType: "Institution",
+    entityId: created.institutionId,
+    institutionId: created.institutionId,
+    actorId: created.userId,
+    metadata: { institutionName, institutionType, email },
+  });
+
+  return {
+    ok: true,
+    redirectTo: safePath(input.callbackUrl ?? null) ?? "/home",
+  };
+}

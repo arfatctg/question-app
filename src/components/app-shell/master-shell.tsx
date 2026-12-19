@@ -1,6 +1,7 @@
 import type { Session } from "next-auth";
 import { getT } from "@/i18n/server";
 import { getBranding } from "@/lib/branding";
+import { db } from "@/lib/db";
 import { getBooksEnabled } from "@/lib/platform-settings";
 import { canMaster } from "@/lib/session";
 import { AppShell } from "./app-shell";
@@ -13,10 +14,11 @@ export async function MasterShell({
   session: Session;
   children: React.ReactNode;
 }) {
-  const [branding, booksEnabled, t] = await Promise.all([
+  const [branding, booksEnabled, t, pendingPayments] = await Promise.all([
     getBranding(),
     getBooksEnabled(),
     getT(),
+    db.payment.count({ where: { status: "PENDING" } }),
   ]);
   const nav: ShellNavItem[] = masterNav
     .filter(
@@ -24,7 +26,12 @@ export async function MasterShell({
         (!item.permission || canMaster(session, item.permission)) &&
         (booksEnabled || item.href !== "/master/books"),
     )
-    .map((item) => ({ ...item, label: t(item.label) }));
+    .map((item) => ({
+      ...item,
+      label: t(item.label),
+      badgeCount:
+        item.href === "/master/subscriptions" ? pendingPayments : undefined,
+    }));
 
   return (
     <AppShell

@@ -416,4 +416,13 @@ export const papers = {
   "Scan to Add": "স্ক্যান করে যোগ",
   "Question Paper": "প্রশ্নপত্র",
   "Questions Bank": "প্রশ্ন ব্যাংক",
+  "New paper": "নতুন প্রশ্নপত্র",
+  "Create a question paper without linking it to an exam.":
+    "পরীক্ষা তৈরি করা ছাড়াই সরাসরি একটি প্রশ্নপত্র তৈরি করুন।",
+  "Title (optional)": "শিরোনাম (ঐচ্ছিক)",
+  "Class and subject are required.": "শ্রেণি ও বিষয় নির্বাচন করা আবশ্যক।",
+  "Select subject": "বিষয় নির্বাচন করুন",
+  "e.g. Set A": "যেমন: সেট ক",
+  "Auto-generated if blank": "খালি রাখলে স্বয়ংক্রিয়ভাবে তৈরি হবে",
+  "Show logo": "লোগো দেখান",
 };

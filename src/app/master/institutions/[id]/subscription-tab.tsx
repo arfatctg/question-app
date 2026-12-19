@@ -1,4 +1,4 @@
-import { CalendarPlus, CircleDollarSign, Repeat, Settings2 } from "lucide-react";
+import { CircleDollarSign, Repeat, Settings2 } from "lucide-react";
 import { ActionDialog } from "@/components/master/action-dialog";
 import { Field, FormGrid } from "@/components/master/form-fields";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +20,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
 import { formatDate } from "@/i18n/format";
 import { getLocale, getT } from "@/i18n/server";
 import { db } from "@/lib/db";
@@ -34,8 +33,22 @@ import {
   extendSubscription,
   recordManualPayment,
   setSubscriptionStatus,
-  startSubscription,
 } from "@/lib/master-actions";
+import {
+  CLASS_GROUP_LABEL,
+  parseEntitlements,
+  PLAN_TIER_LABEL,
+} from "@/lib/plan-pricing";
+import { loadPlanPricingConfig } from "@/lib/plan-pricing-server";
+import {
+  GrantCreditsDialog,
+  ModularSubscriptionDialog,
+  type ClassWithSubjects,
+} from "./modular-subscription-dialog";
+import {
+  PendingPurchasesCard,
+  type PendingPurchaseRow,
+} from "./pending-purchases-card";
 
 function daysLeft(end: Date) {
   const diff = end.getTime() - Date.now();
@@ -51,126 +64,104 @@ export async function SubscriptionTab({
 }) {
   const t = await getT();
   const locale = await getLocale();
-  const [subscriptions, plans, invoices, payments] = await Promise.all([
-    db.subscription.findMany({
-      where: { institutionId },
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        status: true,
-        startedAt: true,
-        trialEndsAt: true,
-        currentPeriodStart: true,
-        currentPeriodEnd: true,
-        cancelAtPeriodEnd: true,
-        notes: true,
-        plan: { select: { name: true, priceBdt: true, durationDays: true } },
-      },
-    }),
-    db.plan.findMany({
-      where: { isActive: true },
-      orderBy: { priceBdt: "asc" },
-      select: { id: true, name: true, priceBdt: true, trialDays: true, durationDays: true },
-    }),
-    db.invoice.findMany({
-      where: { institutionId },
-      orderBy: { issuedAt: "desc" },
-      take: 10,
-      select: {
-        id: true,
-        number: true,
-        amountBdt: true,
-        status: true,
-        issuedAt: true,
-        paidAt: true,
-      },
-    }),
-    db.payment.findMany({
-      where: { institutionId },
-      orderBy: { createdAt: "desc" },
-      take: 10,
-      select: {
-        id: true,
-        provider: true,
-        status: true,
-        amountBdt: true,
-        paidAt: true,
-        transactionId: true,
-      },
-    }),
-  ]);
+  const [subscriptions, invoices, payments, pricingConfig, institutionRow, classRows] =
+    await Promise.all([
+      db.subscription.findMany({
+        where: { institutionId },
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          status: true,
+          startedAt: true,
+          trialEndsAt: true,
+          currentPeriodStart: true,
+          currentPeriodEnd: true,
+          cancelAtPeriodEnd: true,
+          entitlements: true,
+          notes: true,
+          plan: { select: { name: true, priceBdt: true, durationDays: true } },
+        },
+      }),
+      db.invoice.findMany({
+        where: { institutionId },
+        orderBy: { issuedAt: "desc" },
+        take: 10,
+        select: {
+          id: true,
+          number: true,
+          amountBdt: true,
+          status: true,
+          issuedAt: true,
+          paidAt: true,
+        },
+      }),
+      db.payment.findMany({
+        where: { institutionId },
+        orderBy: { createdAt: "desc" },
+        take: 10,
+        select: {
+          id: true,
+          provider: true,
+          status: true,
+          amountBdt: true,
+          paidAt: true,
+          transactionId: true,
+          createdAt: true,
+          metadata: true,
+        },
+      }),
+      loadPlanPricingConfig(),
+      db.institution.findUnique({
+        where: { id: institutionId },
+        select: { paperCredits: true },
+      }),
+      db.class.findMany({
+        where: { isActive: true },
+        orderBy: { level: "asc" },
+        select: {
+          id: true,
+          name: true,
+          level: true,
+          subjects: {
+            where: { isActive: true, subject: { isActive: true } },
+            orderBy: { subject: { name: "asc" } },
+            select: { subject: { select: { id: true, name: true } } },
+          },
+        },
+      }),
+    ]);
+
+  const classesWithSubjects: ClassWithSubjects[] = classRows.map((c) => ({
+    id: c.id,
+    name: c.name,
+    level: c.level,
+    subjects: c.subjects.map((cs) => cs.subject),
+  }));
+  const paperCredits = institutionRow?.paperCredits ?? 0;
 
   const current = subscriptions[0] ?? null;
   const currentStatus = current ? subscriptionStatus[current.status] : null;
-
-  const startDialog = (
-    <ActionDialog
-      trigger={
-        <Button variant={current ? "outline" : "default"}>
-          <CalendarPlus />
-          {current ? t("New subscription") : t("Start subscription")}
-        </Button>
-      }
-      title={t("Start a subscription for {name}", { name: institutionName })}
-      description={t("Manual activation. Payment is recorded separately and can be backfilled later.")}
-      action={startSubscription}
-      submitLabel={t("Start subscription")}
-      wide
-    >
-      <input type="hidden" name="institutionId" value={institutionId} />
-      <FormGrid>
-        <Field label={t("Plan")} htmlFor="start-plan">
-          <Select name="planId" defaultValue={plans[0]?.id}>
-            <SelectTrigger id="start-plan">
-              <SelectValue placeholder={t("Choose a plan")} />
-            </SelectTrigger>
-            <SelectContent>
-              {plans.map((plan) => (
-                <SelectItem key={plan.id} value={plan.id}>
-                  {plan.name} · {bdt(plan.priceBdt)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field label={t("Status")} htmlFor="start-mode">
-          <Select name="mode" defaultValue="TRIAL">
-            <SelectTrigger id="start-mode">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="TRIAL">{t("Trial")}</SelectItem>
-              <SelectItem value="ACTIVE">{t("Paid / active")}</SelectItem>
-              <SelectItem value="PAST_DUE">{t("Past due")}</SelectItem>
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field label={t("Period (days)")} htmlFor="start-days">
-          <Input
-            id="start-days"
-            name="days"
-            type="number"
-            min={1}
-            max={3650}
-            defaultValue={plans[0]?.durationDays ?? 365}
-            required
-          />
-        </Field>
-        <Field label={t("Notes")} htmlFor="start-notes" className="sm:col-span-2">
-          <Textarea
-            id="start-notes"
-            name="notes"
-            rows={2}
-            placeholder={t("Optional context for the audit log")}
-            className="bg-surface"
-          />
-        </Field>
-      </FormGrid>
-    </ActionDialog>
-  );
+  const currentEntitlements = current ? parseEntitlements(current.entitlements) : null;
+  const pendingPurchases: PendingPurchaseRow[] = payments
+    .filter((p) => {
+      if (p.status !== "PENDING") return false;
+      const meta =
+        p.metadata && typeof p.metadata === "object"
+          ? (p.metadata as Record<string, unknown>)
+          : {};
+      return meta.purchaseKind === "PLAN" || meta.purchaseKind === "CREDITS";
+    })
+    .map((p) => ({
+      id: p.id,
+      amountBdt: p.amountBdt,
+      transactionId: p.transactionId,
+      createdAt: p.createdAt.toISOString(),
+      metadata: p.metadata,
+    }));
 
   return (
     <div className="flex flex-col gap-4">
+      <PendingPurchasesCard rows={pendingPurchases} />
       <Card className="gap-4 p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2">
@@ -188,6 +179,23 @@ export async function SubscriptionTab({
                 {current.cancelAtPeriodEnd ? (
                   <Badge variant="muted">{t("Cancels at period end")}</Badge>
                 ) : null}
+                {currentEntitlements ? (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <Badge variant="brand">
+                      {currentEntitlements.mode === "BUNDLE"
+                        ? `${PLAN_TIER_LABEL[currentEntitlements.tier ?? "STANDARD"]} · ${(currentEntitlements.classGroups ?? []).map((g) => CLASS_GROUP_LABEL[g]).join(", ") || t("No groups")}`
+                        : t("Custom: {classes} classes · {subjects} subjects", {
+                            classes: currentEntitlements.allowedClassIds?.length ?? 0,
+                            subjects: currentEntitlements.allowedSubjects?.length ?? 0,
+                          })}
+                    </Badge>
+                    <Badge variant={currentEntitlements.resultCardEnabled ? "success" : "muted"}>
+                      {currentEntitlements.resultCardEnabled
+                        ? t("Result Card: Enabled")
+                        : t("Result Card: Locked")}
+                    </Badge>
+                  </div>
+                ) : null}
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">
@@ -195,7 +203,20 @@ export async function SubscriptionTab({
               </p>
             )}
           </div>
-          {startDialog}
+          <div className="flex flex-wrap items-center gap-2">
+            <ModularSubscriptionDialog
+              institutionId={institutionId}
+              institutionName={institutionName}
+              pricingConfig={pricingConfig}
+              classes={classesWithSubjects}
+              initialEntitlements={currentEntitlements}
+            />
+            <GrantCreditsDialog
+              institutionId={institutionId}
+              perSetPriceBdt={pricingConfig.perSetQuestionPriceBdt}
+              currentCredits={paperCredits}
+            />
+          </div>
         </div>
 
         {current ? (

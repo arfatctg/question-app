@@ -163,6 +163,7 @@ describe("print options", () => {
       labels: "en",
       numerals: "en",
       watermark: true,
+      showLogo: false,
       boldQuestionTitles: false,
       columns: 1,
       answerSheet: false,
@@ -201,6 +202,7 @@ describe("print options", () => {
       labels: "bn",
       numerals: "bn",
       watermark: false,
+      showLogo: false,
       boldQuestionTitles: true,
       columns: 2,
       answerSheet: true,
@@ -265,6 +267,7 @@ describe("print options", () => {
       labels: "bn" as const,
       numerals: "bn" as const,
       watermark: false,
+      showLogo: false,
       boldQuestionTitles: true,
       columns: 3 as const,
       answerSheet: true,
@@ -276,6 +279,7 @@ describe("print options", () => {
       margin: "wide" as const,
       fontSize: 16,
       cuttingGuide: true,
+      showLogo: true,
     };
     const params = new URLSearchParams(printOptionsToQuery(options));
     expect(parsePrintOptions(Object.fromEntries(params))).toEqual(options);

@@ -3,12 +3,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
 import { formatDate } from "@/i18n/format";
 import { getLocale, getT } from "@/i18n/server";
 import { getBranding } from "@/lib/branding";
 import { db } from "@/lib/db";
 import { bdt, invoiceStatus, paymentProvider } from "@/lib/master-labels";
+import {
+  CLASS_GROUP_LABEL,
+  parseEntitlements,
+  PLAN_TIER_LABEL,
+} from "@/lib/plan-pricing";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requirePermission, requireTenant } from "@/lib/tenant";
 import { PrintInvoiceButton } from "./print-button";
@@ -80,6 +84,7 @@ export default async function InvoicePage({ params }: InvoicePageProps) {
         select: {
           currentPeriodStart: true,
           currentPeriodEnd: true,
+          entitlements: true,
           plan: { select: { name: true, durationDays: true } },
         },
       },
@@ -103,6 +108,15 @@ export default async function InvoicePage({ params }: InvoicePageProps) {
   const meta = invoiceStatus[invoice.status];
   const { institution, subscription } = invoice;
   const periodStart = subscription.currentPeriodStart;
+  const ent = parseEntitlements(subscription.entitlements);
+  const planDisplayName = ent
+    ? ent.mode === "BUNDLE"
+      ? `${PLAN_TIER_LABEL[ent.tier ?? "STANDARD"]} · ${(ent.classGroups ?? []).map((g) => CLASS_GROUP_LABEL[g]).join(", ")}${ent.resultCardEnabled ? ` + ${t("Result Card")}` : ""}`
+      : `${t("Custom ({classes} classes, {subjects} subjects)", {
+          classes: ent.allowedClassIds?.length ?? 0,
+          subjects: ent.allowedSubjects?.length ?? 0,
+        })}${ent.resultCardEnabled ? ` + ${t("Result Card")}` : ""}`
+    : subscription.plan.name;
 
   return (
     <div className="flex flex-col gap-4">
@@ -117,7 +131,7 @@ export default async function InvoicePage({ params }: InvoicePageProps) {
         <PrintInvoiceButton />
       </div>
 
-      <Card className="mx-auto w-full max-w-3xl p-8 print:max-w-none print:rounded-none print:p-0">
+      <div className="mx-auto w-full max-w-3xl rounded-2xl border border-border/80 bg-white p-8 shadow-sm print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
         <header className="flex flex-wrap items-start justify-between gap-6 border-b border-border pb-6">
           <div className="flex items-start gap-3">
             {institution.logoUrl ? (
@@ -171,7 +185,7 @@ export default async function InvoicePage({ params }: InvoicePageProps) {
           <Field label={t("Paid")}>
             {invoice.paidAt ? formatDate(locale, invoice.paidAt) : "—"}
           </Field>
-          <Field label={t("Plan")}>{subscription.plan.name}</Field>
+          <Field label={t("Plan")}>{planDisplayName}</Field>
           <Field label={t("Term")}>
             {t.plural(subscription.plan.durationDays, {
               one: "{count} day",
@@ -197,7 +211,7 @@ export default async function InvoicePage({ params }: InvoicePageProps) {
               <td className="py-4">
                 <p className="font-medium text-foreground">
                   {t("{plan} yearly package", {
-                    plan: subscription.plan.name,
+                    plan: planDisplayName,
                   })}
                 </p>
                 <p className="text-muted-foreground">
@@ -291,7 +305,7 @@ export default async function InvoicePage({ params }: InvoicePageProps) {
             { platform: branding.name, institution: institution.name },
           )}
         </footer>
-      </Card>
+      </div>
     </div>
   );
 }

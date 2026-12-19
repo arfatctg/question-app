@@ -3,6 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
+import { ResultCardLocked } from "@/components/institution/result-card-locked";
+import { hasResultCardAccess } from "@/lib/result-card-access";
 import { can, requireTenant } from "@/lib/tenant";
 import { AdmitCardsWorkspace } from "./admit-cards-workspace";
 
@@ -21,6 +23,9 @@ export default async function ExamAdmitCardsPage({
   const tenant = await requireTenant();
   if (!can(tenant, PERMISSIONS.studentView) && !can(tenant, PERMISSIONS.examView)) {
     redirect("/home?denied=1");
+  }
+  if (!(await hasResultCardAccess(tenant.institution.id))) {
+    return <ResultCardLocked />;
   }
 
   const { id } = await params;
