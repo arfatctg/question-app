@@ -1730,4 +1730,5 @@ export const master = {
   "Address (Bangla)": "ঠিকানা (বাংলা)",
   "Date of birth": "জন্ম তারিখ",
   "Download form": "ফরম ডাউনলোড",
+  "Generating questions…": "প্রশ্ন তৈরি হচ্ছে…",
 };

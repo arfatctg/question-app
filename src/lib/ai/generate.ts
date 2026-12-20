@@ -160,6 +160,13 @@ export type CurriculumGenerationInput = {
     itemCount?: number | null;
     /** The letter type: write an informal letter or a formal application. */
     letterMode?: LetterMode | null;
+    /** Optional progress callback invoked after each chapter batch. */
+    onProgress?: (info: {
+        chapterIndex: number;
+        totalChapters: number;
+        produced: number;
+        chapterTitle: string;
+    }) => Promise<void> | void;
 };
 
 /** The type's label as the prompt and the review screen show it. */
@@ -783,11 +790,19 @@ export async function generateCurriculumQuestions(
     let webSearchUsed = false;
     let notice: string | undefined;
 
-    for (const chapter of input.chapters) {
+    for (let idx = 0; idx < input.chapters.length; idx++) {
+        const chapter = input.chapters[idx];
+        const chapterTitle = chapter.titleBn?.trim() || chapter.title;
         const batch = await runChapterBatch(config, input, [chapter], size);
         if (!batch.ok) {
             firstError ??= batch.error;
-            missingChapters.push(chapter.titleBn?.trim() || chapter.title);
+            missingChapters.push(chapterTitle);
+            await input.onProgress?.({
+                chapterIndex: idx + 1,
+                totalChapters: input.chapters.length,
+                produced: collected.length,
+                chapterTitle,
+            });
             continue;
         }
         collected.push(
@@ -798,6 +813,12 @@ export async function generateCurriculumQuestions(
         if (batch.tokensUsed !== null || tokensUsed !== null) {
             tokensUsed = (tokensUsed ?? 0) + (batch.tokensUsed ?? 0);
         }
+        await input.onProgress?.({
+            chapterIndex: idx + 1,
+            totalChapters: input.chapters.length,
+            produced: collected.length,
+            chapterTitle,
+        });
     }
 
     if (collected.length === 0) {

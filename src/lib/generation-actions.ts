@@ -573,6 +573,15 @@ async function runCurriculumGeneration(
       : {}),
   };
 
+  const totalSteps = Math.max(
+    1,
+    plans.reduce(
+      (sum, _plan) =>
+        sum + (request.amountMode === "perChapter" ? promptChapters.length : 1),
+      0,
+    ),
+  );
+
   const job = await db.aiJob.create({
     data: {
       institutionId: context.institutionId,
@@ -582,6 +591,12 @@ async function runCurriculumGeneration(
         ...meta,
         fileName: label,
         questions: [],
+        progress: {
+          done: 0,
+          total: totalSteps,
+          produced: 0,
+          target: effective,
+        },
       } as unknown as Prisma.InputJsonValue,
       createdById: context.actorId,
     },
@@ -595,209 +610,299 @@ async function runCurriculumGeneration(
     subjectNameBn: link.subject.nameBn,
   };
 
-  let provider: string | null = null;
-  let model: string | null = null;
-  let tokensUsed: number | null = null;
-  let webSearchUsed = false;
-  let notice: string | undefined;
-  let firstError: string | null = null;
-  const drafts: GeneratedDraft[] = [];
-  const sections = new Map<string, GroupItem[]>();
+  void (async () => {
+    let provider: string | null = null;
+    let model: string | null = null;
+    let tokensUsed: number | null = null;
+    let webSearchUsed = false;
+    let notice: string | undefined;
+    let firstError: string | null = null;
+    const drafts: GeneratedDraft[] = [];
+    const sections = new Map<string, GroupItem[]>();
+    let doneSteps = 0;
 
-  const addTokens = (next: number | null) => {
-    if (next !== null) tokensUsed = (tokensUsed ?? 0) + next;
-  };
-  const addNotice = (next: string | undefined) => {
-    if (next) notice = notice ? `${notice} ${next}` : next;
-  };
+    const addTokens = (next: number | null) => {
+      if (next !== null) tokensUsed = (tokensUsed ?? 0) + next;
+    };
+    const addNotice = (next: string | undefined) => {
+      if (next) notice = notice ? `${notice} ${next}` : next;
+    };
+    const reportProgress = async (stepLabel?: string) => {
+      const currentProduced = primary
+        ? Array.from(sections.values()).reduce((s, arr) => s + arr.length, 0)
+        : drafts.length;
+      await db.aiJob
+        .update({
+          where: { id: job.id },
+          data: {
+            output: {
+              ...meta,
+              fileName: label,
+              questions: [],
+              progress: {
+                done: doneSteps,
+                total: totalSteps,
+                produced: currentProduced,
+                target: effective,
+                ...(stepLabel ? { label: stepLabel } : {}),
+              },
+            } as unknown as Prisma.InputJsonValue,
+          },
+        })
+        .catch(() => undefined);
+    };
 
-  for (const plan of plans) {
-    if (primary) {
-      if (!plan.type || !isGroupShape(plan.shape)) continue;
-      const def: GroupKindDef = {
-        key: plan.type.key,
-        label: plan.type.label,
-        labelBn: plan.type.labelBn,
-        instruction: plan.type.instruction,
-        instructionBn: plan.type.instructionBn,
-        shape: plan.shape,
-        perItemMarks: plan.type.perItemMarks,
-        defaultChoose: plan.type.defaultChoose,
-      };
-      const chapterSets =
-        request.amountMode === "perChapter"
-          ? promptChapters.map((chapter) => [chapter])
-          : [promptChapters];
-      for (const chapterSet of chapterSets) {
-        const result = await generateGroupItems({
-          groupKind: plan.key,
-          def,
+    try {
+      for (const plan of plans) {
+        const planLabel = plan.labelBn || plan.label;
+        if (primary) {
+          if (!plan.type || !isGroupShape(plan.shape)) continue;
+          const def: GroupKindDef = {
+            key: plan.type.key,
+            label: plan.type.label,
+            labelBn: plan.type.labelBn,
+            instruction: plan.type.instruction,
+            instructionBn: plan.type.instructionBn,
+            shape: plan.shape,
+            perItemMarks: plan.type.perItemMarks,
+            defaultChoose: plan.type.defaultChoose,
+          };
+          const chapterSets =
+            request.amountMode === "perChapter"
+              ? promptChapters.map((chapter) => [chapter])
+              : [promptChapters];
+          for (const chapterSet of chapterSets) {
+            const result = await generateGroupItems({
+              groupKind: plan.key,
+              def,
+              ...classNames,
+              count: plan.amount,
+              language: request.language,
+              chapters: chapterSet,
+              withAnswers: true,
+            });
+            doneSteps += 1;
+            if (!result.ok) {
+              firstError ??= result.error;
+              await reportProgress(planLabel);
+              continue;
+            }
+            provider ??= result.provider;
+            model ??= result.model;
+            addTokens(result.tokensUsed);
+            const onlyChapter =
+              chapterSet.length === 1 ? chapterSet[0].id : null;
+            const target = sections.get(plan.key) ?? [];
+            target.push(
+              ...result.items.map((item) => ({
+                ...item,
+                chapterId: item.chapterId ?? onlyChapter ?? undefined,
+              })),
+            );
+            sections.set(plan.key, target);
+            const chTitle =
+              chapterSet.length === 1
+                ? chapterSet[0].titleBn?.trim() || chapterSet[0].title
+                : "";
+            await reportProgress(chTitle ? `${planLabel} · ${chTitle}` : planLabel);
+          }
+          continue;
+        }
+
+        const baseSteps = doneSteps;
+        const result = await generateCurriculumQuestions({
           ...classNames,
-          count: plan.amount,
+          chapters: promptChapters,
+          type: plan.storage,
+          amount: plan.amount,
           language: request.language,
-          chapters: chapterSet,
-          withAnswers: true,
+          webSearch,
+          difficulty: request.difficulty,
+          perChapter: request.amountMode === "perChapter" ? plan.amount : null,
+          questionType: plan.questionType,
+          itemCount: plan.itemCount,
+          letterMode: plan.letterMode,
+          onProgress: async (info) => {
+            doneSteps = baseSteps + info.chapterIndex;
+            const currentProduced = drafts.length + info.produced;
+            await db.aiJob
+              .update({
+                where: { id: job.id },
+                data: {
+                  output: {
+                    ...meta,
+                    fileName: label,
+                    questions: [],
+                    progress: {
+                      done: doneSteps,
+                      total: totalSteps,
+                      produced: currentProduced,
+                      target: effective,
+                      label: `${planLabel} · ${info.chapterTitle}`,
+                    },
+                  } as unknown as Prisma.InputJsonValue,
+                },
+              })
+              .catch(() => undefined);
+          },
         });
+        doneSteps =
+          baseSteps +
+          (request.amountMode === "perChapter" ? promptChapters.length : 1);
         if (!result.ok) {
           firstError ??= result.error;
+          await reportProgress(planLabel);
           continue;
         }
         provider ??= result.provider;
         model ??= result.model;
         addTokens(result.tokensUsed);
-        const onlyChapter =
-          chapterSet.length === 1 ? chapterSet[0].id : null;
-        const target = sections.get(plan.key) ?? [];
-        target.push(
-          ...result.items.map((item) => ({
-            ...item,
-            chapterId: item.chapterId ?? onlyChapter ?? undefined,
+        webSearchUsed = webSearchUsed || result.webSearchUsed === true;
+        addNotice(result.notice);
+        drafts.push(
+          ...result.drafts.map((draft) => ({
+            ...draft,
+            questionTypeKey: plan.key || null,
           })),
         );
-        sections.set(plan.key, target);
+        await reportProgress(planLabel);
       }
-      continue;
-    }
 
-    const result = await generateCurriculumQuestions({
-      ...classNames,
-      chapters: promptChapters,
-      type: plan.storage,
-      amount: plan.amount,
-      language: request.language,
-      webSearch,
-      difficulty: request.difficulty,
-      perChapter: request.amountMode === "perChapter" ? plan.amount : null,
-      questionType: plan.questionType,
-      itemCount: plan.itemCount,
-      letterMode: plan.letterMode,
-    });
-    if (!result.ok) {
-      firstError ??= result.error;
-      continue;
-    }
-    provider ??= result.provider;
-    model ??= result.model;
-    addTokens(result.tokensUsed);
-    webSearchUsed = webSearchUsed || result.webSearchUsed === true;
-    addNotice(result.notice);
-    drafts.push(
-      ...result.drafts.map((draft) => ({
-        ...draft,
-        questionTypeKey: plan.key || null,
-      })),
-    );
-  }
+      const sectionDrafts: PrimaryScanSectionDraft[] = primary
+        ? plans.flatMap((plan) => {
+            const items = sections.get(plan.key) ?? [];
+            return items.length > 0 ? [{ groupKind: plan.key, items }] : [];
+          })
+        : [];
+      const produced = primary
+        ? sectionDrafts.reduce((sum, section) => sum + section.items.length, 0)
+        : drafts.length;
 
-  const sectionDrafts: PrimaryScanSectionDraft[] = primary
-    ? plans.flatMap((plan) => {
-        const items = sections.get(plan.key) ?? [];
-        return items.length > 0 ? [{ groupKind: plan.key, items }] : [];
-      })
-    : [];
-  const produced = primary
-    ? sectionDrafts.reduce((sum, section) => sum + section.items.length, 0)
-    : drafts.length;
-
-  if (produced === 0) {
-    if (context.institutionId) {
-      await releaseQuota(context.institutionId, QUOTA.generationRun, 1);
-      await releaseQuota(
-        context.institutionId,
-        QUOTA.generationCurriculum,
-        effective,
-      );
-    }
-    const error =
-      firstError ??
-      (primary
-        ? t("The AI did not return any primary items. Try again.")
-        : t("The AI did not return any questions. Try again."));
-    await db.aiJob.update({
-      where: { id: job.id },
-      data: {
-        status: "FAILED",
-        provider,
-        model,
-        error: error.slice(0, 1000),
-        output: {
-          ...meta,
-          fileName: label,
-          questions: [],
-        } as unknown as Prisma.InputJsonValue,
-      },
-    });
-    revalidatePath(context.listPath);
-    return { error: t.text(error) };
-  }
-
-  const questions: ExtractedQuestion[] = primary
-    ? []
-    : drafts.map((draft, index) => {
-        const chapterId = draft.chapterId ?? null;
-        const chapter = chapterId ? lessonsByChapter.get(chapterId) : undefined;
-        return toExtractedQuestion({
-          id: `q${index + 1}`,
-          draft,
-          chapterId,
-          lessonId: chapter ? lessonForChapter(chapter, chosenLessonIds) : null,
+      if (produced === 0) {
+        if (context.institutionId) {
+          await releaseQuota(context.institutionId, QUOTA.generationRun, 1);
+          await releaseQuota(
+            context.institutionId,
+            QUOTA.generationCurriculum,
+            effective,
+          );
+        }
+        const error =
+          firstError ??
+          (primary
+            ? t("The AI did not return any primary items. Try again.")
+            : t("The AI did not return any questions. Try again."));
+        await db.aiJob.update({
+          where: { id: job.id },
+          data: {
+            status: "FAILED",
+            provider,
+            model,
+            error: error.slice(0, 1000),
+            output: {
+              ...meta,
+              fileName: label,
+              questions: [],
+            } as unknown as Prisma.InputJsonValue,
+          },
         });
+        revalidatePath(context.listPath);
+        revalidatePath(`${context.reviewBase}/${job.id}`);
+        return;
+      }
+
+      const questions: ExtractedQuestion[] = primary
+        ? []
+        : drafts.map((draft, index) => {
+            const chapterId = draft.chapterId ?? null;
+            const chapter = chapterId ? lessonsByChapter.get(chapterId) : undefined;
+            return toExtractedQuestion({
+              id: `q${index + 1}`,
+              draft,
+              chapterId,
+              lessonId: chapter ? lessonForChapter(chapter, chosenLessonIds) : null,
+            });
+          });
+
+      if (context.institutionId && produced < effective) {
+        await releaseQuota(
+          context.institutionId,
+          QUOTA.generationCurriculum,
+          effective - produced,
+        );
+      }
+
+      const finalNotice =
+        notice ?? (request.webSearch && !web.supported ? web.reason : undefined);
+      const succeeded: GenerationMeta = {
+        ...meta,
+        webSearchUsed,
+        ...(finalNotice ? { notice: finalNotice } : {}),
+      };
+
+      await db.aiJob.update({
+        where: { id: job.id },
+        data: {
+          status: "SUCCEEDED",
+          provider,
+          model,
+          tokensUsed,
+          output: {
+            ...succeeded,
+            fileName: label,
+            questions,
+            ...(primary ? { sections: sectionDrafts } : {}),
+          } as unknown as Prisma.InputJsonValue,
+        },
       });
 
-  if (context.institutionId && produced < effective) {
-    await releaseQuota(
-      context.institutionId,
-      QUOTA.generationCurriculum,
-      effective - produced,
-    );
-  }
-
-  const finalNotice =
-    notice ?? (request.webSearch && !web.supported ? web.reason : undefined);
-  const succeeded: GenerationMeta = {
-    ...meta,
-    webSearchUsed,
-    ...(finalNotice ? { notice: finalNotice } : {}),
-  };
-
-  await db.aiJob.update({
-    where: { id: job.id },
-    data: {
-      status: "SUCCEEDED",
-      provider,
-      model,
-      tokensUsed,
-      output: {
-        ...succeeded,
-        fileName: label,
-        questions,
-        ...(primary ? { sections: sectionDrafts } : {}),
-      } as unknown as Prisma.InputJsonValue,
-    },
-  });
-
-  await recordAudit({
-    action: "question.generated",
-    entityType: "AiJob",
-    entityId: job.id,
-    institutionId: context.institutionId,
-    actorId: context.actorId,
-    metadata: {
-      type: meta.type,
-      types: plans.map((plan) => plan.key || plan.label),
-      amount: effective,
-      amountMode: request.amountMode,
-      produced,
-      primary,
-      chapters: request.chapterIds.length,
-      lessons: request.lessonIds.length,
-      difficulty: request.difficulty,
-      label,
-      model,
-      source: "curriculum",
-      webSearchUsed,
-    },
-  });
+      await recordAudit({
+        action: "question.generated",
+        entityType: "AiJob",
+        entityId: job.id,
+        institutionId: context.institutionId,
+        actorId: context.actorId,
+        metadata: {
+          type: meta.type,
+          types: plans.map((plan) => plan.key || plan.label),
+          amount: effective,
+          amountMode: request.amountMode,
+          produced,
+          primary,
+          chapters: request.chapterIds.length,
+          lessons: request.lessonIds.length,
+          difficulty: request.difficulty,
+          label,
+          model,
+          source: "curriculum",
+          webSearchUsed,
+        },
+      });
+    } catch (err) {
+      if (context.institutionId) {
+        await releaseQuota(context.institutionId, QUOTA.generationRun, 1);
+        await releaseQuota(
+          context.institutionId,
+          QUOTA.generationCurriculum,
+          effective,
+        );
+      }
+      const message =
+        err instanceof Error ? err.message : "Generation failed unexpectedly.";
+      await db.aiJob
+        .update({
+          where: { id: job.id },
+          data: {
+            status: "FAILED",
+            error: message.slice(0, 1000),
+          },
+        })
+        .catch(() => undefined);
+    } finally {
+      revalidatePath(context.listPath);
+      revalidatePath(`${context.reviewBase}/${job.id}`);
+    }
+  })();
 
   revalidatePath(context.listPath);
   redirect(`${context.reviewBase}/${job.id}`);

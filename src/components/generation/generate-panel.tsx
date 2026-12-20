@@ -30,7 +30,6 @@ import {
   effectiveGenerationAmount,
   essayTypeMarks,
   MAX_GENERATION_AMOUNT,
-  MAX_GENERATION_TOTAL,
   MIN_GENERATION_AMOUNT,
   totalGenerationAmount,
   type AmountMode,
@@ -390,7 +389,6 @@ export function GeneratePanel({
           selectedEnabled.length,
         )
       : 0;
-  const typedOverCap = typedTotal > MAX_GENERATION_TOTAL;
   const typedAllSelected =
     questionTypes.length > 0 && chosenTypes.length === questionTypes.length;
   const typedPartlySelected = chosenTypes.length > 0 && !typedAllSelected;
@@ -398,7 +396,7 @@ export function GeneratePanel({
   const canGenerate =
     classSubjectId !== "" &&
     selectedEnabled.length > 0 &&
-    (typedMode ? typedAmountValid && !typedOverCap : amountValid);
+    (typedMode ? typedAmountValid : amountValid);
 
   function lessonsOf(chapter: SourceChapter) {
     return curriculum ? (chapter.lessons ?? []) : [];
@@ -910,13 +908,6 @@ export function GeneratePanel({
                 {chosenTypes.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
                     {t("Choose at least one question type.")}
-                  </p>
-                ) : null}
-                {typedOverCap ? (
-                  <p className="text-xs text-[#8a1f1f]">
-                    {t("Keep the run at {max} questions or fewer.", {
-                      max: MAX_GENERATION_TOTAL,
-                    })}
                   </p>
                 ) : null}
               </div>

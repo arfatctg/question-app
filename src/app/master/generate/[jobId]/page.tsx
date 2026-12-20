@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckCircle2, Sparkles } from "lucide-react";
 import { BackLink } from "@/components/ui/back-link";
+import { GenerationProgressCard } from "@/components/generation/generation-progress-card";
+import type { GenerationProgress } from "@/app/api/ai-jobs/[jobId]/progress/route";
 import {
   PrimaryScanReview,
 } from "@/components/primary/primary-scan-review";
@@ -66,6 +68,7 @@ type GenerationOutput = ExtractionOutput & {
   sections?: PrimaryScanSectionDraft[];
   allowedKinds?: PrimaryScanKind[];
   committedSections?: string[];
+  progress?: GenerationProgress;
 };
 
 function first(value: string | string[] | undefined) {
@@ -227,6 +230,12 @@ export default async function GenerationReviewPage({
           {job.tokensUsed ? <span>{t("{count} tokens", { count: job.tokensUsed })}</span> : null}
         </div>
       </div>
+
+      <GenerationProgressCard
+        jobId={job.id}
+        initialStatus={job.status}
+        initialProgress={output.progress}
+      />
 
       {primary ? (
         job.status === "SUCCEEDED" && sections.length > 0 ? (

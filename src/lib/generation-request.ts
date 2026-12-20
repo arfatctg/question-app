@@ -396,16 +396,6 @@ export function parseCurriculumGenerationRequest(
         fallbackType = type;
     }
 
-    if (
-        totalGenerationAmount(types, amountMode, chapterIds.length) >
-        MAX_GENERATION_TOTAL
-    ) {
-        return {
-            ok: false,
-            error: `Choose fewer questions: one run can write up to ${MAX_GENERATION_TOTAL}.`,
-        };
-    }
-
     const language =
         typeof input.language === "string"
             ? input.language.trim().toUpperCase()
