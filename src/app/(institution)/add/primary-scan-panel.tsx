@@ -79,7 +79,17 @@ export function PrimaryScanPanel({
         if (cancelled) return;
         const list = Array.isArray(data.subjects) ? data.subjects : [];
         setSubjects(list);
-        setSubjectId(list[0]?.id ?? "");
+        const firstConfigured = list.find((s) =>
+          sectionTypes.some(
+            (type) =>
+              type.isActive &&
+              type.targets.some(
+                (target) =>
+                  target.classId === classId && target.subjectId === s.id,
+              ),
+          ),
+        );
+        setSubjectId(firstConfigured?.id ?? list[0]?.id ?? "");
       })
       .catch(() => {
         if (!cancelled) toast.error(t("Could not load subjects for that class."));

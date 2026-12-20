@@ -10,7 +10,9 @@ export async function POST() {
   const tenant = await requireTenant();
   if (
     !can(tenant, PERMISSIONS.studentManage) &&
-    !can(tenant, PERMISSIONS.examUpdate)
+    !can(tenant, PERMISSIONS.examUpdate) &&
+    !can(tenant, PERMISSIONS.questionCreate) &&
+    !can(tenant, PERMISSIONS.paperCreate)
   ) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

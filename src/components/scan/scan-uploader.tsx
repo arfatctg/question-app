@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
+  Camera,
   FileText,
   GripVertical,
   Loader2,
@@ -135,6 +136,12 @@ export function ScanUploader({
   const [dragFrom, setDragFrom] = React.useState<number | null>(null);
   const [dragOver, setDragOver] = React.useState<number | null>(null);
   const [dropping, setDropping] = React.useState(false);
+  const [qrSession, setQrSession] = React.useState<{
+    sessionId: string;
+    token: string;
+    qrDataUrl: string;
+  } | null>(null);
+  const seenRemoteRef = React.useRef<Set<string>>(new Set());
 
   const inputRef = React.useRef<HTMLInputElement>(null);
   const urls = React.useRef<string[]>([]);
@@ -145,6 +152,73 @@ export function ScanUploader({
       for (const url of created) URL.revokeObjectURL(url);
     };
   }, []);
+
+  const exhausted =
+    quota.limit === 0 || (quota.remaining !== null && quota.remaining <= 0);
+  const disabled = !configured || exhausted;
+
+  React.useEffect(() => {
+    if (disabled || qrSession) return;
+    let cancelled = false;
+    fetch("/api/students/scan-session", { method: "POST" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (
+          data: { sessionId: string; token: string; qrDataUrl: string } | null,
+        ) => {
+          if (!cancelled && data?.sessionId) {
+            setQrSession(data);
+          }
+        },
+      )
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [disabled, qrSession]);
+
+  React.useEffect(() => {
+    if (disabled || busy || !qrSession) return;
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const res = await fetch(
+          `/api/students/scan-session/${encodeURIComponent(qrSession.sessionId)}?token=${encodeURIComponent(qrSession.token)}`,
+          { cache: "no-store" },
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          photos?: { name: string; url: string }[];
+        };
+        if (cancelled || !Array.isArray(data.photos)) return;
+        const fresh = data.photos.filter(
+          (p) => !seenRemoteRef.current.has(p.name),
+        );
+        if (fresh.length === 0) return;
+
+        const fetched: File[] = [];
+        for (const p of fresh) {
+          seenRemoteRef.current.add(p.name);
+          const imgRes = await fetch(p.url, { cache: "no-store" });
+          if (!imgRes.ok || cancelled) continue;
+          const blob = await imgRes.blob();
+          fetched.push(
+            new File([blob], p.name, { type: blob.type || "image/jpeg" }),
+          );
+        }
+        if (!cancelled && fetched.length > 0) {
+          addFilesRef.current(fetched);
+        }
+      } catch {
+        // Ignore transient polling errors
+      }
+    };
+    const timer = window.setInterval(() => void poll(), 2500);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [disabled, busy, qrSession]);
 
   // Reading is one long request per page, so the bar creeps forward while it waits.
   React.useEffect(() => {
@@ -166,10 +240,6 @@ export function ScanUploader({
     }, 700);
     return () => window.clearInterval(timer);
   }, [busy]);
-
-  const exhausted =
-    quota.limit === 0 || (quota.remaining !== null && quota.remaining <= 0);
-  const disabled = !configured || exhausted;
 
   function addFiles(list: FileList | File[] | null) {
     if (!list) return;
@@ -221,6 +291,9 @@ export function ScanUploader({
     });
     if (inputRef.current) inputRef.current.value = "";
   }
+
+  const addFilesRef = React.useRef(addFiles);
+  addFilesRef.current = addFiles;
 
   function removeRow(id: string) {
     setRows((prev) => {
@@ -361,55 +434,78 @@ export function ScanUploader({
             </label>
           ) : null}
 
-          <div
-            onDragOver={(event) => {
-              event.preventDefault();
-              setDropping(true);
-            }}
-            onDragLeave={() => setDropping(false)}
-            onDrop={(event) => {
-              event.preventDefault();
-              setDropping(false);
-              if (!busy) addFiles(event.dataTransfer.files);
-            }}
-            className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed px-6 py-8 text-center transition ${
-              dropping
-                ? "border-brand bg-brand-50/60"
-                : "border-border bg-surface"
-            }`}
-          >
-            <UploadCloud className="size-6 text-muted-foreground" />
-            <p className="text-sm font-medium">
-              {t("Drop pages here, or choose files")}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {capture
-                ? t("PNG, JPEG, WebP or GIF photos · up to 10 MB each.")
-                : t("PNG, JPEG, WebP or PDF · up to 10 MB each.")}
-            </p>
-            <input
-              ref={inputRef}
-              type="file"
-              multiple
-              accept={
-                capture
-                  ? "image/png,image/jpeg,image/webp,image/gif"
-                  : ".pdf,image/png,image/jpeg,image/webp,image/gif,application/pdf"
-              }
-              disabled={disabled || busy || rows.length >= MAX_SCAN_PAGES}
-              className="sr-only"
-              onChange={(event) => addFiles(event.target.files)}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={disabled || busy || rows.length >= MAX_SCAN_PAGES}
-              onClick={() => inputRef.current?.click()}
+          <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
+            <div
+              onDragOver={(event) => {
+                event.preventDefault();
+                setDropping(true);
+              }}
+              onDragLeave={() => setDropping(false)}
+              onDrop={(event) => {
+                event.preventDefault();
+                setDropping(false);
+                if (!busy) addFiles(event.dataTransfer.files);
+              }}
+              className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed px-6 py-8 text-center transition ${
+                dropping
+                  ? "border-brand bg-brand-50/60"
+                  : "border-border bg-surface"
+              }`}
             >
-              <Plus />
-              {t("Add pages")}
-            </Button>
+              <UploadCloud className="size-6 text-muted-foreground" />
+              <p className="text-sm font-medium">
+                {t("Drop pages here, or choose files")}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {capture
+                  ? t("PNG, JPEG, WebP or GIF photos · up to 10 MB each.")
+                  : t("PNG, JPEG, WebP or PDF · up to 10 MB each.")}
+              </p>
+              <input
+                ref={inputRef}
+                type="file"
+                multiple
+                accept={
+                  capture
+                    ? "image/png,image/jpeg,image/webp,image/gif"
+                    : ".pdf,image/png,image/jpeg,image/webp,image/gif,application/pdf"
+                }
+                disabled={disabled || busy || rows.length >= MAX_SCAN_PAGES}
+                className="sr-only"
+                onChange={(event) => addFiles(event.target.files)}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={disabled || busy || rows.length >= MAX_SCAN_PAGES}
+                onClick={() => inputRef.current?.click()}
+              >
+                <Plus />
+                {t("Add pages")}
+              </Button>
+            </div>
+
+            {!disabled ? (
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-border/70 bg-white p-4 text-center">
+                {qrSession?.qrDataUrl ? (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={qrSession.qrDataUrl}
+                      alt="QR"
+                      className="size-28"
+                    />
+                    <span className="mt-1.5 flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                      <Camera className="size-3.5" />
+                      {t("Phone camera")}
+                    </span>
+                  </>
+                ) : (
+                  <Loader2 className="size-6 animate-spin text-muted-foreground" />
+                )}
+              </div>
+            ) : null}
           </div>
 
           {rows.length > 0 ? (

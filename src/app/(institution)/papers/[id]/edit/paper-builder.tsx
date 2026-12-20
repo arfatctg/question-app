@@ -306,6 +306,29 @@ export function PaperBuilder({
   const [partDialogKey, setPartDialogKey] = React.useState<string | null>(null);
   const [viewMode, setViewMode] = React.useState<"cards" | "visual">("cards");
   const [builderTab, setBuilderTab] = React.useState<"paper" | "bank">("paper");
+  const tabBarRef = React.useRef<HTMLDivElement | null>(null);
+  const [showFloatingTabs, setShowFloatingTabs] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!editable || !canAddQuestions) return;
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const currentY = window.scrollY;
+      const el = tabBarRef.current;
+      const pastTop = el ? el.getBoundingClientRect().bottom < 0 : false;
+      const delta = currentY - lastY;
+      if (!pastTop) {
+        setShowFloatingTabs(false);
+      } else if (delta < -4) {
+        setShowFloatingTabs(true);
+      } else if (delta > 4) {
+        setShowFloatingTabs(false);
+      }
+      lastY = currentY;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [editable, canAddQuestions]);
   const groups = React.useMemo(
     () => groupPaperItems(items, sections, sectionTypes),
     [items, sections, sectionTypes],
@@ -1248,50 +1271,106 @@ export function PaperBuilder({
       </div>
 
       {editable && canAddQuestions ? (
-        <div
-          role="tablist"
-          aria-label={t("Paper builder")}
-          className="grid grid-cols-2 rounded-full border border-border/80 bg-white p-1 shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={builderTab === "paper"}
-            onClick={() => setBuilderTab("paper")}
-            className={cn(
-              "flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition",
-              builderTab === "paper"
-                ? "bg-brand text-white shadow-xs"
-                : "text-brand hover:bg-surface/60",
-            )}
+        <>
+          <div
+            ref={tabBarRef}
+            role="tablist"
+            aria-label={t("Paper builder")}
+            className="grid grid-cols-2 rounded-full border border-border/80 bg-white p-1 shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
           >
-            <span>{t("Question Paper")}</span>
-            <span
+            <button
+              type="button"
+              role="tab"
+              aria-selected={builderTab === "paper"}
+              onClick={() => setBuilderTab("paper")}
               className={cn(
-                "inline-flex min-w-6 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-bold tabular-nums",
+                "flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition",
                 builderTab === "paper"
-                  ? "bg-white text-brand"
-                  : "bg-brand text-white",
+                  ? "bg-brand text-white shadow-xs"
+                  : "text-brand hover:bg-surface/60",
               )}
             >
-              {items.length}
-            </span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={builderTab === "bank"}
-            onClick={() => setBuilderTab("bank")}
+              <span>{t("Question Paper")}</span>
+              <span
+                className={cn(
+                  "inline-flex min-w-6 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-bold tabular-nums",
+                  builderTab === "paper"
+                    ? "bg-white text-brand"
+                    : "bg-brand text-white",
+                )}
+              >
+                {items.length}
+              </span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={builderTab === "bank"}
+              onClick={() => setBuilderTab("bank")}
+              className={cn(
+                "flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition",
+                builderTab === "bank"
+                  ? "bg-brand text-white shadow-xs"
+                  : "text-brand hover:bg-surface/60",
+              )}
+            >
+              <span>{t("Questions Bank")}</span>
+            </button>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label={t("Paper builder")}
+            aria-hidden={!showFloatingTabs}
             className={cn(
-              "flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition",
-              builderTab === "bank"
-                ? "bg-brand text-white shadow-xs"
-                : "text-brand hover:bg-surface/60",
+              "fixed top-3 left-1/2 z-40 grid w-[min(calc(100vw-2rem),48rem)] -translate-x-1/2 grid-cols-2 rounded-full border border-border/80 bg-white/95 p-1 shadow-lg backdrop-blur-sm transition-all duration-200 ease-out",
+              showFloatingTabs
+                ? "translate-y-0 opacity-100"
+                : "pointer-events-none -translate-y-16 opacity-0",
             )}
           >
-            <span>{t("Questions Bank")}</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              role="tab"
+              tabIndex={showFloatingTabs ? 0 : -1}
+              aria-selected={builderTab === "paper"}
+              onClick={() => setBuilderTab("paper")}
+              className={cn(
+                "flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition",
+                builderTab === "paper"
+                  ? "bg-brand text-white shadow-xs"
+                  : "text-brand hover:bg-surface/60",
+              )}
+            >
+              <span>{t("Question Paper")}</span>
+              <span
+                className={cn(
+                  "inline-flex min-w-6 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-bold tabular-nums",
+                  builderTab === "paper"
+                    ? "bg-white text-brand"
+                    : "bg-brand text-white",
+                )}
+              >
+                {items.length}
+              </span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              tabIndex={showFloatingTabs ? 0 : -1}
+              aria-selected={builderTab === "bank"}
+              onClick={() => setBuilderTab("bank")}
+              className={cn(
+                "flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition",
+                builderTab === "bank"
+                  ? "bg-brand text-white shadow-xs"
+                  : "text-brand hover:bg-surface/60",
+              )}
+            >
+              <span>{t("Questions Bank")}</span>
+            </button>
+          </div>
+        </>
       ) : null}
 
       {builderTab === "bank" && editable && canAddQuestions ? (
