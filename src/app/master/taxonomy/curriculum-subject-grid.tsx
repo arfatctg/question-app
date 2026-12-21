@@ -70,7 +70,7 @@ export function CurriculumSubjectGrid({
           {t("No subjects match your filter.")}
         </p>
       ) : (
-        <div className="max-h-[420px] overflow-y-auto pr-1">
+        <div className="relative max-h-[420px] overflow-y-auto pr-1">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {filtered.map((sub) => {
               const selected = sub.id === selectedSubjectId;
