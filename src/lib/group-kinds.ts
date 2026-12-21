@@ -327,13 +327,14 @@ export function toQuestionTypeOption(type: {
   };
 }
 
+export const PRIMARY_MIN_LEVEL = -1;
 export const PRIMARY_MAX_LEVEL = 5;
 
 export function isPrimaryLevel(
   level: number | null | undefined,
 ): level is number {
   return typeof level === "number" && Number.isInteger(level)
-    ? level >= 1 && level <= PRIMARY_MAX_LEVEL
+    ? level >= PRIMARY_MIN_LEVEL && level <= PRIMARY_MAX_LEVEL
     : false;
 }
 

@@ -142,7 +142,7 @@ export const institution = {
   "Choose up to {max} question types.": "সর্বোচ্চ {max}টি প্রশ্নের ধরন বেছে নিন।",
   "Primary papers are only for classes 1 to 5. Select a primary class or another paper type.":
     "প্রাথমিক প্রশ্নপত্র কেবল ১ম থেকে ৫ম শ্রেণির জন্য। একটি প্রাথমিক শ্রেণি অথবা অন্য প্রশ্নপত্রের ধরন বেছে নিন।",
-  "Primary (class 1–5)": "প্রাথমিক (১ম–৫ম শ্রেণি)",
+  "Primary (class Play–5)": "প্রাথমিক (প্লে–৫ম শ্রেণি)",
   Primary: "প্রাথমিক",
   "Select at least one class and subject.": "কমপক্ষে একটি শ্রেণি ও বিষয় নির্বাচন করুন।",
   "Question count must be a whole number.": "প্রশ্নসংখ্যা একটি পূর্ণসংখ্যা হতে হবে।",
@@ -234,7 +234,7 @@ export const institution = {
     "নিচের ওই কার্ডে সঠিক অপশন বেছে নিন, তাহলেই এটি যোগ করা যাবে। আর কিছুই বাকি নেই।",
   "Choose what to include. The backup is one file you can keep, move to another server, or restore here later.":
     "কী অন্তর্ভুক্ত করবেন তা বেছে নিন। ব্যাকআপ একটি ফাইল, যা আপনি রাখতে পারেন, অন্য সার্ভারে নিতে পারেন বা পরে এখানে রিস্টোর করতে পারেন।",
-  "Class 1–5": "শ্রেণি ১–৫",
+  "Class Play–5": "শ্রেণি প্লে–৫",
   class: "শ্রেণি",
   Classes: "শ্রেণিসমূহ",
   "Classes & subjects": "শ্রেণি ও বিষয়",
@@ -326,7 +326,7 @@ export const institution = {
   "Exam Progress": "পরীক্ষার অগ্রগতি",
   "Exam type": "পরীক্ষার ধরন",
   "Exam updated.": "পরীক্ষা হালনাগাদ হয়েছে।",
-  "Exclude CQ and MCQ for class 1–5": "শ্রেণি ১–৫-এর জন্য CQ ও MCQ বাদ দিন",
+  "Exclude CQ and MCQ for class Play–5": "শ্রেণি প্লে–৫-এর জন্য CQ ও MCQ বাদ দিন",
   "Examination Center": "পরীক্ষা কেন্দ্র",
   Exams: "পরীক্ষাসমূহ",
   Expires: "মেয়াদ শেষ",
@@ -1089,7 +1089,7 @@ export const institution = {
   "Add {count} item to Primary sections": "প্রাথমিক সেকশনে {count}টি আইটেম যোগ করুন",
   "Add {count} items to Primary sections": "প্রাথমিক সেকশনে {count}টি আইটেম যোগ করুন",
   "Classes 6–12": "৬–১২ শ্রেণি",
-  "Classes 1–5": "১–৫ শ্রেণি",
+  "Classes Play–5": "প্লে–৫ শ্রেণি",
   "Whose paper is this?": "এটি কোন শ্রেণির প্রশ্নপত্র?",
   "Choose the class and subject so each item lands in the right Primary section.":
     "শ্রেণি ও বিষয় বেছে নিন, যাতে প্রতিটি আইটেম সঠিক প্রাথমিক সেকশনে যায়।",
@@ -1107,7 +1107,7 @@ export const institution = {
   "3. Check the wording, layout and type of every question.":
     "৩. প্রতিটি প্রশ্নের শব্দ, বিন্যাস ও ধরন যাচাই করুন।",
   "No subjects": "কোনো বিষয় নেই",
-  "Scan a class 1–5 paper": "১–৫ শ্রেণির প্রশ্নপত্র স্ক্যান করুন",
+  "Scan a class Play–5 paper": "প্লে–৫ শ্রেণির প্রশ্নপত্র স্ক্যান করুন",
   "Add every page of the paper, put them in order, and the AI files each item into your Primary sections. Nothing is saved until you check it and add it yourself.":
     "প্রশ্নপত্রের প্রতিটি পৃষ্ঠা যোগ করুন, ক্রমে সাজান, আর AI প্রতিটি আইটেম আপনার প্রাথমিক সেকশনে ভাগ করে দেবে। যাচাই করে নিজে যোগ না দেওয়া পর্যন্ত কিছুই সংরক্ষিত হয় না।",
   "1. Choose the class and subject, then add every page in reading order.":

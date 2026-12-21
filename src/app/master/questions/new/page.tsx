@@ -51,7 +51,7 @@ export default async function NewGlobalQuestionPage({
         title={primary ? t("Primary sections") : t("New question")}
         description={
           primary
-            ? t("Sections classes 1–5 build their papers from — শব্দার্থ, মিলকরণ and so on.")
+            ? t("Sections classes Play–5 build their papers from — শব্দার্থ, মিলকরণ and so on.")
             : t("Questions saved here become available to every institution.")
         }
       />

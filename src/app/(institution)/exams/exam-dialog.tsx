@@ -588,7 +588,7 @@ function ExamForm({
                   }
                   className="font-semibold text-brand-700 hover:underline"
                 >
-                  {t("Class 1–5")}
+                  {t("Class Play–5")}
                 </button>
                 <span className="text-border">|</span>
                 <button
@@ -663,7 +663,7 @@ function ExamForm({
                     togglePaperType("MIXED", checked === true)
                   }
                 />
-                {t("Primary (class 1–5)")}
+                {t("Primary (class Play–5)")}
               </label>
               {hasPrimaryClass &&
               paperTypes.includes("MIXED") &&
@@ -676,7 +676,7 @@ function ExamForm({
                       togglePrimaryOnly(checked === true)
                     }
                   />
-                  {t("Exclude CQ and MCQ for class 1–5")}
+                  {t("Exclude CQ and MCQ for class Play–5")}
                 </label>
               ) : null}
             </div>

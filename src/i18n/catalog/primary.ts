@@ -7,8 +7,8 @@ export const primary = {
 
   // Taxonomy admin
   "Primary sections": "প্রাথমিক অংশ",
-  "The section types classes 1–5 build their question papers from — শব্দার্থ, মিলকরণ and so on.":
-    "১–৫ শ্রেণির প্রশ্নপত্র যে অংশগুলো দিয়ে তৈরি হয় — শব্দার্থ, মিলকরণ ইত্যাদি।",
+  "The section types classes Play–5 build their question papers from — শব্দার্থ, মিলকরণ and so on.":
+    "প্লে–৫ শ্রেণির প্রশ্নপত্র যে অংশগুলো দিয়ে তৈরি হয় — শব্দার্থ, মিলকরণ ইত্যাদি।",
   "Add section type": "অংশের ধরন যোগ করুন",
   "Add a section type": "একটি অংশের ধরন যোগ করুন",
   "Save section type": "অংশের ধরন সংরক্ষণ করুন",
@@ -104,8 +104,8 @@ export const primary = {
     "{name} {count}টি সংরক্ষিত অংশে ব্যবহৃত হয়েছে। বরং এটি নিষ্ক্রিয় করুন।",
 
   // Primary bank workspace
-  "Sections classes 1–5 build their papers from — শব্দার্থ, মিলকরণ and so on.":
-    "১–৫ শ্রেণির প্রশ্নপত্র যে অংশগুলো দিয়ে তৈরি হয় — শব্দার্থ, মিলকরণ ইত্যাদি।",
+  "Sections classes Play–5 build their papers from — শব্দার্থ, মিলকরণ and so on.":
+    "প্লে–৫ শ্রেণির প্রশ্নপত্র যে অংশগুলো দিয়ে তৈরি হয় — শব্দার্থ, মিলকরণ ইত্যাদি।",
   "Choose a subject": "একটি বিষয় বেছে নিন",
   "Choose a class and a subject to see its primary sections.":
     "প্রাথমিক অংশ দেখতে একটি শ্রেণি ও বিষয় বেছে নিন।",

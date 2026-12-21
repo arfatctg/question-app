@@ -46,7 +46,7 @@ export const PAPER_STATUS_LABEL: Record<PaperStatus, string> = {
 export const PAPER_TYPE_LABEL: Record<PaperType, string> = {
   MCQ: "MCQ",
   CQ: "CQ",
-  MIXED: "Primary (class 1–5)",
+  MIXED: "Primary (class Play–5)",
 };
 
 export function dateInputValue(date: Date | null) {

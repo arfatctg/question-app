@@ -151,7 +151,7 @@ export function AddWorkspace({
             {(
               [
                 { key: "senior", label: t("Classes 6–12") },
-                { key: "primary", label: t("Classes 1–5") },
+                { key: "primary", label: t("Classes Play–5") },
               ] as const
             ).map((item) => (
               <button

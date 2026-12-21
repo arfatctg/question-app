@@ -257,7 +257,7 @@ export function PrimaryScanPanel({
 
       {classSubjectId && offered.length > 0 ? (
         <ScanUploader
-          title={t("Scan a class 1–5 paper")}
+          title={t("Scan a class Play–5 paper")}
           description={t(
             "Add every page of the paper, put them in order, and the AI files each item into your Primary sections. Nothing is saved until you check it and add it yourself.",
           )}
