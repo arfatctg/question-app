@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ChevronLeft, ChevronRight, Loader2, Plus, Search, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImagePlus, Loader2, Plus, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,11 +36,38 @@ type Row = {
   key: number;
   prompt: string;
   answer: string;
+  imageUrl: string;
   options: string[];
   /** Null until an option is marked; the answer is optional. */
   correctIndex: number | null;
   chapterId: string;
 };
+
+const QUICK_SHAPES: {
+  label: "Square" | "Rectangle" | "Triangle" | "Circle";
+  svg: string;
+}[] = [
+  {
+    label: "Square",
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72"><rect x="6" y="6" width="60" height="60" fill="none" stroke="#111827" stroke-width="2.5"/></svg>',
+  },
+  {
+    label: "Rectangle",
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="104" height="68" viewBox="0 0 104 68"><rect x="6" y="6" width="92" height="56" fill="none" stroke="#111827" stroke-width="2.5"/></svg>',
+  },
+  {
+    label: "Triangle",
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="88" height="72" viewBox="0 0 88 72"><polygon points="44,6 82,66 6,66" fill="none" stroke="#111827" stroke-width="2.5"/></svg>',
+  },
+  {
+    label: "Circle",
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72"><circle cx="36" cy="36" r="30" fill="none" stroke="#111827" stroke-width="2.5"/></svg>',
+  },
+];
+
+function svgDataUrl(svg: string) {
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
 
 const MIN_OPTIONS = 2;
 const MAX_OPTIONS = 6;
@@ -51,6 +78,7 @@ function blankRow(key: number, multipleChoice: boolean, chapterId = ""): Row {
     key,
     prompt: "",
     answer: "",
+    imageUrl: "",
     options: multipleChoice ? ["", "", "", ""] : [],
     correctIndex: null,
     chapterId,
@@ -62,6 +90,7 @@ function rowsFromItems(items: GroupItem[], multipleChoice: boolean): Row[] {
     key: index,
     prompt: item.prompt,
     answer: item.answer ?? "",
+    imageUrl: item.imageUrl ?? "",
     options: item.options ? [...item.options] : [],
     correctIndex: item.correctIndex ?? null,
     chapterId: item.chapterId ?? "",
@@ -137,7 +166,7 @@ export function PrimarySectionDialog({
     );
   }
 
-  const filled = rows.filter((row) => row.prompt.trim());
+  const filled = rows.filter((row) => row.prompt.trim() || row.imageUrl.trim());
   const marksPerItem = sectionType.perItemMarks;
   const preview: GroupPayload = {
     groupKind: sectionType.key,
@@ -156,10 +185,25 @@ export function PrimarySectionDialog({
   const count = filled.length;
   const marks = sectionMarks(preview);
 
-  function update(key: number, field: "prompt" | "answer", value: string) {
+  function update(key: number, field: "prompt" | "answer" | "imageUrl", value: string) {
     setRows((prev) =>
       prev.map((row) => (row.key === key ? { ...row, [field]: value } : row)),
     );
+  }
+
+  function handleImageFile(key: number, file: File | undefined) {
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error(t("Image must be under 2 MB."));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        update(key, "imageUrl", reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
   }
 
   function updateChapter(key: number, chapterId: string) {
@@ -319,6 +363,7 @@ export function PrimarySectionDialog({
           return {
             ...(original?.meta ? { meta: original.meta } : {}),
             prompt: row.prompt.trim(),
+            ...(row.imageUrl ? { imageUrl: row.imageUrl } : {}),
             ...(row.answer.trim() ? { answer: row.answer.trim() } : {}),
             ...(row.chapterId ? { chapterId: row.chapterId } : {}),
           };
@@ -331,6 +376,7 @@ export function PrimarySectionDialog({
         return {
           ...(original?.meta ? { meta: original.meta } : {}),
           prompt: row.prompt.trim(),
+          ...(row.imageUrl ? { imageUrl: row.imageUrl } : {}),
           options,
           ...(found >= 0
             ? { correctIndex: found, answer: options[found] }
@@ -345,6 +391,7 @@ export function PrimarySectionDialog({
           : {}),
         ...(original?.meta ? { meta: original.meta } : {}),
         prompt: row.prompt.trim(),
+        ...(row.imageUrl ? { imageUrl: row.imageUrl } : {}),
         ...(row.answer.trim() ? { answer: row.answer.trim() } : {}),
         ...(row.chapterId ? { chapterId: row.chapterId } : {}),
       };
@@ -639,6 +686,45 @@ export function PrimarySectionDialog({
                       >
                         <Trash2 className="size-4" />
                       </Button>
+                    </div>
+                    <div className="col-span-full flex flex-wrap items-center gap-1.5 pl-1 text-xs">
+                      <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-[11px] font-medium text-foreground hover:bg-accent">
+                        <ImagePlus className="size-3.5" />
+                        <span>{t("Image")}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="sr-only"
+                          onChange={(e) => {
+                            handleImageFile(row.key, e.target.files?.[0]);
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+                      {QUICK_SHAPES.map((shape) => (
+                        <button
+                          key={shape.label}
+                          type="button"
+                          onClick={() => update(row.key, "imageUrl", svgDataUrl(shape.svg))}
+                          className="rounded-lg border border-border bg-white px-2 py-1 text-[11px] font-medium text-muted-foreground hover:bg-surface hover:text-foreground"
+                        >
+                          + {t(shape.label)}
+                        </button>
+                      ))}
+                      {row.imageUrl ? (
+                        <div className="relative ml-2 inline-flex items-center gap-1.5 rounded-lg border border-border bg-white p-1">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={row.imageUrl} alt="" className="h-8 w-auto object-contain" />
+                          <button
+                            type="button"
+                            onClick={() => update(row.key, "imageUrl", "")}
+                            className="rounded-full p-0.5 text-muted-foreground hover:bg-surface hover:text-foreground"
+                            aria-label={t("Remove image")}
+                          >
+                            <X className="size-3" />
+                          </button>
+                        </div>
+                      ) : null}
                     </div>
                     {isMcq ? (
                       <div className="flex flex-col gap-1.5 pl-1">

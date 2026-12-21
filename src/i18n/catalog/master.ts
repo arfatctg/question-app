@@ -1895,4 +1895,9 @@ export const master = {
   "Uses {name}'s curriculum · {count} chapter": "{name}-এর শিক্ষাক্রম ব্যবহার করে · {count}টি অধ্যায়",
   "Uses {name}'s curriculum · {count} chapters": "{name}-এর শিক্ষাক্রম ব্যবহার করে · {count}টি অধ্যায়",
   "Uses {name}'s curriculum; map this subject on {name}.": "{name}-এর শিক্ষাক্রম ব্যবহার করে; {name}-এ এই বিষয়টি ম্যাপ করুন।",
+  "Image must be under 2 MB.": "ছবি অবশ্যই ২ MB-এর কম হতে হবে।",
+  "Square": "বর্গ",
+  "Rectangle": "আয়ত",
+  "Triangle": "ত্রিভুজ",
+  "Circle": "বৃত্ত",
 };

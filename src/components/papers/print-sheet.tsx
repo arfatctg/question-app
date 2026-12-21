@@ -228,7 +228,15 @@ function GroupPrint({
             <li key={index} className={styles.groupItem}>
               <span className={styles.groupKey}>({groupItemLabel(index, bengali)})</span>
               <div className={styles.groupItemBody}>
-                <Rich html={item.prompt} />
+                {item.prompt ? <Rich html={item.prompt} /> : null}
+                {item.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={item.imageUrl}
+                    alt=""
+                    className="mt-1.5 max-h-24 w-auto object-contain"
+                  />
+                ) : null}
                 {shape === "mcq" && item.options?.length ? (
                   <div className={styles.groupChoices}>
                     {item.options.map((option, optionIndex) => (

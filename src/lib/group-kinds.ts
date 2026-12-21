@@ -235,6 +235,7 @@ export type GroupItem = {
   prompt: string;
   answer?: string;
   meta?: string;
+  imageUrl?: string;
   options?: string[];
   correctIndex?: number;
   /** The chapter this item comes from; two items of one section may differ. */
