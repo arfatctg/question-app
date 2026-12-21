@@ -53,7 +53,7 @@ export async function loadGroupPool(input: {
   });
 
   const pool: GroupPool = {};
-  const seen = new Set<string>();
+  const seen = new Map<string, GroupPoolItem>();
   for (const row of rows) {
     if (!row.groupKind) continue;
     const payload = parseQuestionPayload(row.payload);
@@ -62,16 +62,22 @@ export async function loadGroupPool(input: {
     const items = (pool[row.groupKind] ??= []);
     payload.items.forEach((item, index) => {
       const normalized = normalizeForCompare(item.prompt);
-      const key = `${row.groupKind}:${normalized}`;
-      if (!normalized || seen.has(key)) return;
-      seen.add(key);
       const imgs = [
         ...(item.imageUrls ?? []),
         ...(item.imageUrl && !(item.imageUrls ?? []).includes(item.imageUrl)
           ? [item.imageUrl]
           : []),
       ];
-      items.push({
+      if (!normalized && imgs.length === 0) return;
+      const key = `${row.groupKind}:${normalized || `${row.id}:${index}`}`;
+      const existing = seen.get(key);
+      if (existing) {
+        if (!existing.imageUrls?.length && imgs.length > 0) {
+          existing.imageUrls = imgs;
+        }
+        return;
+      }
+      const entry: GroupPoolItem = {
         key: `${row.id}:${index}`,
         questionId: row.id,
         prompt: item.prompt,
@@ -82,7 +88,9 @@ export async function loadGroupPool(input: {
           ? { correctIndex: item.correctIndex }
           : {}),
         ...(item.chapterId ? { chapterId: item.chapterId } : {}),
-      });
+      };
+      seen.set(key, entry);
+      items.push(entry);
     });
   }
 

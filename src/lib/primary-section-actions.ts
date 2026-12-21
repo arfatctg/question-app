@@ -137,7 +137,7 @@ function itemKey(item: GroupItem) {
 function mergedItems(
   sections: { updatedAt: Date; payload: GroupPayload }[],
 ): GroupItem[] {
-  const seen = new Set<string>();
+  const indexByKey = new Map<string, number>();
   const items: GroupItem[] = [];
   const ordered = [...sections].sort(
     (a, b) => a.updatedAt.getTime() - b.updatedAt.getTime(),
@@ -145,8 +145,20 @@ function mergedItems(
   for (const section of ordered) {
     for (const item of section.payload.items) {
       const key = itemKey(item);
-      if (seen.has(key)) continue;
-      seen.add(key);
+      const existingIdx = indexByKey.get(key);
+      if (existingIdx !== undefined) {
+        const hasImages =
+          Boolean(item.imageUrls?.length) || Boolean(item.imageUrl);
+        if (hasImages) {
+          items[existingIdx] = {
+            ...items[existingIdx],
+            ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}),
+            ...(item.imageUrls?.length ? { imageUrls: item.imageUrls } : {}),
+          };
+        }
+        continue;
+      }
+      indexByKey.set(key, items.length);
       items.push(item);
     }
   }

@@ -97,15 +97,24 @@ export function seedGroupPicker(
   initialItems: GroupItem[],
 ): { candidates: GroupCandidate[]; selected: string[] } {
   const candidates: GroupCandidate[] = [];
-  const seen = new Set<string>();
+  const seen = new Map<string, GroupCandidate>();
   let seq = 0;
 
   const push = (entry: Omit<GroupCandidate, "key">) => {
     const normalized = normalizeForCompare(entry.prompt);
     if (!normalized && !(entry.imageUrls && entry.imageUrls.length > 0)) return;
-    if (normalized && seen.has(normalized)) return;
-    if (normalized) seen.add(normalized);
-    candidates.push({ ...entry, key: `c${seq++}` });
+    if (normalized) {
+      const existing = seen.get(normalized);
+      if (existing) {
+        if (!existing.imageUrls?.length && entry.imageUrls?.length) {
+          existing.imageUrls = entry.imageUrls;
+        }
+        return;
+      }
+    }
+    const created: GroupCandidate = { ...entry, key: `c${seq++}` };
+    if (normalized) seen.set(normalized, created);
+    candidates.push(created);
   };
 
   for (const item of initialItems) {
