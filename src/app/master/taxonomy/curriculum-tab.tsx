@@ -356,7 +356,7 @@ export async function CurriculumTab({
                 {t("No chapters yet. Add the first one to start the syllabus.")}
               </p>
             ) : (
-              <div className="space-y-2.5">
+              <div className="max-h-[600px] space-y-2.5 overflow-y-auto pr-1">
                 {chapters.map((chapter, index) => (
                   <div
                     key={chapter.id}
