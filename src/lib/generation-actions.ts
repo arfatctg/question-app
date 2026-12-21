@@ -1208,10 +1208,7 @@ async function commitGeneratedQuestions(
               payload: validation.payload,
               searchText: validation.searchText,
               fingerprint,
-              source: (
-                item.draft.source ||
-                `AI generated · ${output.label ?? "a textbook chapter"}`
-              ).slice(0, 200),
+              source: (item.draft.source || "EDUnEXAM").slice(0, 200),
               createdById: context.actorId,
             },
             select: { id: true },
