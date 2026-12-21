@@ -1507,9 +1507,6 @@ export async function deleteSubject(
   if (subject._count.papers > 0) {
     blockers.push(t("{count} paper(s)", { count: subject._count.papers }));
   }
-  if (subject._count.examSlots > 0) {
-    blockers.push(t("{count} exam slot(s)", { count: subject._count.examSlots }));
-  }
   if (subject._count.examMarks > 0) {
     blockers.push(t("{count} mark(s)", { count: subject._count.examMarks }));
   }
@@ -1525,6 +1522,7 @@ export async function deleteSubject(
   }
 
   await db.$transaction([
+    db.examSlot.deleteMany({ where: { subjectId } }),
     db.classSubject.deleteMany({ where: { subjectId } }),
     db.subject.delete({ where: { id: subjectId } }),
   ]);
