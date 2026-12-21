@@ -236,6 +236,7 @@ export type GroupItem = {
   answer?: string;
   meta?: string;
   imageUrl?: string;
+  imageUrls?: string[];
   options?: string[];
   correctIndex?: number;
   /** The chapter this item comes from; two items of one section may differ. */

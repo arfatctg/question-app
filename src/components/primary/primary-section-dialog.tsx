@@ -36,7 +36,7 @@ type Row = {
   key: number;
   prompt: string;
   answer: string;
-  imageUrl: string;
+  imageUrls: string[];
   options: string[];
   /** Null until an option is marked; the answer is optional. */
   correctIndex: number | null;
@@ -78,7 +78,7 @@ function blankRow(key: number, multipleChoice: boolean, chapterId = ""): Row {
     key,
     prompt: "",
     answer: "",
-    imageUrl: "",
+    imageUrls: [],
     options: multipleChoice ? ["", "", "", ""] : [],
     correctIndex: null,
     chapterId,
@@ -90,7 +90,11 @@ function rowsFromItems(items: GroupItem[], multipleChoice: boolean): Row[] {
     key: index,
     prompt: item.prompt,
     answer: item.answer ?? "",
-    imageUrl: item.imageUrl ?? "",
+    imageUrls: item.imageUrls?.length
+      ? [...item.imageUrls]
+      : item.imageUrl
+        ? [item.imageUrl]
+        : [],
     options: item.options ? [...item.options] : [],
     correctIndex: item.correctIndex ?? null,
     chapterId: item.chapterId ?? "",
@@ -166,7 +170,7 @@ export function PrimarySectionDialog({
     );
   }
 
-  const filled = rows.filter((row) => row.prompt.trim() || row.imageUrl.trim());
+  const filled = rows.filter((row) => row.prompt.trim() || row.imageUrls.length > 0);
   const marksPerItem = sectionType.perItemMarks;
   const preview: GroupPayload = {
     groupKind: sectionType.key,
@@ -185,9 +189,29 @@ export function PrimarySectionDialog({
   const count = filled.length;
   const marks = sectionMarks(preview);
 
-  function update(key: number, field: "prompt" | "answer" | "imageUrl", value: string) {
+  function update(key: number, field: "prompt" | "answer", value: string) {
     setRows((prev) =>
       prev.map((row) => (row.key === key ? { ...row, [field]: value } : row)),
+    );
+  }
+
+  function addImage(key: number, url: string) {
+    setRows((prev) =>
+      prev.map((row) =>
+        row.key === key && row.imageUrls.length < 10
+          ? { ...row, imageUrls: [...row.imageUrls, url] }
+          : row,
+      ),
+    );
+  }
+
+  function removeImage(key: number, idx: number) {
+    setRows((prev) =>
+      prev.map((row) =>
+        row.key === key
+          ? { ...row, imageUrls: row.imageUrls.filter((_, i) => i !== idx) }
+          : row,
+      ),
     );
   }
 
@@ -200,7 +224,7 @@ export function PrimarySectionDialog({
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
-        update(key, "imageUrl", reader.result);
+        addImage(key, reader.result);
       }
     };
     reader.readAsDataURL(file);
@@ -363,7 +387,7 @@ export function PrimarySectionDialog({
           return {
             ...(original?.meta ? { meta: original.meta } : {}),
             prompt: row.prompt.trim(),
-            ...(row.imageUrl ? { imageUrl: row.imageUrl } : {}),
+            ...(row.imageUrls.length > 0 ? { imageUrls: row.imageUrls } : {}),
             ...(row.answer.trim() ? { answer: row.answer.trim() } : {}),
             ...(row.chapterId ? { chapterId: row.chapterId } : {}),
           };
@@ -376,7 +400,7 @@ export function PrimarySectionDialog({
         return {
           ...(original?.meta ? { meta: original.meta } : {}),
           prompt: row.prompt.trim(),
-          ...(row.imageUrl ? { imageUrl: row.imageUrl } : {}),
+          ...(row.imageUrls.length > 0 ? { imageUrls: row.imageUrls } : {}),
           options,
           ...(found >= 0
             ? { correctIndex: found, answer: options[found] }
@@ -391,7 +415,7 @@ export function PrimarySectionDialog({
           : {}),
         ...(original?.meta ? { meta: original.meta } : {}),
         prompt: row.prompt.trim(),
-        ...(row.imageUrl ? { imageUrl: row.imageUrl } : {}),
+        ...(row.imageUrls.length > 0 ? { imageUrls: row.imageUrls } : {}),
         ...(row.answer.trim() ? { answer: row.answer.trim() } : {}),
         ...(row.chapterId ? { chapterId: row.chapterId } : {}),
       };
@@ -705,26 +729,29 @@ export function PrimarySectionDialog({
                         <button
                           key={shape.label}
                           type="button"
-                          onClick={() => update(row.key, "imageUrl", svgDataUrl(shape.svg))}
+                          onClick={() => addImage(row.key, svgDataUrl(shape.svg))}
                           className="rounded-lg border border-border bg-white px-2 py-1 text-[11px] font-medium text-muted-foreground hover:bg-surface hover:text-foreground"
                         >
                           + {t(shape.label)}
                         </button>
                       ))}
-                      {row.imageUrl ? (
-                        <div className="relative ml-2 inline-flex items-center gap-1.5 rounded-lg border border-border bg-white p-1">
+                      {row.imageUrls.map((url, imgIdx) => (
+                        <div
+                          key={imgIdx}
+                          className="relative inline-flex items-center gap-1 rounded-lg border border-border bg-white p-1"
+                        >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={row.imageUrl} alt="" className="h-8 w-auto object-contain" />
+                          <img src={url} alt="" className="h-8 w-auto object-contain" />
                           <button
                             type="button"
-                            onClick={() => update(row.key, "imageUrl", "")}
+                            onClick={() => removeImage(row.key, imgIdx)}
                             className="rounded-full p-0.5 text-muted-foreground hover:bg-surface hover:text-foreground"
                             aria-label={t("Remove image")}
                           >
                             <X className="size-3" />
                           </button>
                         </div>
-                      ) : null}
+                      ))}
                     </div>
                     {isMcq ? (
                       <div className="flex flex-col gap-1.5 pl-1">

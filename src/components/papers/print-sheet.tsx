@@ -229,14 +229,28 @@ function GroupPrint({
               <span className={styles.groupKey}>({groupItemLabel(index, bengali)})</span>
               <div className={styles.groupItemBody}>
                 {item.prompt ? <Rich html={item.prompt} /> : null}
-                {item.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={item.imageUrl}
-                    alt=""
-                    className="mt-1.5 max-h-24 w-auto object-contain"
-                  />
-                ) : null}
+                {(() => {
+                  const imgs = [
+                    ...(item.imageUrls ?? []),
+                    ...(item.imageUrl && !(item.imageUrls ?? []).includes(item.imageUrl)
+                      ? [item.imageUrl]
+                      : []),
+                  ];
+                  if (imgs.length === 0) return null;
+                  return (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-4">
+                      {imgs.map((src, imgIdx) => (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          key={imgIdx}
+                          src={src}
+                          alt=""
+                          className="max-h-24 w-auto object-contain"
+                        />
+                      ))}
+                    </div>
+                  );
+                })()}
                 {shape === "mcq" && item.options?.length ? (
                   <div className={styles.groupChoices}>
                     {item.options.map((option, optionIndex) => (

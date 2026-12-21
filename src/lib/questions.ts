@@ -572,16 +572,22 @@ function parseGroupItems(value: unknown): GroupItem[] | null {
     if (!raw || typeof raw !== "object") continue;
     const record = raw as Record<string, unknown>;
     const prompt = typeof record.prompt === "string" ? sanitizeRichHtml(record.prompt) : "";
-    const rawImage =
-      typeof record.imageUrl === "string" ? record.imageUrl.trim() : "";
-    const imageUrl =
-      rawImage &&
-      (rawImage.startsWith("data:image/") || rawImage.startsWith("/uploads/"))
-        ? rawImage
-        : undefined;
-    if (!stripHtml(prompt) && !imageUrl) continue;
+    const isAllowedImage = (v: unknown): v is string =>
+      typeof v === "string" &&
+      (v.trim().startsWith("data:image/") || v.trim().startsWith("/uploads/"));
+    const imageUrl = isAllowedImage(record.imageUrl)
+      ? record.imageUrl.trim()
+      : undefined;
+    const imageUrls = Array.isArray(record.imageUrls)
+      ? record.imageUrls
+          .filter(isAllowedImage)
+          .map((u) => u.trim())
+          .slice(0, 10)
+      : [];
+    if (!stripHtml(prompt) && !imageUrl && imageUrls.length === 0) continue;
     const item: GroupItem = { prompt };
     if (imageUrl) item.imageUrl = imageUrl;
+    if (imageUrls.length > 0) item.imageUrls = imageUrls;
     if (typeof record.answer === "string" && record.answer.trim()) {
       item.answer = sanitizeRichHtml(record.answer);
     }
