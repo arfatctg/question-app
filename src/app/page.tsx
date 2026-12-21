@@ -2,7 +2,6 @@ import Link from "next/link";
 import {
   ArrowRight,
   Award,
-  BookOpenCheck,
   Calculator,
   Check,
   CheckCircle2,
@@ -261,15 +260,26 @@ export default async function HomePage() {
   }
 
   return (
-    <div className="min-h-screen bg-white text-foreground">
+    <div className="min-h-screen overflow-x-clip bg-white text-foreground">
       {/* Sticky Clean Header */}
       <header className="sticky top-0 z-40 border-b border-border/70 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5 font-semibold">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-brand text-white shadow-xs">
-              <BookOpenCheck className="size-5" />
-            </span>
-            <span className="text-base tracking-tight">{branding.name}</span>
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-3">
+          <Link
+            href="/"
+            className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden font-semibold sm:flex-none sm:gap-2.5"
+          >
+            {branding.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={branding.logoUrl}
+                alt={branding.name}
+                className="h-7 w-auto max-w-full object-contain object-left sm:h-11 sm:max-w-[200px]"
+              />
+            ) : (
+              <span className="truncate text-base tracking-tight sm:text-lg">
+                {branding.name}
+              </span>
+            )}
           </Link>
 
           <nav className="hidden items-center gap-6 text-sm font-medium text-muted-foreground md:flex">
@@ -290,19 +300,19 @@ export default async function HomePage() {
             </a>
           </nav>
 
-          <div className="flex items-center gap-2">
-            <LanguageSwitcher className="h-9 rounded-lg px-3 text-xs" />
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <LanguageSwitcher className="h-8 rounded-lg px-2 text-xs sm:h-9 sm:px-3" />
             {isLoggedIn ? (
-              <Button asChild variant="brand" size="sm" className="rounded-lg">
+              <Button asChild variant="brand" size="sm" className="h-8 rounded-lg px-2.5 text-xs sm:h-9 sm:px-3 sm:text-sm">
                 <Link href={dashboardHref}>
-                  <LayoutDashboard className="size-4" />
+                  <LayoutDashboard className="size-3.5 sm:size-4" />
                   {t("Dashboard")}
                 </Link>
               </Button>
             ) : (
-              <Button asChild variant="brand" size="sm" className="rounded-lg">
+              <Button asChild variant="brand" size="sm" className="h-8 rounded-lg px-2.5 text-xs sm:h-9 sm:px-3 sm:text-sm">
                 <Link href="/login">
-                  <LogIn className="size-4" />
+                  <LogIn className="size-3.5 sm:size-4" />
                   {t("Login / Register")}
                 </Link>
               </Button>
@@ -323,7 +333,7 @@ export default async function HomePage() {
         />
 
         <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[1.05fr_0.95fr]">
-          <div className="flex flex-col items-start gap-5 text-left">
+          <div className="flex min-w-0 flex-col items-start gap-5 text-left">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-emerald-100 backdrop-blur-xs">
               <Sparkles className="size-3.5" />
               {t("For Schools, Colleges, Madrasahs & Coaching")}
@@ -390,13 +400,13 @@ export default async function HomePage() {
             </div>
           </div>
 
-          <div className="text-foreground">
+          <div className="min-w-0 text-foreground">
             <PaperPreviewShowcase />
           </div>
         </div>
       </section>
 
-      <main className="mx-auto flex max-w-6xl flex-col gap-20 px-4 py-14 sm:px-6 sm:py-20">
+      <main className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-16 px-4 py-12 sm:gap-20 sm:px-6 sm:py-20">
         {/* Split Showcase: Exam & Result Ecosystem */}
         <section className="grid items-center gap-10 lg:grid-cols-2">
           <div className="relative rounded-2xl border border-border/70 bg-surface/60 p-6 sm:p-8">
@@ -616,7 +626,7 @@ export default async function HomePage() {
           </div>
 
           {/* Comparison Table */}
-          <Card className="overflow-x-auto rounded-2xl border border-border/80 bg-white p-0 shadow-xs">
+          <Card className="w-full min-w-0 overflow-x-auto rounded-2xl border border-border/80 bg-white p-0 shadow-xs">
             <table className="w-full min-w-[640px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-border/70 bg-surface/60 text-left text-xs">
@@ -719,7 +729,7 @@ export default async function HomePage() {
             </p>
           </div>
 
-          <Card className="overflow-x-auto rounded-2xl border-border/80 bg-white p-5 shadow-xs">
+          <Card className="w-full min-w-0 overflow-x-auto rounded-2xl border-border/80 bg-white p-4 shadow-xs sm:p-5">
             <table className="w-full min-w-[700px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-border/70 text-left text-xs text-muted-foreground">
@@ -887,10 +897,16 @@ export default async function HomePage() {
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-3 sm:px-6">
           <div className="space-y-3">
             <div className="flex items-center gap-2.5 font-semibold text-white">
-              <span className="flex size-8 items-center justify-center rounded-lg bg-brand text-white">
-                <BookOpenCheck className="size-4" />
-              </span>
-              <span>{branding.name}</span>
+              {branding.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={branding.logoUrl}
+                  alt={branding.name}
+                  className="h-10 w-auto max-w-[180px] rounded-lg bg-white px-2 py-1 object-contain"
+                />
+              ) : (
+                <span>{branding.name}</span>
+              )}
             </div>
             <p className="text-xs leading-relaxed text-emerald-100/75">
               {t(
