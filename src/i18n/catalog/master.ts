@@ -1886,4 +1886,13 @@ export const master = {
   "Multiple Choice (MCQ)": "বহুনির্বাচনী (MCQ)",
   "Random MCQ questions will be picked from selected chapters.": "নির্বাচিত অধ্যায়গুলো থেকে এলোমেলোভাবে MCQ প্রশ্ন বাছাই করা হবে।",
   "No matching question types found for this subject.": "এই বিষয়ের জন্য কোনো মিল থাকা প্রশ্নের ধরন পাওয়া যায়নি।",
+  "Click a subject to manage its code, mapping status, and chapters.": "কোড, ম্যাপিং অবস্থা ও অধ্যায় পরিচালনা করতে একটি বিষয়ে ক্লিক করুন।",
+  "Filter subjects...": "বিষয় খুঁজুন...",
+  "No subjects match your filter.": "আপনার অনুসন্ধানের সাথে কোনো বিষয় মেলেনি।",
+  "Unmapped": "ম্যাপ করা হয়নি",
+  "Mapped, active": "ম্যাপ করা, সক্রিয়",
+  "Map this subject to start adding chapters and lessons.": "অধ্যায় ও পাঠ যোগ করতে এই বিষয়টি ম্যাপ করুন।",
+  "Uses {name}'s curriculum · {count} chapter": "{name}-এর শিক্ষাক্রম ব্যবহার করে · {count}টি অধ্যায়",
+  "Uses {name}'s curriculum · {count} chapters": "{name}-এর শিক্ষাক্রম ব্যবহার করে · {count}টি অধ্যায়",
+  "Uses {name}'s curriculum; map this subject on {name}.": "{name}-এর শিক্ষাক্রম ব্যবহার করে; {name}-এ এই বিষয়টি ম্যাপ করুন।",
 };
