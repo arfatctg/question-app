@@ -1957,18 +1957,45 @@ export function PaperBuilder({
                                               : chip + 1}
                                             .
                                           </span>
-                                          <span className="line-clamp-1 min-w-0 flex-1">
-                                            <MathText
-                                              text={stripHtml(entry.prompt)}
-                                            />
-                                            {entry.answer ? (
-                                              <span className="ml-1.5 text-muted-foreground">
-                                                —{" "}
-                                                <MathText
-                                                  text={stripHtml(entry.answer)}
-                                                />
-                                              </span>
-                                            ) : null}
+                                          <span className="min-w-0 flex-1">
+                                            <span className="line-clamp-1 block">
+                                              <MathText
+                                                text={stripHtml(entry.prompt)}
+                                              />
+                                              {entry.answer ? (
+                                                <span className="ml-1.5 text-muted-foreground">
+                                                  —{" "}
+                                                  <MathText
+                                                    text={stripHtml(entry.answer)}
+                                                  />
+                                                </span>
+                                              ) : null}
+                                            </span>
+                                            {(() => {
+                                              const imgs = [
+                                                ...(entry.imageUrls ?? []),
+                                                ...(entry.imageUrl &&
+                                                !(entry.imageUrls ?? []).includes(
+                                                  entry.imageUrl,
+                                                )
+                                                  ? [entry.imageUrl]
+                                                  : []),
+                                              ];
+                                              if (imgs.length === 0) return null;
+                                              return (
+                                                <span className="mt-1 flex flex-wrap items-center gap-2">
+                                                  {imgs.map((url, imgIdx) => (
+                                                    // eslint-disable-next-line @next/next/no-img-element
+                                                    <img
+                                                      key={imgIdx}
+                                                      src={url}
+                                                      alt=""
+                                                      className="h-9 w-auto rounded border border-border/60 bg-white p-0.5 object-contain"
+                                                    />
+                                                  ))}
+                                                </span>
+                                              );
+                                            })()}
                                           </span>
                                         </div>
                                       ))}

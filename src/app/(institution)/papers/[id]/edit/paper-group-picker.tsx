@@ -4,6 +4,7 @@ import * as React from "react";
 import {
   AlertTriangle,
   Check,
+  ImagePlus,
   Loader2,
   Pencil,
   Plus,
@@ -44,11 +45,38 @@ import {
 import { MAX_PAPER_ITEMS } from "@/lib/paper-utils";
 import { cn } from "@/lib/utils";
 
+const QUICK_SHAPES: {
+  label: "Square" | "Rectangle" | "Triangle" | "Circle";
+  svg: string;
+}[] = [
+  {
+    label: "Square",
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72"><rect x="6" y="6" width="60" height="60" fill="none" stroke="#111827" stroke-width="2.5"/></svg>',
+  },
+  {
+    label: "Rectangle",
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="104" height="68" viewBox="0 0 104 68"><rect x="6" y="6" width="92" height="56" fill="none" stroke="#111827" stroke-width="2.5"/></svg>',
+  },
+  {
+    label: "Triangle",
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="88" height="72" viewBox="0 0 88 72"><polygon points="44,6 82,66 6,66" fill="none" stroke="#111827" stroke-width="2.5"/></svg>',
+  },
+  {
+    label: "Circle",
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72"><circle cx="36" cy="36" r="30" fill="none" stroke="#111827" stroke-width="2.5"/></svg>',
+  },
+];
+
+function svgDataUrl(svg: string) {
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
 export type GroupCandidate = {
   key: string;
   prompt: string;
   answer: string;
   meta?: string;
+  imageUrls?: string[];
   options?: string[];
   correctIndex?: number;
   chapterId?: string;
@@ -74,16 +102,24 @@ export function seedGroupPicker(
 
   const push = (entry: Omit<GroupCandidate, "key">) => {
     const normalized = normalizeForCompare(entry.prompt);
-    if (!normalized || seen.has(normalized)) return;
-    seen.add(normalized);
+    if (!normalized && !(entry.imageUrls && entry.imageUrls.length > 0)) return;
+    if (normalized && seen.has(normalized)) return;
+    if (normalized) seen.add(normalized);
     candidates.push({ ...entry, key: `c${seq++}` });
   };
 
   for (const item of initialItems) {
+    const imgs = [
+      ...(item.imageUrls ?? []),
+      ...(item.imageUrl && !(item.imageUrls ?? []).includes(item.imageUrl)
+        ? [item.imageUrl]
+        : []),
+    ];
     push({
       prompt: item.prompt,
       answer: item.answer ?? "",
       ...(item.meta ? { meta: item.meta } : {}),
+      ...(imgs.length > 0 ? { imageUrls: imgs } : {}),
       ...(item.options ? { options: item.options } : {}),
       ...(typeof item.correctIndex === "number"
         ? { correctIndex: item.correctIndex }
@@ -99,6 +135,7 @@ export function seedGroupPicker(
     push({
       prompt: item.prompt,
       answer: item.answer,
+      ...(item.imageUrls?.length ? { imageUrls: item.imageUrls } : {}),
       ...(item.options ? { options: item.options } : {}),
       ...(typeof item.correctIndex === "number"
         ? { correctIndex: item.correctIndex }
@@ -116,6 +153,7 @@ function candidateToItem(entry: GroupCandidate): GroupItem {
     prompt: entry.prompt,
     ...(entry.answer ? { answer: entry.answer } : {}),
     ...(entry.meta ? { meta: entry.meta } : {}),
+    ...(entry.imageUrls?.length ? { imageUrls: entry.imageUrls } : {}),
     ...(entry.options ? { options: entry.options } : {}),
     ...(typeof entry.correctIndex === "number"
       ? { correctIndex: entry.correctIndex }
@@ -178,6 +216,7 @@ export function PaperGroupPicker({
   const [layout, setLayout] = React.useState<GroupLayout>(initialLayout);
   const [manualPrompt, setManualPrompt] = React.useState("");
   const [manualAnswer, setManualAnswer] = React.useState("");
+  const [manualImageUrls, setManualImageUrls] = React.useState<string[]>([]);
   const [aiCount, setAiCount] = React.useState(
     String(Math.min(30, Math.max(kind.defaultChoose, 10))),
   );
@@ -187,6 +226,7 @@ export function PaperGroupPicker({
   const [editingKey, setEditingKey] = React.useState<string | null>(null);
   const [editPrompt, setEditPrompt] = React.useState("");
   const [editAnswer, setEditAnswer] = React.useState("");
+  const [editImageUrls, setEditImageUrls] = React.useState<string[]>([]);
   const seqRef = React.useRef(candidates.length);
 
   const selectedCandidates = React.useMemo(
@@ -241,11 +281,12 @@ export function PaperGroupPicker({
     setEditingKey(entry.key);
     setEditPrompt(stripHtml(entry.prompt));
     setEditAnswer(stripHtml(entry.answer));
+    setEditImageUrls(entry.imageUrls ? [...entry.imageUrls] : []);
   }
 
   function saveEdit(key: string) {
     const nextPrompt = editPrompt.trim();
-    if (!nextPrompt) return;
+    if (!nextPrompt && editImageUrls.length === 0) return;
     setCandidates((prev) =>
       prev.map((entry) =>
         entry.key === key
@@ -253,11 +294,25 @@ export function PaperGroupPicker({
               ...entry,
               prompt: nextPrompt,
               answer: editAnswer.trim(),
+              imageUrls: editImageUrls.length > 0 ? [...editImageUrls] : undefined,
             }
           : entry,
       ),
     );
     setEditingKey(null);
+  }
+
+  function readImageFile(file: File | undefined, onUrl: (url: string) => void) {
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error(t("Image must be under 2 MB."));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") onUrl(reader.result);
+    };
+    reader.readAsDataURL(file);
   }
 
   function toggle(key: string, on: boolean) {
@@ -282,7 +337,7 @@ export function PaperGroupPicker({
 
   function addManual() {
     const prompt = manualPrompt.trim();
-    if (!prompt) return;
+    if (!prompt && manualImageUrls.length === 0) return;
     if (selected.size >= MAX_GROUP_ITEMS) {
       toast.error(
         t("A section can hold at most {limit} items.", {
@@ -309,6 +364,7 @@ export function PaperGroupPicker({
           key,
           prompt,
           answer: manualAnswer.trim(),
+          ...(manualImageUrls.length > 0 ? { imageUrls: manualImageUrls } : {}),
           ...(chapterFilter !== "all" ? { chapterId: chapterFilter } : {}),
           source: "own",
         },
@@ -317,6 +373,7 @@ export function PaperGroupPicker({
     }
     setManualPrompt("");
     setManualAnswer("");
+    setManualImageUrls([]);
   }
 
   async function generateMore() {
@@ -509,38 +566,96 @@ export function PaperGroupPicker({
                 return (
                   <li key={entry.key}>
                     {isEditing ? (
-                      <div className="flex flex-col gap-2 bg-surface/60 px-3 py-2.5 sm:flex-row sm:items-center">
-                        <Input
-                          value={editPrompt}
-                          onChange={(e) => setEditPrompt(e.target.value)}
-                          placeholder={t("Item")}
-                          className="h-9 flex-1 bg-white"
-                        />
-                        <Input
-                          value={editAnswer}
-                          onChange={(e) => setEditAnswer(e.target.value)}
-                          placeholder={t("Answer (optional)")}
-                          className="h-9 flex-1 bg-white"
-                        />
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            type="button"
-                            size="icon-sm"
-                            variant="brand"
-                            aria-label={t("Save")}
-                            onClick={() => saveEdit(entry.key)}
-                          >
-                            <Check className="size-4" />
-                          </Button>
-                          <Button
-                            type="button"
-                            size="icon-sm"
-                            variant="ghost"
-                            aria-label={t("Cancel")}
-                            onClick={() => setEditingKey(null)}
-                          >
-                            <X className="size-4" />
-                          </Button>
+                      <div className="flex flex-col gap-2 bg-surface/60 px-3 py-2.5">
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                          <Input
+                            value={editPrompt}
+                            onChange={(e) => setEditPrompt(e.target.value)}
+                            placeholder={t("Item")}
+                            className="h-9 flex-1 bg-white"
+                          />
+                          <Input
+                            value={editAnswer}
+                            onChange={(e) => setEditAnswer(e.target.value)}
+                            placeholder={t("Answer (optional)")}
+                            className="h-9 flex-1 bg-white"
+                          />
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              type="button"
+                              size="icon-sm"
+                              variant="brand"
+                              aria-label={t("Save")}
+                              onClick={() => saveEdit(entry.key)}
+                            >
+                              <Check className="size-4" />
+                            </Button>
+                            <Button
+                              type="button"
+                              size="icon-sm"
+                              variant="ghost"
+                              aria-label={t("Cancel")}
+                              onClick={() => setEditingKey(null)}
+                            >
+                              <X className="size-4" />
+                            </Button>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                          <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border bg-white px-2 py-1 text-[11px] font-medium text-foreground hover:bg-accent">
+                            <ImagePlus className="size-3.5" />
+                            <span>{t("Image")}</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="sr-only"
+                              onChange={(e) => {
+                                readImageFile(e.target.files?.[0], (url) =>
+                                  setEditImageUrls((prev) =>
+                                    prev.length < 10 ? [...prev, url] : prev,
+                                  ),
+                                );
+                                e.target.value = "";
+                              }}
+                            />
+                          </label>
+                          {QUICK_SHAPES.map((shape) => (
+                            <button
+                              key={shape.label}
+                              type="button"
+                              onClick={() =>
+                                setEditImageUrls((prev) =>
+                                  prev.length < 10
+                                    ? [...prev, svgDataUrl(shape.svg)]
+                                    : prev,
+                                )
+                              }
+                              className="rounded-lg border border-border bg-white px-2 py-1 text-[11px] font-medium text-muted-foreground hover:bg-surface hover:text-foreground"
+                            >
+                              + {t(shape.label)}
+                            </button>
+                          ))}
+                          {editImageUrls.map((url, imgIdx) => (
+                            <div
+                              key={imgIdx}
+                              className="inline-flex items-center gap-1 rounded-lg border border-border bg-white p-1"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={url} alt="" className="h-7 w-auto object-contain" />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEditImageUrls((prev) =>
+                                    prev.filter((_, i) => i !== imgIdx),
+                                  )
+                                }
+                                className="rounded-full p-0.5 text-muted-foreground hover:bg-surface hover:text-foreground"
+                                aria-label={t("Remove image")}
+                              >
+                                <X className="size-3" />
+                              </button>
+                            </div>
+                          ))}
                         </div>
                       </div>
                     ) : (
@@ -572,6 +687,19 @@ export function PaperGroupPicker({
                             <span className="block text-sm leading-relaxed">
                               <MathText text={stripHtml(entry.prompt)} />
                             </span>
+                            {entry.imageUrls?.length ? (
+                              <span className="mt-1.5 flex flex-wrap items-center gap-2">
+                                {entry.imageUrls.map((url, imgIdx) => (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    key={imgIdx}
+                                    src={url}
+                                    alt=""
+                                    className="h-9 w-auto rounded border border-border/60 bg-white p-0.5 object-contain"
+                                  />
+                                ))}
+                              </span>
+                            ) : null}
                             {entry.answer ? (
                               <span className="block text-xs text-muted-foreground">
                                 <MathText text={stripHtml(entry.answer)} />
@@ -700,12 +828,64 @@ export function PaperGroupPicker({
               type="submit"
               variant="outline"
               size="sm"
-              disabled={!manualPrompt.trim()}
+              disabled={!manualPrompt.trim() && manualImageUrls.length === 0}
             >
               <Plus />
               {t("Add")}
             </Button>
           </form>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border bg-white px-2 py-1 text-[11px] font-medium text-foreground hover:bg-accent">
+              <ImagePlus className="size-3.5" />
+              <span>{t("Image")}</span>
+              <input
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                onChange={(e) => {
+                  readImageFile(e.target.files?.[0], (url) =>
+                    setManualImageUrls((prev) =>
+                      prev.length < 10 ? [...prev, url] : prev,
+                    ),
+                  );
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            {QUICK_SHAPES.map((shape) => (
+              <button
+                key={shape.label}
+                type="button"
+                onClick={() =>
+                  setManualImageUrls((prev) =>
+                    prev.length < 10 ? [...prev, svgDataUrl(shape.svg)] : prev,
+                  )
+                }
+                className="rounded-lg border border-border bg-white px-2 py-1 text-[11px] font-medium text-muted-foreground hover:bg-surface hover:text-foreground"
+              >
+                + {t(shape.label)}
+              </button>
+            ))}
+            {manualImageUrls.map((url, imgIdx) => (
+              <div
+                key={imgIdx}
+                className="inline-flex items-center gap-1 rounded-lg border border-border bg-white p-1"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={url} alt="" className="h-7 w-auto object-contain" />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setManualImageUrls((prev) => prev.filter((_, i) => i !== imgIdx))
+                  }
+                  className="rounded-full p-0.5 text-muted-foreground hover:bg-surface hover:text-foreground"
+                  aria-label={t("Remove image")}
+                >
+                  <X className="size-3" />
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
 
         <div className="grid gap-2 sm:grid-cols-3">

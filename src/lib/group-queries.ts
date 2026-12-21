@@ -13,6 +13,7 @@ export type GroupPoolItem = {
   questionId: string;
   prompt: string;
   answer: string;
+  imageUrls?: string[];
   options?: string[];
   correctIndex?: number;
   chapterId?: string;
@@ -64,11 +65,18 @@ export async function loadGroupPool(input: {
       const key = `${row.groupKind}:${normalized}`;
       if (!normalized || seen.has(key)) return;
       seen.add(key);
+      const imgs = [
+        ...(item.imageUrls ?? []),
+        ...(item.imageUrl && !(item.imageUrls ?? []).includes(item.imageUrl)
+          ? [item.imageUrl]
+          : []),
+      ];
       items.push({
         key: `${row.id}:${index}`,
         questionId: row.id,
         prompt: item.prompt,
         answer: item.answer ?? "",
+        ...(imgs.length > 0 ? { imageUrls: imgs } : {}),
         ...(item.options ? { options: item.options } : {}),
         ...(typeof item.correctIndex === "number"
           ? { correctIndex: item.correctIndex }
