@@ -868,6 +868,10 @@ model Paper {
   shareToken    String?     @unique
   /// Print settings frozen when the link was created or last updated.
   shareOptions  Json?
+  /// Cached AI-generated or manually edited answer sheet for this paper.
+  answerSheet   Json?
+  /// Timestamp of `updatedAt` when `answerSheet` was generated/saved; invalidated when `updatedAt > answerSheetSourceUpdatedAt`.
+  answerSheetSourceUpdatedAt DateTime?
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
   deletedAt     DateTime?
