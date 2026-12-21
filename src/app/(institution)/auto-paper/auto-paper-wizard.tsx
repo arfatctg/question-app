@@ -123,14 +123,9 @@ export function AutoPaperWizard({ classes }: { classes: ClassOption[] }) {
       );
     }
 
-    // CQ or MIXED: use Master Taxonomy linkedTypes for the class->subject
+    // CQ or MIXED: use all Master Taxonomy linkedTypes for the class->subject (including MCQ if linked)
     if (linkedTypes.length > 0) {
-      const relevantLinked =
-        paperType === "CQ"
-          ? linkedTypes.filter((lt) => lt.storageType === "CQ")
-          : linkedTypes;
-
-      const list: AutoPaperTypeBucket[] = relevantLinked.map((lt) => {
+      const list: AutoPaperTypeBucket[] = linkedTypes.map((lt) => {
         const bucket = chapterBucketMap.get(lt.key);
         return {
           key: lt.key,
@@ -146,20 +141,17 @@ export function AutoPaperWizard({ classes }: { classes: ClassOption[] }) {
       const seen = new Set(list.map((l) => l.key));
       for (const b of chapterBucketMap.values()) {
         if (seen.has(b.key)) continue;
-        if (paperType === "CQ" && b.storageType !== "CQ") continue;
         list.push(b);
       }
       return list;
     }
 
-    return Array.from(chapterBucketMap.values())
-      .filter((b) => (paperType === "CQ" ? b.storageType === "CQ" : true))
-      .sort((a, b) => {
-        if (a.storageType !== b.storageType) {
-          return a.storageType === "MCQ" ? -1 : 1;
-        }
-        return b.count - a.count;
-      });
+    return Array.from(chapterBucketMap.values()).sort((a, b) => {
+      if (a.storageType !== b.storageType) {
+        return a.storageType === "MCQ" ? -1 : 1;
+      }
+      return b.count - a.count;
+    });
   }, [paperType, linkedTypes, chapterBucketMap]);
 
   const totalForPaperType = React.useMemo(
@@ -852,7 +844,7 @@ export function AutoPaperWizard({ classes }: { classes: ClassOption[] }) {
               </h2>
               <div
                 className={`grid grid-cols-1 gap-2.5 sm:grid-cols-2 ${
-                  paperType === "MIXED" ? "lg:grid-cols-4" : "lg:grid-cols-3"
+                  totalMcqAvailable > 0 ? "lg:grid-cols-4" : "lg:grid-cols-3"
                 }`}
               >
                 {[
@@ -861,13 +853,12 @@ export function AutoPaperWizard({ classes }: { classes: ClassOption[] }) {
                     title: t("All Types"),
                     desc: t("As in chapters"),
                   },
-                  ...(paperType === "MIXED"
+                  ...(totalMcqAvailable > 0
                     ? [
                         {
                           key: "mcq" as const,
                           title: t("MCQ Only"),
                           desc: t("For OMR sheet"),
-                          disabled: totalMcqAvailable === 0,
                         },
                       ]
                     : []),
@@ -887,7 +878,6 @@ export function AutoPaperWizard({ classes }: { classes: ClassOption[] }) {
                     <button
                       key={opt.key}
                       type="button"
-                      disabled={opt.disabled}
                       onClick={() => setMode(opt.key)}
                       className={`rounded-xl border p-3.5 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
                         active
