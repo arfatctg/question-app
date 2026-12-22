@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import type { VerticalMath } from "@/lib/group-kinds";
 import {
   isGroupPayload,
   normalizeForCompare,
@@ -14,6 +15,7 @@ export type GroupPoolItem = {
   prompt: string;
   answer: string;
   imageUrls?: string[];
+  verticalMath?: VerticalMath;
   options?: string[];
   correctIndex?: number;
   chapterId?: string;
@@ -68,12 +70,15 @@ export async function loadGroupPool(input: {
           ? [item.imageUrl]
           : []),
       ];
-      if (!normalized && imgs.length === 0) return;
+      if (!normalized && imgs.length === 0 && !item.verticalMath) return;
       const key = `${row.groupKind}:${normalized || `${row.id}:${index}`}`;
       const existing = seen.get(key);
       if (existing) {
         if (!existing.imageUrls?.length && imgs.length > 0) {
           existing.imageUrls = imgs;
+        }
+        if (!existing.verticalMath && item.verticalMath) {
+          existing.verticalMath = item.verticalMath;
         }
         return;
       }
@@ -83,6 +88,7 @@ export async function loadGroupPool(input: {
         prompt: item.prompt,
         answer: item.answer ?? "",
         ...(imgs.length > 0 ? { imageUrls: imgs } : {}),
+        ...(item.verticalMath ? { verticalMath: item.verticalMath } : {}),
         ...(item.options ? { options: item.options } : {}),
         ...(typeof item.correctIndex === "number"
           ? { correctIndex: item.correctIndex }

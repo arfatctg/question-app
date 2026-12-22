@@ -193,23 +193,47 @@ export function hasMathSyntax(html: string): boolean {
   return INLINE_MATH_PATTERN.test(html);
 }
 
+const BLANK_BOX_PATTERN = /\[\[box\]\]|[□☐]/g;
+const BLANK_BOX_HTML =
+  '<span class="math-blank-box" style="display:inline-block;width:2.2em;height:1.45em;border:1.25px solid currentColor;vertical-align:middle;margin:0 0.2em;border-radius:1px;" aria-label="blank">&nbsp;</span>';
+
+/** Returns true when `text` contains a blank-box token (`□`, `☐`, or `[[box]]`). */
+export function hasBlankBoxSyntax(text: string): boolean {
+  return text.includes("□") || text.includes("☐") || text.includes("[[box]]");
+}
+
+function replaceBlankBoxesOutsideTags(html: string): string {
+  if (!hasBlankBoxSyntax(html)) return html;
+  return html
+    .split(/(<[^>]+>)/g)
+    .map((part, idx) =>
+      idx % 2 === 1 ? part : part.replace(BLANK_BOX_PATTERN, BLANK_BOX_HTML),
+    )
+    .join("");
+}
+
 /**
- * Replaces `$...$` and `\(...\)` math delimiters in already-sanitized HTML
- * with styled HTML math elements. Leaves `$100` prices untouched.
+ * Replaces `$...$` and `\(...\)` math delimiters and inline blank boxes
+ * (`□`, `☐`, `[[box]]`) in already-sanitized HTML with styled HTML elements.
+ * Leaves `$100` prices untouched.
  */
 export function renderMathInHtml(html: string): string {
-  if (!html || (!html.includes("$") && !html.includes("\\("))) return html;
-  return html.replace(
-    INLINE_MATH_PATTERN,
-    (match, parenExpr: string | undefined, dollarExpr: string | undefined) => {
-      const expr = parenExpr ?? dollarExpr ?? "";
-      // Avoid treating "$10 and $20" style currency as math.
-      if (dollarExpr && /^\d+(?:[.,]\d+)?(?:\s|$)/.test(dollarExpr) && !/[\\^_{}]/.test(dollarExpr)) {
-        return match;
-      }
-      return `<span class="math-expr">${renderMathBody(expr)}</span>`;
-    },
-  );
+  if (!html) return html;
+  let out = html;
+  if (out.includes("$") || out.includes("\\(")) {
+    out = out.replace(
+      INLINE_MATH_PATTERN,
+      (match, parenExpr: string | undefined, dollarExpr: string | undefined) => {
+        const expr = parenExpr ?? dollarExpr ?? "";
+        // Avoid treating "$10 and $20" style currency as math.
+        if (dollarExpr && /^\d+(?:[.,]\d+)?(?:\s|$)/.test(dollarExpr) && !/[\\^_{}]/.test(dollarExpr)) {
+          return match;
+        }
+        return `<span class="math-expr">${renderMathBody(expr)}</span>`;
+      },
+    );
+  }
+  return replaceBlankBoxesOutsideTags(out);
 }
 
 function findMatchingSpanEnd(html: string, openTagEnd: number): number {
@@ -325,4 +349,5 @@ export const MATH_TOOLBAR_ITEMS = [
   { label: "Less or equal", short: "≤", snippet: "≤" },
   { label: "Greater or equal", short: "≥", snippet: "≥" },
   { label: "Not equal", short: "≠", snippet: "≠" },
+  { label: "Blank box", short: "□", snippet: " □ " },
 ] as const;

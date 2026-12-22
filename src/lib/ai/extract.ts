@@ -1,5 +1,11 @@
 import { buildFingerprint } from "@/lib/question-fingerprint";
-import { type GroupItem, type GroupKindDef } from "@/lib/group-kinds";
+import {
+    formatVerticalMathPrompt,
+    type GroupItem,
+    type GroupKindDef,
+    type VerticalMath,
+    type VerticalMathOperator,
+} from "@/lib/group-kinds";
 import {
     resolveChapterRef,
     type ChapterLike,
@@ -1559,12 +1565,38 @@ export function readGroupItems(
     for (const raw of list) {
         if (!raw || typeof raw !== "object") continue;
         const record = raw as Record<string, unknown>;
-        const prompt = sanitizeRichHtml(
+        let verticalMath: VerticalMath | undefined;
+        if (record.verticalMath && typeof record.verticalMath === "object") {
+            const vmRec = record.verticalMath as Record<string, unknown>;
+            const nums = Array.isArray(vmRec.numbers)
+                ? vmRec.numbers
+                      .map((n) => asText(n).trim().slice(0, 32))
+                      .filter(Boolean)
+                      .slice(0, 5)
+                : [];
+            if (nums.length >= 2) {
+                const rawOp = asText(vmRec.operator).trim();
+                const operator: VerticalMathOperator =
+                    rawOp === "-" || rawOp === "−"
+                        ? "-"
+                        : rawOp === "×" || rawOp === "*" || rawOp === "x"
+                          ? "×"
+                          : rawOp === "÷" || rawOp === "/"
+                            ? "÷"
+                            : "+";
+                verticalMath = { numbers: nums, operator };
+            }
+        }
+        const rawPrompt = sanitizeRichHtml(
             asText(
                 record.prompt ?? record.question ?? record.word ?? record.item,
             ).replace(/^(?:[-–—•*]|\d+[.)]|[ক-৯]+[.)])\s*/u, ""),
         );
-        if (!stripHtml(prompt)) continue;
+        const prompt =
+            stripHtml(rawPrompt) || !verticalMath
+                ? rawPrompt
+                : formatVerticalMathPrompt(verticalMath);
+        if (!stripHtml(prompt) && !verticalMath) continue;
         const key = normalizeForCompare(prompt);
         if (!key || seen.has(key)) continue;
         seen.add(key);
@@ -1575,6 +1607,7 @@ export function readGroupItems(
             ),
         );
         const item: GroupItem = { prompt };
+        if (verticalMath) item.verticalMath = verticalMath;
         if (answer) item.answer = answer;
         const chapterId = chapters
             ? resolveChapterRef(

@@ -55,6 +55,7 @@ import {
 } from "@/lib/questions";
 import { cn } from "@/lib/utils";
 import { renderMathInHtml } from "@/lib/math";
+import { VerticalMath } from "@/components/questions/vertical-math";
 
 function Rich({
   html,
@@ -186,17 +187,27 @@ export function GroupBlock({
           ) : null}
         </>
       ) : (
-        <ol className="flex flex-col gap-2">
+        <ol
+          className={
+            payload.items.some((it) => Boolean(it.verticalMath))
+              ? "flex flex-wrap gap-x-8 gap-y-3"
+              : "flex flex-col gap-2"
+          }
+        >
           {payload.items.map((item, index) => (
             <li key={index} className="flex flex-col gap-1.5 text-sm">
               <div className="flex items-start gap-2">
                 <span className="shrink-0 font-medium text-muted-foreground">
                   ({groupItemLabel(index, bengali)})
                 </span>
-                <Rich
-                  html={`${item.prompt}${item.meta ? ` — ${item.meta}` : ""}`}
-                  className="min-w-0 flex-1"
-                />
+                {item.verticalMath ? (
+                  <VerticalMath data={item.verticalMath} compact />
+                ) : (
+                  <Rich
+                    html={`${item.prompt}${item.meta ? ` — ${item.meta}` : ""}`}
+                    className="min-w-0 flex-1"
+                  />
+                )}
               </div>
               {shape === "mcq" && item.options?.length ? (
                 <div className="flex flex-wrap gap-x-5 gap-y-1 pl-6">

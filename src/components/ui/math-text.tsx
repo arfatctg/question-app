@@ -1,9 +1,9 @@
-import { renderMathInHtml } from "@/lib/math";
+import { hasBlankBoxSyntax, renderMathInHtml } from "@/lib/math";
 import { escapeText } from "@/lib/questions";
 
 /**
  * Renders plain-text question excerpts with inline `$...$` / `\(...\)` math
- * formatted as fractions, roots, powers, and symbols.
+ * formatted as fractions, roots, powers, symbols, and inline blank boxes (`□`).
  */
 export function MathText({
   text,
@@ -13,7 +13,7 @@ export function MathText({
   className?: string;
 }) {
   if (!text) return null;
-  if (!text.includes("$") && !text.includes("\\(")) {
+  if (!text.includes("$") && !text.includes("\\(") && !hasBlankBoxSyntax(text)) {
     return <span className={className}>{text}</span>;
   }
   const html = renderMathInHtml(escapeText(text));

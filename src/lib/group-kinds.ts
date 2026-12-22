@@ -236,12 +236,25 @@ export function isSentenceOrderType(
   return type.key.trim().toLowerCase() === "rearrange_sentences";
 }
 
+export type VerticalMathOperator = "+" | "-" | "×" | "÷";
+
+export type VerticalMath = {
+  /** Stacked numbers from top to bottom (2 to 5 rows). */
+  numbers: string[];
+  operator: VerticalMathOperator;
+};
+
+export function formatVerticalMathPrompt(vm: VerticalMath): string {
+  return vm.numbers.join(` ${vm.operator} `);
+}
+
 export type GroupItem = {
   prompt: string;
   answer?: string;
   meta?: string;
   imageUrl?: string;
   imageUrls?: string[];
+  verticalMath?: VerticalMath;
   options?: string[];
   correctIndex?: number;
   /** The chapter this item comes from; two items of one section may differ. */

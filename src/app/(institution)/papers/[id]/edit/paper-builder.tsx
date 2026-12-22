@@ -34,6 +34,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { MathText } from "@/components/ui/math-text";
+import { VerticalMath } from "@/components/questions/vertical-math";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale, useT } from "@/i18n/client";
 import { PAPER_TYPE_LABEL } from "@/lib/exam-status";
@@ -1964,19 +1965,36 @@ export function PaperBuilder({
                                             .
                                           </span>
                                           <span className="min-w-0 flex-1">
-                                            <span className="line-clamp-1 block">
-                                              <MathText
-                                                text={stripHtml(entry.prompt)}
-                                              />
-                                              {entry.answer ? (
-                                                <span className="ml-1.5 text-muted-foreground">
-                                                  —{" "}
-                                                  <MathText
-                                                    text={stripHtml(entry.answer)}
-                                                  />
-                                                </span>
-                                              ) : null}
-                                            </span>
+                                            {entry.verticalMath ? (
+                                              <span className="inline-flex items-start gap-2">
+                                                <VerticalMath
+                                                  data={entry.verticalMath}
+                                                  compact
+                                                />
+                                                {entry.answer ? (
+                                                  <span className="text-muted-foreground">
+                                                    —{" "}
+                                                    <MathText
+                                                      text={stripHtml(entry.answer)}
+                                                    />
+                                                  </span>
+                                                ) : null}
+                                              </span>
+                                            ) : (
+                                              <span className="line-clamp-1 block">
+                                                <MathText
+                                                  text={stripHtml(entry.prompt)}
+                                                />
+                                                {entry.answer ? (
+                                                  <span className="ml-1.5 text-muted-foreground">
+                                                    —{" "}
+                                                    <MathText
+                                                      text={stripHtml(entry.answer)}
+                                                    />
+                                                  </span>
+                                                ) : null}
+                                              </span>
+                                            )}
                                             {(() => {
                                               const imgs = [
                                                 ...(entry.imageUrls ?? []),

@@ -16,8 +16,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PrimaryPaperDialog } from "@/components/primary/primary-paper-dialog";
+import { VerticalMathInputs } from "@/components/questions/vertical-math";
 import { useT } from "@/i18n/client";
-import type { GroupItem } from "@/lib/group-kinds";
+import {
+  formatVerticalMathPrompt,
+  type GroupItem,
+  type VerticalMath as VerticalMathData,
+} from "@/lib/group-kinds";
 import type {
   PrimaryScanKind,
   PrimaryScanSectionDraft,
@@ -34,6 +39,7 @@ type Row = {
   key: number;
   prompt: string;
   answer: string;
+  verticalMath: VerticalMathData | null;
   options: string[];
   correctIndex: number | null;
   chapterId: string;
@@ -56,6 +62,12 @@ function rowFromItem(item: GroupItem, key: number): Row {
     key,
     prompt: item.prompt,
     answer: item.answer ?? "",
+    verticalMath: item.verticalMath
+      ? {
+          numbers: [...item.verticalMath.numbers],
+          operator: item.verticalMath.operator,
+        }
+      : null,
     options: item.options ? [...item.options] : [],
     correctIndex: item.correctIndex ?? null,
     chapterId: item.chapterId ?? "",
@@ -216,6 +228,7 @@ export function PrimaryScanReview({
                   key: nextKey.current++,
                   prompt: "",
                   answer: "",
+                  verticalMath: null,
                   options:
                     kindFor(draft.kind)?.shape === "mcq"
                       ? ["", "", "", ""]
@@ -361,9 +374,22 @@ export function PrimaryScanReview({
           });
           continue;
         }
+        const cleanVm =
+          row.verticalMath &&
+          row.verticalMath.numbers.filter((n) => n.trim()).length >= 2
+            ? {
+                numbers: row.verticalMath.numbers
+                  .map((n) => n.trim())
+                  .filter(Boolean),
+                operator: row.verticalMath.operator,
+              }
+            : undefined;
         items.push({
-          prompt: row.prompt.trim(),
+          prompt:
+            row.prompt.trim() ||
+            (cleanVm ? formatVerticalMathPrompt(cleanVm) : ""),
           ...chapter,
+          ...(cleanVm ? { verticalMath: cleanVm } : {}),
           ...(row.answer.trim() ? { answer: row.answer.trim() } : {}),
         });
       }
@@ -678,6 +704,53 @@ export function PrimaryScanReview({
                       </Button>
                     ) : null}
                   </div>
+
+                  {!lockedSection && !isMcq ? (
+                    <div className="flex flex-wrap items-center gap-1.5 ps-6 text-xs">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          patchRow(draft.key, row.key, {
+                            prompt: `${row.prompt}${row.prompt && !row.prompt.endsWith(" ") ? " " : ""}□ `,
+                          })
+                        }
+                        className="rounded-lg border border-border bg-white px-2 py-0.5 text-[11px] font-medium text-muted-foreground hover:bg-surface hover:text-foreground"
+                      >
+                        + □ {t("Blank box")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          patchRow(draft.key, row.key, {
+                            verticalMath: row.verticalMath
+                              ? null
+                              : { numbers: ["", ""], operator: "+" },
+                          })
+                        }
+                        className={`rounded-lg border px-2 py-0.5 text-[11px] font-medium ${
+                          row.verticalMath
+                            ? "border-brand bg-brand/10 text-brand"
+                            : "border-border bg-white text-muted-foreground hover:bg-surface hover:text-foreground"
+                        }`}
+                      >
+                        ± {t("Vertical math")}
+                      </button>
+                    </div>
+                  ) : null}
+
+                  {row.verticalMath ? (
+                    <div className="ps-6">
+                      <VerticalMathInputs
+                        value={row.verticalMath}
+                        onChange={(next) =>
+                          patchRow(draft.key, row.key, {
+                            verticalMath: next,
+                            prompt: formatVerticalMathPrompt(next),
+                          })
+                        }
+                      />
+                    </div>
+                  ) : null}
 
                   {chapters.length > 0 && !lockedSection ? (
                     <label className="flex flex-wrap items-center gap-2 ps-6 text-xs text-muted-foreground">

@@ -26,13 +26,19 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { MathText } from "@/components/ui/math-text";
+import {
+  VerticalMath,
+  VerticalMathInputs,
+} from "@/components/questions/vertical-math";
 import { useT } from "@/i18n/client";
 import type { GroupPoolItem } from "@/lib/group-queries";
 import {
+  formatVerticalMathPrompt,
   groupItemLabel,
   type GroupItem,
   type GroupLayout,
   type SectionTypeOption,
+  type VerticalMath as VerticalMathData,
 } from "@/lib/group-kinds";
 import { generateGroupItems, saveGroupSection } from "@/lib/group-actions";
 import type { PaperQuestionSnapshot } from "@/lib/paper-types";
@@ -77,6 +83,7 @@ export type GroupCandidate = {
   answer: string;
   meta?: string;
   imageUrls?: string[];
+  verticalMath?: VerticalMathData;
   options?: string[];
   correctIndex?: number;
   chapterId?: string;
@@ -102,12 +109,21 @@ export function seedGroupPicker(
 
   const push = (entry: Omit<GroupCandidate, "key">) => {
     const normalized = normalizeForCompare(entry.prompt);
-    if (!normalized && !(entry.imageUrls && entry.imageUrls.length > 0)) return;
+    if (
+      !normalized &&
+      !(entry.imageUrls && entry.imageUrls.length > 0) &&
+      !entry.verticalMath
+    ) {
+      return;
+    }
     if (normalized) {
       const existing = seen.get(normalized);
       if (existing) {
         if (!existing.imageUrls?.length && entry.imageUrls?.length) {
           existing.imageUrls = entry.imageUrls;
+        }
+        if (!existing.verticalMath && entry.verticalMath) {
+          existing.verticalMath = entry.verticalMath;
         }
         return;
       }
@@ -129,6 +145,7 @@ export function seedGroupPicker(
       answer: item.answer ?? "",
       ...(item.meta ? { meta: item.meta } : {}),
       ...(imgs.length > 0 ? { imageUrls: imgs } : {}),
+      ...(item.verticalMath ? { verticalMath: item.verticalMath } : {}),
       ...(item.options ? { options: item.options } : {}),
       ...(typeof item.correctIndex === "number"
         ? { correctIndex: item.correctIndex }
@@ -145,6 +162,7 @@ export function seedGroupPicker(
       prompt: item.prompt,
       answer: item.answer,
       ...(item.imageUrls?.length ? { imageUrls: item.imageUrls } : {}),
+      ...(item.verticalMath ? { verticalMath: item.verticalMath } : {}),
       ...(item.options ? { options: item.options } : {}),
       ...(typeof item.correctIndex === "number"
         ? { correctIndex: item.correctIndex }
@@ -163,6 +181,7 @@ function candidateToItem(entry: GroupCandidate): GroupItem {
     ...(entry.answer ? { answer: entry.answer } : {}),
     ...(entry.meta ? { meta: entry.meta } : {}),
     ...(entry.imageUrls?.length ? { imageUrls: entry.imageUrls } : {}),
+    ...(entry.verticalMath ? { verticalMath: entry.verticalMath } : {}),
     ...(entry.options ? { options: entry.options } : {}),
     ...(typeof entry.correctIndex === "number"
       ? { correctIndex: entry.correctIndex }
@@ -226,6 +245,8 @@ export function PaperGroupPicker({
   const [manualPrompt, setManualPrompt] = React.useState("");
   const [manualAnswer, setManualAnswer] = React.useState("");
   const [manualImageUrls, setManualImageUrls] = React.useState<string[]>([]);
+  const [manualVerticalMath, setManualVerticalMath] =
+    React.useState<VerticalMathData | null>(null);
   const [aiCount, setAiCount] = React.useState(
     String(Math.min(30, Math.max(kind.defaultChoose, 10))),
   );
@@ -236,6 +257,8 @@ export function PaperGroupPicker({
   const [editPrompt, setEditPrompt] = React.useState("");
   const [editAnswer, setEditAnswer] = React.useState("");
   const [editImageUrls, setEditImageUrls] = React.useState<string[]>([]);
+  const [editVerticalMath, setEditVerticalMath] =
+    React.useState<VerticalMathData | null>(null);
   const seqRef = React.useRef(candidates.length);
 
   const selectedCandidates = React.useMemo(
@@ -291,11 +314,30 @@ export function PaperGroupPicker({
     setEditPrompt(stripHtml(entry.prompt));
     setEditAnswer(stripHtml(entry.answer));
     setEditImageUrls(entry.imageUrls ? [...entry.imageUrls] : []);
+    setEditVerticalMath(
+      entry.verticalMath
+        ? {
+            numbers: [...entry.verticalMath.numbers],
+            operator: entry.verticalMath.operator,
+          }
+        : null,
+    );
   }
 
   function saveEdit(key: string) {
-    const nextPrompt = editPrompt.trim();
-    if (!nextPrompt && editImageUrls.length === 0) return;
+    const cleanVm =
+      editVerticalMath &&
+      editVerticalMath.numbers.filter((n) => n.trim()).length >= 2
+        ? {
+            numbers: editVerticalMath.numbers
+              .map((n) => n.trim())
+              .filter(Boolean),
+            operator: editVerticalMath.operator,
+          }
+        : undefined;
+    const nextPrompt =
+      editPrompt.trim() || (cleanVm ? formatVerticalMathPrompt(cleanVm) : "");
+    if (!nextPrompt && editImageUrls.length === 0 && !cleanVm) return;
     setCandidates((prev) =>
       prev.map((entry) =>
         entry.key === key
@@ -304,6 +346,7 @@ export function PaperGroupPicker({
               prompt: nextPrompt,
               answer: editAnswer.trim(),
               imageUrls: editImageUrls.length > 0 ? [...editImageUrls] : undefined,
+              verticalMath: cleanVm,
             }
           : entry,
       ),
@@ -345,8 +388,19 @@ export function PaperGroupPicker({
   }
 
   function addManual() {
-    const prompt = manualPrompt.trim();
-    if (!prompt && manualImageUrls.length === 0) return;
+    const cleanVm =
+      manualVerticalMath &&
+      manualVerticalMath.numbers.filter((n) => n.trim()).length >= 2
+        ? {
+            numbers: manualVerticalMath.numbers
+              .map((n) => n.trim())
+              .filter(Boolean),
+            operator: manualVerticalMath.operator,
+          }
+        : undefined;
+    const prompt =
+      manualPrompt.trim() || (cleanVm ? formatVerticalMathPrompt(cleanVm) : "");
+    if (!prompt && manualImageUrls.length === 0 && !cleanVm) return;
     if (selected.size >= MAX_GROUP_ITEMS) {
       toast.error(
         t("A section can hold at most {limit} items.", {
@@ -374,6 +428,7 @@ export function PaperGroupPicker({
           prompt,
           answer: manualAnswer.trim(),
           ...(manualImageUrls.length > 0 ? { imageUrls: manualImageUrls } : {}),
+          ...(cleanVm ? { verticalMath: cleanVm } : {}),
           ...(chapterFilter !== "all" ? { chapterId: chapterFilter } : {}),
           source: "own",
         },
@@ -383,6 +438,7 @@ export function PaperGroupPicker({
     setManualPrompt("");
     setManualAnswer("");
     setManualImageUrls([]);
+    setManualVerticalMath(null);
   }
 
   async function generateMore() {
@@ -628,6 +684,31 @@ export function PaperGroupPicker({
                               }}
                             />
                           </label>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditPrompt((prev) => `${prev}${prev && !prev.endsWith(" ") ? " " : ""}□ `)
+                            }
+                            className="rounded-lg border border-border bg-white px-2 py-1 text-[11px] font-medium text-muted-foreground hover:bg-surface hover:text-foreground"
+                          >
+                            + □ {t("Blank box")}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditVerticalMath((prev) =>
+                                prev ? null : { numbers: ["", ""], operator: "+" },
+                              )
+                            }
+                            className={cn(
+                              "rounded-lg border px-2 py-1 text-[11px] font-medium",
+                              editVerticalMath
+                                ? "border-brand bg-brand/10 text-brand"
+                                : "border-border bg-white text-muted-foreground hover:bg-surface hover:text-foreground",
+                            )}
+                          >
+                            ± {t("Vertical math")}
+                          </button>
                           {QUICK_SHAPES.map((shape) => (
                             <button
                               key={shape.label}
@@ -666,6 +747,12 @@ export function PaperGroupPicker({
                             </div>
                           ))}
                         </div>
+                        {editVerticalMath ? (
+                          <VerticalMathInputs
+                            value={editVerticalMath}
+                            onChange={setEditVerticalMath}
+                          />
+                        ) : null}
                       </div>
                     ) : (
                       <div
@@ -693,9 +780,15 @@ export function PaperGroupPicker({
                             ({groupItemLabel(position, bengali)})
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block text-sm leading-relaxed">
-                              <MathText text={stripHtml(entry.prompt)} />
-                            </span>
+                            {entry.verticalMath ? (
+                              <span className="block py-0.5 text-sm">
+                                <VerticalMath data={entry.verticalMath} compact />
+                              </span>
+                            ) : (
+                              <span className="block text-sm leading-relaxed">
+                                <MathText text={stripHtml(entry.prompt)} />
+                              </span>
+                            )}
                             {entry.imageUrls?.length ? (
                               <span className="mt-1.5 flex flex-wrap items-center gap-2">
                                 {entry.imageUrls.map((url, imgIdx) => (
@@ -837,7 +930,14 @@ export function PaperGroupPicker({
               type="submit"
               variant="outline"
               size="sm"
-              disabled={!manualPrompt.trim() && manualImageUrls.length === 0}
+              disabled={
+                !manualPrompt.trim() &&
+                manualImageUrls.length === 0 &&
+                !(
+                  manualVerticalMath &&
+                  manualVerticalMath.numbers.filter((n) => n.trim()).length >= 2
+                )
+              }
             >
               <Plus />
               {t("Add")}
@@ -861,6 +961,31 @@ export function PaperGroupPicker({
                 }}
               />
             </label>
+            <button
+              type="button"
+              onClick={() =>
+                setManualPrompt((prev) => `${prev}${prev && !prev.endsWith(" ") ? " " : ""}□ `)
+              }
+              className="rounded-lg border border-border bg-white px-2 py-1 text-[11px] font-medium text-muted-foreground hover:bg-surface hover:text-foreground"
+            >
+              + □ {t("Blank box")}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setManualVerticalMath((prev) =>
+                  prev ? null : { numbers: ["", ""], operator: "+" },
+                )
+              }
+              className={cn(
+                "rounded-lg border px-2 py-1 text-[11px] font-medium",
+                manualVerticalMath
+                  ? "border-brand bg-brand/10 text-brand"
+                  : "border-border bg-white text-muted-foreground hover:bg-surface hover:text-foreground",
+              )}
+            >
+              ± {t("Vertical math")}
+            </button>
             {QUICK_SHAPES.map((shape) => (
               <button
                 key={shape.label}
@@ -895,6 +1020,12 @@ export function PaperGroupPicker({
               </div>
             ))}
           </div>
+          {manualVerticalMath ? (
+            <VerticalMathInputs
+              value={manualVerticalMath}
+              onChange={setManualVerticalMath}
+            />
+          ) : null}
         </div>
 
         <div className="grid gap-2 sm:grid-cols-3">

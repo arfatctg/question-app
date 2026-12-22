@@ -724,6 +724,18 @@
   gap: 0 18px;
 }
 
+.groupBoxPairs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 18px;
+}
+
+.groupVerticalMath {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(26mm, 1fr));
+  gap: 12px 10px;
+}
+
 .groupItem {
   display: flex;
   align-items: flex-start;

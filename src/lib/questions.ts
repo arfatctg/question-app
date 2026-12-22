@@ -1,4 +1,5 @@
 import {
+  formatVerticalMathPrompt,
   GROUP_KINDS,
   groupKindDef,
   isGroupLayout,
@@ -7,6 +8,8 @@ import {
   sectionInstruction,
   type GroupItem,
   type GroupPayload,
+  type VerticalMath,
+  type VerticalMathOperator,
 } from "@/lib/group-kinds";
 
 export type QuestionTypeValue = "MCQ" | "CQ";
@@ -661,8 +664,38 @@ function parseGroupItems(value: unknown): GroupItem[] | null {
           .map((u) => u.trim())
           .slice(0, 10)
       : [];
-    if (!stripHtml(prompt) && !imageUrl && imageUrls.length === 0) continue;
-    const item: GroupItem = { prompt };
+    const parseVerticalMath = (rawVm: unknown): VerticalMath | undefined => {
+      if (!rawVm || typeof rawVm !== "object") return undefined;
+      const vmRec = rawVm as Record<string, unknown>;
+      const nums = Array.isArray(vmRec.numbers)
+        ? vmRec.numbers
+            .filter((n): n is string => typeof n === "string")
+            .map((n) => n.trim().slice(0, 32))
+            .filter(Boolean)
+            .slice(0, 5)
+        : [];
+      if (nums.length < 2) return undefined;
+      const rawOp = typeof vmRec.operator === "string" ? vmRec.operator.trim() : "+";
+      const op: VerticalMathOperator =
+        rawOp === "-" || rawOp === "−"
+          ? "-"
+          : rawOp === "×" || rawOp === "*" || rawOp === "x"
+            ? "×"
+            : rawOp === "÷" || rawOp === "/"
+              ? "÷"
+              : "+";
+      return { numbers: nums, operator: op };
+    };
+    const verticalMath = parseVerticalMath(record.verticalMath);
+    const effectivePrompt =
+      stripHtml(prompt) || !verticalMath
+        ? prompt
+        : formatVerticalMathPrompt(verticalMath);
+    if (!stripHtml(effectivePrompt) && !imageUrl && imageUrls.length === 0 && !verticalMath) {
+      continue;
+    }
+    const item: GroupItem = { prompt: effectivePrompt };
+    if (verticalMath) item.verticalMath = verticalMath;
     if (imageUrl) item.imageUrl = imageUrl;
     if (imageUrls.length > 0) item.imageUrls = imageUrls;
     if (typeof record.answer === "string" && record.answer.trim()) {

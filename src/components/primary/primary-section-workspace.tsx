@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { MathText } from "@/components/ui/math-text";
+import { VerticalMath } from "@/components/questions/vertical-math";
 import {
   Select,
   SelectContent,
@@ -481,13 +482,26 @@ export function PrimarySectionWorkspace({
                                   <span className="font-bengali shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
                                     {toBengaliDigits(idx + 1)}.
                                   </span>
-                                  <div className="line-clamp-1 min-w-0 flex-1 break-words">
-                                    <MathText text={promptText} />
-                                    {answerText ? (
-                                      <span className="ml-2 text-xs text-muted-foreground">
-                                        — <MathText text={answerText} />
+                                  <div className="min-w-0 flex-1 break-words">
+                                    {item.verticalMath ? (
+                                      <span className="inline-flex items-start gap-2">
+                                        <VerticalMath data={item.verticalMath} compact />
+                                        {answerText ? (
+                                          <span className="text-xs text-muted-foreground">
+                                            — <MathText text={answerText} />
+                                          </span>
+                                        ) : null}
                                       </span>
-                                    ) : null}
+                                    ) : (
+                                      <div className="line-clamp-1">
+                                        <MathText text={promptText} />
+                                        {answerText ? (
+                                          <span className="ml-2 text-xs text-muted-foreground">
+                                            — <MathText text={answerText} />
+                                          </span>
+                                        ) : null}
+                                      </div>
+                                    )}
                                   </div>
                                 </div>
                               );

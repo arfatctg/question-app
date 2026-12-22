@@ -91,7 +91,7 @@ export function buildPrimaryScanPrompt(types: PrimaryScanKind[]) {
     return `You are reading a photographed or scanned question paper for classes 1–5 (প্রাথমিক) in Bangladesh. A primary paper is split into named sections such as শব্দার্থ, শূন্যস্থান পূরণ, মিলকরণ or বাক্য রচনা. Divide the page into its printed sections and copy every item exactly as printed. Never translate, correct, rephrase or solve anything.
 
 Return one JSON object and nothing else:
-{"sections":[{"groupKind":"<one of the keys below>","items":[{"prompt":"...","answer":"..."}]}]}
+{"sections":[{"groupKind":"<one of the keys below>","items":[{"prompt":"...","answer":"...","verticalMath":{"numbers":["২৬","৩৭"],"operator":"+"}}]}]}
 
 Section types this class and subject can use:
 ${offered || "(none)"}
@@ -109,6 +109,8 @@ Rules:
 - Matching: "prompt" is the left-column word and "answer" is the right-column match printed beside it. Leave "answer" empty when the matches are not printed.
 - Form or table: "prompt" is the printed field and "answer" is what a pupil writes there.
 - Written topics (letter, essay, poem, oral): copy only "prompt" and leave "answer" empty. Return one item per printed topic; when several topics sit under one instruction, split them and keep only each topic's own wording.
+- Arithmetic equations with an empty square box (e.g. "খালিঘর পূরণ কর", "৯ + □ = ১৬", "□ + ২৩ = ৩৪"): copy the equation into "prompt" using the square box symbol "□" exactly where each printed empty box sits (leave out "verticalMath").
+- Vertical / stacked column arithmetic (e.g. "যোগ ও বিয়োগ কর", two or more numbers stacked vertically with +, −, or × on the left of the bottom row and a horizontal line underneath): include "verticalMath":{"numbers":["২৬","৩৭"],"operator":"+"} (use "+", "-", "×", or "÷" for operator, preserving Bangla/English digits exactly as printed) and put the inline equation like "২৬ + ৩৭" in "prompt". Omit "verticalMath" for normal horizontal equations.
 - Skip school names, student details, page headers, time limits, marks and the section headings themselves.
 - Keep references to pictures ("চিত্র-১"). Do not describe the pictures.
 - Use plain text; <sub> and <sup> may be used.

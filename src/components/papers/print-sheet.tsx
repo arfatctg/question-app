@@ -77,7 +77,8 @@ import {
   type PaperPrintOptions,
 } from "@/lib/pdf/print-options";
 import type { PaperPrintData } from "@/lib/paper-print";
-import { renderMathInHtml } from "@/lib/math";
+import { hasBlankBoxSyntax, renderMathInHtml } from "@/lib/math";
+import { VerticalMath } from "@/components/questions/vertical-math";
 import { PrintFit } from "./print-fit";
 import { PrintImposition } from "./print-imposition";
 import styles from "./print-sheet.module.css";
@@ -171,6 +172,8 @@ function GroupPrint({
   const shape = payload.shape ?? groupKindDef(payload.groupKind)?.shape ?? "pair";
   const count = sectionAnswerCount(payload);
   const rightColumn = stableShuffle(payload.items, payload.groupKind);
+  const hasVerticalMath = payload.items.some((it) => Boolean(it.verticalMath));
+  const hasBlankBoxes = payload.items.some((it) => hasBlankBoxSyntax(it.prompt));
 
   return (
     <div className={styles.group}>
@@ -223,14 +226,24 @@ function GroupPrint({
       ) : (
         <ol
           className={
-            shape === "pair" ? `${styles.groupItems} ${styles.groupPairs}` : styles.groupItems
+            hasVerticalMath
+              ? `${styles.groupItems} ${styles.groupVerticalMath}`
+              : shape === "pair" && hasBlankBoxes
+                ? `${styles.groupItems} ${styles.groupBoxPairs}`
+                : shape === "pair"
+                  ? `${styles.groupItems} ${styles.groupPairs}`
+                  : styles.groupItems
           }
         >
           {payload.items.map((item, index) => (
             <li key={index} className={styles.groupItem}>
               <span className={styles.groupKey}>({groupItemLabel(index, bengali)})</span>
               <div className={styles.groupItemBody}>
-                {item.prompt ? <Rich html={item.prompt} /> : null}
+                {item.verticalMath ? (
+                  <VerticalMath data={item.verticalMath} />
+                ) : item.prompt ? (
+                  <Rich html={item.prompt} />
+                ) : null}
                 {(() => {
                   const imgs = [
                     ...(item.imageUrls ?? []),

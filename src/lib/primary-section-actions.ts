@@ -149,11 +149,12 @@ function mergedItems(
       if (existingIdx !== undefined) {
         const hasImages =
           Boolean(item.imageUrls?.length) || Boolean(item.imageUrl);
-        if (hasImages) {
+        if (hasImages || item.verticalMath) {
           items[existingIdx] = {
             ...items[existingIdx],
             ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}),
             ...(item.imageUrls?.length ? { imageUrls: item.imageUrls } : {}),
+            ...(item.verticalMath ? { verticalMath: item.verticalMath } : {}),
           };
         }
         continue;

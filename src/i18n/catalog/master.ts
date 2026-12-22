@@ -1926,4 +1926,6 @@ export const master = {
   "Add child statements (i, ii, iii)": "বহুপদী বিবৃতি যোগ করুন (i, ii, iii)",
   "Start numbering from 1 (own numbering for this group)":
     "১ থেকে নিজস্ব নম্বর শুরু করুন (এই গ্রুপের জন্য আলাদা নম্বর)",
+  "Blank box": "খালি ঘর",
+  "Vertical math": "নিচে নিচে অংক",
 };

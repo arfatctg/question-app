@@ -15,14 +15,21 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MathText } from "@/components/ui/math-text";
+import {
+  VerticalMath,
+  VerticalMathInputs,
+} from "@/components/questions/vertical-math";
 import { useT } from "@/i18n/client";
 import {
+  formatVerticalMathPrompt,
   groupItemLabel,
   isGroupShape,
   sectionMarks,
   type GroupItem,
   type GroupPayload,
   type SectionTypeOption,
+  type VerticalMath as VerticalMathData,
 } from "@/lib/group-kinds";
 import { MAX_SECTION_ITEMS } from "@/lib/questions";
 import { toBengaliDigits } from "@/lib/pdf/print-options";
@@ -37,6 +44,7 @@ type Row = {
   prompt: string;
   answer: string;
   imageUrls: string[];
+  verticalMath: VerticalMathData | null;
   options: string[];
   /** Null until an option is marked; the answer is optional. */
   correctIndex: number | null;
@@ -79,6 +87,7 @@ function blankRow(key: number, multipleChoice: boolean, chapterId = ""): Row {
     prompt: "",
     answer: "",
     imageUrls: [],
+    verticalMath: null,
     options: multipleChoice ? ["", "", "", ""] : [],
     correctIndex: null,
     chapterId,
@@ -95,6 +104,12 @@ function rowsFromItems(items: GroupItem[], multipleChoice: boolean): Row[] {
       : item.imageUrl
         ? [item.imageUrl]
         : [],
+    verticalMath: item.verticalMath
+      ? {
+          numbers: [...item.verticalMath.numbers],
+          operator: item.verticalMath.operator,
+        }
+      : null,
     options: item.options ? [...item.options] : [],
     correctIndex: item.correctIndex ?? null,
     chapterId: item.chapterId ?? "",
@@ -170,7 +185,13 @@ export function PrimarySectionDialog({
     );
   }
 
-  const filled = rows.filter((row) => row.prompt.trim() || row.imageUrls.length > 0);
+  const filled = rows.filter(
+    (row) =>
+      row.prompt.trim() ||
+      row.imageUrls.length > 0 ||
+      (row.verticalMath &&
+        row.verticalMath.numbers.filter((n) => n.trim()).length >= 2),
+  );
   const marksPerItem = sectionType.perItemMarks;
   const preview: GroupPayload = {
     groupKind: sectionType.key,
@@ -192,6 +213,12 @@ export function PrimarySectionDialog({
   function update(key: number, field: "prompt" | "answer", value: string) {
     setRows((prev) =>
       prev.map((row) => (row.key === key ? { ...row, [field]: value } : row)),
+    );
+  }
+
+  function updateVerticalMath(key: number, next: VerticalMathData | null) {
+    setRows((prev) =>
+      prev.map((row) => (row.key === key ? { ...row, verticalMath: next } : row)),
     );
   }
 
@@ -408,14 +435,26 @@ export function PrimarySectionDialog({
           ...(row.chapterId ? { chapterId: row.chapterId } : {}),
         };
       }
+      const cleanVm =
+        row.verticalMath &&
+        row.verticalMath.numbers.filter((n) => n.trim()).length >= 2
+          ? {
+              numbers: row.verticalMath.numbers
+                .map((n) => n.trim())
+                .filter(Boolean),
+              operator: row.verticalMath.operator,
+            }
+          : undefined;
       return {
         ...(original?.options ? { options: original.options } : {}),
         ...(typeof original?.correctIndex === "number"
           ? { correctIndex: original.correctIndex }
           : {}),
         ...(original?.meta ? { meta: original.meta } : {}),
-        prompt: row.prompt.trim(),
+        prompt:
+          row.prompt.trim() || (cleanVm ? formatVerticalMathPrompt(cleanVm) : ""),
         ...(row.imageUrls.length > 0 ? { imageUrls: row.imageUrls } : {}),
+        ...(cleanVm ? { verticalMath: cleanVm } : {}),
         ...(row.answer.trim() ? { answer: row.answer.trim() } : {}),
         ...(row.chapterId ? { chapterId: row.chapterId } : {}),
       };
@@ -541,7 +580,15 @@ export function PrimarySectionDialog({
                     ({groupItemLabel(index, true)})
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col">
-                    <span className="font-bengali">{item.prompt}</span>
+                    {item.verticalMath ? (
+                      <div className="py-0.5">
+                        <VerticalMath data={item.verticalMath} compact />
+                      </div>
+                    ) : (
+                      <span className="font-bengali">
+                        <MathText text={item.prompt} />
+                      </span>
+                    )}
                     {item.chapterId && chapterTitle.get(item.chapterId) ? (
                       <span className="text-xs text-muted-foreground">
                         {chapterTitle.get(item.chapterId)}
@@ -725,6 +772,39 @@ export function PrimarySectionDialog({
                           }}
                         />
                       </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          update(
+                            row.key,
+                            "prompt",
+                            `${row.prompt}${row.prompt && !row.prompt.endsWith(" ") ? " " : ""}□ `,
+                          )
+                        }
+                        className="rounded-lg border border-border bg-white px-2 py-1 text-[11px] font-medium text-muted-foreground hover:bg-surface hover:text-foreground"
+                      >
+                        + □ {t("Blank box")}
+                      </button>
+                      {!isMcq ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateVerticalMath(
+                              row.key,
+                              row.verticalMath
+                                ? null
+                                : { numbers: ["", ""], operator: "+" },
+                            )
+                          }
+                          className={`rounded-lg border px-2 py-1 text-[11px] font-medium ${
+                            row.verticalMath
+                              ? "border-brand bg-brand/10 text-brand"
+                              : "border-border bg-white text-muted-foreground hover:bg-surface hover:text-foreground"
+                          }`}
+                        >
+                          ± {t("Vertical math")}
+                        </button>
+                      ) : null}
                       {QUICK_SHAPES.map((shape) => (
                         <button
                           key={shape.label}
@@ -753,6 +833,14 @@ export function PrimarySectionDialog({
                         </div>
                       ))}
                     </div>
+                    {row.verticalMath ? (
+                      <div className="col-span-full pl-1">
+                        <VerticalMathInputs
+                          value={row.verticalMath}
+                          onChange={(next) => updateVerticalMath(row.key, next)}
+                        />
+                      </div>
+                    ) : null}
                     {isMcq ? (
                       <div className="flex flex-col gap-1.5 pl-1">
                         {row.options.length === 0 ? (
