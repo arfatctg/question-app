@@ -40,6 +40,8 @@ export type PaperGroup = {
   hideTitle: boolean;
   /** Hide the mark printed beside each question of the group. */
   hideMarks: boolean;
+  /** Restart question numbering from 1 for this group. */
+  resetNumbering?: boolean;
   /** "grouped" numbers the whole group as one question with (a), (b) … */
   display: "list" | "grouped";
   /** Part dividers: whether the black banner prints behind the title. */
@@ -617,6 +619,7 @@ export function groupPaperItems(
       instruction: string;
       hideTitle: boolean;
       hideMarks: boolean;
+      resetNumbering: boolean;
       display: "list" | "grouped";
       partBackground?: boolean;
       partBold?: boolean;
@@ -639,6 +642,7 @@ export function groupPaperItems(
       instruction: section.instruction?.trim() ?? "",
       hideTitle: section.hideTitle === true,
       hideMarks: section.hideMarks === true,
+      resetNumbering: section.resetNumbering === true,
       display: section.display === "grouped" ? "grouped" : "list",
       partBackground: section.partBackground,
       partBold: section.partBold,
@@ -655,6 +659,7 @@ export function groupPaperItems(
         instruction: "",
         hideTitle: false,
         hideMarks: false,
+        resetNumbering: false,
         display: "list",
       });
       order.push(key);
@@ -692,6 +697,7 @@ export function groupPaperItems(
       instruction: meta.instruction,
       hideTitle: meta.hideTitle,
       hideMarks: meta.hideMarks,
+      ...(meta.resetNumbering ? { resetNumbering: true } : {}),
       display: meta.display,
       items: groupItems,
     };
@@ -723,6 +729,7 @@ export function sectionRowsFromGroups(
       instruction,
       hideTitle,
       hideMarks,
+      resetNumbering,
       display,
       partBackground,
       partBold,
@@ -737,6 +744,7 @@ export function sectionRowsFromGroups(
       ...(instruction ? { instruction } : {}),
       ...(hideTitle ? { hideTitle } : {}),
       ...(hideMarks ? { hideMarks } : {}),
+      ...(resetNumbering ? { resetNumbering: true } : {}),
       ...(display === "grouped" ? { display } : {}),
       ...(partBackground === false ? { partBackground: false } : {}),
       ...(partBold === false ? { partBold: false } : {}),
@@ -894,6 +902,7 @@ export function groupNumbering(
   let next = 0;
   for (const entry of groups) {
     if (isPassageGroup(entry.key)) continue;
+    if (entry.resetNumbering) next = 0;
     if (isGroupedGroup(entry)) {
       next += 1;
       group.set(entry.key, next);

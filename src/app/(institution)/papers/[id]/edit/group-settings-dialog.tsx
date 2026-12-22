@@ -48,6 +48,9 @@ export function GroupSettingsDialog({
   const [instruction, setInstruction] = React.useState(group.instruction);
   const [hideTitle, setHideTitle] = React.useState(group.hideTitle);
   const [hideMarks, setHideMarks] = React.useState(group.hideMarks);
+  const [resetNumbering, setResetNumbering] = React.useState(
+    group.resetNumbering === true,
+  );
   const [display, setDisplay] = React.useState<"list" | "grouped">(
     group.display,
   );
@@ -79,6 +82,7 @@ export function GroupSettingsDialog({
       instruction: instruction.trim().slice(0, 400),
       hideTitle,
       hideMarks,
+      resetNumbering,
       display,
     });
     onOpenChange(false);
@@ -142,6 +146,16 @@ export function GroupSettingsDialog({
             />
             <span className="text-sm">
               {t("Hide the marks on individual questions")}
+            </span>
+          </label>
+
+          <label className="flex cursor-pointer items-center gap-2.5">
+            <Checkbox
+              checked={resetNumbering}
+              onCheckedChange={(checked) => setResetNumbering(checked === true)}
+            />
+            <span className="text-sm">
+              {t("Start numbering from 1 (own numbering for this group)")}
             </span>
           </label>
 

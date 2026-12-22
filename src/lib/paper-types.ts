@@ -53,6 +53,8 @@ export type PaperSectionSettings = {
   hideTitle?: boolean;
   /** Hide the mark printed beside each question of the group. */
   hideMarks?: boolean;
+  /** Restart question numbering from 1 for this group. */
+  resetNumbering?: boolean;
   /**
    * "grouped" prints the group as one numbered question with (a), (b) … sub
    * questions and a single marks formula; absent means "list".
@@ -375,6 +377,7 @@ export function parseSectionSettings(value: unknown): PaperSectionSettings {
   if (instruction) settings.instruction = instruction.slice(0, 400);
   if (record.hideTitle === true) settings.hideTitle = true;
   if (record.hideMarks === true) settings.hideMarks = true;
+  if (record.resetNumbering === true) settings.resetNumbering = true;
   if (record.display === "grouped") settings.display = "grouped";
   if (record.partBackground === false) settings.partBackground = false;
   if (record.partBackground === true) settings.partBackground = true;

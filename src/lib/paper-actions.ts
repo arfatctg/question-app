@@ -471,6 +471,7 @@ export async function autosavePaper(
       instruction: string;
       hideTitle: boolean;
       hideMarks: boolean;
+      resetNumbering: boolean;
       display: "list" | "grouped";
       partBackground?: boolean;
       partBold?: boolean;
@@ -502,6 +503,7 @@ export async function autosavePaper(
       instruction,
       hideTitle: section.hideTitle === true,
       hideMarks: section.hideMarks === true,
+      resetNumbering: section.resetNumbering === true,
       display: section.display === "grouped" ? "grouped" : "list",
       partBackground:
         part && section.partBackground === false ? false : undefined,
@@ -549,6 +551,7 @@ export async function autosavePaper(
       ...(meta?.instruction ? { instruction: meta.instruction } : {}),
       ...(meta?.hideTitle ? { hideTitle: true } : {}),
       ...(meta?.hideMarks ? { hideMarks: true } : {}),
+      ...(meta?.resetNumbering ? { resetNumbering: true } : {}),
       ...(meta?.display === "grouped" ? { display: "grouped" as const } : {}),
       ...(meta?.partBackground === false ? { partBackground: false } : {}),
       ...(meta?.partBold === false ? { partBold: false } : {}),
@@ -623,6 +626,7 @@ export async function autosavePaper(
             ...(meta?.instruction ? { instruction: meta.instruction } : {}),
             ...(meta?.hideTitle ? { hideTitle: true } : {}),
             ...(meta?.hideMarks ? { hideMarks: true } : {}),
+            ...(meta?.resetNumbering ? { resetNumbering: true } : {}),
             ...(meta?.display === "grouped" ? { display: "grouped" } : {}),
             ...(meta?.partBackground === false ? { partBackground: false } : {}),
             ...(meta?.partBold === false ? { partBold: false } : {}),
@@ -1365,6 +1369,7 @@ export async function copyPaperContent(input: {
             ...(section.instruction ? { instruction: section.instruction } : {}),
             ...(section.hideTitle ? { hideTitle: true } : {}),
             ...(section.hideMarks ? { hideMarks: true } : {}),
+            ...(section.resetNumbering ? { resetNumbering: true } : {}),
             ...(section.display === "grouped" ? { display: "grouped" } : {}),
             ...(section.partBackground === false
               ? { partBackground: false }
@@ -1422,13 +1427,14 @@ export async function copyPaperContent(input: {
     ok: true,
     items,
     sections: (sections ?? []).map(
-      ({ key, title, choose, instruction, hideTitle, hideMarks, display }) => ({
+      ({ key, title, choose, instruction, hideTitle, hideMarks, resetNumbering, display }) => ({
         key,
         title,
         ...(choose != null ? { choose } : {}),
         ...(instruction ? { instruction } : {}),
         ...(hideTitle ? { hideTitle } : {}),
         ...(hideMarks ? { hideMarks } : {}),
+        ...(resetNumbering ? { resetNumbering: true } : {}),
         ...(display === "grouped" ? { display } : {}),
       }),
     ),
