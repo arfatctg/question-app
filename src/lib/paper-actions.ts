@@ -17,11 +17,12 @@ import {
   type PaperPermissionKey,
 } from "@/lib/paper-access";
 import {
+  activeMcqGroupKey,
   effectivePaperMarks,
   groupPaperItems,
   isGroupBlock,
   isPartGroup,
-  paperGroupKey,
+  resolvedPaperGroupKey,
   resolveTypeLabel,
   sectionRowsFromGroups,
 } from "@/lib/paper-groups";
@@ -522,9 +523,10 @@ export async function autosavePaper(
     sectionOrder.push(key);
   }
 
+  const activeMcqKey = activeMcqGroupKey(items);
   const buckets = new Map<string, PaperBuilderItem[]>();
   for (const item of items) {
-    const key = paperGroupKey(item.snapshot);
+    const key = resolvedPaperGroupKey(item.snapshot, activeMcqKey);
     const bucket = buckets.get(key);
     if (bucket) bucket.push(item);
     else buckets.set(key, [item]);
@@ -642,7 +644,9 @@ export async function autosavePaper(
           paperId: paper.id,
           questionId: item.questionId,
           position: index,
-          sectionId: sectionIdByKey.get(paperGroupKey(item.snapshot)) ?? null,
+          sectionId:
+            sectionIdByKey.get(resolvedPaperGroupKey(item.snapshot, activeMcqKey)) ??
+            null,
           marks: item.marks,
           snapshot: item.snapshot as unknown as Prisma.InputJsonValue,
         })),
@@ -1378,12 +1382,15 @@ export async function copyPaperContent(input: {
       order += 1;
     }
 
+    const copyMcqKey = activeMcqGroupKey(items);
     await tx.paperItem.createMany({
       data: items.map((item, index) => ({
         paperId: target.id,
         questionId: item.questionId,
         position: index,
-        sectionId: sectionIdByKey.get(paperGroupKey(item.snapshot)) ?? null,
+        sectionId:
+          sectionIdByKey.get(resolvedPaperGroupKey(item.snapshot, copyMcqKey)) ??
+          null,
         marks: item.marks,
         snapshot: item.snapshot as unknown as Prisma.InputJsonValue,
       })),
