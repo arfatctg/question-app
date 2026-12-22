@@ -144,6 +144,10 @@ export type StimulusMcqItem = {
 
 export type McqPayload = {
   stem: string;
+  /** Optional Roman-numeral child statements (i., ii., iii.) for multi-statement MCQs. */
+  statements?: string[];
+  /** Optional prompt below child statements (defaults to "নিচের কোনটি সঠিক?" / "Which of the following is correct?"). */
+  statementPrompt?: string;
   options: string[];
   /** -1 when the paper printed no answer and the author has not marked one yet. */
   correctIndex: number;
@@ -381,6 +385,10 @@ export type QuestionDraft = {
   stimulusMcqs?: StimulusMcqItem[];
   /** Optional custom instruction for stimulus MCQ. */
   instruction?: string;
+  /** Optional Roman-numeral child statements (i., ii., iii.) for normal MCQs. */
+  statements?: string[];
+  /** Optional prompt below child statements for normal MCQs. */
+  statementPrompt?: string;
 };
 
 const ALLOWED_TAGS = new Set([
@@ -809,8 +817,17 @@ export function parseQuestionPayload(value: unknown): QuestionPayload | null {
         : record.correctIndex === -1
           ? -1
           : 0;
+    const statements = Array.isArray(record.statements)
+      ? record.statements
+          .filter((s): s is string => typeof s === "string" && Boolean(s.trim()))
+          .slice(0, 6)
+      : undefined;
     return {
       stem,
+      ...(statements && statements.length > 0 ? { statements } : {}),
+      ...(typeof record.statementPrompt === "string" && record.statementPrompt.trim()
+        ? { statementPrompt: record.statementPrompt }
+        : {}),
       options,
       correctIndex,
       explanation: typeof record.explanation === "string" ? record.explanation : undefined,
@@ -957,6 +974,7 @@ export function buildSearchText(type: QuestionTypeValue | "GROUP", payload: Ques
         if (sub.explanation) pieces.push(stripHtml(sub.explanation));
       }
     } else {
+      if (payload.statements) pieces.push(...payload.statements.map(stripHtml));
       pieces.push(...payload.options.map((option) => stripHtml(option)));
       if (payload.explanation) pieces.push(stripHtml(payload.explanation));
     }
@@ -1167,6 +1185,10 @@ export function draftFromPayload(payload: QuestionPayload): QuestionDraft | null
       parts: [],
       marks: null,
       source: "",
+      ...(payload.statements?.length ? { statements: payload.statements } : {}),
+      ...(payload.statementPrompt ? { statementPrompt: payload.statementPrompt } : {}),
+      ...(payload.stimulusMcqs?.length ? { stimulusMcqs: payload.stimulusMcqs } : {}),
+      ...(payload.instruction ? { instruction: payload.instruction } : {}),
     };
   }
   return {
@@ -1321,12 +1343,22 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation 
       explanation = parsed.html;
     }
 
+    const cleanedStatements = (draft.statements ?? [])
+      .map((s) => sanitizeRichHtml(s))
+      .filter((s) => stripHtml(s).length > 0)
+      .slice(0, 6);
+    const cleanedStatementPrompt = draft.statementPrompt?.trim().slice(0, 200);
+
     const marks =
       draft.marks !== null && Number.isFinite(draft.marks) && draft.marks > 0
         ? Math.min(draft.marks, 100)
         : 1;
     const payload: McqPayload = {
       stem: stem.html,
+      ...(cleanedStatements.length > 0 ? { statements: cleanedStatements } : {}),
+      ...(cleanedStatements.length > 0 && cleanedStatementPrompt
+        ? { statementPrompt: cleanedStatementPrompt }
+        : {}),
       options,
       correctIndex: draft.correctIndex,
       explanation,
@@ -1517,7 +1549,27 @@ export function readDraftFromForm(formData: FormData): QuestionDraft {
     ...(readMatchingColumnsFromForm(text) ?? {}),
     ...(readSentenceOrderFromForm(text) ?? {}),
     ...(readStimulusMcqsFromForm(text) ?? {}),
+    ...(readMcqStatementsFromForm(text) ?? {}),
   };
+}
+
+function readMcqStatementsFromForm(text: (key: string) => string) {
+  const raw = text("mcqStatementsJson");
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    const statements = parsed
+      .filter((s): s is string => typeof s === "string")
+      .slice(0, 6);
+    const statementPrompt = text("mcqStatementPrompt");
+    return {
+      statements,
+      ...(statementPrompt ? { statementPrompt } : {}),
+    };
+  } catch {
+    return null;
+  }
 }
 
 function readStimulusMcqsFromForm(text: (key: string) => string) {

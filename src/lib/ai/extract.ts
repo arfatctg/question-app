@@ -262,6 +262,8 @@ export type ExtractionQuestionEdit = {
     questionTypeKey?: string | null;
     options?: string[];
     correctIndex?: number;
+    statements?: string[];
+    statementPrompt?: string;
     stimulusMcqs?: StimulusMcqItem[];
     /** The structured layout a type prints; sent only when the card edits it. */
     passage?: string;
@@ -285,6 +287,8 @@ export function normalizeExtractionEdit(edit: ExtractionQuestionEdit): {
     questionTypeKey?: string | null;
     options?: string[];
     correctIndex?: number;
+    statements?: string[];
+    statementPrompt?: string;
     stimulusMcqs?: StimulusMcqItem[];
     passage?: string;
     gapAnswers?: string[];
@@ -355,6 +359,16 @@ export function normalizeExtractionEdit(edit: ExtractionQuestionEdit): {
 
     // MCQ options are only sent by the generation editor; extraction leaves them out.
     if (Array.isArray(edit.options)) {
+        const cleanedStatements = Array.isArray(edit.statements)
+            ? edit.statements
+                  .slice(0, 6)
+                  .map((s) => sanitizeRichHtml(asText(s)))
+                  .filter((s) => stripHtml(s).length > 0)
+            : undefined;
+        const cleanedStatementPrompt =
+            typeof edit.statementPrompt === "string"
+                ? edit.statementPrompt.trim().slice(0, 200)
+                : undefined;
         return {
             ...normalized,
             options: Array.from({ length: 4 }, (_, index) =>
@@ -366,6 +380,12 @@ export function normalizeExtractionEdit(edit: ExtractionQuestionEdit): {
                 (edit.correctIndex ?? -1) < 4
                     ? (edit.correctIndex as number)
                     : -1,
+            ...(cleanedStatements !== undefined
+                ? { statements: cleanedStatements }
+                : {}),
+            ...(cleanedStatementPrompt !== undefined
+                ? { statementPrompt: cleanedStatementPrompt }
+                : {}),
         };
     }
 
@@ -511,7 +531,7 @@ export function toExtractedQuestion({
 const BASE_PROMPT = `You are reading a scanned question paper or a photographed page for a Bangladeshi school question bank. Extract every question you can see, exactly as written. Never translate, correct or rephrase.
 
 Return one JSON object and nothing else:
-{"questions":[{"type":"MCQ"|"CQ","questionTypeKey":null,"chapter":null,"language":"BN"|"EN"|"MIXED","stem":"...","passage":"","gapAnswers":[],"options":["...","...","...","..."],"correctIndex":0,"stimulusMcqs":[{"stem":"...","statements":[],"statementPrompt":"","options":["...","...","...","..."],"correctIndex":0,"explanation":""}],"explanation":"","tableCompletion":{"caption":"","columns":[],"topRows":[],"rows":[]},"matchingColumns":{"rows":[]},"sentenceOrder":{"sentences":[]},"parts":[{"key":"a","text":"...","marks":1,"answer":"","options":[],"correctIndex":-1}],"marks":1}]}
+{"questions":[{"type":"MCQ"|"CQ","questionTypeKey":null,"chapter":null,"language":"BN"|"EN"|"MIXED","stem":"...","passage":"","gapAnswers":[],"statements":[],"statementPrompt":"","options":["...","...","...","..."],"correctIndex":0,"stimulusMcqs":[{"stem":"...","statements":[],"statementPrompt":"","options":["...","...","...","..."],"correctIndex":0,"explanation":""}],"explanation":"","tableCompletion":{"caption":"","columns":[],"topRows":[],"rows":[]},"matchingColumns":{"rows":[]},"sentenceOrder":{"sentences":[]},"parts":[{"key":"a","text":"...","marks":1,"answer":"","options":[],"correctIndex":-1}],"marks":1}]}
 
 Rules:
 - MCQ questions have exactly four options. If the paper marks the answer (tick, bold, underline, or an answer key), set correctIndex to 0, 1, 2 or 3. If no answer is marked, set correctIndex to -1. Never guess the answer.
@@ -535,7 +555,8 @@ const LAYOUT_RULES = `Detecting the question type and layout:
 - Every question is printed under an instruction, usually in bold or italics just before it (for example "Fill in the blanks with the words from the box", "Complete the passage using suitable connectors", "Read the passage and complete the table"). Read that instruction, then look at how the item is laid out. The instruction tells you the type; it is never part of the question text.
 - Set "questionTypeKey" to the key listed for this subject whose printed instruction and layout match. Use the exact lower-case key. Set it to null when nothing in the list fits.
 - A type whose layout is "mcq" is returned with "type":"MCQ"; every other layout is "type":"CQ". Each lettered MCQ under one instruction is its own "type":"MCQ" question, with the printed letter and the printable option markers ("(i)", "(ii)", "(iii)", "(iv)") left out; never group them as parts of one CQ.
-- Stimulus-based MCQ group (e.g. "নিচের অংশটুকু পড়ো এবং ৭ ও ৮ নং প্রশ্নের উত্তর দাও", "নিচের দৃশ্যপটটি পড়ো এবং ৭ ও ৮ নং প্রশ্নের উত্তর দাও", or "Read the following passage/stem and answer questions 7 and 8"): return ONE "type":"MCQ" question with "questionTypeKey":"mcq_stimulus". Put the stimulus/passage in "stem" (without the instruction sentence), and put each numbered sub-MCQ under that stimulus in "stimulusMcqs" in order. If a sub-MCQ has Roman-numeral statements (i., ii., iii.) followed by a prompt like "নিচের কোনটি সঠিক?", put the statement lines (without "i.", "ii.", "iii.") in "statements" and that prompt in "statementPrompt". Drop printed option markers (ক, খ, গ, ঘ or A, B, C, D) from "options". Set "marks" to the number of sub-MCQs.
+- Standalone multi-statement MCQ (a single numbered MCQ with Roman-numeral statements i., ii., iii. and a prompt like "নিচের কোনটি সঠিক?" / "Which of the following is correct?", WITHOUT a shared stimulus instruction answering multiple question numbers): this is a NORMAL MCQ (use the normal "bohunirbachoni" / "mcq" key, NEVER "mcq_stimulus"). Put the question stem in "stem", put each Roman-numeral statement (without "i.", "ii.", "iii.") in top-level "statements", put "নিচের কোনটি সঠিক?" in top-level "statementPrompt", and put the 4 options in "options". Leave "stimulusMcqs" empty.
+- Stimulus-based MCQ group: ONLY use "questionTypeKey":"mcq_stimulus" and "stimulusMcqs" when the paper explicitly has a shared stimulus/passage/scenario with an instruction like "নিচের অংশটুকু পড়ো এবং ৭ ও ৮ নং প্রশ্নের উত্তর দাও", "নিচের দৃশ্যপটটি পড়ো এবং ৭ ও ৮ নং প্রশ্নের উত্তর দাও", or "Read the following passage/stem and answer questions 7 and 8" followed by 2 or more numbered MCQs. Put ONLY the stimulus/passage text in "stem" — NEVER include the instruction sentence and NEVER include the first numbered sub-question (e.g. "৭. ...") inside "stem". Put each numbered sub-MCQ under that stimulus in "stimulusMcqs" in order (without its printed question number). If a sub-MCQ has Roman-numeral statements (i., ii., iii.) followed by a prompt like "নিচের কোনটি সঠিক?", put the statement lines (without "i.", "ii.", "iii.") in that sub-MCQ's "statements" and that prompt in its "statementPrompt". Drop printed option markers (ক, খ, গ, ঘ or A, B, C, D) from "options". Set "marks" to the number of sub-MCQs.
 - Lettered short questions under one instruction ("Answer the following questions", "সংক্ষিপ্ত-উত্তর প্রশ্ন", "যে কোনো দশটি প্রশ্নের উত্তর দাও" with (a), (b), (c) or ক, খ, গ …) are each a complete question too: return one question per letter, with only that letter's own question as the stem or part "a", "questionTypeKey" set to the short-written type when offered (never the multi-part creative/srijonshil type), and the shared instruction left out.
 - Gap-fill paragraph: a paragraph with blanks marked (a) ______, (b) ______ and so on. Put the paragraph in "stem", with every gap kept as (a) ______, and start at its first real sentence: the instruction sentence above it is not part of the paragraph. If the paper prints a separate reference text above the paragraph, put it in "passage"; otherwise leave "passage" empty. Leave "parts" empty. When the paper supplies the answers (for example in an answer key on the same page), put one answer per gap in "gapAnswers" in (a), (b) … order; otherwise leave "gapAnswers" empty.
 - Word box: the instruction says the words, or the right forms of the verbs, are given in a box. Put only the printed box words in "passage", separated by commas with no sentence around them. Put the text with its (a) ______ gaps in "stem", without the instruction sentence. Leave "parts" empty.
@@ -1152,6 +1173,22 @@ function coerceSentenceOrder(raw: unknown): SentenceOrder | undefined {
     return sentenceOrderFromStory(sentences);
 }
 
+/**
+ * Strips a duplicated first sub-question (and its printed question number like "৭.")
+ * if the model accidentally appended it to the end of the stimulus stem.
+ */
+function stripTrailingSubQuestion(stimulusStem: string, firstSubStem: string): string {
+    const cleanSub = stripHtml(firstSubStem).trim();
+    if (!cleanSub || cleanSub.length < 4) return stimulusStem;
+    const idx = stimulusStem.lastIndexOf(cleanSub);
+    if (idx <= 0) return stimulusStem;
+    const before = stimulusStem
+        .slice(0, idx)
+        .replace(/(?:<br\s*\/?>|\s)*[০-৯0-9]+[.)।:]?\s*$/u, "")
+        .trim();
+    return before || stimulusStem;
+}
+
 function coerceStimulusMcqs(raw: unknown): StimulusMcqItem[] {
     if (!Array.isArray(raw)) return [];
     const items: StimulusMcqItem[] = [];
@@ -1257,11 +1294,12 @@ function coerceDraft(
             : null;
 
     if (type === "MCQ" && stimulusMcqs.length > 0) {
+        const cleanedStem = stripTrailingSubQuestion(stem, stimulusMcqs[0]?.stem ?? "");
         return {
             type,
             language,
             difficulty: parseDifficulty(record.difficulty),
-            stem,
+            stem: cleanedStem,
             options: [],
             correctIndex: -1,
             stimulusMcqs,
@@ -1278,6 +1316,16 @@ function coerceDraft(
     if (type === "MCQ") {
         if (!stem) return null;
         const options = [0, 1, 2, 3].map((index) => rawOptions[index] ?? "");
+        const statements = Array.isArray(record.statements)
+            ? record.statements
+                  .map((s) => sanitizeRichHtml(asText(s)))
+                  .filter((s) => stripHtml(s).length > 0)
+                  .slice(0, 6)
+            : [];
+        const statementPrompt = asText(record.statementPrompt);
+        // Never allow a single normal MCQ to keep questionTypeKey "mcq_stimulus".
+        const safeQuestionTypeKey =
+            questionTypeKey === "mcq_stimulus" ? null : questionTypeKey;
 
         let correctIndex = -1;
         if (
@@ -1300,6 +1348,8 @@ function coerceDraft(
             language,
             difficulty: parseDifficulty(record.difficulty),
             stem,
+            ...(statements.length > 0 ? { statements } : {}),
+            ...(statements.length > 0 && statementPrompt ? { statementPrompt } : {}),
             options,
             correctIndex,
             explanation: asText(record.explanation),
@@ -1307,7 +1357,7 @@ function coerceDraft(
             marks: rawMarks ?? 1,
             source: "",
             chapterRef,
-            ...(questionTypeKey ? { questionTypeKey } : {}),
+            ...(safeQuestionTypeKey ? { questionTypeKey: safeQuestionTypeKey } : {}),
             ...(images.length ? { images } : {}),
         };
     }

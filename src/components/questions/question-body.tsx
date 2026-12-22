@@ -769,13 +769,34 @@ export function QuestionBody({
           })}
         </div>
       ) : isMcqPayload(payload) ? (
-        <ol
-          className={
-            compact
-              ? "grid grid-cols-1 gap-1 sm:grid-cols-2"
-              : "flex flex-col gap-2"
-          }
-        >
+        <>
+          {(payload.statements ?? []).some((s) => stripHtml(s)) ? (
+            <div className="flex flex-col gap-1 pl-4 text-sm">
+              <ol className="flex flex-col gap-0.5">
+                {(payload.statements ?? []).map((stmt, sIdx) =>
+                  stripHtml(stmt) ? (
+                    <li key={sIdx} className="flex items-start gap-2">
+                      <span className="w-6 shrink-0 text-muted-foreground">
+                        {romanOptionKey(sIdx)}.
+                      </span>
+                      <Rich html={stmt} className="min-w-0 flex-1 [&_p]:m-0" />
+                    </li>
+                  ) : null,
+                )}
+              </ol>
+              <p className="font-medium text-foreground">
+                {payload.statementPrompt?.trim() ||
+                  (bengali ? "নিচের কোনটি সঠিক?" : "Which of the following is correct?")}
+              </p>
+            </div>
+          ) : null}
+          <ol
+            className={
+              compact
+                ? "grid grid-cols-1 gap-1 sm:grid-cols-2"
+                : "flex flex-col gap-2"
+            }
+          >
           {payload.options.map((option, index) => {
             const correct = index === payload.correctIndex;
             return (
@@ -798,6 +819,7 @@ export function QuestionBody({
             );
           })}
         </ol>
+        </>
       ) : null}
 
       {isCqPayload(payload) && !writtenPart ? (

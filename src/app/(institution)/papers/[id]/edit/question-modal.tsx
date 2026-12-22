@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/client";
 import { QuestionBody } from "@/components/questions/question-body";
+import { McqStatementsEditor } from "@/components/questions/mcq-statements-editor";
 import { MatchingColumnsFields } from "@/components/questions/matching-columns-fields";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
 import {
@@ -579,6 +580,12 @@ export function QuestionModal({
               </>
             ) : isMcq ? (
               <>
+                <McqStatementsEditor
+                  key={questionId}
+                  defaultStatements={mcq?.statements}
+                  defaultPrompt={mcq?.statementPrompt}
+                  language={snapshot.language}
+                />
                 <div className="flex flex-col gap-2">
                   <span className="text-xs font-medium">
                     {t("Options — mark the correct one")}

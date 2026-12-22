@@ -1337,8 +1337,18 @@ export async function setInstitutionExtractionQuestion(
           ...(normalized.questionTypeKey !== undefined
             ? { questionTypeKey: normalized.questionTypeKey }
             : {}),
+          ...(normalized.marks !== null ? { marks: normalized.marks } : {}),
           options: normalized.options ?? target.draft.options,
           correctIndex: normalized.correctIndex ?? target.draft.correctIndex,
+          ...(normalized.statements !== undefined
+            ? { statements: normalized.statements }
+            : {}),
+          ...(normalized.statementPrompt !== undefined
+            ? { statementPrompt: normalized.statementPrompt }
+            : {}),
+          ...(normalized.stimulusMcqs !== undefined
+            ? { stimulusMcqs: normalized.stimulusMcqs }
+            : {}),
         }
       : { ...target.draft, ...normalized };
 

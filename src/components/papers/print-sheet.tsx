@@ -910,14 +910,37 @@ export function PrintSheet({
             )}
 
             {isMcqPayload(payload) ? (
-              <ol className={styles.options}>
-                {payload.options.map((option, optionIndex) => (
-                  <li key={optionIndex} className={styles.option}>
-                    <span className={styles.optionKey}>{optionKey(optionIndex)}</span>
-                    <Rich html={option} />
-                  </li>
-                ))}
-              </ol>
+              <>
+                {(payload.statements ?? []).some((s) => stripHtml(s)) ? (
+                  <div style={{ margin: "2px 0 4px" }}>
+                    <ol style={{ listStyle: "none", paddingLeft: "14px", margin: 0 }}>
+                      {(payload.statements ?? []).map((stmt, sIdx) =>
+                        stripHtml(stmt) ? (
+                          <li
+                            key={sIdx}
+                            style={{ display: "flex", gap: "6px", alignItems: "baseline" }}
+                          >
+                            <span>{romanOptionKey(sIdx)}.</span>
+                            <Rich html={stmt} />
+                          </li>
+                        ) : null,
+                      )}
+                    </ol>
+                    <p style={{ fontWeight: 600, margin: "2px 0 0" }}>
+                      {payload.statementPrompt?.trim() ||
+                        (bengali ? "নিচের কোনটি সঠিক?" : "Which of the following is correct?")}
+                    </p>
+                  </div>
+                ) : null}
+                <ol className={styles.options}>
+                  {payload.options.map((option, optionIndex) => (
+                    <li key={optionIndex} className={styles.option}>
+                      <span className={styles.optionKey}>{optionKey(optionIndex)}</span>
+                      <Rich html={option} />
+                    </li>
+                  ))}
+                </ol>
+              </>
             ) : null}
 
             {isCqPayload(payload) ? (

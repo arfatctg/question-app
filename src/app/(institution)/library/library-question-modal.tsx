@@ -17,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { QuestionBody } from "@/components/questions/question-body";
+import { McqStatementsEditor } from "@/components/questions/mcq-statements-editor";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
 import {
   StimulusMcqEditor,
@@ -604,6 +605,12 @@ export function LibraryQuestionModal({
               />
             ) : isMcq ? (
               <>
+                <McqStatementsEditor
+                  key={current.id}
+                  defaultStatements={mcq?.statements}
+                  defaultPrompt={mcq?.statementPrompt}
+                  language={current.language}
+                />
                 <div className="flex flex-col gap-2">
                   <span className="text-xs font-medium">
                     {t("Options — mark the correct one")}

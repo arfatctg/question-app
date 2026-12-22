@@ -36,6 +36,7 @@ import { SentenceOrderFields } from "@/components/questions/sentence-order-field
 import { TableCompletionFields } from "@/components/questions/table-completion-fields";
 import { PrimarySectionWorkspace } from "@/components/primary/primary-section-workspace";
 import { QuestionBody } from "@/components/questions/question-body";
+import { McqStatementsEditor } from "@/components/questions/mcq-statements-editor";
 import {
   StimulusMcqEditor,
   toStimulusMcqRows,
@@ -688,6 +689,21 @@ export function QuestionEditor({
               </>
             ) : null}
             <div className={shape === "mcq" && !isStimulusMcq ? "flex flex-col gap-3" : "hidden"}>
+              <McqStatementsEditor
+                key={question?.id ?? "new"}
+                defaultStatements={
+                  question && isMcqPayload(question.payload)
+                    ? question.payload.statements
+                    : undefined
+                }
+                defaultPrompt={
+                  question && isMcqPayload(question.payload)
+                    ? question.payload.statementPrompt
+                    : undefined
+                }
+                language={language}
+                emitHiddenInput={shape === "mcq" && !isStimulusMcq}
+              />
               {MCQ_OPTION_KEYS.map((key, index) => (
                 <div key={key} className="flex items-start gap-3">
                   <span className="mt-3 flex size-8 shrink-0 items-center justify-center rounded-full bg-surface text-sm font-medium">

@@ -16,6 +16,7 @@ import {
 import { Field } from "@/components/master/form-fields";
 import { AddToPaperDialog } from "@/components/papers/add-to-paper-dialog";
 import { QuestionBody } from "@/components/questions/question-body";
+import { McqStatementsEditor } from "@/components/questions/mcq-statements-editor";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
 import {
   fromStimulusMcqRows,
@@ -1506,6 +1507,8 @@ function QuestionCard({
   const [options, setOptions] = React.useState<string[]>([]);
   const [optionsInitial, setOptionsInitial] = React.useState<string[]>([]);
   const [correctIndex, setCorrectIndex] = React.useState(-1);
+  const [statements, setStatements] = React.useState<string[]>([]);
+  const [statementPrompt, setStatementPrompt] = React.useState("");
   const [stimulusMcqs, setStimulusMcqs] = React.useState<StimulusMcqRow[]>(() =>
     toStimulusMcqRows(),
   );
@@ -1527,6 +1530,8 @@ function QuestionCard({
     setOptionsInitial([...question.draft.options]);
     setOptions([...question.draft.options]);
     setCorrectIndex(question.draft.correctIndex);
+    setStatements([...(question.draft.statements ?? [])]);
+    setStatementPrompt(question.draft.statementPrompt ?? "");
     setStimulusMcqs(toStimulusMcqRows(question.draft.stimulusMcqs));
     setWholeMarks(String(question.draft.marks ?? 1));
     setQuestionTypeKey(question.draft.questionTypeKey ?? "");
@@ -1666,6 +1671,8 @@ function QuestionCard({
               parts: [],
               options,
               correctIndex,
+              statements,
+              statementPrompt,
               ...typePatch,
             }
         : {
@@ -1754,7 +1761,9 @@ function QuestionCard({
             <Badge variant="danger">{t("Needs fixing")}</Badge>
           ) : locked ? (
             <Badge variant="muted">{t("Not added")}</Badge>
-          ) : markedByReviewer || question.draft.correctIndex >= 0 ? (
+          ) : markedByReviewer ||
+            question.draft.correctIndex >= 0 ||
+            (question.draft.stimulusMcqs ?? []).some((m) => m.correctIndex >= 0) ? (
             <Badge variant="success">{t("Answer set")}</Badge>
           ) : null}
         </div>
@@ -1889,8 +1898,19 @@ function QuestionCard({
                   emitHiddenInput={false}
                 />
               ) : (
-                <div className="flex flex-col gap-1.5">
-                  {options.map((option, index) => (
+                <div className="flex flex-col gap-2">
+                  <McqStatementsEditor
+                    value={statements}
+                    promptValue={statementPrompt}
+                    onChange={(nextStatements, nextPrompt) => {
+                      setStatements(nextStatements);
+                      setStatementPrompt(nextPrompt);
+                    }}
+                    language={question.draft.language}
+                    emitHiddenInput={false}
+                  />
+                  <div className="flex flex-col gap-1.5">
+                    {options.map((option, index) => (
                     <div key={index} className="flex items-start gap-2">
                       <input
                         type="radio"
@@ -1929,6 +1949,7 @@ function QuestionCard({
                       </div>
                     </div>
                   ))}
+                  </div>
                 </div>
               )}
 
@@ -2011,6 +2032,23 @@ function QuestionCard({
             </div>
           ) : (
             <>
+              {(question.draft.statements?.length ?? 0) > 0 ? (
+                <div className="flex flex-col gap-0.5 pl-4 text-xs text-muted-foreground">
+                  <ol className="space-y-0.5">
+                    {(question.draft.statements ?? []).map((st, idx) => (
+                      <li key={idx}>
+                        {romanOptionKey(idx)}. <MathText text={plain(st)} />
+                      </li>
+                    ))}
+                  </ol>
+                  <p className="font-medium text-foreground">
+                    {question.draft.statementPrompt?.trim() ||
+                      (question.draft.language !== "EN"
+                        ? "নিচের কোনটি সঠিক?"
+                        : "Which of the following is correct?")}
+                  </p>
+                </div>
+              ) : null}
               <ol className="grid gap-1 text-sm text-muted-foreground sm:grid-cols-2">
                 {question.draft.options.map((option, index) =>
                   plain(option) ? (
@@ -2297,7 +2335,9 @@ function QuestionCard({
           </div>
         )}
 
-        {fixable && !locked ? (
+        {fixable &&
+        !locked &&
+        !(question.draft.stimulusMcqs?.length) ? (
           <p className="text-xs text-muted-foreground">
             {answerIndex >= 0
               ? t("Answer set to option {letter}.", {
