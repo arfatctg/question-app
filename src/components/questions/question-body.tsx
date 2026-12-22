@@ -108,7 +108,9 @@ export function GroupBlock({
         </span>
       </div>
 
-      {payload.layout === "inline" && shape !== "matching" ? (
+      {payload.layout === "inline" &&
+      shape !== "matching" &&
+      !payload.items.some((it) => Boolean(it.verticalMath)) ? (
         <p className="text-sm leading-relaxed">
           {payload.items.map((item, index) => (
             <span key={index}>

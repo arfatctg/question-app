@@ -6,6 +6,30 @@ import type {
 export const VERTICAL_MATH_OPERATORS: VerticalMathOperator[] = ["+", "-", "×", "÷"];
 
 /**
+ * Best-effort parser to pre-fill vertical math inputs when toggling vertical
+ * mode on an existing inline arithmetic prompt like "২৬ + ৩৭" or "৬০ - ৬".
+ */
+export function parseInlineToVerticalMath(prompt: string): VerticalMathData {
+  const clean = prompt.trim();
+  const match = /^(.*?)\s*([+\-−×*÷/])\s*(.+)$/.exec(clean);
+  if (match) {
+    const rawOp = match[2];
+    const operator: VerticalMathOperator =
+      rawOp === "-" || rawOp === "−"
+        ? "-"
+        : rawOp === "×" || rawOp === "*"
+          ? "×"
+          : rawOp === "÷" || rawOp === "/"
+            ? "÷"
+            : "+";
+    const left = match[1].trim();
+    const right = match[3].replace(/=\s*$/, "").trim();
+    if (left && right) return { numbers: [left, right], operator };
+  }
+  return { numbers: ["", ""], operator: "+" };
+}
+
+/**
  * Compact inline editor for stacked vertical arithmetic (2 to 5 numbers + operator).
  */
 export function VerticalMathInputs({

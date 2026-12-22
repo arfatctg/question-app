@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MathText } from "@/components/ui/math-text";
 import {
+  parseInlineToVerticalMath,
   VerticalMath,
   VerticalMathInputs,
 } from "@/components/questions/vertical-math";
@@ -793,7 +794,7 @@ export function PrimarySectionDialog({
                               row.key,
                               row.verticalMath
                                 ? null
-                                : { numbers: ["", ""], operator: "+" },
+                                : parseInlineToVerticalMath(row.prompt),
                             )
                           }
                           className={`rounded-lg border px-2 py-1 text-[11px] font-medium ${

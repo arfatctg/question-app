@@ -27,6 +27,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { MathText } from "@/components/ui/math-text";
 import {
+  parseInlineToVerticalMath,
   VerticalMath,
   VerticalMathInputs,
 } from "@/components/questions/vertical-math";
@@ -697,7 +698,7 @@ export function PaperGroupPicker({
                             type="button"
                             onClick={() =>
                               setEditVerticalMath((prev) =>
-                                prev ? null : { numbers: ["", ""], operator: "+" },
+                                prev ? null : parseInlineToVerticalMath(editPrompt),
                               )
                             }
                             className={cn(
@@ -974,7 +975,7 @@ export function PaperGroupPicker({
               type="button"
               onClick={() =>
                 setManualVerticalMath((prev) =>
-                  prev ? null : { numbers: ["", ""], operator: "+" },
+                  prev ? null : parseInlineToVerticalMath(manualPrompt),
                 )
               }
               className={cn(

@@ -184,7 +184,7 @@ function GroupPrint({
         </span>
       </div>
 
-      {payload.layout === "inline" && shape !== "matching" ? (
+      {payload.layout === "inline" && shape !== "matching" && !hasVerticalMath ? (
         <div className={styles.groupInline}>
           {payload.items.map((item, index) => (
             <Fragment key={index}>

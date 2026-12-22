@@ -16,7 +16,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PrimaryPaperDialog } from "@/components/primary/primary-paper-dialog";
-import { VerticalMathInputs } from "@/components/questions/vertical-math";
+import {
+  parseInlineToVerticalMath,
+  VerticalMathInputs,
+} from "@/components/questions/vertical-math";
 import { useT } from "@/i18n/client";
 import {
   formatVerticalMathPrompt,
@@ -724,7 +727,7 @@ export function PrimaryScanReview({
                           patchRow(draft.key, row.key, {
                             verticalMath: row.verticalMath
                               ? null
-                              : { numbers: ["", ""], operator: "+" },
+                              : parseInlineToVerticalMath(row.prompt),
                           })
                         }
                         className={`rounded-lg border px-2 py-0.5 text-[11px] font-medium ${

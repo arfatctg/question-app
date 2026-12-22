@@ -1,6 +1,10 @@
 import { getT } from "@/i18n/server";
 import type { PrimaryScanKind, PrimaryScanSectionDraft } from "@/lib/ai/primary-scan";
-import type { GroupItem } from "@/lib/group-kinds";
+import {
+  formatVerticalMathPrompt,
+  type GroupItem,
+  type VerticalMathOperator,
+} from "@/lib/group-kinds";
 import type { PrimarySectionScope } from "@/lib/primary-section-actions";
 import {
   listPrimarySections,
@@ -21,10 +25,45 @@ export function itemKey(item: GroupItem) {
 }
 
 export function cleanItem(item: GroupItem, shape: string): GroupItem | null {
-  const prompt = stripHtml(item.prompt).trim().slice(0, 300);
-  if (!prompt) return null;
+  const vmNums = Array.isArray(item.verticalMath?.numbers)
+    ? item.verticalMath.numbers
+        .filter((n): n is string => typeof n === "string")
+        .map((n) => n.trim().slice(0, 32))
+        .filter(Boolean)
+        .slice(0, 5)
+    : [];
+  const rawOp =
+    typeof item.verticalMath?.operator === "string"
+      ? item.verticalMath.operator.trim()
+      : "";
+  const vmOp: VerticalMathOperator =
+    rawOp === "-" || rawOp === "−"
+      ? "-"
+      : rawOp === "×" || rawOp === "*" || rawOp === "x"
+        ? "×"
+        : rawOp === "÷" || rawOp === "/"
+          ? "÷"
+          : "+";
+  const verticalMath =
+    vmNums.length >= 2 ? { numbers: vmNums, operator: vmOp } : undefined;
+
+  const rawPrompt = stripHtml(item.prompt).trim().slice(0, 300);
+  const prompt =
+    rawPrompt || (verticalMath ? formatVerticalMathPrompt(verticalMath) : "");
+  const isAllowedImage = (v: unknown): v is string =>
+    typeof v === "string" &&
+    (v.trim().startsWith("data:image/") || v.trim().startsWith("/uploads/"));
+  const imageUrls = Array.isArray(item.imageUrls)
+    ? item.imageUrls.filter(isAllowedImage).map((u) => u.trim()).slice(0, 10)
+    : [];
+  const imageUrl = isAllowedImage(item.imageUrl) ? item.imageUrl.trim() : undefined;
+
+  if (!prompt && !verticalMath && imageUrls.length === 0 && !imageUrl) return null;
 
   const cleaned: GroupItem = { prompt };
+  if (verticalMath) cleaned.verticalMath = verticalMath;
+  if (imageUrls.length > 0) cleaned.imageUrls = imageUrls;
+  else if (imageUrl) cleaned.imageUrl = imageUrl;
   const answer = stripHtml(item.answer ?? "").trim().slice(0, 300);
   if (answer) cleaned.answer = answer;
   const chapterId =
