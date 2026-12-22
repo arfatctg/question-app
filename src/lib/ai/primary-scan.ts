@@ -91,7 +91,7 @@ export function buildPrimaryScanPrompt(types: PrimaryScanKind[]) {
     return `You are reading a photographed or scanned question paper for classes 1–5 (প্রাথমিক) in Bangladesh. A primary paper is split into named sections such as শব্দার্থ, শূন্যস্থান পূরণ, মিলকরণ or বাক্য রচনা. Divide the page into its printed sections and copy every item exactly as printed. Never translate, correct, rephrase or solve anything.
 
 Return one JSON object and nothing else:
-{"sections":[{"groupKind":"<one of the keys below>","items":[{"prompt":"...","answer":"...","verticalMath":{"numbers":["২৬","৩৭"],"operator":"+"}}]}]}
+{"sections":[{"groupKind":"<one of the keys below>","items":[{"prompt":"...","answer":"...","verticalMath":{"numbers":["২৬","৩৭"],"operator":"+"},"writingGrid":{"columns":8,"cells":["ক","","গ",""],"headerText":""}}]}]}
 
 Section types this class and subject can use:
 ${offered || "(none)"}
@@ -111,6 +111,12 @@ Rules:
 - Written topics (letter, essay, poem, oral): copy only "prompt" and leave "answer" empty. Return one item per printed topic; when several topics sit under one instruction, split them and keep only each topic's own wording.
 - Arithmetic equations with an empty square box (e.g. "খালিঘর পূরণ কর", "৯ + □ = ১৬", "□ + ২৩ = ৩৪"): copy the equation into "prompt" using the square box symbol "□" exactly where each printed empty box sits (leave out "verticalMath").
 - Vertical / stacked column arithmetic (e.g. "যোগ ও বিয়োগ কর", two or more numbers stacked vertically with +, −, or × on the left of the bottom row and a horizontal line underneath): include "verticalMath":{"numbers":["২৬","৩৭"],"operator":"+"} (use "+", "-", "×", or "÷" for operator, preserving Bangla/English digits exactly as printed) and put the inline equation like "২৬ + ৩৭" in "prompt". Omit "verticalMath" for normal horizontal equations.
+- Play/Nursery worksheet box grids:
+  - Empty writing box grid (e.g. "স্বরবর্ণগুলো লিখ (অ - ঔ)", "ব্যঞ্জনবর্ণগুলো লিখ (ক - ঁ)", "১-৩০ পর্যন্ত লিখ", "Write Capital letters (A-Z)", "Write small letters (a-z)"): return ONE item whose "prompt" is the task wording (e.g. "স্বরবর্ণগুলো লিখ (অ - ঔ) পর্যন্ত।") and include "writingGrid":{"columns":<boxes per row>,"cells":["","",...]} with one empty string "" per printed empty box.
+  - Fill-in-the-gaps grid (a bordered table alternating pre-filled letters/numbers and empty boxes, e.g. "খালিঘর পূরণ কর", "Fill in the gaps (a-z)"): return ONE item with "writingGrid":{"columns":<columns>,"cells":["ক","","গ","","ঙ",""...]} putting printed cell text in its position and "" for each blank cell.
+  - Rearrange / unjumble box (a full-width top row with scrambled letters/numbers above empty boxes, e.g. "এলোমেলো বর্ণগুলো সাজিয়ে লিখ", "এলোমেলো সংখ্যাগুলো সাজিয়ে লিখ"): return ONE item with "writingGrid":{"columns":<boxes per row>,"headerText":"<exact scrambled text from top row>","cells":["","",...]} with one "" per empty answer box below.
+  - Omit "writingGrid" for all other non-grid items.
+- Line matching ("দাগ টেনে মিল কর" / "বামপাশ ও ডানপাশ মিল কর"): return each left-column item as "prompt" and its matching right-column item as "answer" (if same value, put the same value in "answer").
 - Skip school names, student details, page headers, time limits, marks and the section headings themselves.
 - Keep references to pictures ("চিত্র-১"). Do not describe the pictures.
 - Use plain text; <sub> and <sup> may be used.

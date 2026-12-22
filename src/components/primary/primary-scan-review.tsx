@@ -20,11 +20,13 @@ import {
   parseInlineToVerticalMath,
   VerticalMathInputs,
 } from "@/components/questions/vertical-math";
+import { WritingGridInputs } from "@/components/questions/writing-grid";
 import { useT } from "@/i18n/client";
 import {
   formatVerticalMathPrompt,
   type GroupItem,
   type VerticalMath as VerticalMathData,
+  type WritingGrid,
 } from "@/lib/group-kinds";
 import type {
   PrimaryScanKind,
@@ -43,6 +45,7 @@ type Row = {
   prompt: string;
   answer: string;
   verticalMath: VerticalMathData | null;
+  writingGrid: WritingGrid | null;
   options: string[];
   correctIndex: number | null;
   chapterId: string;
@@ -70,6 +73,9 @@ function rowFromItem(item: GroupItem, key: number): Row {
           numbers: [...item.verticalMath.numbers],
           operator: item.verticalMath.operator,
         }
+      : null,
+    writingGrid: item.writingGrid
+      ? { ...item.writingGrid, cells: [...item.writingGrid.cells] }
       : null,
     options: item.options ? [...item.options] : [],
     correctIndex: item.correctIndex ?? null,
@@ -232,6 +238,7 @@ export function PrimaryScanReview({
                   prompt: "",
                   answer: "",
                   verticalMath: null,
+                  writingGrid: null,
                   options:
                     kindFor(draft.kind)?.shape === "mcq"
                       ? ["", "", "", ""]
@@ -393,6 +400,9 @@ export function PrimaryScanReview({
             (cleanVm ? formatVerticalMathPrompt(cleanVm) : ""),
           ...chapter,
           ...(cleanVm ? { verticalMath: cleanVm } : {}),
+          ...(row.writingGrid && row.writingGrid.cells.length > 0
+            ? { writingGrid: row.writingGrid }
+            : {}),
           ...(row.answer.trim() ? { answer: row.answer.trim() } : {}),
         });
       }
@@ -738,6 +748,26 @@ export function PrimaryScanReview({
                       >
                         ± {t("Vertical math")}
                       </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          patchRow(draft.key, row.key, {
+                            writingGrid: row.writingGrid
+                              ? null
+                              : {
+                                  columns: 8,
+                                  cells: Array.from({ length: 16 }, () => ""),
+                                },
+                          })
+                        }
+                        className={`rounded-lg border px-2 py-0.5 text-[11px] font-medium ${
+                          row.writingGrid
+                            ? "border-brand bg-brand/10 text-brand"
+                            : "border-border bg-white text-muted-foreground hover:bg-surface hover:text-foreground"
+                        }`}
+                      >
+                        ⊞ {t("Box grid")}
+                      </button>
                     </div>
                   ) : null}
 
@@ -750,6 +780,17 @@ export function PrimaryScanReview({
                             verticalMath: next,
                             prompt: formatVerticalMathPrompt(next),
                           })
+                        }
+                      />
+                    </div>
+                  ) : null}
+
+                  {row.writingGrid ? (
+                    <div className="ps-6">
+                      <WritingGridInputs
+                        value={row.writingGrid}
+                        onChange={(next) =>
+                          patchRow(draft.key, row.key, { writingGrid: next })
                         }
                       />
                     </div>

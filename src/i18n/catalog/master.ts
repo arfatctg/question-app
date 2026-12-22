@@ -1928,4 +1928,7 @@ export const master = {
     "১ থেকে নিজস্ব নম্বর শুরু করুন (এই গ্রুপের জন্য আলাদা নম্বর)",
   "Blank box": "খালি ঘর",
   "Vertical math": "নিচে নিচে অংক",
+  "Box grid": "বক্স ছক",
+  "Name & Roll box": "নাম ও রোল বক্স",
+  "Student name and roll box": "শিক্ষার্থীর নাম ও রোল বক্স",
 };

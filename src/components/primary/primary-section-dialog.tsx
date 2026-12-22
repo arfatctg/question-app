@@ -21,6 +21,10 @@ import {
   VerticalMath,
   VerticalMathInputs,
 } from "@/components/questions/vertical-math";
+import {
+  WritingGridInputs,
+  WritingGridView,
+} from "@/components/questions/writing-grid";
 import { useT } from "@/i18n/client";
 import {
   formatVerticalMathPrompt,
@@ -31,6 +35,7 @@ import {
   type GroupPayload,
   type SectionTypeOption,
   type VerticalMath as VerticalMathData,
+  type WritingGrid,
 } from "@/lib/group-kinds";
 import { MAX_SECTION_ITEMS } from "@/lib/questions";
 import { toBengaliDigits } from "@/lib/pdf/print-options";
@@ -46,6 +51,7 @@ type Row = {
   answer: string;
   imageUrls: string[];
   verticalMath: VerticalMathData | null;
+  writingGrid: WritingGrid | null;
   options: string[];
   /** Null until an option is marked; the answer is optional. */
   correctIndex: number | null;
@@ -89,6 +95,7 @@ function blankRow(key: number, multipleChoice: boolean, chapterId = ""): Row {
     answer: "",
     imageUrls: [],
     verticalMath: null,
+    writingGrid: null,
     options: multipleChoice ? ["", "", "", ""] : [],
     correctIndex: null,
     chapterId,
@@ -109,6 +116,12 @@ function rowsFromItems(items: GroupItem[], multipleChoice: boolean): Row[] {
       ? {
           numbers: [...item.verticalMath.numbers],
           operator: item.verticalMath.operator,
+        }
+      : null,
+    writingGrid: item.writingGrid
+      ? {
+          ...item.writingGrid,
+          cells: [...item.writingGrid.cells],
         }
       : null,
     options: item.options ? [...item.options] : [],
@@ -190,6 +203,7 @@ export function PrimarySectionDialog({
     (row) =>
       row.prompt.trim() ||
       row.imageUrls.length > 0 ||
+      Boolean(row.writingGrid && row.writingGrid.cells.length > 0) ||
       (row.verticalMath &&
         row.verticalMath.numbers.filter((n) => n.trim()).length >= 2),
   );
@@ -220,6 +234,12 @@ export function PrimarySectionDialog({
   function updateVerticalMath(key: number, next: VerticalMathData | null) {
     setRows((prev) =>
       prev.map((row) => (row.key === key ? { ...row, verticalMath: next } : row)),
+    );
+  }
+
+  function updateWritingGrid(key: number, next: WritingGrid | null) {
+    setRows((prev) =>
+      prev.map((row) => (row.key === key ? { ...row, writingGrid: next } : row)),
     );
   }
 
@@ -456,6 +476,9 @@ export function PrimarySectionDialog({
           row.prompt.trim() || (cleanVm ? formatVerticalMathPrompt(cleanVm) : ""),
         ...(row.imageUrls.length > 0 ? { imageUrls: row.imageUrls } : {}),
         ...(cleanVm ? { verticalMath: cleanVm } : {}),
+        ...(row.writingGrid && row.writingGrid.cells.length > 0
+          ? { writingGrid: row.writingGrid }
+          : {}),
         ...(row.answer.trim() ? { answer: row.answer.trim() } : {}),
         ...(row.chapterId ? { chapterId: row.chapterId } : {}),
       };
@@ -590,6 +613,11 @@ export function PrimarySectionDialog({
                         <MathText text={item.prompt} />
                       </span>
                     )}
+                    {item.writingGrid ? (
+                      <div className="mt-1">
+                        <WritingGridView data={item.writingGrid} compact />
+                      </div>
+                    ) : null}
                     {item.chapterId && chapterTitle.get(item.chapterId) ? (
                       <span className="text-xs text-muted-foreground">
                         {chapterTitle.get(item.chapterId)}
@@ -787,24 +815,47 @@ export function PrimarySectionDialog({
                         + □ {t("Blank box")}
                       </button>
                       {!isMcq ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateVerticalMath(
-                              row.key,
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateVerticalMath(
+                                row.key,
+                                row.verticalMath
+                                  ? null
+                                  : parseInlineToVerticalMath(row.prompt),
+                              )
+                            }
+                            className={`rounded-lg border px-2 py-1 text-[11px] font-medium ${
                               row.verticalMath
-                                ? null
-                                : parseInlineToVerticalMath(row.prompt),
-                            )
-                          }
-                          className={`rounded-lg border px-2 py-1 text-[11px] font-medium ${
-                            row.verticalMath
-                              ? "border-brand bg-brand/10 text-brand"
-                              : "border-border bg-white text-muted-foreground hover:bg-surface hover:text-foreground"
-                          }`}
-                        >
-                          ± {t("Vertical math")}
-                        </button>
+                                ? "border-brand bg-brand/10 text-brand"
+                                : "border-border bg-white text-muted-foreground hover:bg-surface hover:text-foreground"
+                            }`}
+                          >
+                            ± {t("Vertical math")}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateWritingGrid(
+                                row.key,
+                                row.writingGrid
+                                  ? null
+                                  : {
+                                      columns: 8,
+                                      cells: Array.from({ length: 16 }, () => ""),
+                                    },
+                              )
+                            }
+                            className={`rounded-lg border px-2 py-1 text-[11px] font-medium ${
+                              row.writingGrid
+                                ? "border-brand bg-brand/10 text-brand"
+                                : "border-border bg-white text-muted-foreground hover:bg-surface hover:text-foreground"
+                            }`}
+                          >
+                            ⊞ {t("Box grid")}
+                          </button>
+                        </>
                       ) : null}
                       {QUICK_SHAPES.map((shape) => (
                         <button
@@ -839,6 +890,14 @@ export function PrimarySectionDialog({
                         <VerticalMathInputs
                           value={row.verticalMath}
                           onChange={(next) => updateVerticalMath(row.key, next)}
+                        />
+                      </div>
+                    ) : null}
+                    {row.writingGrid ? (
+                      <div className="col-span-full pl-1">
+                        <WritingGridInputs
+                          value={row.writingGrid}
+                          onChange={(next) => updateWritingGrid(row.key, next)}
                         />
                       </div>
                     ) : null}

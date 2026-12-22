@@ -1,6 +1,7 @@
 import { buildFingerprint } from "@/lib/question-fingerprint";
 import {
     formatVerticalMathPrompt,
+    normalizeWritingGrid,
     type GroupItem,
     type GroupKindDef,
     type VerticalMath,
@@ -1587,6 +1588,7 @@ export function readGroupItems(
                 verticalMath = { numbers: nums, operator };
             }
         }
+        const writingGrid = normalizeWritingGrid(record.writingGrid);
         const rawPrompt = sanitizeRichHtml(
             asText(
                 record.prompt ?? record.question ?? record.word ?? record.item,
@@ -1596,8 +1598,10 @@ export function readGroupItems(
             stripHtml(rawPrompt) || !verticalMath
                 ? rawPrompt
                 : formatVerticalMathPrompt(verticalMath);
-        if (!stripHtml(prompt) && !verticalMath) continue;
-        const key = normalizeForCompare(prompt);
+        if (!stripHtml(prompt) && !verticalMath && !writingGrid) continue;
+        const key = normalizeForCompare(
+            prompt || (writingGrid?.headerText ?? `grid_${items.length}`),
+        );
         if (!key || seen.has(key)) continue;
         seen.add(key);
 
@@ -1608,6 +1612,7 @@ export function readGroupItems(
         );
         const item: GroupItem = { prompt };
         if (verticalMath) item.verticalMath = verticalMath;
+        if (writingGrid) item.writingGrid = writingGrid;
         if (answer) item.answer = answer;
         const chapterId = chapters
             ? resolveChapterRef(

@@ -35,6 +35,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { MathText } from "@/components/ui/math-text";
 import { VerticalMath } from "@/components/questions/vertical-math";
+import { WritingGridView } from "@/components/questions/writing-grid";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale, useT } from "@/i18n/client";
 import { PAPER_TYPE_LABEL } from "@/lib/exam-status";
@@ -1995,6 +1996,14 @@ export function PaperBuilder({
                                                 ) : null}
                                               </span>
                                             )}
+                                            {entry.writingGrid ? (
+                                              <span className="mt-1 block">
+                                                <WritingGridView
+                                                  data={entry.writingGrid}
+                                                  compact
+                                                />
+                                              </span>
+                                            ) : null}
                                             {(() => {
                                               const imgs = [
                                                 ...(entry.imageUrls ?? []),

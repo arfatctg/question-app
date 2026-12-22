@@ -79,6 +79,7 @@ import {
 import type { PaperPrintData } from "@/lib/paper-print";
 import { hasBlankBoxSyntax, renderMathInHtml } from "@/lib/math";
 import { VerticalMath } from "@/components/questions/vertical-math";
+import { WritingGridView } from "@/components/questions/writing-grid";
 import { PrintFit } from "./print-fit";
 import { PrintImposition } from "./print-imposition";
 import styles from "./print-sheet.module.css";
@@ -173,18 +174,35 @@ function GroupPrint({
   const count = sectionAnswerCount(payload);
   const rightColumn = stableShuffle(payload.items, payload.groupKind);
   const hasVerticalMath = payload.items.some((it) => Boolean(it.verticalMath));
+  const hasWritingGrid = payload.items.some((it) => Boolean(it.writingGrid));
+  const singleGridItem =
+    payload.items.length === 1 && payload.items[0].writingGrid
+      ? payload.items[0]
+      : null;
+  const isLineMatching = payload.groupKind === "line_matching";
   const hasBlankBoxes = payload.items.some((it) => hasBlankBoxSyntax(it.prompt));
 
   return (
     <div className={styles.group}>
       <div className={styles.groupInstruction}>
-        <span>{sectionInstruction(payload, bengali)}</span>
+        <span>
+          {singleGridItem && stripHtml(singleGridItem.prompt)
+            ? singleGridItem.prompt
+            : sectionInstruction(payload, bengali)}
+        </span>
         <span className={styles.groupFormula}>
-          {format(payload.perItemMarks)}×{format(count)}={format(sectionMarks(payload))}
+          {singleGridItem
+            ? format(sectionMarks(payload))
+            : `${format(payload.perItemMarks)}×${format(count)}=${format(sectionMarks(payload))}`}
         </span>
       </div>
 
-      {payload.layout === "inline" && shape !== "matching" && !hasVerticalMath ? (
+      {singleGridItem && singleGridItem.writingGrid ? (
+        <WritingGridView data={singleGridItem.writingGrid} />
+      ) : payload.layout === "inline" &&
+        shape !== "matching" &&
+        !hasVerticalMath &&
+        !hasWritingGrid ? (
         <div className={styles.groupInline}>
           {payload.items.map((item, index) => (
             <Fragment key={index}>
@@ -203,6 +221,32 @@ function GroupPrint({
               {shape === "table" ? <span className={styles.groupBlank} aria-hidden /> : null}
             </Fragment>
           ))}
+        </div>
+      ) : shape === "matching" && isLineMatching ? (
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "auto auto",
+            justifyContent: "start",
+            columnGap: "42mm",
+            rowGap: "5px",
+            paddingLeft: "10mm",
+            marginTop: "4px",
+          }}
+        >
+          {payload.items.map((item, index) => {
+            const rightItem = rightColumn[index];
+            return (
+              <Fragment key={index}>
+                <div style={{ textAlign: "center", fontWeight: 500 }}>
+                  <Rich html={item.prompt} />
+                </div>
+                <div style={{ textAlign: "center", fontWeight: 500 }}>
+                  <Rich html={rightItem?.answer || rightItem?.prompt || ""} />
+                </div>
+              </Fragment>
+            );
+          })}
         </div>
       ) : shape === "matching" ? (
         <div className={styles.groupMatch}>
@@ -244,6 +288,7 @@ function GroupPrint({
                 ) : item.prompt ? (
                   <Rich html={item.prompt} />
                 ) : null}
+                {item.writingGrid ? <WritingGridView data={item.writingGrid} /> : null}
                 {(() => {
                   const imgs = [
                     ...(item.imageUrls ?? []),
@@ -1104,6 +1149,30 @@ export function PrintSheet({
                     {labels.totalMarks}— {format(headerMarks)}
                   </span>
                 </div>
+                {options.showStudentBox ? (
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "2fr 1fr",
+                      border: "1.25px solid #111",
+                      marginTop: "6px",
+                      fontSize: "0.95em",
+                    }}
+                  >
+                    <div style={{ padding: "4px 8px 10px", textAlign: "left" }}>
+                      <strong>{bengali ? "নাম:" : "Name:"}</strong>
+                    </div>
+                    <div
+                      style={{
+                        padding: "4px 8px 10px",
+                        borderLeft: "1.25px solid #111",
+                        textAlign: "left",
+                      }}
+                    >
+                      <strong>{bengali ? "রোল:" : "Roll:"}</strong>
+                    </div>
+                  </div>
+                ) : null}
                 {showAnswerSheet ? (
                   <div className={styles.answerSheet}>
                     <span className={styles.answerSheetField}>

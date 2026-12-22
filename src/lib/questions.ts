@@ -4,6 +4,7 @@ import {
   groupKindDef,
   isGroupLayout,
   isGroupShape,
+  normalizeWritingGrid,
   PARTS_OF_SENTENCES_KEY,
   sectionInstruction,
   type GroupItem,
@@ -687,15 +688,23 @@ function parseGroupItems(value: unknown): GroupItem[] | null {
       return { numbers: nums, operator: op };
     };
     const verticalMath = parseVerticalMath(record.verticalMath);
+    const writingGrid = normalizeWritingGrid(record.writingGrid);
     const effectivePrompt =
       stripHtml(prompt) || !verticalMath
         ? prompt
         : formatVerticalMathPrompt(verticalMath);
-    if (!stripHtml(effectivePrompt) && !imageUrl && imageUrls.length === 0 && !verticalMath) {
+    if (
+      !stripHtml(effectivePrompt) &&
+      !imageUrl &&
+      imageUrls.length === 0 &&
+      !verticalMath &&
+      !writingGrid
+    ) {
       continue;
     }
     const item: GroupItem = { prompt: effectivePrompt };
     if (verticalMath) item.verticalMath = verticalMath;
+    if (writingGrid) item.writingGrid = writingGrid;
     if (imageUrl) item.imageUrl = imageUrl;
     if (imageUrls.length > 0) item.imageUrls = imageUrls;
     if (typeof record.answer === "string" && record.answer.trim()) {

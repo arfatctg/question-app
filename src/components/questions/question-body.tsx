@@ -56,6 +56,7 @@ import {
 import { cn } from "@/lib/utils";
 import { renderMathInHtml } from "@/lib/math";
 import { VerticalMath } from "@/components/questions/vertical-math";
+import { WritingGridView } from "@/components/questions/writing-grid";
 
 function Rich({
   html,
@@ -110,7 +111,7 @@ export function GroupBlock({
 
       {payload.layout === "inline" &&
       shape !== "matching" &&
-      !payload.items.some((it) => Boolean(it.verticalMath)) ? (
+      !payload.items.some((it) => Boolean(it.verticalMath || it.writingGrid)) ? (
         <p className="text-sm leading-relaxed">
           {payload.items.map((item, index) => (
             <span key={index}>
@@ -205,10 +206,17 @@ export function GroupBlock({
                 {item.verticalMath ? (
                   <VerticalMath data={item.verticalMath} compact />
                 ) : (
-                  <Rich
-                    html={`${item.prompt}${item.meta ? ` — ${item.meta}` : ""}`}
-                    className="min-w-0 flex-1"
-                  />
+                  <div className="min-w-0 flex-1">
+                    {item.prompt ? (
+                      <Rich
+                        html={`${item.prompt}${item.meta ? ` — ${item.meta}` : ""}`}
+                        className="min-w-0"
+                      />
+                    ) : null}
+                    {item.writingGrid ? (
+                      <WritingGridView data={item.writingGrid} compact />
+                    ) : null}
+                  </div>
                 )}
               </div>
               {shape === "mcq" && item.options?.length ? (

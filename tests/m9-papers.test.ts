@@ -278,6 +278,7 @@ describe("print options", () => {
       paperSize: "Letter" as const,
       margin: "wide" as const,
       fontSize: 16,
+      showStudentBox: true,
       cuttingGuide: true,
     };
     const params = new URLSearchParams(printOptionsToQuery(options));

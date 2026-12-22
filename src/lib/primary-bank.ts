@@ -2,6 +2,7 @@ import { getT } from "@/i18n/server";
 import type { PrimaryScanKind, PrimaryScanSectionDraft } from "@/lib/ai/primary-scan";
 import {
   formatVerticalMathPrompt,
+  normalizeWritingGrid,
   type GroupItem,
   type VerticalMathOperator,
 } from "@/lib/group-kinds";
@@ -46,6 +47,7 @@ export function cleanItem(item: GroupItem, shape: string): GroupItem | null {
           : "+";
   const verticalMath =
     vmNums.length >= 2 ? { numbers: vmNums, operator: vmOp } : undefined;
+  const writingGrid = normalizeWritingGrid(item.writingGrid);
 
   const rawPrompt = stripHtml(item.prompt).trim().slice(0, 300);
   const prompt =
@@ -58,10 +60,19 @@ export function cleanItem(item: GroupItem, shape: string): GroupItem | null {
     : [];
   const imageUrl = isAllowedImage(item.imageUrl) ? item.imageUrl.trim() : undefined;
 
-  if (!prompt && !verticalMath && imageUrls.length === 0 && !imageUrl) return null;
+  if (
+    !prompt &&
+    !verticalMath &&
+    !writingGrid &&
+    imageUrls.length === 0 &&
+    !imageUrl
+  ) {
+    return null;
+  }
 
   const cleaned: GroupItem = { prompt };
   if (verticalMath) cleaned.verticalMath = verticalMath;
+  if (writingGrid) cleaned.writingGrid = writingGrid;
   if (imageUrls.length > 0) cleaned.imageUrls = imageUrls;
   else if (imageUrl) cleaned.imageUrl = imageUrl;
   const answer = stripHtml(item.answer ?? "").trim().slice(0, 300);

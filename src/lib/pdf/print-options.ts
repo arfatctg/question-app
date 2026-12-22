@@ -29,6 +29,7 @@ export type PaperPrintOptions = {
   numerals: PrintNumeralStyle;
   watermark: boolean;
   showLogo: boolean;
+  showStudentBox: boolean;
   boldQuestionTitles: boolean;
   columns: PrintColumns;
   answerSheet: boolean;
@@ -48,6 +49,7 @@ export const defaultPrintOptions: PaperPrintOptions = {
   numerals: "en",
   watermark: true,
   showLogo: false,
+  showStudentBox: false,
   boldQuestionTitles: false,
   columns: 1,
   answerSheet: false,
@@ -248,6 +250,10 @@ export function parsePrintOptions(
       : fallback.numerals,
     watermark: parseFlag(firstValue(input?.watermark), fallback.watermark),
     showLogo: parseFlag(firstValue(input?.showLogo), fallback.showLogo),
+    showStudentBox: parseFlag(
+      firstValue(input?.showStudentBox),
+      fallback.showStudentBox,
+    ),
     boldQuestionTitles: parseFlag(
       firstValue(input?.boldQuestionTitles),
       fallback.boldQuestionTitles,
@@ -302,6 +308,7 @@ export function printOptionsToQuery(options: PaperPrintOptions) {
   params.set("numerals", options.numerals);
   params.set("watermark", options.watermark ? "1" : "0");
   params.set("showLogo", options.showLogo ? "1" : "0");
+  params.set("showStudentBox", options.showStudentBox ? "1" : "0");
   params.set("boldQuestionTitles", options.boldQuestionTitles ? "1" : "0");
   params.set("columns", String(options.columns));
   params.set("answerSheet", options.answerSheet ? "1" : "0");

@@ -31,6 +31,10 @@ import {
   VerticalMath,
   VerticalMathInputs,
 } from "@/components/questions/vertical-math";
+import {
+  WritingGridInputs,
+  WritingGridView,
+} from "@/components/questions/writing-grid";
 import { useT } from "@/i18n/client";
 import type { GroupPoolItem } from "@/lib/group-queries";
 import {
@@ -40,6 +44,7 @@ import {
   type GroupLayout,
   type SectionTypeOption,
   type VerticalMath as VerticalMathData,
+  type WritingGrid,
 } from "@/lib/group-kinds";
 import { generateGroupItems, saveGroupSection } from "@/lib/group-actions";
 import type { PaperQuestionSnapshot } from "@/lib/paper-types";
@@ -85,6 +90,7 @@ export type GroupCandidate = {
   meta?: string;
   imageUrls?: string[];
   verticalMath?: VerticalMathData;
+  writingGrid?: WritingGrid;
   options?: string[];
   correctIndex?: number;
   chapterId?: string;
@@ -113,7 +119,8 @@ export function seedGroupPicker(
     if (
       !normalized &&
       !(entry.imageUrls && entry.imageUrls.length > 0) &&
-      !entry.verticalMath
+      !entry.verticalMath &&
+      !entry.writingGrid
     ) {
       return;
     }
@@ -125,6 +132,9 @@ export function seedGroupPicker(
         }
         if (!existing.verticalMath && entry.verticalMath) {
           existing.verticalMath = entry.verticalMath;
+        }
+        if (!existing.writingGrid && entry.writingGrid) {
+          existing.writingGrid = entry.writingGrid;
         }
         return;
       }
@@ -147,6 +157,7 @@ export function seedGroupPicker(
       ...(item.meta ? { meta: item.meta } : {}),
       ...(imgs.length > 0 ? { imageUrls: imgs } : {}),
       ...(item.verticalMath ? { verticalMath: item.verticalMath } : {}),
+      ...(item.writingGrid ? { writingGrid: item.writingGrid } : {}),
       ...(item.options ? { options: item.options } : {}),
       ...(typeof item.correctIndex === "number"
         ? { correctIndex: item.correctIndex }
@@ -164,6 +175,7 @@ export function seedGroupPicker(
       answer: item.answer,
       ...(item.imageUrls?.length ? { imageUrls: item.imageUrls } : {}),
       ...(item.verticalMath ? { verticalMath: item.verticalMath } : {}),
+      ...(item.writingGrid ? { writingGrid: item.writingGrid } : {}),
       ...(item.options ? { options: item.options } : {}),
       ...(typeof item.correctIndex === "number"
         ? { correctIndex: item.correctIndex }
@@ -183,6 +195,7 @@ function candidateToItem(entry: GroupCandidate): GroupItem {
     ...(entry.meta ? { meta: entry.meta } : {}),
     ...(entry.imageUrls?.length ? { imageUrls: entry.imageUrls } : {}),
     ...(entry.verticalMath ? { verticalMath: entry.verticalMath } : {}),
+    ...(entry.writingGrid ? { writingGrid: entry.writingGrid } : {}),
     ...(entry.options ? { options: entry.options } : {}),
     ...(typeof entry.correctIndex === "number"
       ? { correctIndex: entry.correctIndex }
@@ -248,6 +261,8 @@ export function PaperGroupPicker({
   const [manualImageUrls, setManualImageUrls] = React.useState<string[]>([]);
   const [manualVerticalMath, setManualVerticalMath] =
     React.useState<VerticalMathData | null>(null);
+  const [manualWritingGrid, setManualWritingGrid] =
+    React.useState<WritingGrid | null>(null);
   const [aiCount, setAiCount] = React.useState(
     String(Math.min(30, Math.max(kind.defaultChoose, 10))),
   );
@@ -260,6 +275,8 @@ export function PaperGroupPicker({
   const [editImageUrls, setEditImageUrls] = React.useState<string[]>([]);
   const [editVerticalMath, setEditVerticalMath] =
     React.useState<VerticalMathData | null>(null);
+  const [editWritingGrid, setEditWritingGrid] =
+    React.useState<WritingGrid | null>(null);
   const seqRef = React.useRef(candidates.length);
 
   const selectedCandidates = React.useMemo(
@@ -323,6 +340,11 @@ export function PaperGroupPicker({
           }
         : null,
     );
+    setEditWritingGrid(
+      entry.writingGrid
+        ? { ...entry.writingGrid, cells: [...entry.writingGrid.cells] }
+        : null,
+    );
   }
 
   function saveEdit(key: string) {
@@ -336,9 +358,15 @@ export function PaperGroupPicker({
             operator: editVerticalMath.operator,
           }
         : undefined;
+    const cleanGrid =
+      editWritingGrid && editWritingGrid.cells.length > 0
+        ? editWritingGrid
+        : undefined;
     const nextPrompt =
       editPrompt.trim() || (cleanVm ? formatVerticalMathPrompt(cleanVm) : "");
-    if (!nextPrompt && editImageUrls.length === 0 && !cleanVm) return;
+    if (!nextPrompt && editImageUrls.length === 0 && !cleanVm && !cleanGrid) {
+      return;
+    }
     setCandidates((prev) =>
       prev.map((entry) =>
         entry.key === key
@@ -348,6 +376,7 @@ export function PaperGroupPicker({
               answer: editAnswer.trim(),
               imageUrls: editImageUrls.length > 0 ? [...editImageUrls] : undefined,
               verticalMath: cleanVm,
+              writingGrid: cleanGrid,
             }
           : entry,
       ),
@@ -399,9 +428,13 @@ export function PaperGroupPicker({
             operator: manualVerticalMath.operator,
           }
         : undefined;
+    const cleanGrid =
+      manualWritingGrid && manualWritingGrid.cells.length > 0
+        ? manualWritingGrid
+        : undefined;
     const prompt =
       manualPrompt.trim() || (cleanVm ? formatVerticalMathPrompt(cleanVm) : "");
-    if (!prompt && manualImageUrls.length === 0 && !cleanVm) return;
+    if (!prompt && manualImageUrls.length === 0 && !cleanVm && !cleanGrid) return;
     if (selected.size >= MAX_GROUP_ITEMS) {
       toast.error(
         t("A section can hold at most {limit} items.", {
@@ -411,13 +444,15 @@ export function PaperGroupPicker({
       return;
     }
     const normalized = normalizeForCompare(prompt);
-    if (usedPrompts.has(normalized)) {
+    if (normalized && usedPrompts.has(normalized)) {
       toast.error(t("This item is already used in another section."));
       return;
     }
-    const existing = candidates.find(
-      (entry) => normalizeForCompare(entry.prompt) === normalized,
-    );
+    const existing = normalized
+      ? candidates.find(
+          (entry) => normalizeForCompare(entry.prompt) === normalized,
+        )
+      : undefined;
     if (existing) {
       setSelected((prev) => new Set(prev).add(existing.key));
     } else {
@@ -430,6 +465,7 @@ export function PaperGroupPicker({
           answer: manualAnswer.trim(),
           ...(manualImageUrls.length > 0 ? { imageUrls: manualImageUrls } : {}),
           ...(cleanVm ? { verticalMath: cleanVm } : {}),
+          ...(cleanGrid ? { writingGrid: cleanGrid } : {}),
           ...(chapterFilter !== "all" ? { chapterId: chapterFilter } : {}),
           source: "own",
         },
@@ -440,6 +476,7 @@ export function PaperGroupPicker({
     setManualAnswer("");
     setManualImageUrls([]);
     setManualVerticalMath(null);
+    setManualWritingGrid(null);
   }
 
   async function generateMore() {
@@ -710,6 +747,27 @@ export function PaperGroupPicker({
                           >
                             ± {t("Vertical math")}
                           </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditWritingGrid((prev) =>
+                                prev
+                                  ? null
+                                  : {
+                                      columns: 8,
+                                      cells: Array.from({ length: 16 }, () => ""),
+                                    },
+                              )
+                            }
+                            className={cn(
+                              "rounded-lg border px-2 py-1 text-[11px] font-medium",
+                              editWritingGrid
+                                ? "border-brand bg-brand/10 text-brand"
+                                : "border-border bg-white text-muted-foreground hover:bg-surface hover:text-foreground",
+                            )}
+                          >
+                            ⊞ {t("Box grid")}
+                          </button>
                           {QUICK_SHAPES.map((shape) => (
                             <button
                               key={shape.label}
@@ -754,6 +812,12 @@ export function PaperGroupPicker({
                             onChange={setEditVerticalMath}
                           />
                         ) : null}
+                        {editWritingGrid ? (
+                          <WritingGridInputs
+                            value={editWritingGrid}
+                            onChange={setEditWritingGrid}
+                          />
+                        ) : null}
                       </div>
                     ) : (
                       <div
@@ -790,6 +854,11 @@ export function PaperGroupPicker({
                                 <MathText text={stripHtml(entry.prompt)} />
                               </span>
                             )}
+                            {entry.writingGrid ? (
+                              <span className="mt-1 block">
+                                <WritingGridView data={entry.writingGrid} compact />
+                              </span>
+                            ) : null}
                             {entry.imageUrls?.length ? (
                               <span className="mt-1.5 flex flex-wrap items-center gap-2">
                                 {entry.imageUrls.map((url, imgIdx) => (
@@ -934,6 +1003,7 @@ export function PaperGroupPicker({
               disabled={
                 !manualPrompt.trim() &&
                 manualImageUrls.length === 0 &&
+                !(manualWritingGrid && manualWritingGrid.cells.length > 0) &&
                 !(
                   manualVerticalMath &&
                   manualVerticalMath.numbers.filter((n) => n.trim()).length >= 2
@@ -987,6 +1057,27 @@ export function PaperGroupPicker({
             >
               ± {t("Vertical math")}
             </button>
+            <button
+              type="button"
+              onClick={() =>
+                setManualWritingGrid((prev) =>
+                  prev
+                    ? null
+                    : {
+                        columns: 8,
+                        cells: Array.from({ length: 16 }, () => ""),
+                      },
+                )
+              }
+              className={cn(
+                "rounded-lg border px-2 py-1 text-[11px] font-medium",
+                manualWritingGrid
+                  ? "border-brand bg-brand/10 text-brand"
+                  : "border-border bg-white text-muted-foreground hover:bg-surface hover:text-foreground",
+              )}
+            >
+              ⊞ {t("Box grid")}
+            </button>
             {QUICK_SHAPES.map((shape) => (
               <button
                 key={shape.label}
@@ -1025,6 +1116,12 @@ export function PaperGroupPicker({
             <VerticalMathInputs
               value={manualVerticalMath}
               onChange={setManualVerticalMath}
+            />
+          ) : null}
+          {manualWritingGrid ? (
+            <WritingGridInputs
+              value={manualWritingGrid}
+              onChange={setManualWritingGrid}
             />
           ) : null}
         </div>

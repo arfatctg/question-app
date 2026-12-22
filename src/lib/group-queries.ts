@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import type { VerticalMath } from "@/lib/group-kinds";
+import type { VerticalMath, WritingGrid } from "@/lib/group-kinds";
 import {
   isGroupPayload,
   normalizeForCompare,
@@ -16,6 +16,7 @@ export type GroupPoolItem = {
   answer: string;
   imageUrls?: string[];
   verticalMath?: VerticalMath;
+  writingGrid?: WritingGrid;
   options?: string[];
   correctIndex?: number;
   chapterId?: string;
@@ -70,7 +71,9 @@ export async function loadGroupPool(input: {
           ? [item.imageUrl]
           : []),
       ];
-      if (!normalized && imgs.length === 0 && !item.verticalMath) return;
+      if (!normalized && imgs.length === 0 && !item.verticalMath && !item.writingGrid) {
+        return;
+      }
       const key = `${row.groupKind}:${normalized || `${row.id}:${index}`}`;
       const existing = seen.get(key);
       if (existing) {
@@ -79,6 +82,9 @@ export async function loadGroupPool(input: {
         }
         if (!existing.verticalMath && item.verticalMath) {
           existing.verticalMath = item.verticalMath;
+        }
+        if (!existing.writingGrid && item.writingGrid) {
+          existing.writingGrid = item.writingGrid;
         }
         return;
       }
@@ -89,6 +95,7 @@ export async function loadGroupPool(input: {
         answer: item.answer ?? "",
         ...(imgs.length > 0 ? { imageUrls: imgs } : {}),
         ...(item.verticalMath ? { verticalMath: item.verticalMath } : {}),
+        ...(item.writingGrid ? { writingGrid: item.writingGrid } : {}),
         ...(item.options ? { options: item.options } : {}),
         ...(typeof item.correctIndex === "number"
           ? { correctIndex: item.correctIndex }

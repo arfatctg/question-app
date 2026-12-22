@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { MathText } from "@/components/ui/math-text";
 import { VerticalMath } from "@/components/questions/vertical-math";
+import { WritingGridView } from "@/components/questions/writing-grid";
 import {
   Select,
   SelectContent,
@@ -502,6 +503,14 @@ export function PrimarySectionWorkspace({
                                         ) : null}
                                       </div>
                                     )}
+                                    {item.writingGrid ? (
+                                      <div className="mt-1">
+                                        <WritingGridView
+                                          data={item.writingGrid}
+                                          compact
+                                        />
+                                      </div>
+                                    ) : null}
                                   </div>
                                 </div>
                               );

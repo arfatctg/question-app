@@ -248,6 +248,52 @@ export function formatVerticalMathPrompt(vm: VerticalMath): string {
   return vm.numbers.join(` ${vm.operator} `);
 }
 
+export type WritingGrid = {
+  /** Number of columns per row (e.g. 5–10). */
+  columns: number;
+  /**
+   * Cells in row-major order. Empty string "" prints as an empty writable box;
+   * non-empty text prints pre-filled inside the cell. Partial last rows trim cleanly.
+   */
+  cells: string[];
+  /** Optional merged top row (e.g. scrambled letters/numbers for Rearrange). */
+  headerText?: string;
+  /** Optional cell height in mm for printing (default 10.5mm). */
+  cellHeightMm?: number;
+};
+
+export function normalizeWritingGrid(raw: unknown): WritingGrid | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const rec = raw as Record<string, unknown>;
+  const rawCols = Number(rec.columns);
+  const columns = Number.isFinite(rawCols)
+    ? Math.min(12, Math.max(2, Math.round(rawCols)))
+    : 8;
+  let cells: string[] = [];
+  if (Array.isArray(rec.cells)) {
+    cells = rec.cells
+      .slice(0, 60)
+      .map((c) => (typeof c === "string" ? c.trim().slice(0, 40) : ""));
+  } else if (typeof rec.boxCount === "number" && Number.isFinite(rec.boxCount)) {
+    const count = Math.min(60, Math.max(1, Math.round(rec.boxCount)));
+    cells = Array.from({ length: count }, () => "");
+  }
+  if (cells.length === 0) return undefined;
+  const headerText =
+    typeof rec.headerText === "string" && rec.headerText.trim()
+      ? rec.headerText.trim().slice(0, 300)
+      : undefined;
+  const rawH = Number(rec.cellHeightMm);
+  const cellHeightMm =
+    Number.isFinite(rawH) && rawH >= 6 && rawH <= 24 ? rawH : undefined;
+  return {
+    columns,
+    cells,
+    ...(headerText ? { headerText } : {}),
+    ...(cellHeightMm ? { cellHeightMm } : {}),
+  };
+}
+
 export type GroupItem = {
   prompt: string;
   answer?: string;
@@ -255,6 +301,7 @@ export type GroupItem = {
   imageUrl?: string;
   imageUrls?: string[];
   verticalMath?: VerticalMath;
+  writingGrid?: WritingGrid;
   options?: string[];
   correctIndex?: number;
   /** The chapter this item comes from; two items of one section may differ. */
