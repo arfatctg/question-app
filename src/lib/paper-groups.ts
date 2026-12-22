@@ -574,9 +574,22 @@ export function groupPaperItems(
   sections: readonly PaperSectionTitle[] = [],
   sectionTypes: readonly PaperGroupTypeLabel[] = [],
 ): PaperGroup[] {
+  const regularMcq = items.find(
+    (it) =>
+      it.snapshot.type === "MCQ" &&
+      !isStimulusMcqPayload(it.snapshot.payload) &&
+      it.snapshot.questionTypeKey?.trim().toLowerCase() !== MCQ_STIMULUS_KEY,
+  );
+  const activeMcqKey = regularMcq ? paperGroupKey(regularMcq.snapshot) : "mcq";
+
   const buckets = new Map<string, PaperBuilderItem[]>();
   for (const item of items) {
-    const key = paperGroupKey(item.snapshot);
+    const rawKey = paperGroupKey(item.snapshot);
+    const key =
+      item.snapshot.questionTypeKey?.trim().toLowerCase() === MCQ_STIMULUS_KEY ||
+      isStimulusMcqPayload(item.snapshot.payload)
+        ? activeMcqKey
+        : rawKey;
     const bucket = buckets.get(key);
     if (bucket) bucket.push(item);
     else buckets.set(key, [item]);

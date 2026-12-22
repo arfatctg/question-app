@@ -54,7 +54,7 @@ async function main() {
      FROM "primary_section_type_targets" t
      JOIN "primary_section_types" st ON st.id = t."sectionTypeId"
      JOIN "classes" c ON c.id = t."classId"
-     WHERE st.key = 'mcq' AND c.level >= 6 AND c.level <= 12
+     WHERE st.key IN ('mcq', 'bohunirbachoni') AND c.level >= 6 AND c.level <= 12
      ON CONFLICT ("sectionTypeId", "classId", "subjectId") DO NOTHING`,
     sectionTypeId,
   );
