@@ -1935,4 +1935,61 @@ export const master = {
   "Add {count} item to this paper": "এই প্রশ্নপত্রে {count}টি আইটেম যোগ করুন",
   "Add {count} items to this paper": "এই প্রশ্নপত্রে {count}টি আইটেম যোগ করুন",
   "Could not add scanned questions.": "স্ক্যান করা প্রশ্নগুলো যোগ করা যায়নি।",
+  "Auto Generate": "অটো জেনারেট",
+  "Auto Generate Questions": "স্বয়ংক্রিয়ভাবে প্রশ্ন তৈরি করুন",
+  "Global Bank": "গ্লোবাল ব্যাংক",
+  "sections": "বিভাগ",
+  "items": "আইটেম",
+  "Existing questions ({count})": "বিদ্যমান প্রশ্ন ({count}টি)",
+  "Append (skip duplicates)": "যুক্ত করুন (ডুপ্লিকেট বাদে)",
+  "Replace existing": "আগেরগুলো প্রতিস্থাপন করুন",
+  "Replacing will remove all {count} existing questions and part dividers in this paper.":
+    "প্রতিস্থাপন করলে এই প্রশ্নপত্রের বিদ্যমান {count}টি প্রশ্ন এবং অংশ বিভাজক মুছে যাবে।",
+  "This paper has reached the maximum limit of {max} items. Switch to Replace existing to generate fresh questions.":
+    "এই প্রশ্নপত্রটি সর্বোচ্চ {max}টি আইটেমের সীমায় পৌঁছেছে। নতুন প্রশ্ন তৈরি করতে 'আগেরগুলো প্রতিস্থাপন করুন' নির্বাচন করুন।",
+  "Could not load available questions. Try again.":
+    "উপলব্ধ প্রশ্নগুলো লোড করা যায়নি। আবার চেষ্টা করুন।",
+  "Loading available questions…": "উপলব্ধ প্রশ্ন লোড হচ্ছে…",
+  "No matching questions found in this source.":
+    "এই উৎসে কোনো মানানসই প্রশ্ন পাওয়া যায়নি।",
+  "Try switching the question source above to All or Global Bank.":
+    "উপরে প্রশ্নের উৎস 'সব' বা 'গ্লোবাল ব্যাংক'-এ পরিবর্তন করে চেষ্টা করুন।",
+  "Add questions to this class and subject first, or use Scan to Add.":
+    "প্রথমে এই শ্রেণি ও বিষয়ে প্রশ্ন যোগ করুন, অথবা 'স্ক্যান করে যোগ করুন' ব্যবহার করুন।",
+  "Other / Unassigned": "অন্যান্য / অধ্যায়বিহীন",
+  "Sections & item counts": "বিভাগ ও আইটেমের সংখ্যা",
+  "Select recommended": "প্রস্তাবিত নির্বাচন করুন",
+  "Select at least one chapter above to pick sections.":
+    "বিভাগ নির্বাচন করতে উপরে কমপক্ষে একটি অধ্যায় বাছাই করুন।",
+  "In paper": "প্রশ্নপত্রে আছে",
+  "{count} available": "{count}টি উপলব্ধ",
+  "Question selection": "প্রশ্ন বাছাই পদ্ধতি",
+  "All MCQs": "সকল বহুনির্বাচনী",
+  "Custom per Type": "ধরন অনুযায়ী কাস্টম",
+  "Balanced Mix": "সুষম মিশ্রণ",
+  "Select at least one chapter above.": "উপরে কমপক্ষে একটি অধ্যায় নির্বাচন করুন।",
+  "Number of questions": "প্রশ্নের সংখ্যা",
+  "Generating…": "তৈরি হচ্ছে…",
+  "Could not generate questions. Please try again.":
+    "প্রশ্ন তৈরি করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।",
+  "This paper is finalised and cannot be edited.":
+    "এই প্রশ্নপত্রটি চূড়ান্ত করা হয়েছে এবং সম্পাদনা করা যাবে না।",
+  "You do not have permission to edit this paper.":
+    "এই প্রশ্নপত্রটি সম্পাদনা করার অনুমতি আপনার নেই।",
+  "Replaced paper with {count} generated question.":
+    "প্রশ্নপত্রটি {count}টি নতুন প্রশ্ন দিয়ে প্রতিস্থাপন করা হয়েছে।",
+  "Replaced paper with {count} generated questions.":
+    "প্রশ্নপত্রটি {count}টি নতুন প্রশ্ন দিয়ে প্রতিস্থাপন করা হয়েছে।",
+  "Replaced paper with {count} generated section.":
+    "প্রশ্নপত্রটি {count}টি নতুন বিভাগ দিয়ে প্রতিস্থাপন করা হয়েছে।",
+  "Replaced paper with {count} generated sections.":
+    "প্রশ্নপত্রটি {count}টি নতুন বিভাগ দিয়ে প্রতিস্থাপন করা হয়েছে।",
+  "{count} generated section added to this paper.":
+    "এই প্রশ্নপত্রে {count}টি নতুন বিভাগ যোগ করা হয়েছে।",
+  "{count} generated sections added to this paper.":
+    "এই প্রশ্নপত্রে {count}টি নতুন বিভাগ যোগ করা হয়েছে।",
+  "{count} generated question added to this paper.":
+    "এই প্রশ্নপত্রে {count}টি নতুন প্রশ্ন যোগ করা হয়েছে।",
+  "{count} generated questions added to this paper.":
+    "এই প্রশ্নপত্রে {count}টি নতুন প্রশ্ন যোগ করা হয়েছে।",
 };
