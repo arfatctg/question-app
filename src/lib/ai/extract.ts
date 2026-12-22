@@ -556,7 +556,7 @@ const LAYOUT_RULES = `Detecting the question type and layout:
 - Set "questionTypeKey" to the key listed for this subject whose printed instruction and layout match. Use the exact lower-case key. Set it to null when nothing in the list fits.
 - A type whose layout is "mcq" is returned with "type":"MCQ"; every other layout is "type":"CQ". Each lettered MCQ under one instruction is its own "type":"MCQ" question, with the printed letter and the printable option markers ("(i)", "(ii)", "(iii)", "(iv)") left out; never group them as parts of one CQ.
 - Standalone multi-statement MCQ (a single numbered MCQ with Roman-numeral statements i., ii., iii. and a prompt like "নিচের কোনটি সঠিক?" / "Which of the following is correct?", WITHOUT a shared stimulus instruction answering multiple question numbers): this is a NORMAL MCQ (use the normal "bohunirbachoni" / "mcq" key, NEVER "mcq_stimulus"). Put the question stem in "stem", put each Roman-numeral statement (without "i.", "ii.", "iii.") in top-level "statements", put "নিচের কোনটি সঠিক?" in top-level "statementPrompt", and put the 4 options in "options". Leave "stimulusMcqs" empty.
-- Stimulus-based MCQ group: ONLY use "questionTypeKey":"mcq_stimulus" and "stimulusMcqs" when the paper explicitly has a shared stimulus/passage/scenario with an instruction like "নিচের অংশটুকু পড়ো এবং ৭ ও ৮ নং প্রশ্নের উত্তর দাও", "নিচের দৃশ্যপটটি পড়ো এবং ৭ ও ৮ নং প্রশ্নের উত্তর দাও", or "Read the following passage/stem and answer questions 7 and 8" followed by 2 or more numbered MCQs. Put ONLY the stimulus/passage text in "stem" — NEVER include the instruction sentence and NEVER include the first numbered sub-question (e.g. "৭. ...") inside "stem". Put each numbered sub-MCQ under that stimulus in "stimulusMcqs" in order (without its printed question number). If a sub-MCQ has Roman-numeral statements (i., ii., iii.) followed by a prompt like "নিচের কোনটি সঠিক?", put the statement lines (without "i.", "ii.", "iii.") in that sub-MCQ's "statements" and that prompt in its "statementPrompt". Drop printed option markers (ক, খ, গ, ঘ or A, B, C, D) from "options". Set "marks" to the number of sub-MCQs.
+- Stimulus-based MCQ group: ONLY use "questionTypeKey":"mcq_stimulus" and "stimulusMcqs" when the paper explicitly has a shared stimulus/passage/scenario with an instruction like "নিচের অংশটুকু পড়ো এবং ৭ ও ৮ নং প্রশ্নের উত্তর দাও", "নিচের দৃশ্যপটটি পড়ো এবং ৭ ও ৮ নং প্রশ্নের উত্তর দাও", or "Read the following passage/stem and answer questions 7 and 8" followed by 2 or more numbered MCQs. Check the question numbers named in the instruction (e.g. "৭ ও ৮ নং" means BOTH #7 and #8; "৭, ৮ ও ৯ নং" means #7, #8 and #9) — even when the 2nd or 3rd sub-question wraps to the top of the next column AND/OR has Roman-numeral statements (i., ii., iii.), it MUST be placed inside that same stimulus question's "stimulusMcqs" array and NEVER emitted as a separate standalone MCQ. Put ONLY the stimulus/passage text in "stem" — NEVER include the instruction sentence and NEVER include the first numbered sub-question (e.g. "৭. ...") inside "stem". Put each numbered sub-MCQ under that stimulus in "stimulusMcqs" in order (without its printed question number). If a sub-MCQ has Roman-numeral statements (i., ii., iii.) followed by a prompt like "নিচের কোনটি সঠিক?", put the statement lines (without "i.", "ii.", "iii.") in that sub-MCQ's "statements" and that prompt in its "statementPrompt". Drop printed option markers (ক, খ, গ, ঘ or A, B, C, D) from "options". Set "marks" to the number of sub-MCQs.
 - Lettered short questions under one instruction ("Answer the following questions", "সংক্ষিপ্ত-উত্তর প্রশ্ন", "যে কোনো দশটি প্রশ্নের উত্তর দাও" with (a), (b), (c) or ক, খ, গ …) are each a complete question too: return one question per letter, with only that letter's own question as the stem or part "a", "questionTypeKey" set to the short-written type when offered (never the multi-part creative/srijonshil type), and the shared instruction left out.
 - Gap-fill paragraph: a paragraph with blanks marked (a) ______, (b) ______ and so on. Put the paragraph in "stem", with every gap kept as (a) ______, and start at its first real sentence: the instruction sentence above it is not part of the paragraph. If the paper prints a separate reference text above the paragraph, put it in "passage"; otherwise leave "passage" empty. Leave "parts" empty. When the paper supplies the answers (for example in an answer key on the same page), put one answer per gap in "gapAnswers" in (a), (b) … order; otherwise leave "gapAnswers" empty.
 - Word box: the instruction says the words, or the right forms of the verbs, are given in a box. Put only the printed box words in "passage", separated by commas with no sentence around them. Put the text with its (a) ______ gaps in "stem", without the instruction sentence. Leave "parts" empty.
@@ -870,7 +870,7 @@ export function readDrafts(
     if (!list) return null;
 
     const hints = Array.isArray(types) ? types : [];
-    return list
+    const processed = list
         .map((raw) => coerceDraft(raw, fallbackLanguage))
         .filter((draft): draft is RawDraft => draft !== null)
         .map((draft) =>
@@ -878,8 +878,50 @@ export function readDrafts(
         )
         .map((draft) => restoreTagBlank(draft))
         .flatMap((draft) => splitMcqItems(draft, hints))
-        .flatMap((draft) => splitTopicItems(draft, hints))
-        .slice(0, 200);
+        .flatMap((draft) => splitTopicItems(draft, hints));
+    return mergeSplitStimulusMcqs(processed).slice(0, 200);
+}
+
+/**
+ * On 2-column papers, the 2nd sub-MCQ of a stimulus group (e.g. Q8 at the top of
+ * column 2) is sometimes emitted as a separate MCQ right after a 1-item stimulus.
+ * Merge it back into the stimulus group so all sub-MCQs stay together.
+ */
+function mergeSplitStimulusMcqs(drafts: RawDraft[]): RawDraft[] {
+    const out: RawDraft[] = [];
+    for (let i = 0; i < drafts.length; i += 1) {
+        const current = drafts[i];
+        const next = drafts[i + 1];
+        if (
+            current.type === "MCQ" &&
+            current.stimulusMcqs?.length === 1 &&
+            next &&
+            next.type === "MCQ" &&
+            !(next.stimulusMcqs?.length) &&
+            next.options.length >= 2
+        ) {
+            const mergedSubs: StimulusMcqItem[] = [
+                ...current.stimulusMcqs,
+                {
+                    stem: next.stem,
+                    ...(next.statements?.length ? { statements: next.statements } : {}),
+                    ...(next.statementPrompt ? { statementPrompt: next.statementPrompt } : {}),
+                    options: next.options,
+                    correctIndex: next.correctIndex,
+                    ...(next.explanation ? { explanation: next.explanation } : {}),
+                },
+            ];
+            out.push({
+                ...current,
+                stimulusMcqs: mergedSubs,
+                marks: mergedSubs.length,
+            });
+            i += 1;
+            continue;
+        }
+        out.push(current);
+    }
+    return out;
 }
 
 /**
