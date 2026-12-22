@@ -32,6 +32,11 @@ import { GapFillQuestionFields } from "@/components/questions/gap-fill-question-
 import { MatchingColumnsFields } from "@/components/questions/matching-columns-fields";
 import { SentenceOrderFields } from "@/components/questions/sentence-order-fields";
 import { QuestionBody } from "@/components/questions/question-body";
+import {
+  StimulusMcqEditor,
+  toStimulusMcqRows,
+  type StimulusMcqRow,
+} from "@/components/questions/stimulus-mcq-editor";
 import { TableCompletionFields } from "@/components/questions/table-completion-fields";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
 import { WrittenQuestionFields } from "@/components/questions/written-question-fields";
@@ -223,14 +228,19 @@ export function QuestionComposer({
   const isMatchingColumns = isMatchingColumnsType(selectedType);
   const isPartsOfSentences = isPartsOfSentencesType(selectedType);
   const isSentenceOrder = isSentenceOrderType(selectedType);
+  const isStimulusMcq = shape === "mcq_stimulus";
   const isWritten =
     shape !== null &&
     shape !== "mcq" &&
+    !isStimulusMcq &&
     shape !== "parts" &&
     !isGapFill &&
     !isTableCompletion &&
     !isMatchingColumns &&
     !isSentenceOrder;
+  const [stimulusMcqs, setStimulusMcqs] = React.useState<StimulusMcqRow[]>(() =>
+    toStimulusMcqRows(),
+  );
 
   const activeChapter = chapters.find((chapter) => chapter.id === chapterId);
   const totalMarks = parts.reduce((sum, part) => sum + (part.marks || 0), 0);
@@ -362,15 +372,19 @@ export function QuestionComposer({
               />
             ) : (
               <Field
-                label={t("Question text")}
+                label={isStimulusMcq ? t("Stimulus") : t("Question text")}
                 hint={t(
                   "Type, dictate with Voice, or add a picture inside the text.",
                 )}
               >
                 <RichTextEditor
                   name="stem"
-                  placeholder={t("Write the question…")}
-                  ariaLabel={t("Question text")}
+                  placeholder={
+                    isStimulusMcq
+                      ? t("Write the stimulus / passage…")
+                      : t("Write the question…")
+                  }
+                  ariaLabel={isStimulusMcq ? t("Stimulus") : t("Question text")}
                   minHeight={150}
                   voiceLanguage={language}
                   voiceFallbackEnabled={voiceEnabled}
@@ -389,26 +403,50 @@ export function QuestionComposer({
           <Card>
             <CardHeader>
               <CardTitle>
-                {shape === "mcq" ? t("Answer options") : t("CQ parts")}
+                {isStimulusMcq
+                  ? t("Stimulus MCQs")
+                  : shape === "mcq"
+                    ? t("Answer options")
+                    : t("CQ parts")}
               </CardTitle>
               <CardDescription>
-                {shape === "mcq"
-                  ? t("All four options are required. Mark the correct one, or leave it unmarked.")
-                  : t(
-                      "Add as many parts as the paper has. Total marks appear on the right.{cap}",
-                      {
-                        cap:
-                          totalMarks > 100
-                            ? ` ${t("Marks are capped at 100.")}`
-                            : "",
-                      },
-                    )}
+                {isStimulusMcq
+                  ? t("Add one or more MCQs under this stimulus. Question numbers update automatically in the Question Builder.")
+                  : shape === "mcq"
+                    ? t("All four options are required. Mark the correct one, or leave it unmarked.")
+                    : t(
+                        "Add as many parts as the paper has. Total marks appear on the right.{cap}",
+                        {
+                          cap:
+                            totalMarks > 100
+                              ? ` ${t("Marks are capped at 100.")}`
+                              : "",
+                        },
+                      )}
               </CardDescription>
             </CardHeader>
             <CardContent>
+              {isStimulusMcq ? (
+                <>
+                  <StimulusMcqEditor
+                    rows={stimulusMcqs}
+                    onChange={setStimulusMcqs}
+                    language={language}
+                    voiceFallbackEnabled={voiceEnabled}
+                    imageUpload={uploadInlineImage}
+                  />
+                  <input
+                    type="hidden"
+                    name="marks"
+                    value={stimulusMcqs.length * (selectedType?.perItemMarks ?? 1)}
+                  />
+                </>
+              ) : null}
               <div
                 className={
-                  shape === "mcq" ? "flex flex-col gap-3" : "hidden"
+                  shape === "mcq" && !isStimulusMcq
+                    ? "flex flex-col gap-3"
+                    : "hidden"
                 }
               >
                 {MCQ_OPTION_KEYS.map((key, index) => (

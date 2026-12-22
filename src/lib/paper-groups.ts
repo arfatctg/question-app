@@ -3,6 +3,7 @@ import {
   groupKindDef,
   CONNECTORS_KEY,
   isWordBoxKey,
+  MCQ_STIMULUS_KEY,
   PREPOSITION_KEY,
   PUNCTUATION_KEY,
   RIGHT_FORM_OF_VERBS_BOX_KEY,
@@ -21,6 +22,7 @@ import {
   cqPartKey,
   isCqPayload,
   isGroupPayload,
+  isStimulusMcqPayload,
   romanOptionKey,
   type SentenceOrder,
 } from "@/lib/questions";
@@ -64,6 +66,12 @@ export type PaperGroupTypeLabel = Pick<SectionTypeOption, "key" | "label" | "lab
  */
 export function paperGroupKey(snapshot: PaperQuestionSnapshot): string {
   if (snapshot.type === "GROUP") return `group:${snapshot.questionId}`;
+  if (
+    snapshot.questionTypeKey?.trim().toLowerCase() === MCQ_STIMULUS_KEY ||
+    isStimulusMcqPayload(snapshot.payload)
+  ) {
+    return "mcq";
+  }
   return (
     snapshot.questionTypeKey?.trim() ||
     snapshot.sourceType?.trim() ||
@@ -869,6 +877,9 @@ export function groupNumbering(
       for (const item of entry.items) {
         next += 1;
         question.set(item.questionId, next);
+        if (isStimulusMcqPayload(item.snapshot.payload)) {
+          next += Math.max(0, (item.snapshot.payload.stimulusMcqs?.length ?? 1) - 1);
+        }
       }
     }
   }

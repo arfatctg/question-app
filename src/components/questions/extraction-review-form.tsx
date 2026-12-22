@@ -17,6 +17,12 @@ import { Field } from "@/components/master/form-fields";
 import { AddToPaperDialog } from "@/components/papers/add-to-paper-dialog";
 import { QuestionBody } from "@/components/questions/question-body";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
+import {
+  fromStimulusMcqRows,
+  StimulusMcqEditor,
+  toStimulusMcqRows,
+  type StimulusMcqRow,
+} from "@/components/questions/stimulus-mcq-editor";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -1500,6 +1506,9 @@ function QuestionCard({
   const [options, setOptions] = React.useState<string[]>([]);
   const [optionsInitial, setOptionsInitial] = React.useState<string[]>([]);
   const [correctIndex, setCorrectIndex] = React.useState(-1);
+  const [stimulusMcqs, setStimulusMcqs] = React.useState<StimulusMcqRow[]>(() =>
+    toStimulusMcqRows(),
+  );
   const [wholeMarks, setWholeMarks] = React.useState("1");
   const [questionTypeKey, setQuestionTypeKey] = React.useState(
     question.draft.questionTypeKey ?? "",
@@ -1518,6 +1527,7 @@ function QuestionCard({
     setOptionsInitial([...question.draft.options]);
     setOptions([...question.draft.options]);
     setCorrectIndex(question.draft.correctIndex);
+    setStimulusMcqs(toStimulusMcqRows(question.draft.stimulusMcqs));
     setWholeMarks(String(question.draft.marks ?? 1));
     setQuestionTypeKey(question.draft.questionTypeKey ?? "");
     setEditError(null);
@@ -1635,16 +1645,29 @@ function QuestionCard({
       typeOptions.length > 0
         ? { questionTypeKey: questionTypeKey || null }
         : {};
+    const isStimulusMcqEdit =
+      questionTypeKey === "mcq_stimulus" ||
+      (question.draft.stimulusMcqs?.length ?? 0) > 0;
     const edit: ExtractionQuestionEdit =
       question.draft.type === "MCQ"
-        ? {
-            stem,
-            marks: question.draft.marks,
-            parts: [],
-            options,
-            correctIndex,
-            ...typePatch,
-          }
+        ? isStimulusMcqEdit
+          ? {
+              stem,
+              marks: Math.max(1, stimulusMcqs.length),
+              parts: [],
+              options: [],
+              correctIndex: -1,
+              stimulusMcqs: fromStimulusMcqRows(stimulusMcqs),
+              ...typePatch,
+            }
+          : {
+              stem,
+              marks: question.draft.marks,
+              parts: [],
+              options,
+              correctIndex,
+              ...typePatch,
+            }
         : {
             stem,
             marks: parts.length === 0 ? Number(wholeMarks) || 1 : null,
@@ -1839,7 +1862,10 @@ function QuestionCard({
 
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium text-foreground">
-                  {t("Question text")}
+                  {questionTypeKey === "mcq_stimulus" ||
+                  (question.draft.stimulusMcqs?.length ?? 0) > 0
+                    ? t("Stimulus")
+                    : t("Question text")}
                 </span>
                 <RichTextEditor
                   name={`edit_${question.id}_stem`}
@@ -1853,47 +1879,58 @@ function QuestionCard({
                 />
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                {options.map((option, index) => (
-                  <div key={index} className="flex items-start gap-2">
-                    <input
-                      type="radio"
-                      name={`edit_${question.id}_correct`}
-                      checked={correctIndex === index}
-                      onChange={() => setCorrectIndex(index)}
-                      aria-label={t("Mark option {letter} as the answer", {
-                        letter: "ABCD"[index],
-                      })}
-                      className="mt-2.5 size-4 shrink-0 accent-[var(--brand)]"
-                    />
-                    <span className="mt-2 w-5 shrink-0 text-xs text-muted-foreground">
-                      {"ABCD"[index]}.
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <RichTextEditor
-                        name={`edit_${question.id}_option_${index}`}
-                        defaultValue={optionsInitial[index] ?? ""}
-                        placeholder={t("Option {letter}", {
+              {questionTypeKey === "mcq_stimulus" ||
+              (question.draft.stimulusMcqs?.length ?? 0) > 0 ? (
+                <StimulusMcqEditor
+                  rows={stimulusMcqs}
+                  onChange={setStimulusMcqs}
+                  language={question.draft.language}
+                  imageUpload={imageUpload}
+                  emitHiddenInput={false}
+                />
+              ) : (
+                <div className="flex flex-col gap-1.5">
+                  {options.map((option, index) => (
+                    <div key={index} className="flex items-start gap-2">
+                      <input
+                        type="radio"
+                        name={`edit_${question.id}_correct`}
+                        checked={correctIndex === index}
+                        onChange={() => setCorrectIndex(index)}
+                        aria-label={t("Mark option {letter} as the answer", {
                           letter: "ABCD"[index],
                         })}
-                        minHeight={40}
-                        ariaLabel={t("Option {letter}", {
-                          letter: "ABCD"[index],
-                        })}
-                        voiceLanguage={question.draft.language}
-                        imageUpload={imageUpload}
-                        onChange={(html) =>
-                          setOptions((current) =>
-                            current.map((item, at) =>
-                              at === index ? html : item,
-                            ),
-                          )
-                        }
+                        className="mt-2.5 size-4 shrink-0 accent-[var(--brand)]"
                       />
+                      <span className="mt-2 w-5 shrink-0 text-xs text-muted-foreground">
+                        {"ABCD"[index]}.
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <RichTextEditor
+                          name={`edit_${question.id}_option_${index}`}
+                          defaultValue={optionsInitial[index] ?? ""}
+                          placeholder={t("Option {letter}", {
+                            letter: "ABCD"[index],
+                          })}
+                          minHeight={40}
+                          ariaLabel={t("Option {letter}", {
+                            letter: "ABCD"[index],
+                          })}
+                          voiceLanguage={question.draft.language}
+                          imageUpload={imageUpload}
+                          onChange={(html) =>
+                            setOptions((current) =>
+                              current.map((item, at) =>
+                                at === index ? html : item,
+                              ),
+                            )
+                          }
+                        />
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
 
               {editError ? (
                 <p role="alert" className="text-xs text-destructive">
@@ -1922,6 +1959,55 @@ function QuestionCard({
                   {savingEdit ? t("Saving…") : t("Save changes")}
                 </Button>
               </div>
+            </div>
+          ) : (question.draft.stimulusMcqs?.length ?? 0) > 0 ? (
+            <div className="flex flex-col gap-2">
+              {(question.draft.stimulusMcqs ?? []).map((mcq, sIdx) => (
+                <div
+                  key={mcq.id || sIdx}
+                  className="rounded-xl border border-border/60 bg-surface/40 p-2.5 text-sm"
+                >
+                  <p className="font-medium">
+                    {sIdx + 1}. <MathText text={plain(mcq.stem)} />
+                  </p>
+                  {(mcq.statements ?? []).length > 0 ? (
+                    <ul className="mt-1 space-y-0.5 pl-4 text-xs text-muted-foreground">
+                      {(mcq.statements ?? []).map((st, idx) => (
+                        <li key={idx}>
+                          {romanOptionKey(idx)}. <MathText text={plain(st)} />
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  <ol className="mt-1 grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
+                    {mcq.options.map((opt, oIdx) =>
+                      plain(opt) ? (
+                        <li
+                          key={oIdx}
+                          className={
+                            oIdx === mcq.correctIndex
+                              ? "font-medium text-brand-700"
+                              : undefined
+                          }
+                        >
+                          {"ABCD"[oIdx]}. <MathText text={plain(opt)} />
+                        </li>
+                      ) : null,
+                    )}
+                  </ol>
+                </div>
+              ))}
+              {canEdit ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-fit"
+                  onClick={startEdit}
+                >
+                  <Pencil /> {t("Edit question")}
+                </Button>
+              ) : null}
             </div>
           ) : (
             <>

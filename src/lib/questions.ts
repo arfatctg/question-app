@@ -132,13 +132,78 @@ export type MediaUploadResult =
   | { ok: true; media: UploadedQuestionMedia }
   | { ok: false; error: string };
 
+export type StimulusMcqItem = {
+  id?: string;
+  stem: string;
+  statements?: string[];
+  statementPrompt?: string;
+  options: string[];
+  correctIndex: number;
+  explanation?: string;
+};
+
 export type McqPayload = {
   stem: string;
   options: string[];
   /** -1 when the paper printed no answer and the author has not marked one yet. */
   correctIndex: number;
   explanation?: string;
+  /** When present, `stem` is a stimulus and these are the MCQs under it. */
+  stimulusMcqs?: StimulusMcqItem[];
+  /** Optional instruction template override (supports `{numbers}` placeholder). */
+  instruction?: string;
 };
+
+export function isStimulusMcqPayload(
+  payload: QuestionPayload | null | undefined,
+): payload is McqPayload & { stimulusMcqs: StimulusMcqItem[] } {
+  return (
+    Boolean(payload) &&
+    "options" in (payload as McqPayload) &&
+    Array.isArray((payload as McqPayload).stimulusMcqs) &&
+    ((payload as McqPayload).stimulusMcqs?.length ?? 0) > 0
+  );
+}
+
+const BN_DIGITS = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
+function toBnNum(n: number): string {
+  return String(n).replace(/\d/g, (d) => BN_DIGITS[Number(d)] ?? d);
+}
+
+export function stimulusNumbersText(
+  startNumber: number,
+  count: number,
+  bengali: boolean,
+): string {
+  const nums = Array.from({ length: Math.max(1, count) }, (_, i) => {
+    const val = startNumber + i;
+    return bengali ? toBnNum(val) : String(val);
+  });
+  if (nums.length === 1) return nums[0];
+  const joiner = bengali ? " ও " : " & ";
+  return `${nums.slice(0, -1).join(", ")}${joiner}${nums[nums.length - 1]}`;
+}
+
+export function formatStimulusInstruction(
+  startNumber: number,
+  count: number,
+  bengali: boolean,
+  customInstruction?: string | null,
+): string {
+  const numbers = stimulusNumbersText(startNumber, count, bengali);
+  const custom = customInstruction?.trim();
+  if (custom) {
+    return custom.includes("{numbers}")
+      ? custom.replace(/\{numbers\}/g, numbers)
+      : custom;
+  }
+  if (bengali) {
+    return `নিচের অংশটুকু পড়ো এবং ${numbers} নং প্রশ্নের উত্তর দাও:`;
+  }
+  return count === 1
+    ? `Read the following passage and answer question ${numbers}:`
+    : `Read the following passage and answer questions ${numbers}:`;
+}
 
 export function hasCorrectAnswer(payload: McqPayload) {
   return (
@@ -312,6 +377,10 @@ export type QuestionDraft = {
   matchingColumns?: MatchingColumns;
   /** The out-of-order sentences of a story-ordering question. */
   sentenceOrder?: SentenceOrder;
+  /** Stimulus-based MCQ sub-questions. */
+  stimulusMcqs?: StimulusMcqItem[];
+  /** Optional custom instruction for stimulus MCQ. */
+  instruction?: string;
 };
 
 const ALLOWED_TAGS = new Set([
@@ -677,6 +746,57 @@ export function parseQuestionPayload(value: unknown): QuestionPayload | null {
     return parseGroupPayload(record);
   }
 
+  if (Array.isArray(record.stimulusMcqs) && record.stimulusMcqs.length > 0) {
+    const stimulusMcqs: StimulusMcqItem[] = [];
+    for (const rawItem of record.stimulusMcqs) {
+      if (!rawItem || typeof rawItem !== "object") continue;
+      const itemRec = rawItem as Record<string, unknown>;
+      const itemStem = typeof itemRec.stem === "string" ? itemRec.stem : "";
+      const itemOpts = Array.isArray(itemRec.options)
+        ? itemRec.options.filter((o): o is string => typeof o === "string")
+        : [];
+      if (itemOpts.length < 2) continue;
+      const ci =
+        typeof itemRec.correctIndex === "number" &&
+        Number.isInteger(itemRec.correctIndex) &&
+        itemRec.correctIndex >= 0 &&
+        itemRec.correctIndex < itemOpts.length
+          ? itemRec.correctIndex
+          : itemRec.correctIndex === -1
+            ? -1
+            : 0;
+      const statements = Array.isArray(itemRec.statements)
+        ? itemRec.statements
+            .filter((s): s is string => typeof s === "string" && Boolean(s.trim()))
+            .slice(0, 6)
+        : undefined;
+      stimulusMcqs.push({
+        stem: itemStem,
+        ...(statements && statements.length > 0 ? { statements } : {}),
+        ...(typeof itemRec.statementPrompt === "string" &&
+        itemRec.statementPrompt.trim()
+          ? { statementPrompt: itemRec.statementPrompt }
+          : {}),
+        options: itemOpts,
+        correctIndex: ci,
+        ...(typeof itemRec.explanation === "string" && itemRec.explanation.trim()
+          ? { explanation: itemRec.explanation }
+          : {}),
+      });
+    }
+    if (stimulusMcqs.length > 0) {
+      return {
+        stem,
+        options: [],
+        correctIndex: -1,
+        stimulusMcqs,
+        ...(typeof record.instruction === "string" && record.instruction.trim()
+          ? { instruction: record.instruction }
+          : {}),
+      };
+    }
+  }
+
   if (Array.isArray(record.options)) {
     const options = record.options.filter((option): option is string => typeof option === "string");
     if (options.length < 2) return null;
@@ -829,8 +949,17 @@ export function buildSearchText(type: QuestionTypeValue | "GROUP", payload: Ques
   const pieces: string[] = [stripHtml(payload.stem)];
 
   if (type === "MCQ" && isMcqPayload(payload)) {
-    pieces.push(...payload.options.map((option) => stripHtml(option)));
-    if (payload.explanation) pieces.push(stripHtml(payload.explanation));
+    if (payload.stimulusMcqs?.length) {
+      for (const sub of payload.stimulusMcqs) {
+        pieces.push(stripHtml(sub.stem));
+        if (sub.statements) pieces.push(...sub.statements.map(stripHtml));
+        pieces.push(...sub.options.map(stripHtml));
+        if (sub.explanation) pieces.push(stripHtml(sub.explanation));
+      }
+    } else {
+      pieces.push(...payload.options.map((option) => stripHtml(option)));
+      if (payload.explanation) pieces.push(stripHtml(payload.explanation));
+    }
   } else if (type === "CQ" && isCqPayload(payload)) {
     if (payload.passage) pieces.push(stripHtml(payload.passage));
     for (const part of payload.parts) {
@@ -1083,6 +1212,89 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation 
   if (!stem.ok) return stem;
 
   if (draft.type === "MCQ") {
+    if (Array.isArray(draft.stimulusMcqs) && draft.stimulusMcqs.length > 0) {
+      const cleanedSubs: StimulusMcqItem[] = [];
+      for (let qIdx = 0; qIdx < draft.stimulusMcqs.length; qIdx += 1) {
+        const sub = draft.stimulusMcqs[qIdx];
+        const subStem = cleanText(
+          sub.stem ?? "",
+          `Question ${qIdx + 1} text`,
+          10000,
+        );
+        if (!subStem.ok) return subStem;
+
+        const subOpts: string[] = [];
+        for (let i = 0; i < MCQ_OPTION_KEYS.length; i += 1) {
+          const opt = cleanText(
+            sub.options?.[i] ?? "",
+            `Question ${qIdx + 1} Option ${MCQ_OPTION_KEYS[i]}`,
+            2000,
+          );
+          if (!opt.ok) return opt;
+          subOpts.push(opt.html);
+        }
+
+        const ci =
+          Number.isInteger(sub.correctIndex) &&
+          sub.correctIndex >= -1 &&
+          sub.correctIndex < subOpts.length
+            ? sub.correctIndex
+            : -1;
+
+        const statements: string[] = [];
+        for (const st of sub.statements ?? []) {
+          const cleanSt = sanitizeRichHtml(st);
+          if (stripHtml(cleanSt)) statements.push(cleanSt);
+        }
+
+        const statementPrompt = sub.statementPrompt?.trim()
+          ? sanitizeRichHtml(sub.statementPrompt)
+          : undefined;
+
+        let explanation: string | undefined;
+        if (sub.explanation?.trim()) {
+          const parsedExp = cleanText(
+            sub.explanation,
+            `Question ${qIdx + 1} explanation`,
+            5000,
+          );
+          if (!parsedExp.ok) return parsedExp;
+          explanation = parsedExp.html;
+        }
+
+        cleanedSubs.push({
+          stem: subStem.html,
+          ...(statements.length > 0 ? { statements } : {}),
+          ...(statementPrompt ? { statementPrompt } : {}),
+          options: subOpts,
+          correctIndex: ci,
+          ...(explanation ? { explanation } : {}),
+        });
+      }
+
+      const marks =
+        draft.marks !== null && Number.isFinite(draft.marks) && draft.marks > 0
+          ? Math.min(draft.marks, 100)
+          : cleanedSubs.length;
+
+      const payload: McqPayload = {
+        stem: stem.html,
+        options: [],
+        correctIndex: -1,
+        stimulusMcqs: cleanedSubs,
+        ...(draft.instruction?.trim()
+          ? { instruction: draft.instruction.trim().slice(0, 300) }
+          : {}),
+      };
+
+      return {
+        ok: true,
+        payload,
+        marks,
+        searchText: buildSearchText("MCQ", payload),
+      };
+    }
+
     const options: string[] = [];
     for (let index = 0; index < MCQ_OPTION_KEYS.length; index += 1) {
       const option = cleanText(
@@ -1304,7 +1516,47 @@ export function readDraftFromForm(formData: FormData): QuestionDraft {
     ...(readTableFromForm(text) ?? {}),
     ...(readMatchingColumnsFromForm(text) ?? {}),
     ...(readSentenceOrderFromForm(text) ?? {}),
+    ...(readStimulusMcqsFromForm(text) ?? {}),
   };
+}
+
+function readStimulusMcqsFromForm(text: (key: string) => string) {
+  const raw = text("stimulusMcqsJson");
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    const stimulusMcqs: StimulusMcqItem[] = parsed
+      .filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === "object"))
+      .map((entry) => ({
+        stem: typeof entry.stem === "string" ? entry.stem : "",
+        ...(Array.isArray(entry.statements)
+          ? {
+              statements: entry.statements.filter(
+                (s): s is string => typeof s === "string",
+              ),
+            }
+          : {}),
+        ...(typeof entry.statementPrompt === "string"
+          ? { statementPrompt: entry.statementPrompt }
+          : {}),
+        options: Array.isArray(entry.options)
+          ? entry.options.map((o) => (typeof o === "string" ? o : ""))
+          : ["", "", "", ""],
+        correctIndex:
+          typeof entry.correctIndex === "number" ? entry.correctIndex : -1,
+        ...(typeof entry.explanation === "string"
+          ? { explanation: entry.explanation }
+          : {}),
+      }));
+    const instruction = text("stimulusInstruction");
+    return {
+      stimulusMcqs,
+      ...(instruction ? { instruction } : {}),
+    };
+  } catch {
+    return null;
+  }
 }
 
 function readSentenceOrderFromForm(text: (key: string) => string) {

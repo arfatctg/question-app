@@ -28,6 +28,7 @@ import {
     type MatchingColumns,
     type QuestionTypeValue,
     type SentenceOrder,
+    type StimulusMcqItem,
     type TableCell,
     type TableCompletion,
 } from "@/lib/questions";
@@ -261,6 +262,7 @@ export type ExtractionQuestionEdit = {
     questionTypeKey?: string | null;
     options?: string[];
     correctIndex?: number;
+    stimulusMcqs?: StimulusMcqItem[];
     /** The structured layout a type prints; sent only when the card edits it. */
     passage?: string;
     gapAnswers?: string[];
@@ -283,6 +285,7 @@ export function normalizeExtractionEdit(edit: ExtractionQuestionEdit): {
     questionTypeKey?: string | null;
     options?: string[];
     correctIndex?: number;
+    stimulusMcqs?: StimulusMcqItem[];
     passage?: string;
     gapAnswers?: string[];
     matchingColumns?: MatchingColumns;
@@ -338,6 +341,17 @@ export function normalizeExtractionEdit(edit: ExtractionQuestionEdit): {
         ...(questionTypeKey !== undefined ? { questionTypeKey } : {}),
         ...normalizeEditLayout(edit),
     };
+
+    if (Array.isArray(edit.stimulusMcqs)) {
+        const cleaned = coerceStimulusMcqs(edit.stimulusMcqs);
+        return {
+            ...normalized,
+            options: [],
+            correctIndex: -1,
+            stimulusMcqs: cleaned,
+            marks: normalized.marks ?? Math.max(1, cleaned.length),
+        };
+    }
 
     // MCQ options are only sent by the generation editor; extraction leaves them out.
     if (Array.isArray(edit.options)) {
@@ -497,7 +511,7 @@ export function toExtractedQuestion({
 const BASE_PROMPT = `You are reading a scanned question paper or a photographed page for a Bangladeshi school question bank. Extract every question you can see, exactly as written. Never translate, correct or rephrase.
 
 Return one JSON object and nothing else:
-{"questions":[{"type":"MCQ"|"CQ","questionTypeKey":null,"chapter":null,"language":"BN"|"EN"|"MIXED","stem":"...","passage":"","gapAnswers":[],"options":["...","...","...","..."],"correctIndex":0,"explanation":"","tableCompletion":{"caption":"","columns":[],"topRows":[],"rows":[]},"matchingColumns":{"rows":[]},"sentenceOrder":{"sentences":[]},"parts":[{"key":"a","text":"...","marks":1,"answer":"","options":[],"correctIndex":-1}],"marks":1}]}
+{"questions":[{"type":"MCQ"|"CQ","questionTypeKey":null,"chapter":null,"language":"BN"|"EN"|"MIXED","stem":"...","passage":"","gapAnswers":[],"options":["...","...","...","..."],"correctIndex":0,"stimulusMcqs":[{"stem":"...","statements":[],"statementPrompt":"","options":["...","...","...","..."],"correctIndex":0,"explanation":""}],"explanation":"","tableCompletion":{"caption":"","columns":[],"topRows":[],"rows":[]},"matchingColumns":{"rows":[]},"sentenceOrder":{"sentences":[]},"parts":[{"key":"a","text":"...","marks":1,"answer":"","options":[],"correctIndex":-1}],"marks":1}]}
 
 Rules:
 - MCQ questions have exactly four options. If the paper marks the answer (tick, bold, underline, or an answer key), set correctIndex to 0, 1, 2 or 3. If no answer is marked, set correctIndex to -1. Never guess the answer.
@@ -521,6 +535,7 @@ const LAYOUT_RULES = `Detecting the question type and layout:
 - Every question is printed under an instruction, usually in bold or italics just before it (for example "Fill in the blanks with the words from the box", "Complete the passage using suitable connectors", "Read the passage and complete the table"). Read that instruction, then look at how the item is laid out. The instruction tells you the type; it is never part of the question text.
 - Set "questionTypeKey" to the key listed for this subject whose printed instruction and layout match. Use the exact lower-case key. Set it to null when nothing in the list fits.
 - A type whose layout is "mcq" is returned with "type":"MCQ"; every other layout is "type":"CQ". Each lettered MCQ under one instruction is its own "type":"MCQ" question, with the printed letter and the printable option markers ("(i)", "(ii)", "(iii)", "(iv)") left out; never group them as parts of one CQ.
+- Stimulus-based MCQ group (e.g. "নিচের অংশটুকু পড়ো এবং ৭ ও ৮ নং প্রশ্নের উত্তর দাও", "নিচের দৃশ্যপটটি পড়ো এবং ৭ ও ৮ নং প্রশ্নের উত্তর দাও", or "Read the following passage/stem and answer questions 7 and 8"): return ONE "type":"MCQ" question with "questionTypeKey":"mcq_stimulus". Put the stimulus/passage in "stem" (without the instruction sentence), and put each numbered sub-MCQ under that stimulus in "stimulusMcqs" in order. If a sub-MCQ has Roman-numeral statements (i., ii., iii.) followed by a prompt like "নিচের কোনটি সঠিক?", put the statement lines (without "i.", "ii.", "iii.") in "statements" and that prompt in "statementPrompt". Drop printed option markers (ক, খ, গ, ঘ or A, B, C, D) from "options". Set "marks" to the number of sub-MCQs.
 - Lettered short questions under one instruction ("Answer the following questions", "সংক্ষিপ্ত-উত্তর প্রশ্ন", "যে কোনো দশটি প্রশ্নের উত্তর দাও" with (a), (b), (c) or ক, খ, গ …) are each a complete question too: return one question per letter, with only that letter's own question as the stem or part "a", "questionTypeKey" set to the short-written type when offered (never the multi-part creative/srijonshil type), and the shared instruction left out.
 - Gap-fill paragraph: a paragraph with blanks marked (a) ______, (b) ______ and so on. Put the paragraph in "stem", with every gap kept as (a) ______, and start at its first real sentence: the instruction sentence above it is not part of the paragraph. If the paper prints a separate reference text above the paragraph, put it in "passage"; otherwise leave "passage" empty. Leave "parts" empty. When the paper supplies the answers (for example in an answer key on the same page), put one answer per gap in "gapAnswers" in (a), (b) … order; otherwise leave "gapAnswers" empty.
 - Word box: the instruction says the words, or the right forms of the verbs, are given in a box. Put only the printed box words in "passage", separated by commas with no sentence around them. Put the text with its (a) ______ gaps in "stem", without the instruction sentence. Leave "parts" empty.
@@ -1137,6 +1152,49 @@ function coerceSentenceOrder(raw: unknown): SentenceOrder | undefined {
     return sentenceOrderFromStory(sentences);
 }
 
+function coerceStimulusMcqs(raw: unknown): StimulusMcqItem[] {
+    if (!Array.isArray(raw)) return [];
+    const items: StimulusMcqItem[] = [];
+    for (const entry of raw) {
+        if (!entry || typeof entry !== "object") continue;
+        const record = entry as Record<string, unknown>;
+        const stem = sanitizeRichHtml(asText(record.stem ?? record.question ?? record.text));
+        if (!stripHtml(stem)) continue;
+        const rawOptions = Array.isArray(record.options)
+            ? record.options.map((opt) => sanitizeRichHtml(cleanOption(opt)))
+            : [];
+        const options = [0, 1, 2, 3].map((i) => rawOptions[i] ?? "");
+        const statements = Array.isArray(record.statements)
+            ? record.statements
+                  .map((s) => sanitizeRichHtml(asText(s)))
+                  .filter((s) => stripHtml(s).length > 0)
+            : [];
+        const statementPrompt = asText(record.statementPrompt);
+        let correctIndex = -1;
+        if (
+            typeof record.correctIndex === "number" &&
+            Number.isInteger(record.correctIndex) &&
+            record.correctIndex >= 0 &&
+            record.correctIndex <= 3
+        ) {
+            correctIndex = record.correctIndex;
+        } else {
+            const letter = asText(record.correct ?? record.answer).slice(0, 1).toUpperCase();
+            const index = ["A", "B", "C", "D"].indexOf(letter);
+            if (index >= 0) correctIndex = index;
+        }
+        items.push({
+            stem,
+            ...(statements.length > 0 ? { statements } : {}),
+            ...(statementPrompt ? { statementPrompt } : {}),
+            options,
+            correctIndex,
+            explanation: sanitizeRichHtml(asText(record.explanation)),
+        });
+    }
+    return items;
+}
+
 /** Drops the printed option marker ("(i)", "ii)", "iv.") the paper adds. */
 function cleanOption(value: unknown) {
     let option = asText(value);
@@ -1178,14 +1236,17 @@ function coerceDraft(
     const filledOptions = rawOptions.filter((option) => option.length > 0);
 
     const typeValue = asText(record.type).toUpperCase();
+    const stimulusMcqs = coerceStimulusMcqs(record.stimulusMcqs);
     const type: QuestionTypeValue =
-        typeValue === "CQ" || typeValue === "CREATIVE"
-            ? "CQ"
-            : typeValue === "MCQ"
-              ? "MCQ"
-              : filledOptions.length >= 2
+        stimulusMcqs.length > 0
+            ? "MCQ"
+            : typeValue === "CQ" || typeValue === "CREATIVE"
+              ? "CQ"
+              : typeValue === "MCQ"
                 ? "MCQ"
-                : "CQ";
+                : filledOptions.length >= 2
+                  ? "MCQ"
+                  : "CQ";
 
     const language = parseLanguage(record.language ?? fallbackLanguage);
     const rawMarks =
@@ -1194,6 +1255,25 @@ function coerceDraft(
         record.marks > 0
             ? Math.min(record.marks, 100)
             : null;
+
+    if (type === "MCQ" && stimulusMcqs.length > 0) {
+        return {
+            type,
+            language,
+            difficulty: parseDifficulty(record.difficulty),
+            stem,
+            options: [],
+            correctIndex: -1,
+            stimulusMcqs,
+            explanation: "",
+            parts: [],
+            marks: rawMarks ?? stimulusMcqs.length,
+            source: "",
+            chapterRef,
+            questionTypeKey: questionTypeKey ?? "mcq_stimulus",
+            ...(images.length ? { images } : {}),
+        };
+    }
 
     if (type === "MCQ") {
         if (!stem) return null;

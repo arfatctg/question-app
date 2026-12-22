@@ -39,10 +39,12 @@ import {
 import {
   cqPartKey,
   cqPartLabel,
+  formatStimulusInstruction,
   groupRichImages,
   isCqPayload,
   isGroupPayload,
   isMcqPayload,
+  isStimulusMcqPayload,
   MCQ_OPTION_KEYS,
   romanOptionKey,
   sanitizeRichHtml,
@@ -239,6 +241,7 @@ export function QuestionBody({
   showMarks = true,
   marks,
   questionTypeKey,
+  startNumber,
   compact = false,
   className,
 }: {
@@ -252,6 +255,8 @@ export function QuestionBody({
   marks?: number;
   /** The registry key, so the word-box gap type prints its own instruction. */
   questionTypeKey?: string | null;
+  /** Starting question number for stimulus-based MCQ groups (e.g. 7 -> 7, 8). */
+  startNumber?: number;
   compact?: boolean;
   className?: string;
 }) {
@@ -616,6 +621,17 @@ export function QuestionBody({
         </div>
       ) : null}
 
+      {isStimulusMcqPayload(payload) ? (
+        <p className={cn("font-semibold", compact ? "text-sm" : "text-base")}>
+          {formatStimulusInstruction(
+            startNumber ?? 1,
+            payload.stimulusMcqs?.length ?? 0,
+            bengali,
+            payload.instruction,
+          )}
+        </p>
+      ) : null}
+
       {stripHtml(payload.stem ?? "") ? (
         <Rich
           html={payload.stem}
@@ -657,7 +673,102 @@ export function QuestionBody({
         </div>
       ) : null}
 
-      {isMcqPayload(payload) ? (
+      {isStimulusMcqPayload(payload) ? (
+        <div className={cn("flex flex-col", compact ? "gap-2.5" : "gap-4")}>
+          {(payload.stimulusMcqs ?? []).map((mcq, mcqIndex) => {
+            const qNum = (startNumber ?? 1) + mcqIndex;
+            const qNumLabel = bengali ? toBengaliDigits(qNum) : String(qNum);
+            const optionKeys = bengali ? ["ক", "খ", "গ", "ঘ"] : MCQ_OPTION_KEYS;
+            const hasStatements = (mcq.statements ?? []).some((s) => stripHtml(s));
+            return (
+              <div
+                key={mcq.id || mcqIndex}
+                className={cn(
+                  "flex flex-col rounded-xl border border-border/60 bg-surface/40",
+                  compact ? "gap-1.5 p-2.5" : "gap-2.5 p-3.5",
+                )}
+              >
+                <div className="flex items-start gap-2">
+                  <span className="shrink-0 font-semibold tabular-nums text-foreground">
+                    {qNumLabel}.
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <Rich
+                      html={mcq.stem}
+                      className={
+                        compact
+                          ? "text-sm leading-snug [&_p]:m-0"
+                          : "text-base leading-relaxed"
+                      }
+                    />
+                  </div>
+                </div>
+                {hasStatements ? (
+                  <div className="flex flex-col gap-1 pl-6 text-sm">
+                    <ol className="flex flex-col gap-0.5">
+                      {(mcq.statements ?? []).map((stmt, sIdx) =>
+                        stripHtml(stmt) ? (
+                          <li key={sIdx} className="flex items-start gap-2">
+                            <span className="w-6 shrink-0 text-muted-foreground">
+                              {romanOptionKey(sIdx)}.
+                            </span>
+                            <Rich html={stmt} className="min-w-0 flex-1 [&_p]:m-0" />
+                          </li>
+                        ) : null,
+                      )}
+                    </ol>
+                    <p className="font-medium text-foreground">
+                      {mcq.statementPrompt?.trim() ||
+                        (bengali ? "নিচের কোনটি সঠিক?" : "Which of the following is correct?")}
+                    </p>
+                  </div>
+                ) : null}
+                <ol
+                  className={
+                    compact
+                      ? "grid grid-cols-1 gap-1 pl-5 sm:grid-cols-2"
+                      : "grid grid-cols-1 gap-2 pl-6 sm:grid-cols-2"
+                  }
+                >
+                  {mcq.options.map((option, index) => {
+                    const correct = index === mcq.correctIndex;
+                    return (
+                      <li
+                        key={index}
+                        className={cn(
+                          "flex items-start text-sm",
+                          compact
+                            ? "gap-2 rounded-xl px-2.5 py-1 [&_p]:m-0"
+                            : "gap-3 rounded-2xl px-3 py-2",
+                          showAnswers && correct
+                            ? "bg-brand-50 text-brand-800"
+                            : "bg-surface/70",
+                        )}
+                      >
+                        <span className="font-medium text-muted-foreground">
+                          {optionKeys[index] ?? index + 1}.
+                        </span>
+                        <Rich html={option} className="min-w-0 flex-1" />
+                        {showAnswers && correct ? (
+                          <Badge variant="success">{t("Correct")}</Badge>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ol>
+                {showAnswers && mcq.explanation ? (
+                  <div className="rounded-xl border border-border/60 px-3 py-2 text-sm">
+                    <span className="text-xs font-medium tracking-wide text-brand uppercase">
+                      {t("Explanation")}
+                    </span>
+                    <Rich html={mcq.explanation} />
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      ) : isMcqPayload(payload) ? (
         <ol
           className={
             compact
@@ -722,7 +833,7 @@ export function QuestionBody({
         </div>
       ) : null}
 
-      {showAnswers && isMcqPayload(payload) && payload.explanation ? (
+      {showAnswers && isMcqPayload(payload) && !isStimulusMcqPayload(payload) && payload.explanation ? (
         <div className="rounded-2xl border border-border/60 px-3 py-2 text-sm">
           <span className="text-xs font-medium tracking-wide text-brand uppercase">
             {t("Explanation")}

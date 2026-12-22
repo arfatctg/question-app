@@ -15,11 +15,13 @@ import {
 } from "@/lib/group-kinds";
 import {
   cqPartLabel,
+  formatStimulusInstruction,
   groupRichImages,
   hasCorrectAnswer,
   isCqPayload,
   isGroupPayload,
   isMcqPayload,
+  isStimulusMcqPayload,
   romanOptionKey,
   sanitizeRichHtml,
   stripHtml,
@@ -277,13 +279,40 @@ function InlineAnswer({
   optionKey,
   bengali,
   questionTypeKey,
+  startNumber = 1,
+  format,
 }: {
   payload: QuestionPayload;
   labels: PrintLabels;
   optionKey: (index: number) => string;
   bengali: boolean;
   questionTypeKey?: string | null;
+  startNumber?: number;
+  format?: (value: string | number) => string;
 }) {
+  if (isStimulusMcqPayload(payload)) {
+    const answered = (payload.stimulusMcqs ?? [])
+      .map((mcq, idx) => ({ mcq, num: startNumber + idx }))
+      .filter(({ mcq }) => mcq.correctIndex >= 0 && mcq.correctIndex < mcq.options.length);
+    if (answered.length === 0) return null;
+    const fmt = format ?? ((v: string | number) => String(v));
+    return (
+      <div className={styles.answerInline}>
+        <span className={styles.answerLabel}>{labels.answer}</span>
+        {answered.map(({ mcq, num }) => {
+          const key = optionKey(mcq.correctIndex);
+          const option = mcq.options[mcq.correctIndex];
+          return (
+            <div key={mcq.id || num} className={styles.answerLine}>
+              <strong>({fmt(num)}) {key}.</strong>
+              {option ? <Rich html={option} /> : null}
+              {mcq.explanation ? <Rich html={mcq.explanation} /> : null}
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
   if (isMcqPayload(payload)) {
     if (!hasCorrectAnswer(payload)) return null;
     const key = optionKey(payload.correctIndex);
@@ -326,6 +355,7 @@ function InlineAnswer({
 function AnswerEntry({
   item,
   index,
+  startNumber,
   labels,
   format,
   optionKey,
@@ -333,12 +363,41 @@ function AnswerEntry({
 }: {
   item: PaperBuilderItem;
   index: number;
+  startNumber?: number;
   labels: PrintLabels;
   format: (value: string | number) => string;
   optionKey: (index: number) => string;
   bengali: boolean;
 }) {
   const payload = item.snapshot.payload;
+
+  if (isStimulusMcqPayload(payload)) {
+    const base = startNumber ?? index + 1;
+    const answered = (payload.stimulusMcqs ?? [])
+      .map((mcq, idx) => ({ mcq, num: base + idx }))
+      .filter(({ mcq }) => mcq.correctIndex >= 0 && mcq.correctIndex < mcq.options.length);
+    if (answered.length === 0) return null;
+    return (
+      <>
+        {answered.map(({ mcq, num }) => {
+          const key = optionKey(mcq.correctIndex);
+          const option = mcq.options[mcq.correctIndex];
+          return (
+            <li key={`${item.questionId}-${num}`} className={styles.answerItem}>
+              <span className={styles.answerItemHead}>{format(num)}.</span>{" "}
+              <strong>{key}.</strong> {option ? <Rich html={option} /> : null}
+              {mcq.explanation ? (
+                <div className={styles.answerInline}>
+                  <span className={styles.answerLabel}>{labels.explanation}</span>
+                  <Rich html={mcq.explanation} />
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </>
+    );
+  }
 
   if (isMcqPayload(payload)) {
     if (!hasCorrectAnswer(payload)) return null;
@@ -477,8 +536,94 @@ export function PrintSheet({
     ) : null;
   };
 
-  const renderQuestion = (item: PaperBuilderItem, label: string, sub = false, showMarks = true) => {
+  const renderQuestion = (
+    item: PaperBuilderItem,
+    label: string,
+    sub = false,
+    showMarks = true,
+    startNumber = 1,
+  ) => {
     const payload = item.snapshot.payload;
+    if (isStimulusMcqPayload(payload)) {
+      const subMcqs = payload.stimulusMcqs ?? [];
+      return (
+        <li
+          key={`${item.questionId}-${label}`}
+          className={sub ? styles.subQuestion : styles.question}
+        >
+          <p className={styles.passageInstruction}>
+            {formatStimulusInstruction(
+              startNumber,
+              subMcqs.length,
+              bengali,
+              payload.instruction,
+            )}
+          </p>
+          {stripHtml(payload.stem ?? "") ? (
+            <div className={styles.questionStem}>
+              <Rich html={payload.stem} />
+            </div>
+          ) : null}
+          {subMcqs.map((mcq, mcqIndex) => {
+            const hasStatements = (mcq.statements ?? []).some((s) => stripHtml(s));
+            return (
+              <div
+                key={mcq.id || mcqIndex}
+                className={styles.questionHead}
+                style={{ marginTop: "4px" }}
+              >
+                <span className={styles.number}>{format(startNumber + mcqIndex)}.</span>
+                <div className={styles.questionBody}>
+                  <div className={styles.questionStem}>
+                    <Rich html={mcq.stem} />
+                  </div>
+                  {hasStatements ? (
+                    <div style={{ margin: "2px 0 4px" }}>
+                      <ol style={{ listStyle: "none", paddingLeft: "14px", margin: 0 }}>
+                        {(mcq.statements ?? []).map((stmt, sIdx) =>
+                          stripHtml(stmt) ? (
+                            <li
+                              key={sIdx}
+                              style={{ display: "flex", gap: "6px", alignItems: "baseline" }}
+                            >
+                              <span>{romanOptionKey(sIdx)}.</span>
+                              <Rich html={stmt} />
+                            </li>
+                          ) : null,
+                        )}
+                      </ol>
+                      <p style={{ fontWeight: 600, margin: "2px 0 0" }}>
+                        {mcq.statementPrompt?.trim() ||
+                          (bengali ? "নিচের কোনটি সঠিক?" : "Which of the following is correct?")}
+                      </p>
+                    </div>
+                  ) : null}
+                  <ol className={styles.options}>
+                    {mcq.options.map((option, optionIndex) => (
+                      <li key={optionIndex} className={styles.option}>
+                        <span className={styles.optionKey}>{optionKey(optionIndex)}</span>
+                        <Rich html={option} />
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              </div>
+            );
+          })}
+          {options.answers === "inline" ? (
+            <InlineAnswer
+              payload={payload}
+              labels={labels}
+              optionKey={optionKey}
+              bengali={bengali}
+              questionTypeKey={item.snapshot.questionTypeKey}
+              startNumber={startNumber}
+              format={format}
+            />
+          ) : null}
+        </li>
+      );
+    }
     const gapFillPassage =
       isCqPayload(payload) && stripHtml(payload.passage ?? "") ? (payload.passage ?? "") : "";
     const tableCompletion = isCqPayload(payload) ? payload.tableCompletion : undefined;
@@ -1011,6 +1156,7 @@ export function PrintSheet({
                               `${format(numbering.question.get(item.questionId) ?? 0)}.`,
                               false,
                               !group.hideMarks,
+                              numbering.question.get(item.questionId) ?? 1,
                             )}
                           </Fragment>
                         ))}
@@ -1021,7 +1167,9 @@ export function PrintSheet({
               </div>
             ) : (
               <ol className={styles.questions}>
-                {paper.items.map((item, index) => renderQuestion(item, `${format(index + 1)}.`))}
+                {paper.items.map((item, index) =>
+                  renderQuestion(item, `${format(index + 1)}.`, false, true, index + 1),
+                )}
               </ol>
             )}
 
@@ -1034,6 +1182,7 @@ export function PrintSheet({
                       key={`${item.questionId}-${index}`}
                       item={item}
                       index={index}
+                      startNumber={numbering?.question.get(item.questionId)}
                       labels={labels}
                       format={format}
                       optionKey={optionKey}

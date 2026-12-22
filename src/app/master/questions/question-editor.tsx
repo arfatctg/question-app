@@ -36,6 +36,11 @@ import { SentenceOrderFields } from "@/components/questions/sentence-order-field
 import { TableCompletionFields } from "@/components/questions/table-completion-fields";
 import { PrimarySectionWorkspace } from "@/components/primary/primary-section-workspace";
 import { QuestionBody } from "@/components/questions/question-body";
+import {
+  StimulusMcqEditor,
+  toStimulusMcqRows,
+  type StimulusMcqRow,
+} from "@/components/questions/stimulus-mcq-editor";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
 import { WrittenQuestionFields } from "@/components/questions/written-question-fields";
 import { useT } from "@/i18n/client";
@@ -67,6 +72,7 @@ import {
   isCqPayload,
   isGroupPayload,
   isMcqPayload,
+  isStimulusMcqPayload,
   readDraftFromForm,
   sanitizeRichHtml,
   validateQuestionDraft,
@@ -171,6 +177,11 @@ export function QuestionEditor({
   );
   const [mcqMarks, setMcqMarks] = React.useState(
     question?.type === "MCQ" ? question.marks : 1,
+  );
+  const [stimulusMcqs, setStimulusMcqs] = React.useState<StimulusMcqRow[]>(() =>
+    question && isStimulusMcqPayload(question.payload)
+      ? toStimulusMcqRows(question.payload.stimulusMcqs)
+      : toStimulusMcqRows(),
   );
   const [parts, setParts] = React.useState<CqPartRow[]>(() => {
     if (question && isCqPayload(question.payload)) {
@@ -347,8 +358,12 @@ export function QuestionEditor({
       : undefined;
   const isSentenceOrder =
     Boolean(sentenceOrderDefault) || isSentenceOrderType(selectedType);
+  const isStimulusMcq =
+    shape === "mcq_stimulus" ||
+    (question != null && isStimulusMcqPayload(question.payload) && shape === "mcq");
   const isWritten =
     shape !== "mcq" &&
+    !isStimulusMcq &&
     shape !== "parts" &&
     !isGapFill &&
     !isTableCompletion &&
@@ -609,14 +624,18 @@ export function QuestionEditor({
               />
             ) : (
               <Field
-                label={t("Question text")}
+                label={isStimulusMcq ? t("Stimulus") : t("Question text")}
                 hint={t("Type, or tap Voice to dictate in Bangla or English.")}
               >
                 <RichTextEditor
                   name="stem"
                   defaultValue={sanitizeRichHtml(stemDefault)}
-                  placeholder={t("Write the question…")}
-                  ariaLabel={t("Question text")}
+                  placeholder={
+                    isStimulusMcq
+                      ? t("Write the stimulus / passage…")
+                      : t("Write the question…")
+                  }
+                  ariaLabel={isStimulusMcq ? t("Stimulus") : t("Question text")}
                   minHeight={150}
                   voiceLanguage={language}
                   imageUpload={uploadInlineImage}
@@ -630,18 +649,45 @@ export function QuestionEditor({
         <Card>
           <CardHeader>
             <CardTitle>
-              {shape === "mcq" ? t("Answer options") : t("CQ parts")}
+              {isStimulusMcq
+                ? t("Stimulus MCQs")
+                : shape === "mcq"
+                  ? t("Answer options")
+                  : t("CQ parts")}
             </CardTitle>
             <CardDescription>
-              {shape === "mcq"
-                ? t("All four options are required. Mark the correct one, or leave it unmarked.")
-                : `${t("Add as many parts as the paper has. Total marks appear on the right.")}${
-                    totalMarks > 100 ? ` ${t("Marks are capped at 100.")}` : ""
-                  }`}
+              {isStimulusMcq
+                ? t("Add one or more MCQs under this stimulus. Question numbers update automatically in the Question Builder.")
+                : shape === "mcq"
+                  ? t("All four options are required. Mark the correct one, or leave it unmarked.")
+                  : `${t("Add as many parts as the paper has. Total marks appear on the right.")}${
+                      totalMarks > 100 ? ` ${t("Marks are capped at 100.")}` : ""
+                    }`}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className={shape === "mcq" ? "flex flex-col gap-3" : "hidden"}>
+            {isStimulusMcq ? (
+              <>
+                <StimulusMcqEditor
+                  rows={stimulusMcqs}
+                  onChange={setStimulusMcqs}
+                  language={language}
+                  voiceFallbackEnabled
+                  imageUpload={uploadInlineImage}
+                  instruction={
+                    question && isStimulusMcqPayload(question.payload)
+                      ? question.payload.instruction
+                      : undefined
+                  }
+                />
+                <input
+                  type="hidden"
+                  name="marks"
+                  value={stimulusMcqs.length * (selectedType?.perItemMarks ?? 1)}
+                />
+              </>
+            ) : null}
+            <div className={shape === "mcq" && !isStimulusMcq ? "flex flex-col gap-3" : "hidden"}>
               {MCQ_OPTION_KEYS.map((key, index) => (
                 <div key={key} className="flex items-start gap-3">
                   <span className="mt-3 flex size-8 shrink-0 items-center justify-center rounded-full bg-surface text-sm font-medium">

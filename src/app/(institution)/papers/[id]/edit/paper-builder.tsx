@@ -48,7 +48,9 @@ import {
 import { toBengaliDigits } from "@/lib/pdf/print-options";
 import {
   draftFromPayload,
+  formatStimulusInstruction,
   isGroupPayload,
+  isStimulusMcqPayload,
   normalizeForCompare,
   QUESTION_LANGUAGES,
   payloadExcerpt,
@@ -2046,6 +2048,7 @@ export function PaperBuilder({
                                         questionTypeKey={
                                           item.snapshot.questionTypeKey
                                         }
+                                        startNumber={number}
                                         compact
                                       />
                                     </div>
@@ -2083,6 +2086,57 @@ export function PaperBuilder({
                                 )}
                                 {editable ? (
                                   <>
+                                    {isStimulusMcqPayload(item.snapshot.payload) ? (
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        aria-label={t("Edit stimulus instruction")}
+                                        onClick={() => {
+                                          if (!isStimulusMcqPayload(item.snapshot.payload)) {
+                                            return;
+                                          }
+                                          const currentPayload = item.snapshot.payload;
+                                          const autoText = formatStimulusInstruction(
+                                            number,
+                                            currentPayload.stimulusMcqs?.length ?? 1,
+                                            item.snapshot.language !== "EN",
+                                          );
+                                          const next = window.prompt(
+                                            t("Stimulus instruction (leave blank for automatic numbering):"),
+                                            currentPayload.instruction ?? autoText,
+                                          );
+                                          if (next === null) return;
+                                          const trimmed = next.trim();
+                                          setItems((prev) =>
+                                            prev.map((entry) =>
+                                              entry.questionId === item.questionId &&
+                                              isStimulusMcqPayload(entry.snapshot.payload)
+                                                ? {
+                                                    ...entry,
+                                                    snapshot: {
+                                                      ...entry.snapshot,
+                                                      editedInPaper: true,
+                                                      capturedAt: new Date().toISOString(),
+                                                      payload: {
+                                                        ...entry.snapshot.payload,
+                                                        instruction:
+                                                          trimmed && trimmed !== autoText
+                                                            ? trimmed
+                                                            : undefined,
+                                                      },
+                                                    },
+                                                  }
+                                                : entry,
+                                            ),
+                                          );
+                                        }}
+                                      >
+                                        <Pencil />
+                                        <span className="hidden sm:inline">
+                                          {t("Instruction")}
+                                        </span>
+                                      </Button>
+                                    ) : null}
                                     {groupPayload ? (
                                       <Button
                                         variant="outline"

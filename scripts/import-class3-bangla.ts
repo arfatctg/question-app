@@ -137,6 +137,7 @@ const shapeToGroup = {
   PAIR: "pair",
   TOPIC: "topic",
   MCQ: "mcq",
+  MCQ_STIMULUS: "mcq",
   MATCHING: "matching",
   TABLE: "table",
   // Primary section payloads have no `parts` or gap-fill shape; these imports

@@ -15,7 +15,8 @@ import { curriculumOwnerClassId } from "@/lib/taxonomy-alias";
 export type DbSectionShape =
   | PrimarySectionShape
   | "GAP_FILL"
-  | "TABLE_COMPLETION";
+  | "TABLE_COMPLETION"
+  | "MCQ_STIMULUS";
 
 const SHAPE_FROM_DB: Record<DbSectionShape, SectionShape> = {
   PAIR: "pair",
@@ -26,6 +27,7 @@ const SHAPE_FROM_DB: Record<DbSectionShape, SectionShape> = {
   PARTS: "parts",
   GAP_FILL: "gap_fill",
   TABLE_COMPLETION: "table_completion",
+  MCQ_STIMULUS: "mcq_stimulus",
 };
 
 export const SHAPE_TO_DB: Record<SectionShape, DbSectionShape> = {
@@ -37,6 +39,7 @@ export const SHAPE_TO_DB: Record<SectionShape, DbSectionShape> = {
   parts: "PARTS",
   gap_fill: "GAP_FILL",
   table_completion: "TABLE_COMPLETION",
+  mcq_stimulus: "MCQ_STIMULUS",
 };
 
 export const sectionTypeSelect = {

@@ -1900,4 +1900,28 @@ export const master = {
   "Rectangle": "আয়ত",
   "Triangle": "ত্রিভুজ",
   "Circle": "বৃত্ত",
+  "Stimulus": "উদ্দীপক",
+  "Write the stimulus / passage…": "উদ্দীপক / অনুচ্ছেদ লিখুন…",
+  "Stimulus MCQs": "উদ্দীপক ভিত্তিক বহুনির্বাচনী",
+  "Add one or more MCQs under this stimulus. Question numbers update automatically in the Question Builder.":
+    "এই উদ্দীপকের অধীনে এক বা একাধিক বহুনির্বাচনী প্রশ্ন যোগ করুন। প্রশ্নপত্রে ক্রমিক নম্বর স্বয়ংক্রিয়ভাবে আপডেট হবে।",
+  "Edit stimulus instruction": "উদ্দীপকের নির্দেশনা সম্পাদনা করুন",
+  "Stimulus instruction (leave blank for automatic numbering):":
+    "উদ্দীপকের নির্দেশনা (স্বয়ংক্রিয় নম্বরের জন্য ফাঁকা রাখুন):",
+  "Instruction": "নির্দেশনা",
+  "Static instruction (editable only in Question Builder)":
+    "স্থির নির্দেশনা (শুধুমাত্র প্রশ্নপত্র নির্মাতায় সম্পাদনাযোগ্য)",
+  "Remove question": "প্রশ্ন মুছুন",
+  "Write the MCQ question stem…": "বহুনির্বাচনী প্রশ্নের মূল অংশ লিখুন…",
+  "Question {number}": "প্রশ্ন {number}",
+  "Child statements (i, ii, iii)": "বহুপদী বিবৃতি (i, ii, iii)",
+  "Add statement": "বিবৃতি যোগ করুন",
+  "Not marked": "চিহ্নিত নয়",
+  "Explanation (optional)": "ব্যাখ্যা (ঐচ্ছিক)",
+  "Why this option is right": "কেন এই বিকল্পটি সঠিক",
+  "Add another question": "আরেকটি প্রশ্ন যোগ করুন",
+  "Static instruction — question numbers update automatically in Question Builder. Editable only from Question Builder group settings.":
+    "স্থির নির্দেশনা — প্রশ্নপত্র নির্মাতায় প্রশ্ন নম্বর স্বয়ংক্রিয়ভাবে আপডেট হয়। শুধুমাত্র প্রশ্নপত্র নির্মাতা থেকে সম্পাদনাযোগ্য।",
+  "Remove child statements": "বহুপদী বিবৃতি সরান",
+  "Add child statements (i, ii, iii)": "বহুপদী বিবৃতি যোগ করুন (i, ii, iii)",
 };

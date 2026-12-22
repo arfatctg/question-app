@@ -20,6 +20,11 @@ import { useT } from "@/i18n/client";
 import { QuestionBody } from "@/components/questions/question-body";
 import { MatchingColumnsFields } from "@/components/questions/matching-columns-fields";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
+import {
+  StimulusMcqEditor,
+  toStimulusMcqRows,
+  type StimulusMcqRow,
+} from "@/components/questions/stimulus-mcq-editor";
 import { SentenceOrderFields } from "@/components/questions/sentence-order-fields";
 import { TableCompletionFields } from "@/components/questions/table-completion-fields";
 import {
@@ -42,6 +47,7 @@ import {
   isCqPayload,
   isGroupPayload,
   isMcqPayload,
+  isStimulusMcqPayload,
   readDraftFromForm,
   romanOptionKey,
   stripHtml,
@@ -113,6 +119,9 @@ export function QuestionModal({
   const [questionTypes, setQuestionTypes] = React.useState<
     QuestionTypeOption[]
   >([]);
+  const [stimulusMcqs, setStimulusMcqs] = React.useState<StimulusMcqRow[]>(() =>
+    toStimulusMcqRows(),
+  );
 
   const questionId = question?.snapshot.questionId;
 
@@ -122,7 +131,12 @@ export function QuestionModal({
     setError(null);
     setMcqOverrides({});
     setQuestionTypeKey(question?.snapshot.questionTypeKey ?? "");
-  }, [questionId, question?.snapshot.questionTypeKey]);
+    setStimulusMcqs(
+      question && isStimulusMcqPayload(question.snapshot.payload)
+        ? toStimulusMcqRows(question.snapshot.payload.stimulusMcqs)
+        : toStimulusMcqRows(),
+    );
+  }, [questionId, question?.snapshot.questionTypeKey, question]);
 
   const snapClassId = question?.snapshot.classId ?? "";
   const snapSubjectId = question?.snapshot.subjectId ?? "";
@@ -159,6 +173,10 @@ export function QuestionModal({
   const activeType =
     questionTypes.find((entry) => entry.key === questionTypeKey) ?? null;
   const effectiveKey = questionTypeKey || snapshot.questionTypeKey || "";
+  const isStimulusMcq = activeType
+    ? activeType.shape === "mcq_stimulus"
+    : isStimulusMcqPayload(payload) ||
+      effectiveKey.trim().toLowerCase() === "mcq_stimulus";
   const isWordBox =
     isWordBoxKey(effectiveKey) ||
     isGapFillWordsType({ key: effectiveKey, shape: "gap_fill" });
@@ -526,7 +544,11 @@ export function QuestionModal({
             {isTableCompletion || isSentenceOrder || isMatchingColumns ? null : (
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium">
-                  {isMcq ? t("Question") : t("Stem")}
+                  {isStimulusMcq
+                    ? t("Stimulus")
+                    : isMcq
+                      ? t("Question")
+                      : t("Stem")}
                 </span>
                 <RichTextEditor
                   name="stem"
@@ -540,7 +562,22 @@ export function QuestionModal({
               </div>
             )}
 
-            {isMcq ? (
+            {isMcq && isStimulusMcq ? (
+              <>
+                <StimulusMcqEditor
+                  rows={stimulusMcqs}
+                  onChange={setStimulusMcqs}
+                  language={snapshot.language}
+                  imageUpload={uploadInlineImage}
+                  instruction={mcq?.instruction}
+                />
+                <input
+                  type="hidden"
+                  name="marks"
+                  value={stimulusMcqs.length * (activeType?.perItemMarks ?? 1)}
+                />
+              </>
+            ) : isMcq ? (
               <>
                 <div className="flex flex-col gap-2">
                   <span className="text-xs font-medium">

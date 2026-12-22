@@ -19,7 +19,8 @@ export type SectionShape =
   | GroupShape
   | "parts"
   | "gap_fill"
-  | "table_completion";
+  | "table_completion"
+  | "mcq_stimulus";
 
 export type GroupLayout = "block" | "inline";
 
@@ -50,6 +51,7 @@ export const SECTION_SHAPES: { value: SectionShape; label: string }[] = [
   { value: "parts", label: "Stem with lettered parts" },
   { value: "gap_fill", label: "Boxed text with lettered gaps" },
   { value: "table_completion", label: "Boxed text with a table to complete" },
+  { value: "mcq_stimulus", label: "Stimulus with multiple-choice questions" },
 ];
 
 export const SECTION_SHAPE_VALUES = SECTION_SHAPES.map((shape) => shape.value);
@@ -71,6 +73,7 @@ export const SHAPE_STORAGE_TYPE: Record<SectionShape, "MCQ" | "CQ"> = {
   parts: "CQ",
   gap_fill: "CQ",
   table_completion: "CQ",
+  mcq_stimulus: "MCQ",
 };
 
 /** Gaps a gap-fill question prints: (a) … (e). */
@@ -106,6 +109,8 @@ export const CONNECTORS_KEY = "connectors";
  * The punctuation type prints one unpunctuated passage under the board
  * instruction, the whole item worth five marks.
  */
+export const MCQ_STIMULUS_KEY = "mcq_stimulus";
+
 export const PUNCTUATION_KEY = "punctuation";
 
 /** Both gap types whose box prints one ruled cell per entry. */

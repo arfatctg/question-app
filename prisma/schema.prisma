@@ -88,6 +88,7 @@ enum PrimarySectionShape {
   PARTS
   GAP_FILL
   TABLE_COMPLETION
+  MCQ_STIMULUS
 }
 
 enum PaperStatus {

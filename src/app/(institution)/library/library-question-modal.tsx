@@ -18,6 +18,11 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { QuestionBody } from "@/components/questions/question-body";
 import { RichTextEditor } from "@/components/questions/rich-text-editor";
+import {
+  StimulusMcqEditor,
+  toStimulusMcqRows,
+  type StimulusMcqRow,
+} from "@/components/questions/stimulus-mcq-editor";
 import { MatchingColumnsFields } from "@/components/questions/matching-columns-fields";
 import { SentenceOrderFields } from "@/components/questions/sentence-order-fields";
 import { TableCompletionFields } from "@/components/questions/table-completion-fields";
@@ -28,6 +33,7 @@ import {
   isCqPayload,
   isGroupPayload,
   isMcqPayload,
+  isStimulusMcqPayload,
   payloadExcerpt,
   readDraftFromForm,
   romanOptionKey,
@@ -100,6 +106,9 @@ export function LibraryQuestionModal({
   const [questionTypes, setQuestionTypes] = React.useState<
     QuestionTypeOption[]
   >([]);
+  const [stimulusMcqs, setStimulusMcqs] = React.useState<StimulusMcqRow[]>(() =>
+    toStimulusMcqRows(),
+  );
 
   // Only reset when a different question is opened. Re-running on every prop
   // change would clear the "custom copy" banner right after a save.
@@ -120,6 +129,11 @@ export function LibraryQuestionModal({
     setBusy(null);
     setMcqOverrides({});
     setQuestionTypeKey(question.questionTypeKey ?? "");
+    setStimulusMcqs(
+      isStimulusMcqPayload(question.payload)
+        ? toStimulusMcqRows(question.payload.stimulusMcqs)
+        : toStimulusMcqRows(),
+    );
   }, [question]);
 
   const currentClassId = current?.classId ?? "";
@@ -155,6 +169,10 @@ export function LibraryQuestionModal({
   const isMcq = current.type === "MCQ";
   const activeType =
     questionTypes.find((entry) => entry.key === questionTypeKey) ?? null;
+  const isStimulusMcq = activeType
+    ? activeType.shape === "mcq_stimulus"
+    : isStimulusMcqPayload(payload) ||
+      (current.questionTypeKey ?? "") === "mcq_stimulus";
   const tableCompletion = cq?.tableCompletion ?? null;
   const matchingColumns = cq?.matchingColumns ?? null;
   const sentenceOrder = cq?.sentenceOrder ?? null;
@@ -558,7 +576,11 @@ export function LibraryQuestionModal({
             ) : (
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium">
-                  {isMcq ? t("Question") : t("Stem")}
+                  {isStimulusMcq
+                    ? t("Stimulus")
+                    : isMcq
+                      ? t("Question")
+                      : t("Stem")}
                 </span>
                 <RichTextEditor
                   name="stem"
@@ -572,7 +594,15 @@ export function LibraryQuestionModal({
               </div>
             )}
 
-            {isMcq ? (
+            {isMcq && isStimulusMcq ? (
+              <StimulusMcqEditor
+                rows={stimulusMcqs}
+                onChange={setStimulusMcqs}
+                language={current.language}
+                imageUpload={uploadInlineImage}
+                instruction={mcq?.instruction}
+              />
+            ) : isMcq ? (
               <>
                 <div className="flex flex-col gap-2">
                   <span className="text-xs font-medium">
