@@ -329,10 +329,15 @@ export function PrintImposition({
         const hostParent = root.parentElement;
         if (!hostParent) return;
 
+        const outerHeight = (el: HTMLElement) => {
+          const cs = window.getComputedStyle(el);
+          const mt = Number.parseFloat(cs.marginTop) || 0;
+          const mb = Number.parseFloat(cs.marginBottom) || 0;
+          return Math.ceil(el.getBoundingClientRect().height + mt + mb);
+        };
+
         const headerEl = root.querySelector(`:scope > .${styles.header}`) as HTMLElement | null;
-        const headerH = headerEl
-          ? Math.ceil(headerEl.getBoundingClientRect().height) + 8
-          : 0;
+        const headerH = headerEl ? outerHeight(headerEl) + 8 : 0;
 
         // Measure all group headers & question items at single-column width
         const colProbe = document.createElement("div");
@@ -370,16 +375,34 @@ export function PrintImposition({
               // Collect group header elements (banners, titles, passage, pick notes)
               for (const child of Array.from(grp.children) as HTMLElement[]) {
                 if (child === qList) {
+                  qList.style.columnCount = "1";
                   for (const qItem of Array.from(qList.children) as HTMLElement[]) {
-                    const h = Math.ceil(qItem.getBoundingClientRect().height) + 6;
-                    const wrap = document.createElement("div");
-                    wrap.className = styles.questions;
-                    wrap.style.columnCount = "1";
-                    wrap.appendChild(qItem.cloneNode(true));
-                    items.push({ node: wrap, height: h });
+                    if (qItem.dataset.stimulusGroup === "true") {
+                      const chunks = Array.from(
+                        qItem.querySelectorAll(":scope > [data-stimulus-chunk='true']"),
+                      ) as HTMLElement[];
+                      for (const chunk of chunks) {
+                        const h = outerHeight(chunk) + 6;
+                        const wrap = document.createElement("div");
+                        wrap.className = styles.questions;
+                        wrap.style.columnCount = "1";
+                        const li = document.createElement("li");
+                        li.className = qItem.className;
+                        li.appendChild(chunk.cloneNode(true));
+                        wrap.appendChild(li);
+                        items.push({ node: wrap, height: h });
+                      }
+                    } else {
+                      const h = outerHeight(qItem) + 6;
+                      const wrap = document.createElement("div");
+                      wrap.className = styles.questions;
+                      wrap.style.columnCount = "1";
+                      wrap.appendChild(qItem.cloneNode(true));
+                      items.push({ node: wrap, height: h });
+                    }
                   }
                 } else {
-                  const h = Math.ceil(child.getBoundingClientRect().height) + 4;
+                  const h = outerHeight(child) + 6;
                   const isBanner =
                     child.classList.contains(styles.partBanner) ||
                     child.classList.contains(styles.groupHeader);
@@ -420,15 +443,18 @@ export function PrintImposition({
         let colIdx = 0;
         let colUsed = 0;
         const pageColMax = (p: number) =>
-          Math.max(80, dims.pageHpx - (p === 0 ? headerH : 0) - 4);
+          Math.max(80, dims.pageHpx - (p === 0 ? headerH : 0) - 16);
 
         for (let i = 0; i < items.length; i += 1) {
           const item = items[i];
           const nextItem = items[i + 1];
+          const gapAdd = colUsed > 0 ? 4 : 0;
           const effectiveH =
-            item.isBanner && nextItem ? item.height + nextItem.height : item.height;
+            item.isBanner && nextItem
+              ? item.height + 4 + nextItem.height
+              : item.height;
 
-          if (colUsed > 0 && colUsed + effectiveH > pageColMax(pageIdx)) {
+          if (colUsed > 0 && colUsed + gapAdd + effectiveH > pageColMax(pageIdx)) {
             colIdx += 1;
             colUsed = 0;
             if (colIdx >= colCount) {
@@ -440,7 +466,7 @@ export function PrintImposition({
             }
           }
           pages[pageIdx][colIdx].push(item.node);
-          colUsed += item.height;
+          colUsed += (colUsed > 0 ? 4 : 0) + item.height;
         }
 
         const nextSlices: PageSlice[] = pages.map((colsArr, pIdx) => {

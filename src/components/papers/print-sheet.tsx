@@ -546,81 +546,115 @@ export function PrintSheet({
     const payload = item.snapshot.payload;
     if (isStimulusMcqPayload(payload)) {
       const subMcqs = payload.stimulusMcqs ?? [];
+      const renderSubMcq = (mcq: (typeof subMcqs)[number], mcqIndex: number) => {
+        const hasStatements = (mcq.statements ?? []).some((s) => stripHtml(s));
+        return (
+          <div
+            key={mcq.id || mcqIndex}
+            className={styles.questionHead}
+            style={{ marginTop: "4px" }}
+          >
+            <span className={styles.number}>{format(startNumber + mcqIndex)}.</span>
+            <div className={styles.questionBody}>
+              <div className={styles.questionStem}>
+                <Rich html={mcq.stem} />
+              </div>
+              {hasStatements ? (
+                <div style={{ margin: "2px 0 4px" }}>
+                  <ol style={{ listStyle: "none", paddingLeft: "14px", margin: 0 }}>
+                    {(mcq.statements ?? []).map((stmt, sIdx) =>
+                      stripHtml(stmt) ? (
+                        <li
+                          key={sIdx}
+                          style={{ display: "flex", gap: "6px", alignItems: "baseline" }}
+                        >
+                          <span>{romanOptionKey(sIdx)}.</span>
+                          <Rich html={stmt} />
+                        </li>
+                      ) : null,
+                    )}
+                  </ol>
+                  <p style={{ fontWeight: 600, margin: "2px 0 0" }}>
+                    {mcq.statementPrompt?.trim() ||
+                      (bengali ? "নিচের কোনটি সঠিক?" : "Which of the following is correct?")}
+                  </p>
+                </div>
+              ) : null}
+              <ol className={styles.options}>
+                {mcq.options.map((option, optionIndex) => (
+                  <li key={optionIndex} className={styles.option}>
+                    <span className={styles.optionKey}>{optionKey(optionIndex)}</span>
+                    <Rich html={option} />
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        );
+      };
+      const firstSub = subMcqs[0];
+      const restSubs = subMcqs.slice(1);
       return (
         <li
           key={`${item.questionId}-${label}`}
           className={sub ? styles.subQuestion : styles.question}
+          data-stimulus-group="true"
+          style={{ breakInside: "auto", pageBreakInside: "auto" }}
         >
-          <p className={styles.passageInstruction}>
-            {formatStimulusInstruction(
-              startNumber,
-              subMcqs.length,
-              bengali,
-              payload.instruction,
-            )}
-          </p>
-          {stripHtml(payload.stem ?? "") ? (
-            <div className={styles.questionStem}>
-              <Rich html={payload.stem} />
-            </div>
-          ) : null}
-          {subMcqs.map((mcq, mcqIndex) => {
-            const hasStatements = (mcq.statements ?? []).some((s) => stripHtml(s));
+          <div
+            data-stimulus-chunk="true"
+            style={{ breakInside: "avoid", pageBreakInside: "avoid" }}
+          >
+            <p className={styles.passageInstruction}>
+              {formatStimulusInstruction(
+                startNumber,
+                subMcqs.length,
+                bengali,
+                payload.instruction,
+              )}
+            </p>
+            {stripHtml(payload.stem ?? "") ? (
+              <div className={styles.questionStem}>
+                <Rich html={payload.stem} />
+              </div>
+            ) : null}
+            {firstSub ? renderSubMcq(firstSub, 0) : null}
+            {restSubs.length === 0 && options.answers === "inline" ? (
+              <InlineAnswer
+                payload={payload}
+                labels={labels}
+                optionKey={optionKey}
+                bengali={bengali}
+                questionTypeKey={item.snapshot.questionTypeKey}
+                startNumber={startNumber}
+                format={format}
+              />
+            ) : null}
+          </div>
+          {restSubs.map((mcq, offset) => {
+            const mcqIndex = offset + 1;
+            const isLast = mcqIndex === subMcqs.length - 1;
             return (
               <div
                 key={mcq.id || mcqIndex}
-                className={styles.questionHead}
-                style={{ marginTop: "4px" }}
+                data-stimulus-chunk="true"
+                style={{ breakInside: "avoid", pageBreakInside: "avoid" }}
               >
-                <span className={styles.number}>{format(startNumber + mcqIndex)}.</span>
-                <div className={styles.questionBody}>
-                  <div className={styles.questionStem}>
-                    <Rich html={mcq.stem} />
-                  </div>
-                  {hasStatements ? (
-                    <div style={{ margin: "2px 0 4px" }}>
-                      <ol style={{ listStyle: "none", paddingLeft: "14px", margin: 0 }}>
-                        {(mcq.statements ?? []).map((stmt, sIdx) =>
-                          stripHtml(stmt) ? (
-                            <li
-                              key={sIdx}
-                              style={{ display: "flex", gap: "6px", alignItems: "baseline" }}
-                            >
-                              <span>{romanOptionKey(sIdx)}.</span>
-                              <Rich html={stmt} />
-                            </li>
-                          ) : null,
-                        )}
-                      </ol>
-                      <p style={{ fontWeight: 600, margin: "2px 0 0" }}>
-                        {mcq.statementPrompt?.trim() ||
-                          (bengali ? "নিচের কোনটি সঠিক?" : "Which of the following is correct?")}
-                      </p>
-                    </div>
-                  ) : null}
-                  <ol className={styles.options}>
-                    {mcq.options.map((option, optionIndex) => (
-                      <li key={optionIndex} className={styles.option}>
-                        <span className={styles.optionKey}>{optionKey(optionIndex)}</span>
-                        <Rich html={option} />
-                      </li>
-                    ))}
-                  </ol>
-                </div>
+                {renderSubMcq(mcq, mcqIndex)}
+                {isLast && options.answers === "inline" ? (
+                  <InlineAnswer
+                    payload={payload}
+                    labels={labels}
+                    optionKey={optionKey}
+                    bengali={bengali}
+                    questionTypeKey={item.snapshot.questionTypeKey}
+                    startNumber={startNumber}
+                    format={format}
+                  />
+                ) : null}
               </div>
             );
           })}
-          {options.answers === "inline" ? (
-            <InlineAnswer
-              payload={payload}
-              labels={labels}
-              optionKey={optionKey}
-              bengali={bengali}
-              questionTypeKey={item.snapshot.questionTypeKey}
-              startNumber={startNumber}
-              format={format}
-            />
-          ) : null}
         </li>
       );
     }
