@@ -11,6 +11,7 @@ import {
   type PrimaryScanKind,
   type PrimaryScanOutput,
   type PrimaryScanPage,
+  type PrimaryScanSectionDraft,
 } from "@/lib/ai/primary-scan";
 import { recordAudit } from "@/lib/audit";
 import { getT } from "@/i18n/server";
@@ -25,6 +26,8 @@ import {
   type SectionTypeOption,
 } from "@/lib/group-kinds";
 import { canAccessPaper, resolvePaperScope } from "@/lib/paper-access";
+import { toBuilderItems } from "@/lib/paper-queries";
+import type { PaperBuilderItem } from "@/lib/paper-types";
 import {
   appendRowsToPaper,
   loadExamPaperTargets,
@@ -718,6 +721,7 @@ export async function addPrimaryScanToPaper(input: {
   slotId?: string | null;
   setName?: string | null;
   saveToBank: boolean;
+  allowDuplicateKinds?: boolean;
 }): Promise<PrimaryScanPaperResult> {
   const t = await getT();
   const fail = (error: string): PrimaryScanPaperResult => ({
@@ -895,7 +899,7 @@ export async function addPrimaryScanToPaper(input: {
     const kindDef = allowed.get(section.groupKind);
     if (!kindDef) continue;
 
-    if (usedKinds.has(section.groupKind)) {
+    if (!input.allowDuplicateKinds && usedKinds.has(section.groupKind)) {
       skipped += section.items.length;
       results.push({
         groupKind: section.groupKind,
@@ -1069,5 +1073,121 @@ export async function addPrimaryScanToPaper(input: {
     savedToBank,
     bankError,
     sections: results,
+  };
+}
+
+/** Loads a finished primary scan job for inline review inside Paper Builder. */
+export async function loadPrimaryScanForBuilder(jobId: string): Promise<
+  | {
+      ok: true;
+      jobId: string;
+      sections: PrimaryScanSectionDraft[];
+      allowedKinds: PrimaryScanKind[];
+      chapters: { id: string; title: string; titleBn: string | null }[];
+      committedSections: string[];
+    }
+  | { ok: false; error: string }
+> {
+  const t = await getT();
+  const tenant = await requireTenant();
+  if (!can(tenant, PERMISSIONS.questionImport)) {
+    return {
+      ok: false,
+      error: t("You do not have permission to scan question papers."),
+    };
+  }
+  const target = await resolvePrimaryScanTarget(tenant, jobId);
+  if (!target.ok) return { ok: false, error: target.error };
+
+  const chapters = await db.chapter.findMany({
+    where: { classSubjectId: target.link.id },
+    orderBy: { order: "asc" },
+    select: { id: true, title: true, titleBn: true },
+  });
+
+  return {
+    ok: true,
+    jobId: target.job.id,
+    sections: Array.isArray(target.output.sections) ? target.output.sections : [],
+    allowedKinds: Array.isArray(target.output.allowedKinds)
+      ? target.output.allowedKinds
+      : [],
+    chapters,
+    committedSections: Array.isArray(target.output.committedSections)
+      ? target.output.committedSections
+      : [],
+  };
+}
+
+/** Adds reviewed primary scan sections directly into the open draft paper. */
+export async function addPrimaryScanSectionsToCurrentPaper(input: {
+  paperId: string;
+  jobId: string;
+  sections: PrimaryScanSectionInput[];
+  saveToBank: boolean;
+}): Promise<
+  | { ok: true; added: number; items: PaperBuilderItem[] }
+  | { ok: false; error: string }
+> {
+  const t = await getT();
+  const tenant = await requireTenant();
+  const result = await addPrimaryScanToPaper({
+    jobId: input.jobId,
+    paperId: input.paperId,
+    sections: input.sections,
+    saveToBank: input.saveToBank,
+    allowDuplicateKinds: true,
+  });
+  if (!result.ok) {
+    return { ok: false, error: result.error ?? t("Could not add scanned questions.") };
+  }
+
+  const paper = await db.paper.findFirst({
+    where: {
+      id: input.paperId,
+      institutionId: tenant.institution.id,
+      deletedAt: null,
+    },
+    select: {
+      items: {
+        orderBy: { position: "asc" },
+        select: {
+          questionId: true,
+          marks: true,
+          snapshot: true,
+          sectionId: true,
+          question: {
+            select: {
+              id: true,
+              deletedAt: true,
+              type: true,
+              language: true,
+              marks: true,
+              payload: true,
+              fingerprint: true,
+              source: true,
+              sourceType: true,
+              questionTypeKey: true,
+              version: true,
+              classId: true,
+              subjectId: true,
+              classSubjectId: true,
+              chapterId: true,
+              lessonId: true,
+              institutionId: true,
+              createdById: true,
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!paper) return { ok: false, error: t("That paper is unavailable.") };
+
+  revalidatePath(`/papers/${input.paperId}/edit`);
+  return {
+    ok: true,
+    added: result.added,
+    items: toBuilderItems(paper.items),
   };
 }

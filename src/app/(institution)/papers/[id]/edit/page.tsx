@@ -302,8 +302,7 @@ export default async function PaperBuilderPage({
       scan={{
         enabled:
           can(tenant, PERMISSIONS.questionImport) &&
-          Boolean(classSubject) &&
-          !isPrimaryPaper,
+          Boolean(classSubject),
         configured: aiConfig.ok,
         quota: {
           used: scanQuota.used,

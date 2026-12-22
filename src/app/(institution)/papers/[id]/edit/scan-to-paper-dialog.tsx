@@ -4,6 +4,7 @@ import * as React from "react";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { ExtractionReviewForm } from "@/components/questions/extraction-review-form";
+import { PrimaryScanReview } from "@/components/primary/primary-scan-review";
 import {
   ScanUploader,
   scanMimeOf,
@@ -20,7 +21,18 @@ import {
 } from "@/components/ui/dialog";
 import { useT } from "@/i18n/client";
 import type { ExtractedQuestion, ExtractionTypeHint } from "@/lib/ai/extract";
+import type {
+  PrimaryScanKind,
+  PrimaryScanSectionDraft,
+} from "@/lib/ai/primary-scan";
 import type { PaperBuilderItem } from "@/lib/paper-types";
+import {
+  addPrimaryScanSectionsToCurrentPaper,
+  createPrimaryScanBatch,
+  loadPrimaryScanForBuilder,
+  readPrimaryScanPage,
+  uploadPrimaryScanPage,
+} from "@/lib/primary-scan-actions";
 import {
   addScanQuestionsToCurrentPaper,
   commitInstitutionExtraction,
@@ -41,6 +53,14 @@ type ReviewData = {
   typeLabels: Record<string, string>;
 };
 
+type PrimaryReviewData = {
+  jobId: string;
+  sections: PrimaryScanSectionDraft[];
+  allowedKinds: PrimaryScanKind[];
+  chapters: { id: string; title: string; titleBn: string | null }[];
+  committedSections: string[];
+};
+
 export function ScanToPaperDialog({
   open,
   onOpenChange,
@@ -53,6 +73,7 @@ export function ScanToPaperDialog({
   classSubjectId,
   configured,
   quota,
+  isPrimaryPaper = false,
   onFlush,
   onAdded,
 }: {
@@ -67,6 +88,7 @@ export function ScanToPaperDialog({
   classSubjectId: string;
   configured: boolean;
   quota: ScanUploaderQuota;
+  isPrimaryPaper?: boolean;
   onFlush: () => Promise<boolean>;
   onAdded: (items: PaperBuilderItem[], added: number) => void;
 }) {
@@ -74,10 +96,13 @@ export function ScanToPaperDialog({
   const [captureImages, setCaptureImages] = React.useState(false);
   const [loadingReview, setLoadingReview] = React.useState(false);
   const [review, setReview] = React.useState<ReviewData | null>(null);
+  const [primaryReview, setPrimaryReview] =
+    React.useState<PrimaryReviewData | null>(null);
 
   React.useEffect(() => {
     if (!open) {
       setReview(null);
+      setPrimaryReview(null);
       setLoadingReview(false);
     }
   }, [open]);
@@ -86,6 +111,70 @@ export function ScanToPaperDialog({
     if (!classId || !classSubjectId) {
       return { ok: false, error: t("Choose a class and subject first.") };
     }
+    if (isPrimaryPaper) {
+      const batch = await createPrimaryScanBatch({
+        classId,
+        classSubjectId,
+        files: files.map((file) => ({
+          name: file.name,
+          mimeType: scanMimeOf(file),
+        })),
+      });
+      if (!batch.ok) return { ok: false, error: batch.error };
+
+      let readCount = 0;
+      let failed = 0;
+      const uploaded: boolean[] = [];
+
+      for (let index = 0; index < files.length; index += 1) {
+        report.uploading(index);
+        const form = new FormData();
+        form.append("file", files[index]);
+        const result = await uploadPrimaryScanPage(batch.jobId, index, form);
+        uploaded[index] = result.ok;
+        if (!result.ok) {
+          failed += 1;
+          report.failed(index, result.error);
+        }
+      }
+
+      for (let index = 0; index < files.length; index += 1) {
+        if (!uploaded[index]) continue;
+
+        report.reading(index);
+        const read = await readPrimaryScanPage(batch.jobId, index);
+        if (!read.ok) {
+          failed += 1;
+          report.failed(index, read.error);
+          continue;
+        }
+
+        readCount += 1;
+        report.done(index, read.items);
+      }
+
+      if (readCount === 0) {
+        return {
+          ok: false,
+          error: t(
+            "No page could be read. Check the images and try again — failed pages are not charged.",
+          ),
+        };
+      }
+
+      return {
+        ok: true,
+        path: batch.jobId,
+        note:
+          failed > 0
+            ? t.plural(failed, {
+                one: "{count} page could not be read. You can review the rest now and scan it again.",
+                other: "{count} pages could not be read. You can review the rest now and scan them again.",
+              })
+            : undefined,
+      };
+    }
+
     const batch = await createInstitutionScanBatch({
       classId,
       classSubjectId,
@@ -153,6 +242,21 @@ export function ScanToPaperDialog({
   async function openReview(jobId: string) {
     setLoadingReview(true);
     try {
+      if (isPrimaryPaper) {
+        const result = await loadPrimaryScanForBuilder(jobId);
+        if (!result.ok) {
+          toast.error(result.error);
+          return;
+        }
+        setPrimaryReview({
+          jobId: result.jobId,
+          sections: result.sections,
+          allowedKinds: result.allowedKinds,
+          chapters: result.chapters,
+          committedSections: result.committedSections,
+        });
+        return;
+      }
       const result = await loadInstitutionExtractionForBuilder(jobId);
       if (!result.ok) {
         toast.error(result.error);
@@ -172,24 +276,29 @@ export function ScanToPaperDialog({
     }
   }
 
+  const inReview = Boolean(review || primaryReview);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex flex-wrap items-center gap-2">
-            {review ? (
+            {inReview ? (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => setReview(null)}
+                onClick={() => {
+                  setReview(null);
+                  setPrimaryReview(null);
+                }}
               >
                 <ArrowLeft className="size-4" />
                 {t("Back")}
               </Button>
             ) : null}
             <span>
-              {review ? t("Review scanned questions") : t("Scan a paper")}
+              {inReview ? t("Review scanned questions") : t("Scan a paper")}
             </span>
           </DialogTitle>
           <DialogDescription>
@@ -205,6 +314,38 @@ export function ScanToPaperDialog({
             <Loader2 className="size-4 animate-spin" />
             {t("Loading…")}
           </div>
+        ) : primaryReview ? (
+          <PrimaryScanReview
+            jobId={primaryReview.jobId}
+            sections={primaryReview.sections}
+            allowedKinds={primaryReview.allowedKinds}
+            chapters={primaryReview.chapters}
+            committedSections={primaryReview.committedSections}
+            alreadyCommitted={false}
+            directPaper={{
+              paperId,
+              paperTitle,
+              onAddToPaper: async (input) => {
+                const flushed = await onFlush();
+                if (!flushed) {
+                  return {
+                    ok: false,
+                    error: t("Your latest changes could not be saved. Try again."),
+                  };
+                }
+                const res = await addPrimaryScanSectionsToCurrentPaper({
+                  paperId,
+                  jobId: primaryReview.jobId,
+                  sections: input.sections,
+                  saveToBank: input.saveToBank,
+                });
+                if (!res.ok) return res;
+                onAdded(res.items, res.added);
+                onOpenChange(false);
+                return { ok: true, added: res.added };
+              },
+            }}
+          />
         ) : review ? (
           <ExtractionReviewForm
             jobId={review.jobId}
@@ -267,7 +408,11 @@ export function ScanToPaperDialog({
               })
             }
             start={start}
-            imageCapture={{ checked: captureImages, onChange: setCaptureImages }}
+            imageCapture={
+              isPrimaryPaper
+                ? undefined
+                : { checked: captureImages, onChange: setCaptureImages }
+            }
             onComplete={(result) => {
               if (result.note) toast.info(result.note);
               void openReview(result.path);

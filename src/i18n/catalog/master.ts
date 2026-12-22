@@ -1931,4 +1931,8 @@ export const master = {
   "Box grid": "বক্স ছক",
   "Name & Roll box": "নাম ও রোল বক্স",
   "Student name and roll box": "শিক্ষার্থীর নাম ও রোল বক্স",
+  "Also save to Primary sections": "প্রাথমিক বিভাগেও সংরক্ষণ করুন",
+  "Add {count} item to this paper": "এই প্রশ্নপত্রে {count}টি আইটেম যোগ করুন",
+  "Add {count} items to this paper": "এই প্রশ্নপত্রে {count}টি আইটেম যোগ করুন",
+  "Could not add scanned questions.": "স্ক্যান করা প্রশ্নগুলো যোগ করা যায়নি।",
 };

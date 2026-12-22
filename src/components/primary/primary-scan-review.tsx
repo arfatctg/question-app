@@ -126,6 +126,7 @@ export function PrimaryScanReview({
   savedLabel,
   anotherHref = "/add?tab=scan&mode=primary",
   anotherLabel,
+  directPaper,
 }: {
   jobId: string;
   sections: PrimaryScanSectionDraft[];
@@ -144,6 +145,15 @@ export function PrimaryScanReview({
   savedLabel?: string;
   anotherHref?: string;
   anotherLabel?: string;
+  /** When opened inside Paper Builder ("Scan to Add"), adds directly to that paper. */
+  directPaper?: {
+    paperId: string;
+    paperTitle: string;
+    onAddToPaper: (input: {
+      sections: PrimaryScanSectionInput[];
+      saveToBank: boolean;
+    }) => Promise<{ ok: true; added: number } | { ok: false; error: string }>;
+  };
 }) {
   const t = useT();
   const router = useRouter();
@@ -161,6 +171,7 @@ export function PrimaryScanReview({
   const [paperSections, setPaperSections] = React.useState<
     PrimaryScanSectionInput[]
   >([]);
+  const [saveToBank, setSaveToBank] = React.useState(true);
   const nextKey = React.useRef(sections.reduce((sum, s) => sum + s.items.length, 0));
 
   const kindFor = React.useCallback(
@@ -432,6 +443,31 @@ export function PrimaryScanReview({
     }
     setPaperSections(built.sections);
     setPaperOpen(true);
+  }
+
+  async function addDirectToPaper() {
+    if (!directPaper) return;
+    if (unplaced > 0) {
+      toast.error(t("Place every item in a section before adding it."));
+      return;
+    }
+    const built = buildPayload(drafts.filter((draft) => draft.kind));
+    if (!built.ok) {
+      toast.error(built.error);
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await directPaper.onAddToPaper({
+        sections: built.sections,
+        saveToBank,
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+      }
+    } finally {
+      setSaving(false);
+    }
   }
 
   function paperDone(result: PrimaryScanPaperResult) {
@@ -909,42 +945,72 @@ export function PrimaryScanReview({
             </p>
           ) : null}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {showPaper ? (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={saving || totalItems === 0}
-              onClick={openPaper}
-            >
-              <FilePlus2 />
-              {t("Add to paper")}
-            </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="brand"
-            disabled={saving || totalItems === 0 || !unsaved}
-            onClick={submit}
-          >
-            {saving ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
-            {saving
-              ? t("Adding…")
-              : t.plural(
-                  drafts.reduce(
-                    (sum, draft) =>
-                      sum +
-                      draft.rows.filter(
-                        (row) => row.prompt.trim() && row.checked,
-                      ).length,
-                    0,
-                  ),
-                  {
-                    one: "Add {count} item to Primary sections",
-                    other: "Add {count} items to Primary sections",
-                  },
-                )}
-          </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          {directPaper ? (
+            <>
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={saveToBank}
+                  onChange={(e) => setSaveToBank(e.target.checked)}
+                  className="size-4 accent-brand"
+                />
+                <span>{t("Also save to Primary sections")}</span>
+              </label>
+              <Button
+                type="button"
+                variant="brand"
+                disabled={saving || totalItems === 0}
+                onClick={addDirectToPaper}
+              >
+                {saving ? <Loader2 className="animate-spin" /> : <FilePlus2 />}
+                {saving
+                  ? t("Adding…")
+                  : t.plural(totalItems, {
+                      one: "Add {count} item to this paper",
+                      other: "Add {count} items to this paper",
+                    })}
+              </Button>
+            </>
+          ) : (
+            <>
+              {showPaper ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={saving || totalItems === 0}
+                  onClick={openPaper}
+                >
+                  <FilePlus2 />
+                  {t("Add to paper")}
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                variant="brand"
+                disabled={saving || totalItems === 0 || !unsaved}
+                onClick={submit}
+              >
+                {saving ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
+                {saving
+                  ? t("Adding…")
+                  : t.plural(
+                      drafts.reduce(
+                        (sum, draft) =>
+                          sum +
+                          draft.rows.filter(
+                            (row) => row.prompt.trim() && row.checked,
+                          ).length,
+                        0,
+                      ),
+                      {
+                        one: "Add {count} item to Primary sections",
+                        other: "Add {count} items to Primary sections",
+                      },
+                    )}
+              </Button>
+            </>
+          )}
         </div>
       </div>
 

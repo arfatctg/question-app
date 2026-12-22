@@ -2386,6 +2386,7 @@ export function PaperBuilder({
           classSubjectId={scan.classSubjectId}
           configured={scan.configured}
           quota={scan.quota}
+          isPrimaryPaper={isPrimaryPaper}
           onFlush={flush}
           onAdded={(nextItems, added) => {
             applyLayout(nextItems, sections);
