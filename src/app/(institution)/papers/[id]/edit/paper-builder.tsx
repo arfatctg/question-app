@@ -2281,7 +2281,7 @@ export function PaperBuilder({
           aria-label={t("Scan to Add")}
           className="fixed right-5 bottom-5 z-40 flex size-16 flex-col items-center justify-center gap-0.5 rounded-full bg-brand px-2 text-center text-white shadow-lg transition hover:opacity-95 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
         >
-          <Plus className="size-4" />
+          <ScanLine className="size-4" />
           <span className="text-[10px] leading-tight font-semibold">
             {t("Scan to Add")}
           </span>

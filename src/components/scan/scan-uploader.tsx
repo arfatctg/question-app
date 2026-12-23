@@ -14,13 +14,6 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { useT } from "@/i18n/client";
 
 export const MAX_SCAN_PAGES = 20;
@@ -110,6 +103,8 @@ export function ScanUploader({
   countLabel,
   start,
   allowImageCapture = false,
+  stickyFooter = false,
+  onCancel,
   onComplete,
 }: {
   title: string;
@@ -121,6 +116,9 @@ export function ScanUploader({
   start: ScanUploaderStart;
   /** Enables a per-page "Have image" checkbox on photo rows. */
   allowImageCapture?: boolean;
+  /** Renders a sticky bottom action bar (used inside the Paper Builder modal). */
+  stickyFooter?: boolean;
+  onCancel?: () => void;
   /** Overrides default router navigation when used inside a modal. */
   onComplete?: (result: { path: string; note?: string }) => void;
 }) {
@@ -395,342 +393,379 @@ export function ScanUploader({
         );
   const readingRow = rows[activePage];
 
-  return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
-      <Card>
-        <CardHeader>
-          <CardTitle>{title}</CardTitle>
-          <CardDescription>{description}</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {!configured ? (
-            <p className="rounded-2xl bg-surface px-4 py-3 text-sm text-muted-foreground">
+  const actionBarContent = (
+    <div className="flex flex-col gap-2.5">
+      {busy ? (
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+            <span>
+              {readingRow?.status === "uploading"
+                ? t("Uploading page {current} of {total}…", {
+                    current: activePage + 1,
+                    total: rows.length,
+                  })
+                : t("Reading page {current} of {total}…", {
+                    current: activePage + 1,
+                    total: rows.length,
+                  })}
+            </span>
+            <span className="tabular-nums">{overall}%</span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-surface">
+            <div
+              className="h-full rounded-full bg-brand transition-all"
+              style={{ width: `${overall}%` }}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">
+          {t(
+            "Each page counts as one scan. A page that fails to read is refunded.",
+          )}
+        </p>
+        <div className="flex items-center gap-2">
+          {onCancel ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={onCancel}
+            >
+              {t("Cancel")}
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="brand"
+            size={stickyFooter ? "sm" : "default"}
+            disabled={disabled || busy || rows.length === 0}
+            onClick={begin}
+          >
+            {busy ? <Loader2 className="animate-spin" /> : <ScanLine />}
+            {busy
+              ? t("Reading pages…")
+              : rows.length > 0
+                ? t.plural(rows.length, {
+                    one: "Read {count} page",
+                    other: "Read {count} pages",
+                  })
+                : t("Add pages")}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const mainGrid = (
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
+      <div className="flex flex-col gap-4 rounded-2xl border border-border/80 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+        <div className="space-y-1">
+          <h2 className="text-base font-semibold text-foreground">{title}</h2>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {description}
+          </p>
+        </div>
+
+        {!configured ? (
+          <p className="rounded-xl border border-border/70 bg-surface/50 px-3.5 py-2.5 text-xs text-muted-foreground">
+            {t(
+              "Question scanning has not been set up by the platform team yet. You can still add questions by hand.",
+            )}
+          </p>
+        ) : null}
+
+        {error ? (
+          <p
+            role="alert"
+            className="rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
+          >
+            {t.text(error)}
+          </p>
+        ) : null}
+
+        <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+          <div
+            onDragOver={(event) => {
+              event.preventDefault();
+              setDropping(true);
+            }}
+            onDragLeave={() => setDropping(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDropping(false);
+              if (!busy) addFiles(event.dataTransfer.files);
+            }}
+            className={`flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-5 py-7 text-center transition ${
+              dropping
+                ? "border-brand bg-brand/5"
+                : "border-border bg-surface/40 hover:border-border/90"
+            }`}
+          >
+            <div className="flex size-10 items-center justify-center rounded-xl bg-white text-brand shadow-2xs ring-1 ring-border/70">
+              <UploadCloud className="size-5" />
+            </div>
+            <p className="text-sm font-medium text-foreground">
+              {t("Drop pages here, or choose files")}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t("PNG, JPEG, WebP or PDF · up to 10 MB each.")}
+            </p>
+            <input
+              ref={inputRef}
+              type="file"
+              multiple
+              accept=".pdf,image/png,image/jpeg,image/webp,image/gif,application/pdf"
+              disabled={disabled || busy || rows.length >= MAX_SCAN_PAGES}
+              className="sr-only"
+              onChange={(event) => addFiles(event.target.files)}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-1 rounded-xl bg-white"
+              disabled={disabled || busy || rows.length >= MAX_SCAN_PAGES}
+              onClick={() => inputRef.current?.click()}
+            >
+              <Plus />
+              {t("Add pages")}
+            </Button>
+          </div>
+
+          {!disabled ? (
+            <div className="flex flex-col items-center justify-center rounded-xl border border-border/80 bg-surface/30 p-3.5 text-center">
+              {qrSession?.qrDataUrl ? (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={qrSession.qrDataUrl}
+                    alt="QR"
+                    className="size-28 rounded-lg bg-white p-1 ring-1 ring-border/60"
+                  />
+                  <span className="mt-2 flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                    <Camera className="size-3.5 text-brand" />
+                    {t("Phone camera")}
+                  </span>
+                </>
+              ) : (
+                <Loader2 className="size-6 animate-spin text-muted-foreground" />
+              )}
+            </div>
+          ) : null}
+        </div>
+
+        {rows.length > 0 ? (
+          <ol className="flex flex-col gap-2">
+            {rows.map((row, index) => {
+              const movable =
+                !busy && (row.status === "ready" || row.status === "failed");
+              return (
+                <li
+                  key={row.id}
+                  draggable={movable}
+                  onDragStart={() => setDragFrom(index)}
+                  onDragEnd={() => {
+                    setDragFrom(null);
+                    setDragOver(null);
+                  }}
+                  onDragOver={(event) => {
+                    if (!movable || dragFrom === null) return;
+                    event.preventDefault();
+                    setDragOver(index);
+                    if (dragFrom !== index) {
+                      moveRow(dragFrom, index);
+                      setDragFrom(index);
+                    }
+                  }}
+                  onDragLeave={() =>
+                    setDragOver((prev) => (prev === index ? null : prev))
+                  }
+                  className={`flex items-center gap-3 rounded-xl border bg-surface/30 p-2.5 transition ${
+                    dragOver === index
+                      ? "border-brand/60 bg-brand/5"
+                      : "border-border/80 hover:border-border"
+                  }`}
+                >
+                  <span
+                    className={`flex items-center text-muted-foreground ${
+                      movable ? "cursor-grab" : "opacity-40"
+                    }`}
+                    aria-label={t("Drag to reorder")}
+                  >
+                    <GripVertical className="size-4" />
+                  </span>
+
+                  <div className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/80 bg-white">
+                    {row.preview ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={row.preview}
+                        alt={t("Page {number}", { number: index + 1 })}
+                        className="size-full object-cover"
+                      />
+                    ) : (
+                      <FileText className="size-5 text-muted-foreground" />
+                    )}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-foreground">
+                        {t("Page {number}", { number: index + 1 })}
+                      </span>
+                      <PageBadge
+                        status={row.status}
+                        found={row.found}
+                        countLabel={countLabel}
+                      />
+                    </div>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {row.file.name}
+                    </p>
+                    {row.status === "ready" ? null : (
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface">
+                        <div
+                          className={`h-full rounded-full transition-all ${
+                            row.status === "failed"
+                              ? "bg-destructive"
+                              : row.status === "done"
+                                ? "bg-emerald-500"
+                                : "bg-brand"
+                          }`}
+                          style={{ width: `${row.progress}%` }}
+                        />
+                      </div>
+                    )}
+                    {row.error ? (
+                      <p className="mt-1 text-xs text-destructive">
+                        {t.text(row.error)}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  {allowImageCapture && isImage(row.file) ? (
+                    <label
+                      onClick={(event) => event.stopPropagation()}
+                      title={t(
+                        "Pictures are cropped from this page and placed inside their question.",
+                      )}
+                      className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                        row.captureImages
+                          ? "border-brand/60 bg-brand/5 text-brand"
+                          : "border-border/80 bg-white text-muted-foreground hover:border-border hover:text-foreground"
+                      } ${movable ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={row.captureImages}
+                        disabled={!movable}
+                        onChange={(event) =>
+                          patchRow(row.id, {
+                            captureImages: event.target.checked,
+                          })
+                        }
+                        className="size-3.5 accent-brand"
+                      />
+                      <span>{t("Have image")}</span>
+                    </label>
+                  ) : null}
+
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={!movable}
+                    aria-label={t("Remove")}
+                    onClick={() => removeRow(row.id)}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                </li>
+              );
+            })}
+          </ol>
+        ) : null}
+
+        {!stickyFooter && rows.length > 0 ? (
+          <div className="border-t border-border/70 pt-4">
+            {actionBarContent}
+          </div>
+        ) : null}
+      </div>
+
+      <aside className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2.5 rounded-2xl border border-border/80 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+          <div className="space-y-0.5">
+            <h3 className="text-sm font-semibold text-foreground">
+              {t("Your scan allowance")}
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              {t("Scans are counted per page and reset every month.")}
+            </p>
+          </div>
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-surface/40 px-3 py-2 text-xs">
+            <span className="font-medium text-muted-foreground">
+              {t("Used this month")}
+            </span>
+            <Badge variant={exhausted ? "danger" : "muted"}>
+              {quota.limit === null
+                ? t("{used} scans · unlimited", { used: quota.used })
+                : t("{used} of {limit}", {
+                    used: quota.used,
+                    limit: quota.limit,
+                  })}
+            </Badge>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {t("Resets {date}.", { date: quota.resetsOn })}
+          </p>
+          {quota.remaining !== null && quota.remaining > 0 ? (
+            <p className="text-xs font-medium text-foreground">
+              {t.plural(quota.remaining, {
+                one: "{count} scan left.",
+                other: "{count} scans left.",
+              })}
+            </p>
+          ) : null}
+          {exhausted && quota.limit !== 0 ? (
+            <p className="text-xs text-destructive">
               {t(
-                "Question scanning has not been set up by the platform team yet. You can still add questions by hand.",
+                "You have used every scan for this month. Ask the platform team for a larger plan, or add questions by hand.",
               )}
             </p>
           ) : null}
+        </div>
 
-          {error ? (
-            <p
-              role="alert"
-              className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
-            >
-              {t.text(error)}
-            </p>
-          ) : null}
-
-          <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
-            <div
-              onDragOver={(event) => {
-                event.preventDefault();
-                setDropping(true);
-              }}
-              onDragLeave={() => setDropping(false)}
-              onDrop={(event) => {
-                event.preventDefault();
-                setDropping(false);
-                if (!busy) addFiles(event.dataTransfer.files);
-              }}
-              className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed px-6 py-8 text-center transition ${
-                dropping
-                  ? "border-brand bg-brand-50/60"
-                  : "border-border bg-surface"
-              }`}
-            >
-              <UploadCloud className="size-6 text-muted-foreground" />
-              <p className="text-sm font-medium">
-                {t("Drop pages here, or choose files")}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {t("PNG, JPEG, WebP or PDF · up to 10 MB each.")}
-              </p>
-              <input
-                ref={inputRef}
-                type="file"
-                multiple
-                accept=".pdf,image/png,image/jpeg,image/webp,image/gif,application/pdf"
-                disabled={disabled || busy || rows.length >= MAX_SCAN_PAGES}
-                className="sr-only"
-                onChange={(event) => addFiles(event.target.files)}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={disabled || busy || rows.length >= MAX_SCAN_PAGES}
-                onClick={() => inputRef.current?.click()}
-              >
-                <Plus />
-                {t("Add pages")}
-              </Button>
-            </div>
-
-            {!disabled ? (
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-border/70 bg-white p-4 text-center">
-                {qrSession?.qrDataUrl ? (
-                  <>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={qrSession.qrDataUrl}
-                      alt="QR"
-                      className="size-28"
-                    />
-                    <span className="mt-1.5 flex items-center gap-1 text-xs font-medium text-muted-foreground">
-                      <Camera className="size-3.5" />
-                      {t("Phone camera")}
-                    </span>
-                  </>
-                ) : (
-                  <Loader2 className="size-6 animate-spin text-muted-foreground" />
-                )}
-              </div>
-            ) : null}
-          </div>
-
-          {rows.length > 0 ? (
-            <ol className="flex flex-col gap-2">
-              {rows.map((row, index) => {
-                const movable =
-                  !busy && (row.status === "ready" || row.status === "failed");
-                return (
-                  <li
-                    key={row.id}
-                    draggable={movable}
-                    onDragStart={() => setDragFrom(index)}
-                    onDragEnd={() => {
-                      setDragFrom(null);
-                      setDragOver(null);
-                    }}
-                    onDragOver={(event) => {
-                      if (!movable || dragFrom === null) return;
-                      event.preventDefault();
-                      setDragOver(index);
-                      if (dragFrom !== index) {
-                        moveRow(dragFrom, index);
-                        setDragFrom(index);
-                      }
-                    }}
-                    onDragLeave={() =>
-                      setDragOver((prev) => (prev === index ? null : prev))
-                    }
-                    className={`flex items-center gap-3 rounded-2xl border bg-card p-3 transition ${
-                      dragOver === index
-                        ? "border-brand/60"
-                        : "border-border/70"
-                    }`}
-                  >
-                    <span
-                      className={`flex items-center text-muted-foreground ${
-                        movable ? "cursor-grab" : "opacity-40"
-                      }`}
-                      aria-label={t("Drag to reorder")}
-                    >
-                      <GripVertical className="size-4" />
-                    </span>
-
-                    <div className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/70 bg-surface">
-                      {row.preview ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={row.preview}
-                          alt={t("Page {number}", { number: index + 1 })}
-                          className="size-full object-cover"
-                        />
-                      ) : (
-                        <FileText className="size-5 text-muted-foreground" />
-                      )}
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium">
-                          {t("Page {number}", { number: index + 1 })}
-                        </span>
-                        <PageBadge
-                          status={row.status}
-                          found={row.found}
-                          countLabel={countLabel}
-                        />
-                      </div>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {row.file.name}
-                      </p>
-                      {row.status === "ready" ? null : (
-                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface">
-                          <div
-                            className={`h-full rounded-full transition-all ${
-                              row.status === "failed"
-                                ? "bg-destructive"
-                                : row.status === "done"
-                                  ? "bg-emerald-500"
-                                  : "bg-brand"
-                            }`}
-                            style={{ width: `${row.progress}%` }}
-                          />
-                        </div>
-                      )}
-                      {row.error ? (
-                        <p className="mt-1 text-xs text-destructive">
-                          {t.text(row.error)}
-                        </p>
-                      ) : null}
-                    </div>
-
-                    {allowImageCapture && isImage(row.file) ? (
-                      <label
-                        onClick={(event) => event.stopPropagation()}
-                        title={t(
-                          "Pictures are cropped from this page and placed inside their question.",
-                        )}
-                        className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
-                          row.captureImages
-                            ? "border-brand/60 bg-brand/5 text-brand"
-                            : "border-border/70 bg-white text-muted-foreground hover:border-border hover:text-foreground"
-                        } ${movable ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={row.captureImages}
-                          disabled={!movable}
-                          onChange={(event) =>
-                            patchRow(row.id, {
-                              captureImages: event.target.checked,
-                            })
-                          }
-                          className="size-3.5 accent-brand"
-                        />
-                        <span>{t("Have image")}</span>
-                      </label>
-                    ) : null}
-
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      disabled={!movable}
-                      aria-label={t("Remove")}
-                      onClick={() => removeRow(row.id)}
-                    >
-                      <Trash2 />
-                    </Button>
-                  </li>
-                );
-              })}
-            </ol>
-          ) : null}
-
-          {rows.length > 0 ? (
-            <div className="flex flex-col gap-3 border-t border-border/70 pt-4">
-              {busy ? (
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-                    <span>
-                      {readingRow?.status === "uploading"
-                        ? t("Uploading page {current} of {total}…", {
-                            current: activePage + 1,
-                            total: rows.length,
-                          })
-                        : t("Reading page {current} of {total}…", {
-                            current: activePage + 1,
-                            total: rows.length,
-                          })}
-                    </span>
-                    <span>{overall}%</span>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-surface">
-                    <div
-                      className="h-full rounded-full bg-brand transition-all"
-                      style={{ width: `${overall}%` }}
-                    />
-                  </div>
-                </div>
-              ) : null}
-
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-muted-foreground">
-                  {t(
-                    "Each page counts as one scan. A page that fails to read is refunded.",
-                  )}
-                </p>
-                <Button
-                  type="button"
-                  variant="brand"
-                  disabled={disabled || busy}
-                  onClick={begin}
-                >
-                  {busy ? <Loader2 className="animate-spin" /> : <ScanLine />}
-                  {busy
-                    ? t("Reading pages…")
-                    : t.plural(rows.length, {
-                        one: "Read {count} page",
-                        other: "Read {count} pages",
-                      })}
-                </Button>
-              </div>
-            </div>
-          ) : null}
-        </CardContent>
-      </Card>
-
-      <aside className="flex flex-col gap-4">
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("Your scan allowance")}</CardTitle>
-            <CardDescription>
-              {t("Scans are counted per page and reset every month.")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-3 text-sm">
-              <span className="text-muted-foreground">
-                {t("Used this month")}
-              </span>
-              <Badge variant={exhausted ? "danger" : "muted"}>
-                {quota.limit === null
-                  ? t("{used} scans · unlimited", { used: quota.used })
-                  : t("{used} of {limit}", {
-                      used: quota.used,
-                      limit: quota.limit,
-                    })}
-              </Badge>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {t("Resets {date}.", { date: quota.resetsOn })}
-            </p>
-            {quota.remaining !== null && quota.remaining > 0 ? (
-              <p className="text-sm">
-                {t.plural(quota.remaining, {
-                  one: "{count} scan left.",
-                  other: "{count} scans left.",
-                })}
-              </p>
-            ) : null}
-            {exhausted && quota.limit !== 0 ? (
-              <p className="text-sm text-destructive">
-                {t(
-                  "You have used every scan for this month. Ask the platform team for a larger plan, or add questions by hand.",
-                )}
-              </p>
-            ) : null}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("How review works")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ol className="flex flex-col gap-2 text-sm text-muted-foreground">
-              {steps.map((step) => (
-                <li key={step}>{t.text(step)}</li>
-              ))}
-            </ol>
-          </CardContent>
-        </Card>
+        <div className="flex flex-col gap-2.5 rounded-2xl border border-border/80 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+          <h3 className="text-sm font-semibold text-foreground">
+            {t("How review works")}
+          </h3>
+          <ol className="flex flex-col gap-1.5 text-xs leading-relaxed text-muted-foreground">
+            {steps.map((step) => (
+              <li key={step}>{t.text(step)}</li>
+            ))}
+          </ol>
+        </div>
       </aside>
     </div>
   );
+
+  if (stickyFooter) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="flex-1 overflow-y-auto px-6 py-5">{mainGrid}</div>
+        <div className="shrink-0 border-t border-border/80 bg-surface/40 px-6 py-3.5">
+          {actionBarContent}
+        </div>
+      </div>
+    );
+  }
+
+  return mainGrid;
 }
 
 function PageBadge({
