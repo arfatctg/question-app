@@ -173,7 +173,7 @@ function pickQuestionsWithScope<
   selectedChapters: string[],
   customCounts: Record<string, number> | undefined,
 ): T[] {
-  if (mode === "custom" || countScope !== "per_chapter") {
+  if (countScope !== "per_chapter") {
     return pickQuestionsFromPool(candidates, mode, count, customCounts);
   }
 

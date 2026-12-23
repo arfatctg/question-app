@@ -256,7 +256,16 @@ export function AutoPaperWizard({ classes }: { classes: ClassOption[] }) {
       let estMarks = 0;
       const parts: { key: string; label: string; count: number }[] = [];
       for (const b of typeBuckets) {
-        const c = Math.min(customCounts[b.key] ?? 0, b.count);
+        const wanted = customCounts[b.key] ?? 0;
+        if (wanted <= 0) continue;
+        const c =
+          countScope === "per_chapter"
+            ? selectedChapters.reduce((sum, ch) => {
+                const chCount =
+                  ch.typeBuckets.find((tb) => tb.key === b.key)?.count ?? 0;
+                return sum + Math.min(wanted, chCount);
+              }, 0)
+            : Math.min(wanted, b.count);
         if (c > 0) {
           qCount += c;
           const avg = b.count > 0 ? b.totalMarks / b.count : 1;
@@ -324,6 +333,7 @@ export function AutoPaperWizard({ classes }: { classes: ClassOption[] }) {
     typeBuckets,
     customCounts,
     countScope,
+    selectedChapters,
     selectedChapterAvailCounts,
     totalCount,
     totalMcqAvailable,
@@ -953,6 +963,43 @@ export function AutoPaperWizard({ classes }: { classes: ClassOption[] }) {
                     </div>
                   ) : (
                     <>
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-4 py-2.5">
+                        <span className="text-xs font-semibold text-slate-600">
+                          {countScope === "per_chapter"
+                            ? t("Across {chapters} chapters", {
+                                chapters: fmtNum(selectedChapters.length),
+                              })
+                            : t("Total")}
+                        </span>
+                        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                          {(
+                            [
+                              { id: "total", label: t("Total") },
+                              { id: "per_chapter", label: t("Per chapter") },
+                            ] as const
+                          ).map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                setCountScope(opt.id);
+                                if (opt.id === "per_chapter" && totalCount > 10) {
+                                  setTotalCount(2);
+                                } else if (opt.id === "total" && totalCount < 10) {
+                                  setTotalCount(50);
+                                }
+                              }}
+                              className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                                countScope === opt.id
+                                  ? "bg-[var(--brand)] text-[var(--brand-foreground)]"
+                                  : "text-slate-600 hover:text-slate-900"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                       <div className="divide-y divide-slate-100">
                         {typeBuckets.map((b) => {
                           const current = customCounts[b.key] ?? 0;
