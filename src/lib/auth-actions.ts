@@ -792,13 +792,20 @@ export async function disableTwoFactor(
   return { success: t("Two-factor authentication has been disabled.") };
 }
 
+import {
+  INSTITUTION_TYPES,
+  mergeEnabledClassLevels,
+  type InstitutionTypeValue,
+} from "@/lib/institution-types";
+
 const registerSchema = z.object({
   institutionName: z.string().trim().min(2, "Enter your institution name.").max(120),
-  institutionType: z.enum(["SCHOOL", "COACHING_CENTER"]),
+  institutionType: z.enum(INSTITUTION_TYPES),
+  enabledClassLevels: z.array(z.number().int()).optional(),
   name: z.string().trim().min(2, "Enter your full name.").max(100),
   email: emailSchema,
   password: passwordSchema,
-  phone: z.string().trim().max(30).optional(),
+  phone: z.string().trim().min(6, "Enter a valid phone number.").max(30),
 });
 
 function slugifyName(name: string) {
@@ -882,11 +889,12 @@ export async function signInInline(input: {
 
 export async function registerInstitutionAccount(input: {
   institutionName: string;
-  institutionType: "SCHOOL" | "COACHING_CENTER";
+  institutionType: InstitutionTypeValue;
+  enabledClassLevels?: number[];
   name: string;
   email: string;
   password: string;
-  phone?: string;
+  phone: string;
   callbackUrl?: string;
 }): Promise<{ ok: true; redirectTo: string } | { error: string }> {
   const t = await getT();
@@ -896,8 +904,15 @@ export async function registerInstitutionAccount(input: {
     return { error: issue ? t.text(issue.message) : t("Invalid registration details.") };
   }
 
-  const { institutionName, institutionType, name, email, password, phone } =
-    parsed.data;
+  const {
+    institutionName,
+    institutionType,
+    enabledClassLevels,
+    name,
+    email,
+    password,
+    phone,
+  } = parsed.data;
 
   const existing = await db.user.findUnique({
     where: { email },
@@ -927,9 +942,10 @@ export async function registerInstitutionAccount(input: {
         slug,
         code,
         type: institutionType,
-        phone: phone || null,
+        phone,
         email,
         locale: defaultLocale,
+        settings: mergeEnabledClassLevels({}, enabledClassLevels ?? null) as object,
       },
       select: { id: true },
     });
@@ -938,6 +954,7 @@ export async function registerInstitutionAccount(input: {
       data: {
         email,
         name,
+        phone,
         passwordHash,
         locale: defaultLocale,
       },

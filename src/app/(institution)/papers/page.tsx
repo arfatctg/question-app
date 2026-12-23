@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
+import { filterClassesByEnabledLevels } from "@/lib/institution-types";
 import { deriveExamStatus } from "@/lib/exam-status";
 import { paperScopeWhere, resolvePaperScope } from "@/lib/paper-access";
 import type { PaperListFilters } from "@/lib/paper-list-filters";
@@ -96,7 +97,10 @@ async function loadPapers(filters: PaperListFilters) {
 
   return {
     papers,
-    classes,
+    classes: filterClassesByEnabledLevels(
+      classes,
+      tenant.institution.enabledClassLevels,
+    ),
     exams,
     years,
     canCreatePaper: can(tenant, PERMISSIONS.paperCreate),

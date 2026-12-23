@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
+import { ClassRangePicker } from "@/components/institution/class-range-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,6 +16,12 @@ import {
 } from "@/components/ui/select";
 import { useT } from "@/i18n/client";
 import { registerInstitutionAccount } from "@/lib/auth-actions";
+import {
+  DEFAULT_CLASS_LEVELS_BY_TYPE,
+  INSTITUTION_TYPES,
+  INSTITUTION_TYPE_LABEL,
+  type InstitutionTypeValue,
+} from "@/lib/institution-types";
 
 export function RegisterForm({
   callbackUrl,
@@ -28,9 +35,12 @@ export function RegisterForm({
   const t = useT();
   const router = useRouter();
   const [institutionName, setInstitutionName] = React.useState("");
-  const [institutionType, setInstitutionType] = React.useState<
-    "SCHOOL" | "COACHING_CENTER"
-  >("SCHOOL");
+  const [institutionType, setInstitutionType] =
+    React.useState<InstitutionTypeValue>("SCHOOL");
+  const [enabledClassLevels, setEnabledClassLevels] = React.useState<number[]>(
+    () => DEFAULT_CLASS_LEVELS_BY_TYPE.SCHOOL,
+  );
+  const [customClassesTouched, setCustomClassesTouched] = React.useState(false);
   const [name, setName] = React.useState("");
   const [phone, setPhone] = React.useState("");
   const [email, setEmail] = React.useState("");
@@ -46,6 +56,7 @@ export function RegisterForm({
       const res = await registerInstitutionAccount({
         institutionName,
         institutionType,
+        enabledClassLevels,
         name,
         email,
         password,
@@ -94,19 +105,38 @@ export function RegisterForm({
           <Label htmlFor="reg-inst-type">{t("Institution type")}</Label>
           <Select
             value={institutionType}
-            onValueChange={(v) =>
-              setInstitutionType(v as "SCHOOL" | "COACHING_CENTER")
-            }
+            onValueChange={(v) => {
+              const next = v as InstitutionTypeValue;
+              setInstitutionType(next);
+              if (!customClassesTouched) {
+                setEnabledClassLevels(DEFAULT_CLASS_LEVELS_BY_TYPE[next]);
+              }
+            }}
           >
             <SelectTrigger id="reg-inst-type" className="bg-white">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="SCHOOL">{t("School")}</SelectItem>
-              <SelectItem value="COACHING_CENTER">{t("Coaching center")}</SelectItem>
+              {INSTITUTION_TYPES.map((type) => (
+                <SelectItem key={type} value={type}>
+                  {t.text(INSTITUTION_TYPE_LABEL[type])}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <Label>{t("Classes taught")}</Label>
+        <ClassRangePicker
+          value={enabledClassLevels}
+          onChange={(next) => {
+            setCustomClassesTouched(true);
+            setEnabledClassLevels(next);
+          }}
+          compact
+        />
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -122,12 +152,17 @@ export function RegisterForm({
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="reg-phone">{t("Phone (optional)")}</Label>
+          <Label htmlFor="reg-phone">{t("Phone")}</Label>
           <Input
             id="reg-phone"
+            type="tel"
+            autoComplete="tel"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="01XXXXXXXXX"
+            minLength={6}
+            maxLength={30}
+            required
             className="bg-white"
           />
         </div>

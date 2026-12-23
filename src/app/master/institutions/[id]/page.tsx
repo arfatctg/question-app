@@ -35,10 +35,7 @@ const TABS: { key: string; label: MessageKey }[] = [
 
 type TabKey = (typeof TABS)[number]["key"];
 
-const typeLabel = {
-  SCHOOL: "School",
-  COACHING_CENTER: "Coaching centre",
-} as const;
+import { INSTITUTION_TYPE_LABEL } from "@/lib/institution-types";
 
 export default async function InstitutionDetailPage({
   params,
@@ -88,7 +85,7 @@ export default async function InstitutionDetailPage({
         title={institution.name}
         description={[
           institution.code,
-          t(typeLabel[institution.type]),
+          t.text(INSTITUTION_TYPE_LABEL[institution.type]),
           t.plural(institution._count.memberships, {
             one: "{count} staff member",
             other: "{count} staff",

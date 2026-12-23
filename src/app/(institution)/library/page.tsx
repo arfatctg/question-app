@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
+import { filterClassesByEnabledLevels } from "@/lib/institution-types";
 import { isPrimaryLevel } from "@/lib/group-kinds";
 import {
   emptyLibraryFilters,
@@ -37,7 +38,7 @@ export default async function LibraryPage({
     ? parseLibraryFilters(search)
     : emptyLibraryFilters("CQ");
 
-  const [initial, classes, links, sectionTypes] = await Promise.all([
+  const [initial, rawClasses, links, sectionTypes] = await Promise.all([
     listLibraryQuestions({
       institutionId: tenant.institution.id,
       userId: tenant.user.id,
@@ -67,6 +68,11 @@ export default async function LibraryPage({
     }),
     loadActiveSectionTypes(),
   ]);
+
+  const classes = filterClassesByEnabledLevels(
+    rawClasses,
+    tenant.institution.enabledClassLevels,
+  );
 
   // A class that shares another class's curriculum has no links of its own;
   // show the owner's subjects and chapters under the shared class.

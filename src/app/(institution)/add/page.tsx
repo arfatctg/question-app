@@ -10,6 +10,7 @@ import { generationDenial } from "@/lib/ai/generation-grant";
 import { webCapability } from "@/lib/ai/provider";
 import { loadVoiceConfig } from "@/lib/ai/voice";
 import { db } from "@/lib/db";
+import { filterClassesByEnabledLevels } from "@/lib/institution-types";
 import { listRecentGenerations } from "@/lib/generation-history";
 import { PERMISSIONS } from "@/lib/permissions";
 import { questionCapacity, QUOTA, readQuota } from "@/lib/quota";
@@ -37,7 +38,7 @@ export default async function AddQuestionPage({
   const query = await searchParams;
 
   const [
-    classes,
+    allClasses,
     capacity,
     voiceQuota,
     scanQuota,
@@ -69,6 +70,11 @@ export default async function AddQuestionPage({
     loadVoiceConfig(),
     loadSectionTypes(),
   ]);
+
+  const classes = filterClassesByEnabledLevels(
+    allClasses,
+    tenant.institution.enabledClassLevels,
+  );
 
   const voiceAvailable =
     voice.ok && (voiceQuota.remaining === null || voiceQuota.remaining > 0);

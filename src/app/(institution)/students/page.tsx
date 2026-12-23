@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
+import { filterClassesByEnabledLevels } from "@/lib/institution-types";
 import { PERMISSIONS } from "@/lib/permissions";
 import { ResultCardLocked } from "@/components/institution/result-card-locked";
 import { hasResultCardAccess } from "@/lib/result-card-access";
@@ -29,7 +30,7 @@ export default async function StudentsPage({
   const params = await searchParams;
   const currentYear = String(new Date().getFullYear());
 
-  const [classes, yearRows] = await Promise.all([
+  const [rawClasses, yearRows] = await Promise.all([
     db.class.findMany({
       where: { isActive: true },
       orderBy: { level: "asc" },
@@ -42,6 +43,11 @@ export default async function StudentsPage({
       select: { academicYear: true },
     }),
   ]);
+
+  const classes = filterClassesByEnabledLevels(
+    rawClasses,
+    tenant.institution.enabledClassLevels,
+  );
 
   const years = Array.from(
     new Set([currentYear, ...yearRows.map((r) => r.academicYear)]),

@@ -7,6 +7,10 @@ import type { Translate } from "@/i18n/translate";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { ActionState } from "@/lib/form-state";
+import {
+  INSTITUTION_TYPES,
+  mergeEnabledClassLevels,
+} from "@/lib/institution-types";
 import { PERMISSIONS } from "@/lib/permissions";
 import { storeUpload } from "@/lib/storage";
 import { requireWriteAccess } from "@/lib/subscription-access";
@@ -20,7 +24,7 @@ const hexColor = z
 const profileSchema = z.object({
   name: z.string().trim().min(2, "Enter the institution name.").max(120),
   nameBn: z.string().trim().max(120).optional(),
-  type: z.enum(["SCHOOL", "COACHING_CENTER"]),
+  type: z.enum(INSTITUTION_TYPES),
   email: z
     .string()
     .trim()
@@ -100,6 +104,27 @@ export async function updateInstitutionProfile(
     return { error: t("Choose a valid timezone.") };
   }
 
+  let nextLevels: number[] | null | undefined;
+  const levelsRaw = text(formData, "enabledClassLevels");
+  if (levelsRaw) {
+    try {
+      const arr = JSON.parse(levelsRaw);
+      if (Array.isArray(arr)) {
+        nextLevels = arr.map((v) => Number(v));
+      }
+    } catch {
+      nextLevels = undefined;
+    }
+  }
+
+  const existingInst =
+    nextLevels !== undefined
+      ? await db.institution.findUnique({
+          where: { id: institutionId },
+          select: { settings: true },
+        })
+      : null;
+
   await db.institution.update({
     where: { id: institutionId },
     data: {
@@ -112,6 +137,14 @@ export async function updateInstitutionProfile(
       principalName: parsed.data.principalName || null,
       website: parsed.data.website || null,
       timezone,
+      ...(nextLevels !== undefined
+        ? {
+            settings: mergeEnabledClassLevels(
+              existingInst?.settings,
+              nextLevels,
+            ) as object,
+          }
+        : {}),
     },
   });
 

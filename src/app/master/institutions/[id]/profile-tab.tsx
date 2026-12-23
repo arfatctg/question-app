@@ -21,10 +21,10 @@ import {
   updateInstitution,
 } from "@/lib/master-actions";
 
-const typeLabel = {
-  SCHOOL: "School",
-  COACHING_CENTER: "Coaching centre",
-} satisfies Record<string, MessageKey>;
+import {
+  INSTITUTION_TYPES,
+  INSTITUTION_TYPE_LABEL,
+} from "@/lib/institution-types";
 
 function Detail({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -105,8 +105,11 @@ export async function ProfileTab({ institutionId }: { institutionId: string }) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="SCHOOL">{t("School")}</SelectItem>
-                    <SelectItem value="COACHING_CENTER">{t("Coaching centre")}</SelectItem>
+                    {INSTITUTION_TYPES.map((tVal) => (
+                      <SelectItem key={tVal} value={tVal}>
+                        {t.text(INSTITUTION_TYPE_LABEL[tVal])}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </Field>
@@ -172,7 +175,10 @@ export async function ProfileTab({ institutionId }: { institutionId: string }) {
 
         <dl className="mt-2 grid gap-x-8 sm:grid-cols-2">
           <Detail label={t("Bangla name")} value={institution.nameBn} />
-          <Detail label={t("Type")} value={t(typeLabel[institution.type])} />
+          <Detail
+            label={t("Type")}
+            value={t.text(INSTITUTION_TYPE_LABEL[institution.type])}
+          />
           <Detail label={t("Contact email")} value={institution.email} />
           <Detail label={t("Phone")} value={institution.phone} />
           <Detail label={t("Principal")} value={institution.principalName} />

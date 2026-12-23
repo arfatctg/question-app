@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import type { SessionMembership } from "@/lib/auth-types";
 import { db } from "@/lib/db";
+import { readEnabledClassLevels } from "@/lib/institution-types";
 import {
   hasPermission,
   type PermissionKey,
@@ -22,6 +23,7 @@ export type TenantInstitution = {
   code: string;
   brandColor: string;
   logoUrl: string | null;
+  enabledClassLevels?: number[] | null;
 };
 
 export type TeachingAssignmentPair = {
@@ -50,7 +52,28 @@ const institutionSelect = {
   code: true,
   brandColor: true,
   logoUrl: true,
+  settings: true,
 } as const;
+
+function toTenantInstitution(row: {
+  id: string;
+  name: string;
+  slug: string;
+  code: string;
+  brandColor: string;
+  logoUrl: string | null;
+  settings: unknown;
+}): TenantInstitution {
+  return {
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    code: row.code,
+    brandColor: row.brandColor,
+    logoUrl: row.logoUrl,
+    enabledClassLevels: readEnabledClassLevels(row.settings),
+  };
+}
 
 export const getSession = cache(() => auth());
 
@@ -79,7 +102,7 @@ export const getTenantContext = cache(
             user,
             memberships: session.memberships,
             membership: null,
-            institution,
+            institution: toTenantInstitution(institution),
             isSupport: true,
             teachingAssignments: [],
           };
@@ -116,7 +139,7 @@ export const getTenantContext = cache(
       user,
       memberships,
       membership: preferred,
-      institution,
+      institution: toTenantInstitution(institution),
       isSupport: false,
       teachingAssignments,
     };

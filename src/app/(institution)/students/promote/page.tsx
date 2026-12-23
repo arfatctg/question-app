@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
+import { filterClassesByEnabledLevels } from "@/lib/institution-types";
 import { PERMISSIONS } from "@/lib/permissions";
 import { ResultCardLocked } from "@/components/institution/result-card-locked";
 import { hasResultCardAccess } from "@/lib/result-card-access";
@@ -34,7 +35,7 @@ export default async function PromoteStudentsPage({
       : currentYear;
   const nextYear = String((Number.parseInt(fromYear, 10) || Number(currentYear)) + 1);
 
-  const [classes, exams] = await Promise.all([
+  const [rawClasses, exams] = await Promise.all([
     db.class.findMany({
       where: { isActive: true },
       orderBy: { level: "asc" },
@@ -55,6 +56,11 @@ export default async function PromoteStudentsPage({
       },
     }),
   ]);
+
+  const classes = filterClassesByEnabledLevels(
+    rawClasses,
+    tenant.institution.enabledClassLevels,
+  );
 
   return (
     <PromoteWorkspace

@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { publishedBookWhere } from "@/lib/books/visibility";
 import { db } from "@/lib/db";
+import { filterClassesByEnabledLevels } from "@/lib/institution-types";
 import { getT } from "@/i18n/server";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requirePermission, requireTenant } from "@/lib/tenant";
@@ -21,28 +22,32 @@ export default async function InstitutionBooksPage() {
   requirePermission(tenant, PERMISSIONS.bookView);
   const t = await getT();
 
-  const classes = await db.class.findMany({
-    where: {
-      isActive: true,
-      subjects: {
-        some: { isActive: true, books: { some: publishedBookWhere() } },
-      },
-    },
-    orderBy: { level: "asc" },
-    select: {
-      id: true,
-      name: true,
-      nameBn: true,
-      subjects: {
-        where: { isActive: true, books: { some: publishedBookWhere() } },
-        orderBy: { subject: { name: "asc" } },
-        select: {
-          subject: { select: { id: true, name: true, nameBn: true } },
-          books: { where: publishedBookWhere(), select: { id: true } },
+  const classes = filterClassesByEnabledLevels(
+    await db.class.findMany({
+      where: {
+        isActive: true,
+        subjects: {
+          some: { isActive: true, books: { some: publishedBookWhere() } },
         },
       },
-    },
-  });
+      orderBy: { level: "asc" },
+      select: {
+        id: true,
+        name: true,
+        nameBn: true,
+        level: true,
+        subjects: {
+          where: { isActive: true, books: { some: publishedBookWhere() } },
+          orderBy: { subject: { name: "asc" } },
+          select: {
+            subject: { select: { id: true, name: true, nameBn: true } },
+            books: { where: publishedBookWhere(), select: { id: true } },
+          },
+        },
+      },
+    }),
+    tenant.institution.enabledClassLevels,
+  );
 
   return (
     <div className="flex flex-col gap-6">

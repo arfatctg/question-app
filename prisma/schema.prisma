@@ -8,7 +8,11 @@ datasource db {
 }
 
 enum InstitutionType {
+  KINDERGARTEN
   SCHOOL
+  SCHOOL_AND_COLLEGE
+  COLLEGE
+  MADRASA
   COACHING_CENTER
 }
 

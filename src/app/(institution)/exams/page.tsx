@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/stat-card";
 import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
+import { filterClassesByEnabledLevels } from "@/lib/institution-types";
 import {
   canAccessExam,
   examScopeWhere,
@@ -120,7 +121,10 @@ export default async function ExamsPage({
       : Promise.resolve(null),
   ]);
 
-  const classes = taxonomy?.[0] ?? [];
+  const classes = filterClassesByEnabledLevels(
+    taxonomy?.[0] ?? [],
+    tenant.institution.enabledClassLevels,
+  );
   const subjects = taxonomy?.[1] ?? [];
   const pairs = taxonomy?.[2] ?? [];
 

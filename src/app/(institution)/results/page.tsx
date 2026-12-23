@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
+import { filterClassesByEnabledLevels } from "@/lib/institution-types";
 import { PERMISSIONS } from "@/lib/permissions";
 import {
   computeClassResults,
@@ -33,7 +34,7 @@ export default async function ResultsPage({
 
   const query = await searchParams;
 
-  const [institution, classes, exams] = await Promise.all([
+  const [institution, rawClasses, exams] = await Promise.all([
     db.institution.findUnique({
       where: { id: tenant.institution.id },
       select: {
@@ -68,6 +69,11 @@ export default async function ResultsPage({
       },
     }),
   ]);
+
+  const classes = filterClassesByEnabledLevels(
+    rawClasses,
+    tenant.institution.enabledClassLevels,
+  );
 
   const currentYear = String(new Date().getFullYear());
   const years = Array.from(

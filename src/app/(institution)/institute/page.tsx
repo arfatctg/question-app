@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Pencil } from "lucide-react";
 import { BrandingCard } from "@/components/institution/branding-card";
+import { ClassRangePicker } from "@/components/institution/class-range-picker";
 import { ActionDialog } from "@/components/master/action-dialog";
 import { Field, FormGrid } from "@/components/master/form-fields";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +20,12 @@ import { formatDate } from "@/i18n/format";
 import { getLocale, getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { updateInstitutionProfile } from "@/lib/institution-actions";
+import {
+  INSTITUTION_TYPES,
+  INSTITUTION_TYPE_LABEL,
+  formatClassRangeSummary,
+  readEnabledClassLevels,
+} from "@/lib/institution-types";
 import { PERMISSIONS } from "@/lib/permissions";
 import { can, requireTenant } from "@/lib/tenant";
 
@@ -26,11 +33,6 @@ export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
   return { title: t("Institute") };
 }
-
-const TYPE_LABEL = {
-  SCHOOL: "School",
-  COACHING_CENTER: "Coaching centre",
-} as const;
 
 function Detail({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -64,6 +66,7 @@ export default async function InstitutePage() {
       principalName: true,
       website: true,
       timezone: true,
+      settings: true,
       status: true,
       createdAt: true,
     },
@@ -81,6 +84,8 @@ export default async function InstitutePage() {
       </div>
     );
   }
+
+  const enabledLevels = readEnabledClassLevels(institution.settings);
 
   return (
     <div className="flex flex-col gap-5">
@@ -139,10 +144,11 @@ export default async function InstitutePage() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="SCHOOL">{t("School")}</SelectItem>
-                        <SelectItem value="COACHING_CENTER">
-                          {t("Coaching centre")}
-                        </SelectItem>
+                        {INSTITUTION_TYPES.map((type) => (
+                          <SelectItem key={type} value={type}>
+                            {t.text(INSTITUTION_TYPE_LABEL[type])}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </Field>
@@ -207,6 +213,15 @@ export default async function InstitutePage() {
                       </SelectContent>
                     </Select>
                   </Field>
+                  <Field
+                    label={t("Classes taught")}
+                    className="sm:col-span-2"
+                  >
+                    <ClassRangePicker
+                      name="enabledClassLevels"
+                      defaultValue={enabledLevels}
+                    />
+                  </Field>
                 </FormGrid>
               </ActionDialog>
             ) : null}
@@ -216,7 +231,11 @@ export default async function InstitutePage() {
             <Detail label={t("Bangla name")} value={institution.nameBn} />
             <Detail
               label={t("Type")}
-              value={t.text(TYPE_LABEL[institution.type])}
+              value={t.text(INSTITUTION_TYPE_LABEL[institution.type])}
+            />
+            <Detail
+              label={t("Classes taught")}
+              value={formatClassRangeSummary(enabledLevels, locale === "bn")}
             />
             <Detail label={t("Contact email")} value={institution.email} />
             <Detail label={t("Phone")} value={institution.phone} />

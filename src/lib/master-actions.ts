@@ -127,9 +127,7 @@ async function nextInvoiceNumber() {
   return `${prefix}${String(next).padStart(5, "0")}`;
 }
 
-/* ------------------------------------------------------------------ */
-/* Institutions                                                        */
-/* ------------------------------------------------------------------ */
+import { INSTITUTION_TYPES } from "@/lib/institution-types";
 
 const hexColor = z
   .string()
@@ -138,7 +136,7 @@ const hexColor = z
 const institutionSchema = z.object({
   name: z.string().trim().min(2, "Enter the institution name.").max(120),
   nameBn: z.string().trim().max(120).optional(),
-  type: z.enum(["SCHOOL", "COACHING_CENTER"]),
+  type: z.enum(INSTITUTION_TYPES),
   brandColor: hexColor,
   email: z
     .string()

@@ -27,6 +27,11 @@ import { getLocale, getT } from "@/i18n/server";
 import { formatDate } from "@/i18n/format";
 import { db } from "@/lib/db";
 import { institutionStatus, subscriptionStatus } from "@/lib/master-labels";
+import {
+  INSTITUTION_TYPES,
+  INSTITUTION_TYPE_LABEL,
+  type InstitutionTypeValue,
+} from "@/lib/institution-types";
 import { createInstitution } from "@/lib/master-actions";
 import { SupportSessionButton } from "./support-session-button";
 
@@ -67,8 +72,9 @@ export default async function InstitutionsPage({
         ...(status !== "all"
           ? { status: status as "ACTIVE" | "SUSPENDED" | "ARCHIVED" }
           : {}),
-        ...(type !== "all"
-          ? { type: type as "SCHOOL" | "COACHING_CENTER" }
+        ...(type !== "all" &&
+        (INSTITUTION_TYPES as readonly string[]).includes(type)
+          ? { type: type as InstitutionTypeValue }
           : {}),
       },
       orderBy: { createdAt: "asc" },
@@ -143,8 +149,11 @@ export default async function InstitutionsPage({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="SCHOOL">{t("School")}</SelectItem>
-                    <SelectItem value="COACHING_CENTER">{t("Coaching centre")}</SelectItem>
+                    {INSTITUTION_TYPES.map((tVal) => (
+                      <SelectItem key={tVal} value={tVal}>
+                        {t.text(INSTITUTION_TYPE_LABEL[tVal])}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </Field>
@@ -262,8 +271,11 @@ export default async function InstitutionsPage({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t("All types")}</SelectItem>
-              <SelectItem value="SCHOOL">{t("School")}</SelectItem>
-              <SelectItem value="COACHING_CENTER">{t("Coaching")}</SelectItem>
+              {INSTITUTION_TYPES.map((tVal) => (
+                <SelectItem key={tVal} value={tVal}>
+                  {t.text(INSTITUTION_TYPE_LABEL[tVal])}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -321,7 +333,7 @@ export default async function InstitutionsPage({
                       </div>
                     </TableCell>
                     <TableCell>
-                      {institution.type === "SCHOOL" ? t("School") : t("Coaching")}
+                      {t.text(INSTITUTION_TYPE_LABEL[institution.type])}
                     </TableCell>
                     <TableCell>
                       <Badge variant={statusBadge.variant}>{t(statusBadge.label)}</Badge>
