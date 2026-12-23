@@ -756,52 +756,394 @@ async function describeFailure(response: Response) {
 /* Reply parsing                                                       */
 /* ------------------------------------------------------------------ */
 
-/** Reads a JSON reply, tolerating code fences and a sentence wrapped around it. */
-export function readJson(text: string): unknown {
-    const cleaned = text
-        .trim()
-        .replace(/^```(?:json)?/i, "")
-        .replace(/```$/, "")
-        .trim();
-
-    try {
-        return JSON.parse(cleaned);
-    } catch {
-        // Models sometimes wrap the object in a sentence; take the first balanced block.
-    }
-
-    const start = cleaned.search(/[[{]/);
-    if (start === -1) return null;
-
-    const opening = cleaned[start];
-    const closing = opening === "{" ? "}" : "]";
-    let depth = 0;
+/** Removes trailing commas before `}` or `]` outside JSON string literals. */
+function stripTrailingCommas(input: string): string {
+    let out = "";
     let inString = false;
     let escaped = false;
 
-    for (let index = start; index < cleaned.length; index += 1) {
-        const char = cleaned[index];
+    for (let i = 0; i < input.length; i += 1) {
+        const ch = input[i];
+        if (inString) {
+            out += ch;
+            if (escaped) escaped = false;
+            else if (ch === "\\") escaped = true;
+            else if (ch === '"') inString = false;
+            continue;
+        }
+        if (ch === '"') {
+            inString = true;
+            out += ch;
+            continue;
+        }
+        if (ch === ",") {
+            let look = i + 1;
+            while (look < input.length && /\s/.test(input[look])) look += 1;
+            if (input[look] === "}" || input[look] === "]") {
+                continue;
+            }
+        }
+        out += ch;
+    }
+
+    return out;
+}
+
+/**
+ * Fixes common LLM JSON syntax errors without altering valid JSON:
+ * - Unescaped LaTeX backslashes (\sqrt, \alpha, \Omega, \frac, \beta, \{, \_)
+ * - Raw control characters (newlines/tabs) inside string literals
+ * - JS-style // or /* comments outside strings
+ * - Trailing commas before } or ]
+ */
+function repairJsonSyntax(input: string): string {
+    let out = "";
+    let inString = false;
+    let i = 0;
+
+    while (i < input.length) {
+        const ch = input[i];
 
         if (inString) {
-            if (escaped) escaped = false;
-            else if (char === "\\") escaped = true;
-            else if (char === '"') inString = false;
+            if (ch === "\\") {
+                const next = input[i + 1];
+                if (next === undefined) {
+                    out += "\\\\";
+                    i += 1;
+                    continue;
+                }
+                if (next === '"' || next === "\\" || next === "/") {
+                    out += "\\" + next;
+                    i += 2;
+                    continue;
+                }
+                if (next === "n" || next === "r" || next === "t") {
+                    out += "\\" + next;
+                    i += 2;
+                    continue;
+                }
+                if (
+                    next === "u" &&
+                    /^[0-9a-fA-F]{4}$/.test(input.slice(i + 2, i + 6))
+                ) {
+                    out += input.slice(i, i + 6);
+                    i += 6;
+                    continue;
+                }
+                // Any other escape (invalid JSON escapes like \sqrt, \alpha, \_, \{
+                // or \b / \f which in exam text are LaTeX \beta, \frac, \begin).
+                out += "\\\\" + next;
+                i += 2;
+                continue;
+            }
+            if (ch === '"') {
+                inString = false;
+                out += ch;
+                i += 1;
+                continue;
+            }
+            const code = ch.charCodeAt(0);
+            if (code < 0x20) {
+                if (ch === "\n") out += "\\n";
+                else if (ch === "\r") out += "\\r";
+                else if (ch === "\t") out += "\\t";
+                i += 1;
+                continue;
+            }
+            out += ch;
+            i += 1;
             continue;
         }
 
-        if (char === '"') inString = true;
-        else if (char === opening) depth += 1;
-        else if (char === closing) {
-            depth -= 1;
-            if (depth === 0) {
-                try {
-                    return JSON.parse(cleaned.slice(start, index + 1));
-                } catch {
-                    return null;
+        if (ch === '"') {
+            inString = true;
+            out += ch;
+            i += 1;
+            continue;
+        }
+        if (ch === "/" && input[i + 1] === "/") {
+            const nl = input.indexOf("\n", i + 2);
+            i = nl === -1 ? input.length : nl;
+            continue;
+        }
+        if (ch === "/" && input[i + 1] === "*") {
+            const end = input.indexOf("*/", i + 2);
+            i = end === -1 ? input.length : end + 2;
+            continue;
+        }
+        out += ch;
+        i += 1;
+    }
+
+    return stripTrailingCommas(out);
+}
+
+/**
+ * Fallback pass for unescaped double quotes inside JSON string values
+ * (e.g. `"stem": "Write an essay on "My Country"."`). Only called after
+ * normal and syntax-repaired JSON.parse fail.
+ */
+function repairUnescapedQuotes(input: string): string {
+    let out = "";
+    let inString = false;
+    let escaped = false;
+
+    for (let i = 0; i < input.length; i += 1) {
+        const ch = input[i];
+        if (!inString) {
+            if (ch === '"') inString = true;
+            out += ch;
+            continue;
+        }
+        if (escaped) {
+            escaped = false;
+            out += ch;
+            continue;
+        }
+        if (ch === "\\") {
+            escaped = true;
+            out += ch;
+            continue;
+        }
+        if (ch === '"') {
+            let look = i + 1;
+            while (look < input.length && /\s/.test(input[look])) look += 1;
+            const next = input[look];
+            let closes =
+                next === undefined ||
+                next === ":" ||
+                next === "}" ||
+                next === "]";
+            if (!closes && next === ",") {
+                let afterComma = look + 1;
+                while (
+                    afterComma < input.length &&
+                    /\s/.test(input[afterComma])
+                ) {
+                    afterComma += 1;
+                }
+                const after = input[afterComma];
+                closes =
+                    after === undefined ||
+                    after === '"' ||
+                    after === "{" ||
+                    after === "[" ||
+                    after === "}" ||
+                    after === "]" ||
+                    after === "-" ||
+                    (after >= "0" && after <= "9") ||
+                    input.startsWith("true", afterComma) ||
+                    input.startsWith("false", afterComma) ||
+                    input.startsWith("null", afterComma);
+            }
+            if (closes) {
+                inString = false;
+                out += '"';
+            } else {
+                out += '\\"';
+            }
+            continue;
+        }
+        out += ch;
+    }
+
+    return stripTrailingCommas(out);
+}
+
+/**
+ * Salvages a JSON object/array truncated near the end of an LLM response by
+ * closing open strings/brackets or trimming back to the last complete array element.
+ */
+function parseTruncatedJson(input: string): unknown {
+    const stack: ("{" | "[")[] = [];
+    let inString = false;
+    let escaped = false;
+    let lastArrayItemEnd = -1;
+    let lastArrayItemStack: ("{" | "[")[] = [];
+
+    for (let i = 0; i < input.length; i += 1) {
+        const ch = input[i];
+        if (inString) {
+            if (escaped) escaped = false;
+            else if (ch === "\\") escaped = true;
+            else if (ch === '"') inString = false;
+            continue;
+        }
+        if (ch === '"') {
+            inString = true;
+        } else if (ch === "{" || ch === "[") {
+            stack.push(ch);
+        } else if (ch === "}" || ch === "]") {
+            const top = stack[stack.length - 1];
+            if ((ch === "}" && top === "{") || (ch === "]" && top === "[")) {
+                stack.pop();
+                // Completed an element inside an array (e.g. one question in `questions: [...]`).
+                if (stack[stack.length - 1] === "[") {
+                    lastArrayItemEnd = i + 1;
+                    lastArrayItemStack = [...stack];
                 }
             }
         }
     }
 
+    if (stack.length === 0 && !inString) return null;
+
+    const closeStack = (frames: ("{" | "[")[]) =>
+        frames
+            .slice()
+            .reverse()
+            .map((open) => (open === "{" ? "}" : "]"))
+            .join("");
+
+    // First try closing the current tail directly.
+    let tail = input;
+    if (inString) {
+        if (escaped) tail = tail.slice(0, -1);
+        tail += '"';
+    }
+    tail = tail.replace(/[,:\s]+$/, "");
+    try {
+        return JSON.parse(stripTrailingCommas(tail + closeStack(stack)));
+    } catch {
+        // Fall through to trimming back to the last completed array element.
+    }
+
+    if (lastArrayItemEnd > 0) {
+        const cut = input.slice(0, lastArrayItemEnd);
+        try {
+            return JSON.parse(
+                stripTrailingCommas(cut + closeStack(lastArrayItemStack)),
+            );
+        } catch {
+            return null;
+        }
+    }
     return null;
+}
+
+function tryParseJsonCandidate(candidate: string): unknown {
+    const trimmed = candidate.trim();
+    if (!trimmed) return null;
+
+    try {
+        return JSON.parse(trimmed);
+    } catch {
+        // Continue to repair passes.
+    }
+
+    const syntaxFixed = repairJsonSyntax(trimmed);
+    try {
+        return JSON.parse(syntaxFixed);
+    } catch {
+        // Continue to quote repair.
+    }
+
+    const quotesFixed = repairUnescapedQuotes(syntaxFixed);
+    try {
+        return JSON.parse(quotesFixed);
+    } catch {
+        // Continue to truncation salvage.
+    }
+
+    return parseTruncatedJson(quotesFixed) ?? parseTruncatedJson(syntaxFixed);
+}
+
+/** Collects balanced top-level `{...}` and `[...]` slices from arbitrary text. */
+function findBalancedJsonBlocks(text: string): string[] {
+    const blocks: string[] = [];
+    let cursor = 0;
+
+    while (cursor < text.length) {
+        const rel = text.slice(cursor).search(/[[{]/);
+        if (rel === -1) break;
+        const start = cursor + rel;
+        const opening = text[start];
+        const closing = opening === "{" ? "}" : "]";
+        let depth = 0;
+        let inString = false;
+        let escaped = false;
+        let closedAt = -1;
+
+        for (let i = start; i < text.length; i += 1) {
+            const ch = text[i];
+            if (inString) {
+                if (escaped) escaped = false;
+                else if (ch === "\\") escaped = true;
+                else if (ch === '"') inString = false;
+                continue;
+            }
+            if (ch === '"') inString = true;
+            else if (ch === opening) depth += 1;
+            else if (ch === closing) {
+                depth -= 1;
+                if (depth === 0) {
+                    closedAt = i;
+                    break;
+                }
+            }
+        }
+
+        if (closedAt !== -1) {
+            blocks.push(text.slice(start, closedAt + 1));
+            cursor = closedAt + 1;
+        } else {
+            // Unclosed block (likely truncated): keep tail as candidate and stop.
+            blocks.push(text.slice(start));
+            break;
+        }
+    }
+
+    return blocks.sort((a, b) => b.length - a.length);
+}
+
+/**
+ * Reads a JSON reply, tolerating code fences, surrounding prose, unescaped
+ * LaTeX backslashes, raw newlines inside strings, trailing commas, unescaped
+ * inner quotes, and mid-array truncation.
+ */
+export function readJson(text: string): unknown {
+    const raw = text.replace(/^\uFEFF/, "").trim();
+    if (!raw) return null;
+
+    const direct = tryParseJsonCandidate(raw);
+    if (direct !== null && typeof direct === "object") return direct;
+
+    const candidates: string[] = [];
+
+    // 1. Any fenced code block anywhere in the reply (longest first).
+    const fenced: string[] = [];
+    const fenceRegex = /```(?:json)?\s*([\s\S]*?)```/gi;
+    let match: RegExpExecArray | null;
+    while ((match = fenceRegex.exec(raw)) !== null) {
+        if (match[1]?.trim()) fenced.push(match[1].trim());
+    }
+    fenced.sort((a, b) => b.length - a.length);
+    candidates.push(...fenced);
+
+    // Handle an unclosed opening ```json fence (e.g. truncated reply).
+    const unclosedFence = raw.match(/```(?:json)?\s*([\s\S]+)$/i);
+    if (unclosedFence?.[1]?.trim()) {
+        candidates.push(unclosedFence[1].trim());
+    }
+
+    // 2. Balanced top-level {...} or [...] blocks (longest first).
+    candidates.push(...findBalancedJsonBlocks(raw));
+
+    // 3. Raw slice from the first { or [ to the end (handles broken quotes confusing the balancer).
+    const firstObj = raw.indexOf("{");
+    if (firstObj !== -1) candidates.push(raw.slice(firstObj));
+    const firstArr = raw.indexOf("[");
+    if (firstArr !== -1) candidates.push(raw.slice(firstArr));
+
+    const seen = new Set<string>();
+    for (const candidate of candidates) {
+        if (!candidate || seen.has(candidate)) continue;
+        seen.add(candidate);
+        const parsed = tryParseJsonCandidate(candidate);
+        if (parsed !== null && typeof parsed === "object") {
+            return parsed;
+        }
+    }
+
+    return direct;
 }

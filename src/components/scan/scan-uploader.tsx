@@ -332,6 +332,15 @@ export function ScanUploader({
     setBusy(true);
     setError(null);
     setActivePage(0);
+    setRows((prev) =>
+      prev.map((row) => ({
+        ...row,
+        status: "ready",
+        progress: 0,
+        found: 0,
+        error: null,
+      })),
+    );
 
     const snapshot = rows;
     const rowFor = (index: number) => snapshot[index];
@@ -511,7 +520,8 @@ export function ScanUploader({
           {rows.length > 0 ? (
             <ol className="flex flex-col gap-2">
               {rows.map((row, index) => {
-                const movable = !busy && row.status === "ready";
+                const movable =
+                  !busy && (row.status === "ready" || row.status === "failed");
                 return (
                   <li
                     key={row.id}

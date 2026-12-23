@@ -1,6 +1,7 @@
 import {
   callProvider,
   loadAiConfig,
+  readJson,
   type ProviderAttachment,
 } from "@/lib/ai/provider";
 
@@ -31,19 +32,7 @@ export type AnswerSheetData = {
 };
 
 function extractJsonObject(raw: string): unknown {
-  const cleaned = raw
-    .trim()
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/i, "")
-    .trim();
-  const start = cleaned.indexOf("{");
-  const end = cleaned.lastIndexOf("}");
-  if (start === -1 || end <= start) return null;
-  try {
-    return JSON.parse(cleaned.slice(start, end + 1));
-  } catch {
-    return null;
-  }
+  return readJson(raw);
 }
 
 /** Strip embedded base64 data URLs from payloads so prompts stay compact. */
@@ -219,7 +208,7 @@ ${SCHEMA_INSTRUCTIONS}`;
   const rawParsed = extractJsonObject(response.text);
   const parsed = parseAnswerSheetData(rawParsed);
   if (!parsed || parsed.items.length === 0) {
-    return { ok: false, error: "AI returned an invalid or empty answer sheet. Please try again." };
+    return { ok: false, error: "Could not generate a valid answer sheet. Please try again." };
   }
 
   return {
@@ -280,7 +269,7 @@ ${SCHEMA_INSTRUCTIONS}`;
   const rawParsed = extractJsonObject(response.text);
   const parsed = parseAnswerSheetData(rawParsed);
   if (!parsed || parsed.items.length === 0) {
-    return { ok: false, error: "AI could not extract questions/answers from the uploaded paper. Please try clearer images." };
+    return { ok: false, error: "Could not extract questions and answers from the uploaded paper. Please try clearer images." };
   }
 
   return {

@@ -49,10 +49,14 @@ export async function POST(request: Request) {
 
   const inst = await db.institution.findUnique({
     where: { id: tenant.institution.id },
-    select: { name: true, address: true },
+    select: { name: true, address: true, brandColor: true },
   });
   const instName = inst?.name ?? tenant.institution.name;
   const instAddr = inst?.address ?? null;
+  const brandColor =
+    inst?.brandColor && /^#[0-9a-fA-F]{6}$/.test(inst.brandColor)
+      ? inst.brandColor
+      : "#276500";
   let lastSection = "";
   const itemsHtml = sheet.items
     .map((item) => {
@@ -125,14 +129,14 @@ export async function POST(request: Request) {
     }
     .header {
       text-align: center;
-      border-bottom: 2px solid #163254;
+      border-bottom: 2px solid ${brandColor};
       padding-bottom: 8px;
       margin-bottom: 12px;
     }
     .inst-name {
       font-size: 17px;
       font-weight: 700;
-      color: #163254;
+      color: ${brandColor};
       margin: 0;
     }
     .inst-addr {
@@ -153,7 +157,7 @@ export async function POST(request: Request) {
     }
     .section-banner {
       background: #f1f5f9;
-      border-left: 3px solid #163254;
+      border-left: 3px solid ${brandColor};
       padding: 4px 8px;
       font-weight: 700;
       font-size: 12px;
@@ -180,7 +184,7 @@ export async function POST(request: Request) {
     }
     .item-num {
       font-weight: 700;
-      color: #163254;
+      color: ${brandColor};
       white-space: nowrap;
     }
     .item-summary {
@@ -198,8 +202,8 @@ export async function POST(request: Request) {
       font-size: 9.5px;
       padding: 1px 6px;
       border-radius: 4px;
-      background: #eef2ff;
-      color: #3730a3;
+      background: ${brandColor}18;
+      color: ${brandColor};
       font-weight: 600;
     }
     .marks {
@@ -226,7 +230,7 @@ export async function POST(request: Request) {
     }
     .sub-label {
       font-weight: 700;
-      color: #163254;
+      color: ${brandColor};
       white-space: nowrap;
     }
     .sub-body {

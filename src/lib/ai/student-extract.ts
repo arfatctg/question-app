@@ -1,6 +1,7 @@
 import {
   callProvider,
   loadAiConfig,
+  readJson,
   type ProviderAttachment,
 } from "@/lib/ai/provider";
 import type { BulkStudentRow } from "@/lib/student-actions";
@@ -23,19 +24,7 @@ Rules:
 - Never invent students or values that are not visible in the image (except transliterating/translating a present name or address into its missing English/Bengali counterpart).`;
 
 function extractJsonObject(raw: string): unknown {
-  const cleaned = raw
-    .trim()
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/i, "")
-    .trim();
-  const start = cleaned.indexOf("{");
-  const end = cleaned.lastIndexOf("}");
-  if (start === -1 || end <= start) return null;
-  try {
-    return JSON.parse(cleaned.slice(start, end + 1));
-  } catch {
-    return null;
-  }
+  return readJson(raw);
 }
 
 export async function extractStudentsFromImages(

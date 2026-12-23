@@ -532,7 +532,9 @@ export function AnswerSheetsWorkspace({
         <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 print:hidden">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>
-            {t("AI provider is not configured yet. Please contact platform admin.")}
+            {t(
+              "Answer sheet generation is not configured yet. Please contact platform admin.",
+            )}
           </span>
         </div>
       )}
@@ -557,7 +559,7 @@ export function AnswerSheetsWorkspace({
                   <select
                     value={sessionKey}
                     onChange={(e) => handleSessionChange(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand focus:outline-none"
                   >
                     <option value="">{t("Select session")}</option>
                     {sessions.map((s) => (
@@ -577,7 +579,7 @@ export function AnswerSheetsWorkspace({
                     value={examId}
                     onChange={(e) => handleExamChange(e.target.value)}
                     disabled={!sessionKey}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
                   >
                     <option value="">{t("Select exam")}</option>
                     {exams.map((ex) => (
@@ -597,7 +599,7 @@ export function AnswerSheetsWorkspace({
                     value={classId}
                     onChange={(e) => handleClassChange(e.target.value)}
                     disabled={!examId}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
                   >
                     <option value="">{t("Select class")}</option>
                     {classes.map((c) => (
@@ -617,7 +619,7 @@ export function AnswerSheetsWorkspace({
                     value={subjectId}
                     onChange={(e) => handleSubjectChange(e.target.value)}
                     disabled={!classId}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
                   >
                     <option value="">{t("Select subject")}</option>
                     {subjects.map((sub) => (
@@ -637,7 +639,7 @@ export function AnswerSheetsWorkspace({
                     value={paperId}
                     onChange={(e) => setPaperId(e.target.value)}
                     disabled={!subjectId}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
                   >
                     <option value="">{t("Select paper")}</option>
                     {filteredPapers.map((p) => {
@@ -667,7 +669,7 @@ export function AnswerSheetsWorkspace({
                         </span>
                       )}
                       {paperCached && !selectedPaper.isStale && (
-                        <span className="ml-2 rounded bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800">
+                        <span className="ml-2 rounded bg-brand/10 px-2 py-0.5 font-medium text-brand">
                           {t("Saved answer sheet")}
                         </span>
                       )}
@@ -683,7 +685,7 @@ export function AnswerSheetsWorkspace({
                       type="button"
                       disabled={!selectedPaper || paperBusy || !aiConfigured}
                       onClick={() => handleGenerateFromPaper(false)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {paperBusy ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -742,7 +744,7 @@ export function AnswerSheetsWorkspace({
                 value={uploadTitle}
                 onChange={(e) => setUploadTitle(e.target.value)}
                 placeholder={t("e.g. Class 9 Mathematics Half Yearly")}
-                className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-emerald-600 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-brand focus:outline-none"
               />
             </div>
 
@@ -823,7 +825,7 @@ export function AnswerSheetsWorkspace({
                 type="button"
                 disabled={uploads.length === 0 || uploadBusy || !aiConfigured}
                 onClick={handleGenerateFromUpload}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {uploadBusy ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -840,7 +842,7 @@ export function AnswerSheetsWorkspace({
           {/* Phone Camera QR Upload */}
           <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-4 text-center shadow-sm">
             <div className="mb-2 inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
-              <QrCode className="h-4 w-4 text-emerald-700" />
+              <QrCode className="h-4 w-4 text-brand" />
               {t("Capture from Phone")}
             </div>
             <p className="mb-3 text-xs text-slate-500">
@@ -878,9 +880,11 @@ export function AnswerSheetsWorkspace({
       {/* Loading Skeleton */}
       {activeBusy && !displayedSheet && (
         <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white py-14 text-center shadow-sm print:hidden">
-          <Loader2 className="mb-3 h-7 w-7 animate-spin text-emerald-700" />
+          <Loader2 className="mb-3 h-7 w-7 animate-spin text-brand" />
           <p className="text-sm font-medium text-slate-700">
-            {t("AI is solving the question paper and preparing the answer sheet...")}
+            {t(
+              "We're solving the question paper and preparing the answer sheet...",
+            )}
           </p>
         </div>
       )}
@@ -916,7 +920,7 @@ export function AnswerSheetsWorkspace({
                     type="button"
                     disabled={exportingPdf}
                     onClick={handleExportPdf}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-brand-foreground hover:bg-brand-700 disabled:opacity-50"
                   >
                     {exportingPdf ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -940,7 +944,7 @@ export function AnswerSheetsWorkspace({
                     type="button"
                     disabled={savingEdit}
                     onClick={saveEdit}
-                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-lg bg-brand px-3.5 py-1.5 text-xs font-semibold text-brand-foreground hover:bg-brand-700 disabled:opacity-50"
                   >
                     {savingEdit ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1002,7 +1006,7 @@ export function AnswerSheetsWorkspace({
                 return (
                   <React.Fragment key={`${item.number}-${idx}`}>
                     {showSection && (
-                      <div className="rounded border-l-4 border-emerald-700 bg-slate-100 px-3 py-1.5 text-sm font-bold text-slate-900">
+                      <div className="rounded border-l-4 border-brand bg-slate-100 px-3 py-1.5 text-sm font-bold text-slate-900">
                         {item.section}
                       </div>
                     )}
@@ -1057,7 +1061,7 @@ export function AnswerSheetsWorkspace({
                               updateDraftItem(idx, { answer: e.target.value })
                             }
                             placeholder={t("Answer")}
-                            className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
+                            className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900 focus:border-brand focus:outline-none"
                           />
                         </div>
                       ) : (

@@ -553,7 +553,8 @@ Rules:
 - Do not invent, complete or rephrase anything. If a question is cut off at the edge of the image, extract what is visible.
 - Use plain text; subscripts and superscripts may be written as <sub>...</sub> and <sup>...</sup>.
 - When a question stem or part contains a data table (such as a statistics frequency distribution table, class-interval table, or number grid in Math or Science), preserve it as clean HTML <table><thead><tr><th>...</th></tr></thead><tbody><tr><td>...</td></tr></tbody></table> (or <tbody><tr><td>...</td></tr></tbody> when there is no header row) inside "stem" or the part's "text". Never flatten table rows into plain text, and never use "tableCompletion" for data tables without numbered/lettered blanks.
-- For mathematical expressions (fractions, powers/exponents, roots, Greek letters like π, geometry symbols like △ and ∠, and operators), wrap them in inline LaTeX delimiters $...$ — for example $\frac{3}{8}$, $\frac{x-y}{xy} + \frac{y-z}{yz}$, $p^2 - \sqrt{5}p + 1 = A$, $p^3 - \frac{1}{p^3} = 4$, $\sqrt{2}$, $\sqrt[3]{8}$, $\pi$, $\triangle ABC$, $\angle ABC = 90^\circ$. Keep Bangla or English digits and wording exact.
+- For mathematical expressions (fractions, powers/exponents, roots, Greek letters like π, geometry symbols like △ and ∠, and operators), wrap them in inline LaTeX delimiters $...$ — for example $\\frac{3}{8}$, $\\frac{x-y}{xy} + \\frac{y-z}{yz}$, $p^2 - \\sqrt{5}p + 1 = A$, $p^3 - \\frac{1}{p^3} = 4$, $\\sqrt{2}$, $\\sqrt[3]{8}$, $\\pi$, $\\triangle ABC$, $\\angle ABC = 90^\\circ$. Keep Bangla or English digits and wording exact.
+- Output strictly valid RFC 8259 JSON: double-escape every backslash inside JSON strings (e.g. write "\\\\frac", "\\\\sqrt", "\\\\theta", "\\\\times") and escape any internal double quotes as \\".
 - Leave out every field that does not apply.
 - If the file contains no questions, return {"questions":[]}.`;
 
@@ -694,52 +695,83 @@ export async function extractQuestions(
           }`
         : prompt;
 
-    let text: string;
-    let tokensUsed: number | null;
-    try {
-        const call = await callProvider(config, {
-            prompt: withImages,
-            attachment: request,
-            ...(options.nextPage
-                ? { attachments: [request, options.nextPage] }
-                : {}),
-            ...(override ? { model: override } : {}),
-        });
-        if (!call.ok) {
+    const retryNote =
+        '\n\nCRITICAL: Return ONLY one valid RFC 8259 JSON object matching {"questions":[...]} with no prose or markdown fences. Inside JSON strings, double-escape every backslash (e.g. \\\\frac, \\\\sqrt, \\\\theta, \\\\times) and escape inner double quotes as \\".';
+
+    const attempts: { model: string; prompt: string }[] = [
+        { model, prompt: withImages },
+        {
+            // If a capture override model returned invalid JSON or empty output,
+            // fall back to the configured model on retry.
+            model: override && override !== config.model ? config.model : model,
+            prompt: `${withImages}${retryNote}`,
+        },
+    ];
+
+    let lastError =
+        "The AI reply was not valid JSON. Try the file again, or use CSV import.";
+    let lastModel = model;
+
+    for (let attemptIndex = 0; attemptIndex < attempts.length; attemptIndex += 1) {
+        const attempt = attempts[attemptIndex];
+        lastModel = attempt.model;
+
+        let text: string;
+        let tokensUsed: number | null;
+        try {
+            const call = await callProvider(config, {
+                prompt: attempt.prompt,
+                attachment: request,
+                ...(options.nextPage
+                    ? { attachments: [request, options.nextPage] }
+                    : {}),
+                ...(attempt.model !== config.model
+                    ? { model: attempt.model }
+                    : {}),
+            });
+            if (!call.ok) {
+                lastError = call.error;
+                const retryableEmpty =
+                    attemptIndex === 0 && /empty reply/i.test(call.error);
+                if (retryableEmpty) continue;
+                return {
+                    ok: false,
+                    error: call.error,
+                    provider: config.provider,
+                    model: attempt.model,
+                };
+            }
+            text = call.text;
+            tokensUsed = call.tokensUsed;
+        } catch (error) {
             return {
                 ok: false,
-                error: call.error,
+                error: describeTransportError(error),
                 provider: config.provider,
-                model,
+                model: attempt.model,
             };
         }
-        text = call.text;
-        tokensUsed = call.tokensUsed;
-    } catch (error) {
-        return {
-            ok: false,
-            error: describeTransportError(error),
-            provider: config.provider,
-            model,
-        };
-    }
 
-    const drafts = readDrafts(text, "BN", options.context?.types);
-    if (!drafts) {
-        return {
-            ok: false,
-            error: "The AI reply was not valid JSON. Try the file again, or use CSV import.",
-            provider: config.provider,
-            model,
-        };
+        const drafts = readDrafts(text, "BN", options.context?.types);
+        if (drafts) {
+            return {
+                ok: true,
+                drafts,
+                provider: config.provider,
+                model: attempt.model,
+                tokensUsed,
+            };
+        }
+
+        lastError =
+            "The AI reply was not valid JSON. Try the file again, or use CSV import.";
     }
 
     return {
-        ok: true,
-        drafts,
+        ok: false,
+        error: lastError,
         provider: config.provider,
-        model,
-        tokensUsed,
+        model: lastModel,
     };
 }
 

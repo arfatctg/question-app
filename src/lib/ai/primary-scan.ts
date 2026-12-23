@@ -221,56 +221,71 @@ export async function extractPrimaryScanSections(
 
     const { config } = loaded;
 
-    let reply: string;
-    let tokensUsed: number | null;
-    try {
-        const call = await callProvider(config, {
-            prompt: buildPrimaryScanPrompt(request.types),
-            attachment: {
-                bytes: request.bytes,
-                mimeType: request.mimeType,
-                fileName: request.fileName,
-            },
-        });
-        if (!call.ok) {
+    const basePrompt = buildPrimaryScanPrompt(request.types);
+    const retryNote =
+        '\n\nCRITICAL: Return ONLY one valid RFC 8259 JSON object matching {"sections":[...]} with no prose or markdown fences. Escape every backslash inside strings as \\\\ and every internal double quote as \\".';
+    const prompts = [basePrompt, `${basePrompt}${retryNote}`];
+
+    let lastError =
+        "The AI reply was not valid JSON. Try the page again, or add the items by hand.";
+
+    for (let attempt = 0; attempt < prompts.length; attempt += 1) {
+        let reply: string;
+        let tokensUsed: number | null;
+        try {
+            const call = await callProvider(config, {
+                prompt: prompts[attempt],
+                attachment: {
+                    bytes: request.bytes,
+                    mimeType: request.mimeType,
+                    fileName: request.fileName,
+                },
+            });
+            if (!call.ok) {
+                lastError = call.error;
+                if (attempt === 0 && /empty reply/i.test(call.error)) continue;
+                return {
+                    ok: false,
+                    error: call.error,
+                    provider: config.provider,
+                    model: config.model,
+                };
+            }
+            reply = call.text;
+            tokensUsed = call.tokensUsed;
+        } catch (error) {
             return {
                 ok: false,
-                error: call.error,
+                error: describeTransportError(error),
                 provider: config.provider,
                 model: config.model,
             };
         }
-        reply = call.text;
-        tokensUsed = call.tokensUsed;
-    } catch (error) {
-        return {
-            ok: false,
-            error: describeTransportError(error),
-            provider: config.provider,
-            model: config.model,
-        };
-    }
 
-    const parsed = readJson(reply);
-    const hasSections =
-        Array.isArray(parsed) ||
-        (parsed &&
-            typeof parsed === "object" &&
-            Array.isArray((parsed as { sections?: unknown }).sections));
-    if (!hasSections) {
-        return {
-            ok: false,
-            error: "The AI reply was not valid JSON. Try the page again, or add the items by hand.",
-            provider: config.provider,
-            model: config.model,
-        };
+        const parsed = readJson(reply);
+        const hasSections =
+            Array.isArray(parsed) ||
+            (parsed &&
+                typeof parsed === "object" &&
+                Array.isArray((parsed as { sections?: unknown }).sections));
+        if (hasSections) {
+            return {
+                ok: true,
+                sections: readPrimaryScanSections(parsed, request.types),
+                provider: config.provider,
+                model: config.model,
+                tokensUsed,
+            };
+        }
+
+        lastError =
+            "The AI reply was not valid JSON. Try the page again, or add the items by hand.";
     }
 
     return {
-        ok: true,
-        sections: readPrimaryScanSections(parsed, request.types),
+        ok: false,
+        error: lastError,
         provider: config.provider,
         model: config.model,
-        tokensUsed,
     };
 }
