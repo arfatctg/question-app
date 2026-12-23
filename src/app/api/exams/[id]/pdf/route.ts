@@ -126,6 +126,7 @@ export async function GET(
   const enrollmentId = url.searchParams.get("enrollmentId") ?? "";
   const admitLang = url.searchParams.get("lang") === "en" ? "en" : "bn";
   const showPhoto = url.searchParams.get("showPhoto") !== "0";
+  const showSubjects = url.searchParams.get("showSubjects") !== "0";
   const showCode = url.searchParams.get("showCode") !== "0";
   const admitLayout =
     url.searchParams.get("layout") === "1-portrait"
@@ -357,7 +358,7 @@ export async function GET(
           admitLang === "bn" ? e.class.nameBn || e.class.name : e.class.name;
         const hasPhoto = Boolean(showPhoto && e.student.photoUrl);
         const subjectsHtml =
-          routine.length > 0
+          showSubjects && routine.length > 0
             ? `<div style="margin-top:8px;border:1px solid #d4d4d4;border-radius:4px;padding:6px 8px;">
                 <div style="font-weight:700;font-size:${compact ? "9.5px" : "11px"};margin-bottom:4px;">${esc(admitLabels.examSubjects)} — ${esc(admitNum(routine.length))}${esc(admitLabels.countUnit)}</div>
                 <div style="column-count:${compact ? 2 : 3};column-gap:14px;font-size:${compact ? "8.5px" : "10px"};line-height:1.4;">

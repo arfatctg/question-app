@@ -2011,4 +2011,7 @@ export const master = {
   "11 – 12": "১১শ – ১২শ",
   "Play – 12": "প্লে – ১২শ",
   "Enter a valid phone number.": "একটি সঠিক ফোন নম্বর লিখুন।",
+  "{count} per chapter": "প্রতি অধ্যায়ে {count}টি",
+  "Across {chapters} chapters": "{chapters}টি অধ্যায় জুড়ে",
+  "Show subjects": "বিষয় তালিকা দেখান",
 };
