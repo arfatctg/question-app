@@ -1439,10 +1439,15 @@ export async function loadExtractionPaperTargets(input: {
   if (!resolved.ok) return { ok: false, error: t.text(resolved.error) };
   const link = resolved.link;
 
-  const klass = await db.class.findUnique({
-    where: { id: link.classId },
-    select: { id: true, name: true },
-  });
+  const klass =
+    (await db.class.findUnique({
+      where: { id: input.classId },
+      select: { id: true, name: true },
+    })) ??
+    (await db.class.findUnique({
+      where: { id: link.classId },
+      select: { id: true, name: true },
+    }));
   const subject = await db.subject.findUnique({
     where: { id: link.subjectId },
     select: { id: true, name: true },
@@ -1519,10 +1524,15 @@ export async function addExtractionQuestionsToPapers(
   if (!resolved.ok) return { ok: false, error: t.text(resolved.error) };
   const link = resolved.link;
 
-  const klass = await db.class.findUnique({
-    where: { id: link.classId },
-    select: { id: true, name: true },
-  });
+  const klass =
+    (await db.class.findUnique({
+      where: { id: input.classId },
+      select: { id: true, name: true },
+    })) ??
+    (await db.class.findUnique({
+      where: { id: link.classId },
+      select: { id: true, name: true },
+    }));
   const subject = await db.subject.findUnique({
     where: { id: link.subjectId },
     select: { id: true, name: true },

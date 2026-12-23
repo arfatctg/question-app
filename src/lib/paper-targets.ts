@@ -17,6 +17,7 @@ import { parsePaperSectionRows, type PaperQuestionSnapshot } from "@/lib/paper-t
 import { MAX_PAPER_ITEMS } from "@/lib/paper-utils";
 import { PERMISSIONS } from "@/lib/permissions";
 import { paperCapacity } from "@/lib/quota";
+import { curriculumClassIds } from "@/lib/taxonomy-alias";
 import { can, tenantViewer, type TenantContext } from "@/lib/tenant";
 
 export type PaperTarget = {
@@ -307,13 +308,23 @@ export async function placeQuestionsInPapers(input: {
     let paperTitle = "";
     let paperSetName: string | null = null;
 
+    const allowedClassIds = Array.from(
+      new Set([
+        groupClassId,
+        ...(await curriculumClassIds(groupClassId)),
+        ...(input.hintClass && input.hintGroup.includes(groupClassId)
+          ? input.hintGroup
+          : []),
+      ]),
+    );
+
     if (paperId) {
       const paper = await db.paper.findFirst({
         where: {
           id: paperId,
           institutionId: tenant.institution.id,
           deletedAt: null,
-          classId: groupClassId,
+          classId: { in: allowedClassIds },
           subjectId: first.subjectId,
           // A CQ paper may hold MCQ questions, printed under their own heading.
           paperType: first.type === "MCQ" ? { in: ["MCQ", "CQ"] } : first.type,
@@ -351,7 +362,7 @@ export async function placeQuestionsInPapers(input: {
       const slot = await db.examSlot.findFirst({
         where: {
           id: target.slotId as string,
-          classId: groupClassId,
+          classId: { in: allowedClassIds },
           subjectId: first.subjectId,
           // A CQ paper may hold MCQ questions, printed under their own heading.
           paperType: first.type === "MCQ" ? { in: ["MCQ", "CQ"] } : first.type,

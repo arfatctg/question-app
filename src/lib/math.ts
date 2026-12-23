@@ -94,7 +94,18 @@ function readAtom(src: string, start: number): { content: string; end: number } 
   return { content: src[i], end: i + 1 };
 }
 
-function renderMathBody(expr: string): string {
+function recoverMangledLatex(expr: string): string {
+  // Recover common LaTeX commands whose single backslash was consumed as a JSON
+  // control escape (\t, \f, \b) by an LLM response.
+  return expr
+    .replace(/\t(ext|imes|heta|riangle|an|au|o|frac)\b/g, "\\t$1")
+    .replace(/\f(rac)\b/g, "\\f$1")
+    .replace(/\b\u0008(eta|ar|inom|egin)\b/g, "\\b$1")
+    .replace(/\u0008(eta|ar|inom|egin)\b/g, "\\b$1");
+}
+
+function renderMathBody(rawExpr: string): string {
+  const expr = recoverMangledLatex(rawExpr);
   let out = "";
   let i = 0;
 
@@ -152,14 +163,51 @@ function renderMathBody(expr: string): string {
     }
 
     if (expr[i] === "\\") {
-      if (expr[i + 1] === "%") {
-        out += "%";
+      const nextChar = expr[i + 1];
+      if (nextChar === "%" || nextChar === "{" || nextChar === "}" || nextChar === "_") {
+        out += nextChar;
+        i += 2;
+        continue;
+      }
+      if (nextChar === "," || nextChar === ";" || nextChar === ":" || nextChar === " ") {
+        out += " ";
+        i += 2;
+        continue;
+      }
+      if (nextChar === "!") {
         i += 2;
         continue;
       }
       const cmdMatch = /^\\[a-zA-Z]+/.exec(expr.slice(i));
       if (cmdMatch) {
         const cmd = cmdMatch[0];
+        if (
+          cmd === "\\text" ||
+          cmd === "\\mathrm" ||
+          cmd === "\\textrm" ||
+          cmd === "\\operatorname" ||
+          cmd === "\\unit" ||
+          cmd === "\\textbf" ||
+          cmd === "\\textit"
+        ) {
+          let cursor = i + cmd.length;
+          while (cursor < expr.length && expr[cursor] === " ") cursor += 1;
+          const braced = readBraced(expr, cursor);
+          if (braced) {
+            if (cmd === "\\textbf") out += `<strong>${braced.content}</strong>`;
+            else if (cmd === "\\textit") out += `<em>${braced.content}</em>`;
+            else out += braced.content;
+            i = braced.end;
+            continue;
+          }
+          i = cursor;
+          continue;
+        }
+        if (cmd === "\\quad" || cmd === "\\qquad") {
+          out += " ";
+          i += cmd.length;
+          continue;
+        }
         if (cmd in SYMBOL_MAP) {
           out += SYMBOL_MAP[cmd];
           i += cmd.length;
