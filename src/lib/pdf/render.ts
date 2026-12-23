@@ -106,7 +106,16 @@ export async function renderPaperPdf(
     }
 
     await page.emulateMediaType("print");
-    await page.evaluate(() => document.fonts.ready.then(() => true));
+    await page.evaluate(() =>
+      document.fonts.ready.then(
+        () =>
+          new Promise<boolean>((resolve) => {
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() => resolve(true)),
+            );
+          }),
+      ),
+    );
 
     const marginBox = PRINT_MARGIN_BOX[options.margin ?? "normal"];
     const pdf = await page.pdf({
@@ -139,7 +148,16 @@ export async function renderHtmlPdf(html: string): Promise<Uint8Array> {
     await page.setViewport({ width: 1240, height: 1754 });
     await page.setContent(html, { waitUntil: "load", timeout: 60_000 });
     await page.emulateMediaType("print");
-    await page.evaluate(() => document.fonts.ready.then(() => true));
+    await page.evaluate(() =>
+      document.fonts.ready.then(
+        () =>
+          new Promise<boolean>((resolve) => {
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() => resolve(true)),
+            );
+          }),
+      ),
+    );
 
     const pdf = await page.pdf({
       format: "A4",

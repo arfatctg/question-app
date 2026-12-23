@@ -93,7 +93,6 @@ export function ScanToPaperDialog({
   onAdded: (items: PaperBuilderItem[], added: number) => void;
 }) {
   const t = useT();
-  const [captureImages, setCaptureImages] = React.useState(false);
   const [loadingReview, setLoadingReview] = React.useState(false);
   const [review, setReview] = React.useState<ReviewData | null>(null);
   const [primaryReview, setPrimaryReview] =
@@ -178,11 +177,11 @@ export function ScanToPaperDialog({
     const batch = await createInstitutionScanBatch({
       classId,
       classSubjectId,
-      files: files.map((file) => ({
+      files: files.map((file, index) => ({
         name: file.name,
         mimeType: scanMimeOf(file),
+        captureImages: options.pageCaptureImages[index] === true,
       })),
-      captureImages: options.captureImages,
     });
     if (!batch.ok) return { ok: false, error: batch.error };
 
@@ -408,11 +407,7 @@ export function ScanToPaperDialog({
               })
             }
             start={start}
-            imageCapture={
-              isPrimaryPaper
-                ? undefined
-                : { checked: captureImages, onChange: setCaptureImages }
-            }
+            allowImageCapture={!isPrimaryPaper}
             onComplete={(result) => {
               if (result.note) toast.info(result.note);
               void openReview(result.path);

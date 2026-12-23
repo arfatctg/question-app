@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  useEffect,
   useState,
   useTransition,
   type CSSProperties,
@@ -37,8 +38,11 @@ import { useT } from "@/i18n/client";
 import { LOCALE_NAMES } from "@/i18n/locales";
 import { PAPER_STATUS_LABEL } from "@/lib/exam-status";
 import {
+  PRINT_FIT_PAGES_MAX,
+  PRINT_FIT_PAGES_MIN,
   PRINT_FONT_SIZE_MAX,
   PRINT_FONT_SIZE_MIN,
+  PRINT_OPTION_KEYS,
   PRINT_PAPER_SIZES,
   effectivePrintOrientation,
   printOptionsToQuery,
@@ -153,10 +157,37 @@ export function PrintToolbar({
   const [shareOpen, setShareOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [exporting, startExport] = useTransition();
+  const [layoutStats, setLayoutStats] = useState<{
+    pageCount: number;
+    fontSize: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const onLayout = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{ pageCount?: number; fontSize?: number }>
+      ).detail;
+      if (
+        typeof detail?.pageCount === "number" &&
+        typeof detail?.fontSize === "number"
+      ) {
+        setLayoutStats({
+          pageCount: detail.pageCount,
+          fontSize: detail.fontSize,
+        });
+      }
+    };
+    window.addEventListener("paper-print-layout", onLayout);
+    return () => window.removeEventListener("paper-print-layout", onLayout);
+  }, []);
 
   function updateOptions(next: Partial<PaperPrintOptions>) {
     const params = new URLSearchParams(searchParams.toString());
-    const merged = { ...options, ...next };
+    const merged: PaperPrintOptions = {
+      ...options,
+      pagesPerSheet: 1,
+      ...next,
+    };
     new URLSearchParams(printOptionsToQuery(merged)).forEach((value, key) => {
       params.set(key, value);
     });
@@ -181,8 +212,10 @@ export function PrintToolbar({
   }
 
   const effectiveOrientation = effectivePrintOrientation(options);
-  const orientationLocked =
-    options.printType !== "general" || options.pagesPerSheet === 2;
+  const orientationLocked = options.printType !== "general";
+  const sampleOptionKey = PRINT_OPTION_KEYS[options.labels][0];
+  const displayedFontSize =
+    options.pages > 0 && layoutStats ? layoutStats.fontSize : options.fontSize;
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-surface print:h-auto print:overflow-visible print:bg-white">
@@ -366,27 +399,104 @@ export function PrintToolbar({
                 </div>
               </div>
 
-              <SegmentedField
-                label={t("Pages per sheet")}
-                value={
-                  options.printType === "general"
-                    ? String(options.pagesPerSheet)
-                    : "2"
-                }
-                disabled={options.printType !== "general"}
-                options={[
-                  { value: "1", label: "1" },
-                  { value: "2", label: "2" },
-                  { value: "4", label: "4" },
-                ]}
-                onChange={(value) =>
-                  updateOptions({
-                    pagesPerSheet: Number(
-                      value,
-                    ) as PaperPrintOptions["pagesPerSheet"],
-                  })
-                }
-              />
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {t("Fit to pages")}
+                  </p>
+                  {layoutStats ? (
+                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                      {options.pages > 0
+                        ? t("{pages}p · {size}pt", {
+                            pages: layoutStats.pageCount,
+                            size: layoutStats.fontSize,
+                          })
+                        : t.plural(layoutStats.pageCount, {
+                            one: "{count} page",
+                            other: "{count} pages",
+                          })}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-pressed={options.pages === 0}
+                    onClick={() => updateOptions({ pages: 0 })}
+                    className={cn(
+                      "flex h-9 flex-1 items-center justify-center rounded-xl border px-3 text-xs font-medium transition-colors",
+                      options.pages === 0
+                        ? "border-brand/40 bg-brand/5 text-brand shadow-xs"
+                        : "border-border bg-surface/60 text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {t("Auto")}
+                  </button>
+                  <div
+                    className={cn(
+                      "flex items-center gap-1 rounded-xl border p-0.5 transition-colors",
+                      options.pages > 0
+                        ? "border-brand/40 bg-white shadow-xs"
+                        : "border-transparent bg-surface",
+                    )}
+                  >
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t("Decrease fit pages")}
+                      disabled={options.pages <= PRINT_FIT_PAGES_MIN}
+                      onClick={() =>
+                        updateOptions({
+                          pages: Math.max(PRINT_FIT_PAGES_MIN, options.pages - 1),
+                        })
+                      }
+                    >
+                      <Minus className="size-3.5" />
+                    </Button>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={PRINT_FIT_PAGES_MIN}
+                      max={PRINT_FIT_PAGES_MAX}
+                      aria-label={t("Fit to pages")}
+                      placeholder="—"
+                      value={options.pages > 0 ? options.pages : ""}
+                      onChange={(event) => {
+                        const raw = event.target.value.trim();
+                        if (raw === "") {
+                          updateOptions({ pages: 0 });
+                          return;
+                        }
+                        const parsed = Number.parseInt(raw, 10);
+                        if (Number.isFinite(parsed) && parsed >= 1) {
+                          updateOptions({
+                            pages: Math.min(PRINT_FIT_PAGES_MAX, parsed),
+                          });
+                        }
+                      }}
+                      className="h-7 w-10 bg-transparent text-center text-xs font-semibold tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t("Increase fit pages")}
+                      disabled={options.pages >= PRINT_FIT_PAGES_MAX}
+                      onClick={() =>
+                        updateOptions({
+                          pages:
+                            options.pages === 0
+                              ? PRINT_FIT_PAGES_MIN
+                              : Math.min(PRINT_FIT_PAGES_MAX, options.pages + 1),
+                        })
+                      }
+                    >
+                      <Plus className="size-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
 
               <SegmentedField
                 label={t("Columns")}
@@ -473,32 +583,38 @@ export function PrintToolbar({
                     variant="ghost"
                     size="icon-sm"
                     aria-label={t("Decrease font size")}
-                    disabled={options.fontSize <= PRINT_FONT_SIZE_MIN}
+                    disabled={Math.round(displayedFontSize) <= PRINT_FONT_SIZE_MIN}
                     onClick={() =>
                       updateOptions({
+                        pages: 0,
                         fontSize: Math.max(
                           PRINT_FONT_SIZE_MIN,
-                          options.fontSize - 1,
+                          Math.floor(displayedFontSize) === displayedFontSize
+                            ? displayedFontSize - 1
+                            : Math.floor(displayedFontSize),
                         ),
                       })
                     }
                   >
                     <Minus className="size-3.5" />
                   </Button>
-                  <span className="min-w-[40px] text-center text-xs font-semibold tabular-nums">
-                    {options.fontSize}pt
+                  <span className="min-w-[44px] text-center text-xs font-semibold tabular-nums">
+                    {displayedFontSize}pt
                   </span>
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-sm"
                     aria-label={t("Increase font size")}
-                    disabled={options.fontSize >= PRINT_FONT_SIZE_MAX}
+                    disabled={Math.round(displayedFontSize) >= PRINT_FONT_SIZE_MAX}
                     onClick={() =>
                       updateOptions({
+                        pages: 0,
                         fontSize: Math.min(
                           PRINT_FONT_SIZE_MAX,
-                          options.fontSize + 1,
+                          Math.ceil(displayedFontSize) === displayedFontSize
+                            ? displayedFontSize + 1
+                            : Math.ceil(displayedFontSize),
                         ),
                       })
                     }
@@ -507,6 +623,29 @@ export function PrintToolbar({
                   </Button>
                 </div>
               </div>
+
+              <SegmentedField
+                label={t("Option style")}
+                value={options.optionStyle}
+                options={[
+                  {
+                    value: "circle",
+                    label: t("Circle"),
+                    icon: (
+                      <span className="inline-grid size-4 shrink-0 place-items-center rounded-full border border-current text-[9px] font-semibold leading-none">
+                        {sampleOptionKey}
+                      </span>
+                    ),
+                  },
+                  { value: "parens", label: `(${sampleOptionKey})` },
+                  { value: "paren", label: `${sampleOptionKey})` },
+                ]}
+                onChange={(value) =>
+                  updateOptions({
+                    optionStyle: value as PaperPrintOptions["optionStyle"],
+                  })
+                }
+              />
 
               <SegmentedField
                 label={t("Answers")}

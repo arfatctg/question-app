@@ -60,7 +60,6 @@ export function ScanPanel({
   const [subjects, setSubjects] = React.useState<Subject[]>([]);
   const [subjectId, setSubjectId] = React.useState("");
   const [loading, setLoading] = React.useState(false);
-  const [captureImages, setCaptureImages] = React.useState(false);
 
   const selectedSubject =
     subjects.find((entry) => entry.id === subjectId) ?? null;
@@ -116,11 +115,11 @@ export function ScanPanel({
     const batch = await createInstitutionScanBatch({
       classId,
       classSubjectId,
-      files: files.map((file) => ({
+      files: files.map((file, index) => ({
         name: file.name,
         mimeType: scanMimeOf(file),
+        captureImages: options.pageCaptureImages[index] === true,
       })),
-      captureImages: options.captureImages,
     });
     if (!batch.ok) return { ok: false, error: batch.error };
 
@@ -275,7 +274,7 @@ export function ScanPanel({
             })
           }
           start={start}
-          imageCapture={{ checked: captureImages, onChange: setCaptureImages }}
+          allowImageCapture
         />
       ) : null}
     </div>

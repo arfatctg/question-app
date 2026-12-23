@@ -1,4 +1,4 @@
-import { Fragment, type CSSProperties } from "react";
+import { Fragment } from "react";
 import {
   GAP_FILL_WORDS_COUNT,
   groupItemLabel,
@@ -67,11 +67,8 @@ import {
 } from "@/lib/paper-groups";
 import type { PaperBuilderItem } from "@/lib/paper-types";
 import {
-  PAPER_DIMENSIONS_MM,
   PRINT_LABELS,
-  PRINT_MARGIN_BOX,
   PRINT_OPTION_KEYS,
-  effectivePrintOrientation,
   formatPrintDuration,
   formatPrintNumber,
   type PaperPrintOptions,
@@ -80,7 +77,6 @@ import type { PaperPrintData } from "@/lib/paper-print";
 import { hasBlankBoxSyntax, renderMathInHtml } from "@/lib/math";
 import { VerticalMath } from "@/components/questions/vertical-math";
 import { WritingGridView } from "@/components/questions/writing-grid";
-import { PrintFit } from "./print-fit";
 import { PrintImposition } from "./print-imposition";
 import styles from "./print-sheet.module.css";
 
@@ -506,6 +502,16 @@ export function PrintSheet({
   const optionKeys = PRINT_OPTION_KEYS[options.labels];
   const optionKey = (index: number) =>
     optionKeys[index] ?? formatPrintNumber(index + 1, options.numerals);
+  const renderOptionMarker = (index: number) => {
+    const key = optionKey(index);
+    if (options.optionStyle === "parens") {
+      return <span className={styles.optionKeyPlain}>({key})</span>;
+    }
+    if (options.optionStyle === "paren") {
+      return <span className={styles.optionKeyPlain}>{key})</span>;
+    }
+    return <span className={styles.optionKey}>{key}</span>;
+  };
 
   const institutionName = (bengali && paper.institution.nameBn) || paper.institution.name;
   const examName = bengali ? paper.examNameBn || paper.examName : paper.examName;
@@ -527,23 +533,6 @@ export function PrintSheet({
             return cqAnswers(payload, bengali, item.snapshot.questionTypeKey).length > 0;
           })
       : [];
-
-  const effectiveOrientation = effectivePrintOrientation(options);
-  const paperDims = PAPER_DIMENSIONS_MM[options.paperSize];
-  const sheetWmm =
-    effectiveOrientation === "landscape" ? paperDims.height : paperDims.width;
-  const sheetHmm =
-    effectiveOrientation === "landscape" ? paperDims.width : paperDims.height;
-  const marginBox = PRINT_MARGIN_BOX[options.margin];
-
-  const sheetClass = [
-    styles.sheet,
-    effectiveOrientation === "landscape" ? styles.landscape : "",
-    options.columns > 1 ? styles[`col${options.columns}`] : "",
-    options.boldQuestionTitles ? styles.boldQuestionTitles : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
 
   // Saved groups print with the type names captured when they were saved.
   const printGroups = paper.sections
@@ -641,7 +630,7 @@ export function PrintSheet({
               <ol className={styles.options}>
                 {mcq.options.map((option, optionIndex) => (
                   <li key={optionIndex} className={styles.option}>
-                    <span className={styles.optionKey}>{optionKey(optionIndex)}</span>
+                    {renderOptionMarker(optionIndex)}
                     <Rich html={option} />
                   </li>
                 ))}
@@ -1027,7 +1016,7 @@ export function PrintSheet({
                 <ol className={styles.options}>
                   {payload.options.map((option, optionIndex) => (
                     <li key={optionIndex} className={styles.option}>
-                      <span className={styles.optionKey}>{optionKey(optionIndex)}</span>
+                      {renderOptionMarker(optionIndex)}
                       <Rich html={option} />
                     </li>
                   ))}
@@ -1334,43 +1323,13 @@ export function PrintSheet({
     </>
   );
 
-  if (options.printType !== "general" || options.pagesPerSheet > 1) {
-    return (
-      <PrintImposition
-        options={options}
-        brandColor={paper.institution.brandColor}
-        watermarkLabel={labels.draft}
-      >
-        {paperContent}
-      </PrintImposition>
-    );
-  }
-
   return (
-    <div className={styles.canvas}>
-      <article
-        className={sheetClass}
-        style={
-          {
-            "--print-brand": paper.institution.brandColor,
-            "--question-font-size": `${options.fontSize}pt`,
-            "--sheet-w": `${sheetWmm}mm`,
-            "--sheet-h": `${sheetHmm}mm`,
-            "--sheet-pad": marginBox.css,
-            "--page-content-h": `${Math.max(100, sheetHmm - 36)}mm`,
-          } as CSSProperties
-        }
-      >
-        {options.watermark ? (
-          <div className={styles.watermark} aria-hidden>
-            <span>{labels.draft}</span>
-          </div>
-        ) : null}
-
-        <PrintFit pages={options.pages}>
-          <div className={styles.content}>{paperContent}</div>
-        </PrintFit>
-      </article>
-    </div>
+    <PrintImposition
+      options={options}
+      brandColor={paper.institution.brandColor}
+      watermarkLabel={labels.draft}
+    >
+      {paperContent}
+    </PrintImposition>
   );
 }

@@ -49,6 +49,7 @@ type PageRow = {
   id: string;
   file: File;
   preview: string | null;
+  captureImages: boolean;
   status: PageStatus;
   progress: number;
   found: number;
@@ -65,7 +66,7 @@ export type ScanUploaderReporter = {
 export type ScanUploaderStart = (
   files: File[],
   report: ScanUploaderReporter,
-  options: { captureImages: boolean },
+  options: { captureImages: boolean; pageCaptureImages: boolean[] },
 ) => Promise<
   | { ok: true; path: string; note?: string }
   | { ok: false; error: string }
@@ -108,7 +109,7 @@ export function ScanUploader({
   steps,
   countLabel,
   start,
-  imageCapture,
+  allowImageCapture = false,
   onComplete,
 }: {
   title: string;
@@ -118,18 +119,15 @@ export function ScanUploader({
   steps: string[];
   countLabel: (count: number) => string;
   start: ScanUploaderStart;
-  /** Omitted by scans that do not offer picture cropping. */
-  imageCapture?: { checked: boolean; onChange: (checked: boolean) => void };
+  /** Enables a per-page "Have image" checkbox on photo rows. */
+  allowImageCapture?: boolean;
   /** Overrides default router navigation when used inside a modal. */
   onComplete?: (result: { path: string; note?: string }) => void;
 }) {
   const t = useT();
   const router = useRouter();
-  const capture = imageCapture?.checked === true;
 
   const [rows, setRows] = React.useState<PageRow[]>([]);
-  const pdfBlocked =
-    capture && rows.some((row) => mimeOf(row.file) === "application/pdf");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [activePage, setActivePage] = React.useState(0);
@@ -252,14 +250,6 @@ export function ScanUploader({
         setError(t("Upload a PNG, JPEG, WebP, GIF or PDF file."));
         continue;
       }
-      if (capture && mimeOf(file) === "application/pdf") {
-        setError(
-          t(
-            "Have image needs a photo of each page, not a PDF. Remove the PDF pages or turn off Have image.",
-          ),
-        );
-        continue;
-      }
       if (file.size > MAX_BYTES) {
         setError(t("{name} is larger than 10 MB.", { name: file.name }));
         continue;
@@ -273,6 +263,7 @@ export function ScanUploader({
         id: makeId(),
         file,
         preview,
+        captureImages: false,
         status: "ready",
         progress: 0,
         found: 0,
@@ -328,7 +319,7 @@ export function ScanUploader({
   }
 
   async function begin() {
-    if (disabled || busy || rows.length === 0 || pdfBlocked) return;
+    if (disabled || busy || rows.length === 0) return;
     setBusy(true);
     setError(null);
     setActivePage(0);
@@ -344,6 +335,9 @@ export function ScanUploader({
 
     const snapshot = rows;
     const rowFor = (index: number) => snapshot[index];
+    const pageCaptureImages = snapshot.map(
+      (row) => allowImageCapture && isImage(row.file) && row.captureImages,
+    );
 
     try {
       const result = await start(
@@ -370,7 +364,10 @@ export function ScanUploader({
               error: message,
             }),
         },
-        { captureImages: capture },
+        {
+          captureImages: pageCaptureImages.some(Boolean),
+          pageCaptureImages,
+        },
       );
 
       if (!result.ok) {
@@ -423,26 +420,6 @@ export function ScanUploader({
             </p>
           ) : null}
 
-          {imageCapture ? (
-            <label className="flex items-start gap-3 rounded-2xl border border-border/70 bg-surface px-4 py-3">
-              <input
-                type="checkbox"
-                checked={imageCapture.checked}
-                disabled={busy}
-                onChange={(event) => imageCapture.onChange(event.target.checked)}
-                className="mt-0.5 size-4 accent-brand"
-              />
-              <span className="flex flex-col gap-0.5">
-                <span className="text-sm font-medium">{t("Have image")}</span>
-                <span className="text-xs text-muted-foreground">
-                  {t(
-                    "Pictures are cropped from each page and placed inside their question. Photos only — no PDFs.",
-                  )}
-                </span>
-              </span>
-            </label>
-          ) : null}
-
           <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
             <div
               onDragOver={(event) => {
@@ -466,19 +443,13 @@ export function ScanUploader({
                 {t("Drop pages here, or choose files")}
               </p>
               <p className="text-xs text-muted-foreground">
-                {capture
-                  ? t("PNG, JPEG, WebP or GIF photos · up to 10 MB each.")
-                  : t("PNG, JPEG, WebP or PDF · up to 10 MB each.")}
+                {t("PNG, JPEG, WebP or PDF · up to 10 MB each.")}
               </p>
               <input
                 ref={inputRef}
                 type="file"
                 multiple
-                accept={
-                  capture
-                    ? "image/png,image/jpeg,image/webp,image/gif"
-                    : ".pdf,image/png,image/jpeg,image/webp,image/gif,application/pdf"
-                }
+                accept=".pdf,image/png,image/jpeg,image/webp,image/gif,application/pdf"
                 disabled={disabled || busy || rows.length >= MAX_SCAN_PAGES}
                 className="sr-only"
                 onChange={(event) => addFiles(event.target.files)}
@@ -604,13 +575,34 @@ export function ScanUploader({
                           {t.text(row.error)}
                         </p>
                       ) : null}
-                      {capture &&
-                      mimeOf(row.file) === "application/pdf" ? (
-                        <p className="mt-1 text-xs text-destructive">
-                          {t("Remove the PDF pages or turn off Have image.")}
-                        </p>
-                      ) : null}
                     </div>
+
+                    {allowImageCapture && isImage(row.file) ? (
+                      <label
+                        onClick={(event) => event.stopPropagation()}
+                        title={t(
+                          "Pictures are cropped from this page and placed inside their question.",
+                        )}
+                        className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
+                          row.captureImages
+                            ? "border-brand/60 bg-brand/5 text-brand"
+                            : "border-border/70 bg-white text-muted-foreground hover:border-border hover:text-foreground"
+                        } ${movable ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={row.captureImages}
+                          disabled={!movable}
+                          onChange={(event) =>
+                            patchRow(row.id, {
+                              captureImages: event.target.checked,
+                            })
+                          }
+                          className="size-3.5 accent-brand"
+                        />
+                        <span>{t("Have image")}</span>
+                      </label>
+                    ) : null}
 
                     <Button
                       type="button"
@@ -664,7 +656,7 @@ export function ScanUploader({
                 <Button
                   type="button"
                   variant="brand"
-                  disabled={disabled || busy || pdfBlocked}
+                  disabled={disabled || busy}
                   onClick={begin}
                 >
                   {busy ? <Loader2 className="animate-spin" /> : <ScanLine />}

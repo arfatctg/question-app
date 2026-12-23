@@ -3,12 +3,14 @@ export const PRINT_LOCALES = ["en", "bn"] as const;
 export const PRINT_NUMERALS = ["en", "bn"] as const;
 export const PRINT_COLUMNS = [1, 2, 3] as const;
 export const PRINT_ORIENTATIONS = ["portrait", "landscape"] as const;
-export const PRINT_PAGE_TARGETS = [0, 1, 2, 3] as const;
+export const PRINT_FIT_PAGES_MIN = 1;
+export const PRINT_FIT_PAGES_MAX = 20;
+export const PRINT_OPTION_STYLES = ["circle", "parens", "paren"] as const;
 export const PRINT_TYPES = ["general", "booklet", "divided"] as const;
 export const PRINT_PAGES_PER_SHEET = [1, 2, 4] as const;
 export const PRINT_PAPER_SIZES = ["A4", "A3", "A5", "Letter", "Legal"] as const;
 export const PRINT_MARGINS = ["narrow", "normal", "wide"] as const;
-export const PRINT_FONT_SIZE_MIN = 8;
+export const PRINT_FONT_SIZE_MIN = 6;
 export const PRINT_FONT_SIZE_MAX = 20;
 export const PRINT_FONT_SIZE_DEFAULT = 11;
 
@@ -17,7 +19,8 @@ export type PrintLocale = (typeof PRINT_LOCALES)[number];
 export type PrintNumeralStyle = (typeof PRINT_NUMERALS)[number];
 export type PrintColumns = (typeof PRINT_COLUMNS)[number];
 export type PrintOrientation = (typeof PRINT_ORIENTATIONS)[number];
-export type PrintPageTarget = (typeof PRINT_PAGE_TARGETS)[number];
+export type PrintPageTarget = number;
+export type PrintOptionStyle = (typeof PRINT_OPTION_STYLES)[number];
 export type PrintType = (typeof PRINT_TYPES)[number];
 export type PrintPagesPerSheet = (typeof PRINT_PAGES_PER_SHEET)[number];
 export type PrintPaperSize = (typeof PRINT_PAPER_SIZES)[number];
@@ -40,6 +43,7 @@ export type PaperPrintOptions = {
   paperSize: PrintPaperSize;
   margin: PrintMargin;
   fontSize: number;
+  optionStyle: PrintOptionStyle;
   cuttingGuide: boolean;
 };
 
@@ -60,6 +64,7 @@ export const defaultPrintOptions: PaperPrintOptions = {
   paperSize: "A4",
   margin: "normal",
   fontSize: PRINT_FONT_SIZE_DEFAULT,
+  optionStyle: "circle",
   cuttingGuide: false,
 };
 
@@ -226,6 +231,15 @@ function parseFontSize(raw: string, fallback: number) {
   );
 }
 
+function parseFitPages(raw: string, fallback: number) {
+  if (raw === "") return fallback;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return fallback;
+  const rounded = Math.round(parsed);
+  if (rounded <= 0) return 0;
+  return Math.min(PRINT_FIT_PAGES_MAX, Math.max(PRINT_FIT_PAGES_MIN, rounded));
+}
+
 export function parsePrintOptions(
   input: Record<string, unknown> | null | undefined,
   fallback: PaperPrintOptions = defaultPrintOptions,
@@ -237,6 +251,7 @@ export function parsePrintOptions(
   const printType = firstValue(input?.printType);
   const paperSize = firstValue(input?.paperSize);
   const margin = firstValue(input?.margin);
+  const optionStyle = firstValue(input?.optionStyle);
 
   return {
     answers: (PRINT_ANSWER_MODES as readonly string[]).includes(answers)
@@ -266,7 +281,7 @@ export function parsePrintOptions(
     orientation: (PRINT_ORIENTATIONS as readonly string[]).includes(orientation)
       ? (orientation as PrintOrientation)
       : fallback.orientation,
-    pages: parseChoice(firstValue(input?.pages), PRINT_PAGE_TARGETS, fallback.pages),
+    pages: parseFitPages(firstValue(input?.pages), fallback.pages),
     printType: (PRINT_TYPES as readonly string[]).includes(printType)
       ? (printType as PrintType)
       : fallback.printType,
@@ -282,6 +297,9 @@ export function parsePrintOptions(
       ? (margin as PrintMargin)
       : fallback.margin,
     fontSize: parseFontSize(firstValue(input?.fontSize), fallback.fontSize),
+    optionStyle: (PRINT_OPTION_STYLES as readonly string[]).includes(optionStyle)
+      ? (optionStyle as PrintOptionStyle)
+      : fallback.optionStyle,
     cuttingGuide: parseFlag(
       firstValue(input?.cuttingGuide),
       fallback.cuttingGuide,
@@ -319,6 +337,7 @@ export function printOptionsToQuery(options: PaperPrintOptions) {
   params.set("paperSize", options.paperSize);
   params.set("margin", options.margin);
   params.set("fontSize", String(options.fontSize));
+  params.set("optionStyle", options.optionStyle);
   params.set("cuttingGuide", options.cuttingGuide ? "1" : "0");
   return params.toString();
 }

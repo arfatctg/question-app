@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -19,6 +18,8 @@ import styles from "./print-sheet.module.css";
 
 const MM_TO_PX = 96 / 25.4;
 const SLOT_GAP_MM = 6;
+const MIN_FIT_FONT_PT = 4.5;
+const FIT_STEP_PT = 0.25;
 
 type PageSlice = {
   startY: number;
@@ -31,6 +32,17 @@ const MARGIN_NUM_MM = {
   normal: { top: 16, right: 14, bottom: 18, left: 14 },
   wide: { top: 22, right: 20, bottom: 24, left: 20 },
 } as const;
+
+function lineHeightForFont(pt: number): number {
+  if (pt >= 10) return 1.55;
+  if (pt <= 6) return 1.3;
+  return Number((1.3 + ((pt - 6) / 4) * 0.25).toFixed(3));
+}
+
+function fitScaleForFont(pt: number): number {
+  if (pt >= 10) return 1;
+  return Number(Math.max(0.62, pt / 10.5).toFixed(3));
+}
 
 function isAtomicBlock(el: HTMLElement): boolean {
   if (
@@ -111,7 +123,9 @@ function findLineBreakInBlock(
 }
 
 function collectQuestionSubBlocks(questionEl: HTMLElement): HTMLElement[] {
-  const body = questionEl.querySelector(`:scope > .${styles.questionHead} > .${styles.questionBody}`);
+  const body = questionEl.querySelector(
+    `:scope > .${styles.questionHead} > .${styles.questionBody}`,
+  );
   if (!body) return [questionEl];
 
   const subBlocks: HTMLElement[] = [];
@@ -157,7 +171,9 @@ function collectBreakableBlocks(root: HTMLElement): HTMLElement[] {
           }
           blocks.push(groupChild);
         } else if (groupChild.classList.contains(styles.passageBlock)) {
-          const passageChildren = Array.from(groupChild.children) as HTMLElement[];
+          const passageChildren = Array.from(
+            groupChild.children,
+          ) as HTMLElement[];
           if (passageChildren.length > 0) {
             blocks.push(...passageChildren);
           } else {
@@ -201,7 +217,7 @@ function SlicedPage({
 }) {
   const mountRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const mount = mountRef.current;
     if (!mount) return;
     mount.innerHTML = "";
@@ -239,7 +255,7 @@ function SlicedPage({
           style={{
             width: `${pageWpx}px`,
             height: `${pageHpx}px`,
-            transform: `scale(${scale})`,
+            transform: scale === 1 ? undefined : `scale(${scale})`,
             transformOrigin: "top left",
             overflow: "hidden",
           }}
@@ -269,9 +285,13 @@ export function PrintImposition({
   watermarkLabel: string;
   children: ReactNode;
 }) {
+  const measureHostRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   const [slices, setSlices] = useState<PageSlice[]>([]);
   const [sourceNode, setSourceNode] = useState<HTMLElement | null>(null);
+  const [effectiveFontPt, setEffectiveFontPt] = useState<number>(
+    options.fontSize,
+  );
 
   const dims = useMemo(() => {
     const base = PAPER_DIMENSIONS_MM[options.paperSize];
@@ -282,6 +302,27 @@ export function PrintImposition({
     const sheetHmm = orient === "landscape" ? base.width : base.height;
     const availWmm = sheetWmm - m.left - m.right;
     const availHmm = sheetHmm - m.top - m.bottom;
+
+    const isSingleGeneral =
+      options.printType === "general" && options.pagesPerSheet === 1;
+
+    if (isSingleGeneral) {
+      return {
+        sheetWmm,
+        sheetHmm,
+        availWmm,
+        availHmm,
+        cols: 1,
+        rows: 1,
+        gapMm: 0,
+        pageWmm: availWmm,
+        pageHmm: availHmm,
+        pageWpx: availWmm * MM_TO_PX,
+        pageHpx: availHmm * MM_TO_PX,
+        scale: 1,
+        marginCss: PRINT_MARGIN_BOX[options.margin].css,
+      };
+    }
 
     const cols = 2;
     const rows =
@@ -318,16 +359,28 @@ export function PrintImposition({
   }, [options]);
 
   useLayoutEffect(() => {
+    const host = measureHostRef.current;
     const root = measureRef.current;
-    if (!root) return;
+    if (!host || !root) return;
 
-    const compute = () => {
+    const applyTypography = (el: HTMLElement, pt: number) => {
+      el.style.setProperty("--question-font-size", `${pt}pt`);
+      el.style.setProperty("--sheet-line-height", String(lineHeightForFont(pt)));
+      el.style.setProperty("--fit-scale", String(fitScaleForFont(pt)));
+    };
+
+    const paginateAtFont = (pt: number): PageSlice[] => {
+      applyTypography(host, pt);
+
       if (options.columns > 1) {
         const colCount = options.columns;
-        const colGapPx = 8 * MM_TO_PX;
-        const colWpx = (dims.pageWpx - colGapPx * (colCount - 1)) / colCount;
-        const hostParent = root.parentElement;
-        if (!hostParent) return;
+        const colGapPx = (colCount === 3 ? 8 : 10) * MM_TO_PX;
+        const rulePx = 1;
+        const colWpx =
+          (dims.pageWpx - colGapPx * (colCount - 1) - rulePx * (colCount - 1)) /
+          colCount;
+        const itemGapPx = pt < 9 ? 3 : 4;
+        const itemPadPx = pt < 9 ? 3 : 5;
 
         const outerHeight = (el: HTMLElement) => {
           const cs = window.getComputedStyle(el);
@@ -336,16 +389,23 @@ export function PrintImposition({
           return Math.ceil(el.getBoundingClientRect().height + mt + mb);
         };
 
-        const headerEl = root.querySelector(`:scope > .${styles.header}`) as HTMLElement | null;
-        const headerH = headerEl ? outerHeight(headerEl) + 8 : 0;
+        const headerEl = root.querySelector(
+          `:scope > .${styles.header}`,
+        ) as HTMLElement | null;
+        const instructionsEl = root.querySelector(
+          `:scope > .${styles.instructions}`,
+        ) as HTMLElement | null;
+        const headerH =
+          (headerEl ? outerHeight(headerEl) + 6 : 0) +
+          (instructionsEl ? outerHeight(instructionsEl) + 6 : 0);
 
-        // Measure all group headers & question items at single-column width
         const colProbe = document.createElement("div");
         colProbe.style.width = `${colWpx}px`;
         colProbe.style.visibility = "hidden";
         colProbe.style.position = "absolute";
         colProbe.style.top = "0";
         colProbe.style.left = "0";
+        applyTypography(colProbe, pt);
         colProbe.className = [
           styles.content,
           options.boldQuestionTitles ? styles.boldQuestionTitles : "",
@@ -353,59 +413,81 @@ export function PrintImposition({
           .filter(Boolean)
           .join(" ");
 
-        const groupsEl = root.querySelector(`:scope > .${styles.groups}`) as HTMLElement | null;
-        const answerKeyEl = root.querySelector(`:scope > .${styles.answerKey}`) as HTMLElement | null;
+        const groupsEl = root.querySelector(
+          `:scope > .${styles.groups}`,
+        ) as HTMLElement | null;
+        const directQuestionsEl = root.querySelector(
+          `:scope > .${styles.questions}`,
+        ) as HTMLElement | null;
+        const answerKeyEl = root.querySelector(
+          `:scope > .${styles.answerKey}`,
+        ) as HTMLElement | null;
 
         type ColItem = { node: HTMLElement; height: number; isBanner?: boolean };
         const items: ColItem[] = [];
 
+        const appendQuestionList = (listEl: HTMLElement) => {
+          listEl.style.columnCount = "1";
+          for (const qItem of Array.from(listEl.children) as HTMLElement[]) {
+            if (qItem.dataset.stimulusGroup === "true") {
+              const chunks = Array.from(
+                qItem.querySelectorAll(":scope > [data-stimulus-chunk='true']"),
+              ) as HTMLElement[];
+              for (const chunk of chunks) {
+                const h = outerHeight(chunk) + itemPadPx;
+                const wrap = document.createElement("div");
+                wrap.className = styles.questions;
+                wrap.style.columnCount = "1";
+                const li = document.createElement("li");
+                li.className = qItem.className;
+                li.appendChild(chunk.cloneNode(true));
+                wrap.appendChild(li);
+                items.push({ node: wrap, height: h });
+              }
+            } else {
+              const h = outerHeight(qItem) + itemPadPx;
+              const wrap = document.createElement("div");
+              wrap.className = listEl.classList.contains(styles.subQuestions)
+                ? styles.subQuestions
+                : styles.questions;
+              wrap.style.columnCount = "1";
+              wrap.appendChild(qItem.cloneNode(true));
+              items.push({ node: wrap, height: h });
+            }
+          }
+        };
+
         if (groupsEl) {
           const cloneGroups = groupsEl.cloneNode(true) as HTMLElement;
           colProbe.appendChild(cloneGroups);
-          hostParent.appendChild(colProbe);
+          host.appendChild(colProbe);
 
           try {
-            for (const grp of Array.from(cloneGroups.children) as HTMLElement[]) {
-              const qList = grp.querySelector(`:scope > .${styles.questions}`) as HTMLElement | null;
+            for (const grp of Array.from(
+              cloneGroups.children,
+            ) as HTMLElement[]) {
+              const qList = grp.querySelector(
+                `:scope > .${styles.questions}, :scope > .${styles.subQuestions}`,
+              ) as HTMLElement | null;
               if (!qList) {
-                const h = Math.ceil(grp.getBoundingClientRect().height) + 6;
-                items.push({ node: grp.cloneNode(true) as HTMLElement, height: h });
+                const h = outerHeight(grp) + itemPadPx;
+                const isBanner = grp.classList.contains(styles.partBanner);
+                items.push({
+                  node: grp.cloneNode(true) as HTMLElement,
+                  height: h,
+                  isBanner,
+                });
                 continue;
               }
-              // Collect group header elements (banners, titles, passage, pick notes)
               for (const child of Array.from(grp.children) as HTMLElement[]) {
                 if (child === qList) {
-                  qList.style.columnCount = "1";
-                  for (const qItem of Array.from(qList.children) as HTMLElement[]) {
-                    if (qItem.dataset.stimulusGroup === "true") {
-                      const chunks = Array.from(
-                        qItem.querySelectorAll(":scope > [data-stimulus-chunk='true']"),
-                      ) as HTMLElement[];
-                      for (const chunk of chunks) {
-                        const h = outerHeight(chunk) + 6;
-                        const wrap = document.createElement("div");
-                        wrap.className = styles.questions;
-                        wrap.style.columnCount = "1";
-                        const li = document.createElement("li");
-                        li.className = qItem.className;
-                        li.appendChild(chunk.cloneNode(true));
-                        wrap.appendChild(li);
-                        items.push({ node: wrap, height: h });
-                      }
-                    } else {
-                      const h = outerHeight(qItem) + 6;
-                      const wrap = document.createElement("div");
-                      wrap.className = styles.questions;
-                      wrap.style.columnCount = "1";
-                      wrap.appendChild(qItem.cloneNode(true));
-                      items.push({ node: wrap, height: h });
-                    }
-                  }
+                  appendQuestionList(qList);
                 } else {
-                  const h = outerHeight(child) + 6;
+                  const h = outerHeight(child) + itemPadPx;
                   const isBanner =
                     child.classList.contains(styles.partBanner) ||
-                    child.classList.contains(styles.groupHeader);
+                    child.classList.contains(styles.groupHead) ||
+                    child.classList.contains(styles.groupHeadStart);
                   items.push({
                     node: child.cloneNode(true) as HTMLElement,
                     height: h,
@@ -415,7 +497,16 @@ export function PrintImposition({
               }
             }
           } finally {
-            hostParent.removeChild(colProbe);
+            host.removeChild(colProbe);
+          }
+        } else if (directQuestionsEl) {
+          const cloneList = directQuestionsEl.cloneNode(true) as HTMLElement;
+          colProbe.appendChild(cloneList);
+          host.appendChild(colProbe);
+          try {
+            appendQuestionList(cloneList);
+          } finally {
+            host.removeChild(colProbe);
           }
         }
 
@@ -423,18 +514,22 @@ export function PrintImposition({
           const akClone = answerKeyEl.cloneNode(true) as HTMLElement;
           const akProbe = document.createElement("div");
           akProbe.style.width = `${colWpx}px`;
+          applyTypography(akProbe, pt);
           akProbe.className = styles.content;
           akProbe.appendChild(akClone);
-          hostParent.appendChild(akProbe);
+          host.appendChild(akProbe);
           try {
-            const h = Math.ceil(akClone.getBoundingClientRect().height) + 8;
-            items.push({ node: akClone.cloneNode(true) as HTMLElement, height: h });
+            const h = outerHeight(akClone) + 6;
+            items.push({
+              node: akClone.cloneNode(true) as HTMLElement,
+              height: h,
+            });
           } finally {
-            hostParent.removeChild(akProbe);
+            host.removeChild(akProbe);
           }
         }
 
-        // Pack into Page -> Column (Col 1 -> Col 2 -> ... -> Next Page)
+        // Pack sequentially: fill Page 1 (Col 1 -> Col 2 -> ...) completely, then remainder on Page 2, etc.
         type PageCols = HTMLElement[][];
         const pages: PageCols[] = [
           Array.from({ length: colCount }, () => [] as HTMLElement[]),
@@ -443,18 +538,21 @@ export function PrintImposition({
         let colIdx = 0;
         let colUsed = 0;
         const pageColMax = (p: number) =>
-          Math.max(80, dims.pageHpx - (p === 0 ? headerH : 0) - 16);
+          Math.max(80, dims.pageHpx - (p === 0 ? headerH : 0) - 8);
 
         for (let i = 0; i < items.length; i += 1) {
           const item = items[i];
           const nextItem = items[i + 1];
-          const gapAdd = colUsed > 0 ? 4 : 0;
+          const gapAdd = colUsed > 0 ? itemGapPx : 0;
           const effectiveH =
             item.isBanner && nextItem
-              ? item.height + 4 + nextItem.height
+              ? item.height + itemGapPx + nextItem.height
               : item.height;
 
-          if (colUsed > 0 && colUsed + gapAdd + effectiveH > pageColMax(pageIdx)) {
+          if (
+            colUsed > 0 &&
+            colUsed + gapAdd + effectiveH > pageColMax(pageIdx)
+          ) {
             colIdx += 1;
             colUsed = 0;
             if (colIdx >= colCount) {
@@ -466,10 +564,10 @@ export function PrintImposition({
             }
           }
           pages[pageIdx][colIdx].push(item.node);
-          colUsed += (colUsed > 0 ? 4 : 0) + item.height;
+          colUsed += (colUsed > 0 ? itemGapPx : 0) + item.height;
         }
 
-        const nextSlices: PageSlice[] = pages.map((colsArr, pIdx) => {
+        return pages.map((colsArr, pIdx) => {
           const pageNode = document.createElement("div");
           pageNode.className = [
             styles.content,
@@ -477,31 +575,48 @@ export function PrintImposition({
           ]
             .filter(Boolean)
             .join(" ");
-          if (pIdx === 0 && headerEl) {
-            pageNode.appendChild(headerEl.cloneNode(true));
+          if (pIdx === 0) {
+            if (headerEl) pageNode.appendChild(headerEl.cloneNode(true));
+            if (instructionsEl)
+              pageNode.appendChild(instructionsEl.cloneNode(true));
           }
           const grid = document.createElement("div");
           grid.style.display = "grid";
-          grid.style.gridTemplateColumns = `repeat(${colCount}, minmax(0, 1fr))`;
-          grid.style.columnGap = `${colGapPx}px`;
-          grid.style.alignItems = "start";
-          for (const colNodes of colsArr) {
+          grid.style.marginTop = pIdx === 0 && headerEl ? "4px" : "0";
+          const templateParts: string[] = [];
+          for (let c = 0; c < colCount; c += 1) {
+            if (c > 0) templateParts.push(`${rulePx}px`);
+            templateParts.push("minmax(0, 1fr)");
+          }
+          grid.style.gridTemplateColumns = templateParts.join(" ");
+          grid.style.columnGap = `${colGapPx / 2}px`;
+          grid.style.alignItems = "stretch";
+
+          for (let c = 0; c < colCount; c += 1) {
+            if (c > 0) {
+              const rule = document.createElement("div");
+              const hasRightContent = colsArr
+                .slice(c)
+                .some((col) => col.length > 0);
+              rule.style.backgroundColor = hasRightContent
+                ? "#c9c9c9"
+                : "transparent";
+              rule.style.width = `${rulePx}px`;
+              grid.appendChild(rule);
+            }
             const colDiv = document.createElement("div");
             colDiv.style.display = "flex";
             colDiv.style.flexDirection = "column";
-            colDiv.style.gap = "4px";
-            for (const n of colNodes) colDiv.appendChild(n);
+            colDiv.style.gap = `${itemGapPx}px`;
+            for (const n of colsArr[c]) colDiv.appendChild(n);
             grid.appendChild(colDiv);
           }
           pageNode.appendChild(grid);
           return { startY: 0, endY: dims.pageHpx, pageNode };
         });
-
-        setSlices(nextSlices);
-        setSourceNode(root);
-        return;
       }
 
+      // Single-column pagination: fill each page completely, break cleanly between blocks/lines.
       const rootRect = root.getBoundingClientRect();
       const blocks = collectBreakableBlocks(root);
       const pageMaxH = dims.pageHpx;
@@ -555,8 +670,56 @@ export function PrintImposition({
         });
       }
 
+      return nextSlices;
+    };
+
+    const compute = () => {
+      const targetPages = options.pages;
+      let chosenFont = options.fontSize;
+      let nextSlices = paginateAtFont(chosenFont);
+
+      if (targetPages >= 1 && nextSlices.length > targetPages) {
+        let lo = MIN_FIT_FONT_PT;
+        let hi = options.fontSize;
+        let bestFont = MIN_FIT_FONT_PT;
+        let bestSlices: PageSlice[] | null = null;
+
+        for (let iter = 0; iter < 8 && hi - lo >= FIT_STEP_PT; iter += 1) {
+          const mid =
+            Math.round(((lo + hi) / 2) / FIT_STEP_PT) * FIT_STEP_PT;
+          const candidate = paginateAtFont(mid);
+          if (candidate.length <= targetPages) {
+            bestFont = mid;
+            bestSlices = candidate;
+            lo = mid;
+          } else {
+            hi = mid;
+          }
+        }
+
+        if (bestSlices) {
+          chosenFont = bestFont;
+          nextSlices = bestSlices;
+        } else {
+          chosenFont = MIN_FIT_FONT_PT;
+          nextSlices = paginateAtFont(MIN_FIT_FONT_PT);
+        }
+      }
+
+      // Ensure measureHost is left at the exact chosen typography for any 1-col clones.
+      applyTypography(host, chosenFont);
+      setEffectiveFontPt(chosenFont);
       setSlices(nextSlices);
       setSourceNode(root);
+
+      window.dispatchEvent(
+        new CustomEvent("paper-print-layout", {
+          detail: {
+            pageCount: nextSlices.length,
+            fontSize: Number(chosenFont.toFixed(2)),
+          },
+        }),
+      );
     };
 
     compute();
@@ -566,6 +729,13 @@ export function PrintImposition({
   const sheetGroups = useMemo(() => {
     const count = slices.length;
     if (count === 0) return [];
+
+    if (options.printType === "general" && options.pagesPerSheet === 1) {
+      return slices.map((slice, index) => ({
+        key: `page-${index}`,
+        slots: [slice],
+      }));
+    }
 
     if (options.printType === "divided") {
       return slices.map((slice, index) => ({
@@ -582,14 +752,20 @@ export function PrintImposition({
         const rightOuter = 2 * i;
         const leftInner = 2 * i + 1;
         const rightInner = totalSlots - 2 - 2 * i;
-        const outerSlots = [slices[leftOuter] ?? null, slices[rightOuter] ?? null];
+        const outerSlots = [
+          slices[leftOuter] ?? null,
+          slices[rightOuter] ?? null,
+        ];
         if (outerSlots.some(Boolean)) {
           groups.push({
             key: `booklet-${i}-outer`,
             slots: outerSlots,
           });
         }
-        const innerSlots = [slices[leftInner] ?? null, slices[rightInner] ?? null];
+        const innerSlots = [
+          slices[leftInner] ?? null,
+          slices[rightInner] ?? null,
+        ];
         if (innerSlots.some(Boolean)) {
           groups.push({
             key: `booklet-${i}-inner`,
@@ -600,7 +776,7 @@ export function PrintImposition({
       return groups;
     }
 
-    // General with 2 or 4 pages per sheet
+    // Legacy General with 2 or 4 pages per sheet
     const perSheet = dims.cols * dims.rows;
     const groups: { key: string; slots: (PageSlice | null)[] }[] = [];
     for (let i = 0; i < count; i += perSheet) {
@@ -611,11 +787,13 @@ export function PrintImposition({
       groups.push({ key: `nup-${i}`, slots });
     }
     return groups;
-  }, [slices, options.printType, dims.cols, dims.rows]);
+  }, [slices, options.printType, options.pagesPerSheet, dims.cols, dims.rows]);
 
   const sheetVars = {
     "--print-brand": brandColor,
-    "--question-font-size": `${options.fontSize}pt`,
+    "--question-font-size": `${effectiveFontPt}pt`,
+    "--sheet-line-height": String(lineHeightForFont(effectiveFontPt)),
+    "--fit-scale": String(fitScaleForFont(effectiveFontPt)),
     "--sheet-w": `${dims.sheetWmm}mm`,
     "--sheet-h": `${dims.sheetHmm}mm`,
     "--sheet-pad": dims.marginCss,
@@ -624,8 +802,9 @@ export function PrintImposition({
 
   return (
     <div className={styles.canvas}>
-      {/* Hidden measurement host at exact logical portrait page width */}
+      {/* Hidden measurement host at exact logical page width */}
       <div
+        ref={measureHostRef}
         aria-hidden
         className={styles.measureHost}
         style={{
@@ -668,7 +847,7 @@ export function PrintImposition({
             style={{
               gridTemplateColumns: `repeat(${dims.cols}, max-content)`,
               columnGap: `${dims.gapMm}mm`,
-              rowGap: `${SLOT_GAP_MM}mm`,
+              rowGap: dims.rows > 1 ? `${SLOT_GAP_MM}mm` : "0",
             }}
           >
             {sheet.slots.map((slice, slotIndex) => (

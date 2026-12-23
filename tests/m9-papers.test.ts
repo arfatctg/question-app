@@ -164,6 +164,7 @@ describe("print options", () => {
       numerals: "en",
       watermark: true,
       showLogo: false,
+      showStudentBox: false,
       boldQuestionTitles: false,
       columns: 1,
       answerSheet: false,
@@ -174,6 +175,7 @@ describe("print options", () => {
       paperSize: "A4",
       margin: "normal",
       fontSize: 11,
+      optionStyle: "circle",
       cuttingGuide: false,
     });
   });
@@ -195,6 +197,7 @@ describe("print options", () => {
         paperSize: "Legal",
         margin: "narrow",
         fontSize: "14",
+        optionStyle: "paren",
         cuttingGuide: "1",
       }),
     ).toEqual({
@@ -203,6 +206,7 @@ describe("print options", () => {
       numerals: "bn",
       watermark: false,
       showLogo: false,
+      showStudentBox: false,
       boldQuestionTitles: true,
       columns: 2,
       answerSheet: true,
@@ -213,20 +217,32 @@ describe("print options", () => {
       paperSize: "Legal",
       margin: "narrow",
       fontSize: 14,
+      optionStyle: "paren",
       cuttingGuide: true,
     });
   });
 
-  it("clamps font size between 8 and 20", () => {
-    expect(parsePrintOptions({ fontSize: "4" }).fontSize).toBe(8);
+  it("clamps font size between 6 and 20", () => {
+    expect(parsePrintOptions({ fontSize: "4" }).fontSize).toBe(6);
     expect(parsePrintOptions({ fontSize: "32" }).fontSize).toBe(20);
     expect(parsePrintOptions({ fontSize: "abc" }).fontSize).toBe(11);
   });
 
   it("rejects out-of-range layout values", () => {
     expect(
-      parsePrintOptions({ columns: "9", pages: "8", orientation: "diagonal" }),
-    ).toMatchObject({ columns: 1, pages: 0, orientation: "portrait" });
+      parsePrintOptions({
+        columns: "9",
+        pages: "-5",
+        orientation: "diagonal",
+        optionStyle: "square",
+      }),
+    ).toMatchObject({
+      columns: 1,
+      pages: 0,
+      orientation: "portrait",
+      optionStyle: "circle",
+    });
+    expect(parsePrintOptions({ pages: "50" }).pages).toBe(20);
   });
 
   it("falls back for invalid values", () => {
@@ -278,6 +294,7 @@ describe("print options", () => {
       paperSize: "Letter" as const,
       margin: "wide" as const,
       fontSize: 16,
+      optionStyle: "parens" as const,
       showStudentBox: true,
       cuttingGuide: true,
     };

@@ -1992,4 +1992,11 @@ export const master = {
     "এই প্রশ্নপত্রে {count}টি নতুন প্রশ্ন যোগ করা হয়েছে।",
   "{count} generated questions added to this paper.":
     "এই প্রশ্নপত্রে {count}টি নতুন প্রশ্ন যোগ করা হয়েছে।",
+  "Pictures are cropped from this page and placed inside their question.":
+    "এই পৃষ্ঠা থেকে ছবি কেটে সংশ্লিষ্ট প্রশ্নের ভেতরে বসানো হবে।",
+  "Fit to pages": "পৃষ্ঠায় ফিট করুন",
+  "Decrease fit pages": "পৃষ্ঠা সংখ্যা কমান",
+  "Increase fit pages": "পৃষ্ঠা সংখ্যা বাড়ান",
+  "{pages}p · {size}pt": "{pages} পৃষ্ঠা · {size}pt",
+  "Option style": "বিকল্পের ধরন",
 };

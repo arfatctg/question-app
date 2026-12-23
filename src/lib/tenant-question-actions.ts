@@ -490,7 +490,7 @@ function scanPageOutput(
  * paper and each page can be read (and resumed) on its own.
  */
 export async function createInstitutionScanBatch(input: {
-  files: { name: string; mimeType: string }[];
+  files: { name: string; mimeType: string; captureImages?: boolean }[];
   captureImages?: boolean;
   classId?: string;
   classSubjectId?: string;
@@ -542,7 +542,7 @@ export async function createInstitutionScanBatch(input: {
       error: t("A scan can hold up to {count} pages.", { count: MAX_SCAN_PAGES }),
     };
   }
-  const captureImages = input?.captureImages === true;
+  const defaultCapture = input?.captureImages === true;
   for (const file of files) {
     if (!file || typeof file.name !== "string" || !SCAN_MIME_TYPES.has(file.mimeType)) {
       return {
@@ -550,7 +550,8 @@ export async function createInstitutionScanBatch(input: {
         error: t("Upload a PNG, JPEG, WebP, GIF or PDF file."),
       };
     }
-    if (captureImages && file.mimeType === "application/pdf") {
+    const pageCapture = file.captureImages ?? defaultCapture;
+    if (pageCapture && file.mimeType === "application/pdf") {
       return {
         ok: false,
         error: t(
@@ -560,12 +561,17 @@ export async function createInstitutionScanBatch(input: {
     }
   }
 
-  const pages: ExtractionPage[] = files.map((file, index) => ({
-    index,
-    fileName: (file.name.trim() || `Page ${index + 1}`).slice(0, 200),
-    mimeType: file.mimeType,
-    status: "queued",
-  }));
+  const pages: ExtractionPage[] = files.map((file, index) => {
+    const pageCapture = file.captureImages ?? defaultCapture;
+    return {
+      index,
+      fileName: (file.name.trim() || `Page ${index + 1}`).slice(0, 200),
+      mimeType: file.mimeType,
+      captureImages: pageCapture,
+      status: "queued",
+    };
+  });
+  const anyCaptureImages = pages.some((page) => page.captureImages === true);
   const kind: AiJobKind =
     pages.length === 1 && pages[0].mimeType === "application/pdf"
       ? "EXTRACT_PDF"
@@ -597,7 +603,7 @@ export async function createInstitutionScanBatch(input: {
           shape: type.shape,
         })),
         chapters,
-        ...(captureImages ? { imageCapture: true } : {}),
+        ...(anyCaptureImages ? { imageCapture: true } : {}),
       } as unknown as Prisma.InputJsonValue,
     },
     select: { id: true },
@@ -636,7 +642,8 @@ export async function uploadInstitutionScanPage(
   if (!(file instanceof File)) {
     return { ok: false, error: t("Choose an image or PDF of the question paper.") };
   }
-  if (output.imageCapture === true && file.type === "application/pdf") {
+  const pageCapture = page.captureImages ?? output.imageCapture === true;
+  if (pageCapture && file.type === "application/pdf") {
     return {
       ok: false,
       error: t(
@@ -783,7 +790,7 @@ export async function readInstitutionScanPage(
   const previousQuestion =
     previousQuestions[previousQuestions.length - 1]?.preview;
 
-  const capture = output.imageCapture === true;
+  const capture = page.captureImages ?? output.imageCapture === true;
   const result = await extractQuestions(
     {
       bytes,

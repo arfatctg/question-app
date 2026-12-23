@@ -99,6 +99,8 @@ export type ExtractionPage = {
     index: number;
     fileName: string;
     mimeType: string;
+    /** Whether diagram cropping/enhancement is enabled for this specific page. */
+    captureImages?: boolean;
     key?: string;
     url?: string;
     status: "queued" | "reading" | "done" | "failed";
