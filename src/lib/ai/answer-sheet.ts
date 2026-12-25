@@ -7,6 +7,7 @@ import {
 
 export type AnswerSheetSubItem = {
   label: string;
+  question?: string;
   answer: string;
   marks?: number | null;
 };
@@ -73,6 +74,10 @@ export function parseAnswerSheetData(raw: unknown): AnswerSheetData | null {
       .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === "object"))
       .map((s) => ({
         label: String(s.label ?? "").trim(),
+        question:
+          typeof s.question === "string" && s.question.trim()
+            ? s.question.trim()
+            : undefined,
         answer: String(s.answer ?? "").trim(),
         marks:
           typeof s.marks === "number" && Number.isFinite(s.marks)
@@ -173,12 +178,12 @@ const SCHEMA_INSTRUCTIONS = `Return ONLY valid JSON matching this exact schema:
       "number": "1",
       "section": "Optional section/part heading, e.g. Part A: MCQ or সৃজনশীল",
       "questionSummary": "Brief 1-line summary of the question",
-      "questionText": "Full readable question text (including stem/উদ্দীপক and sub-questions ক, খ, গ, ঘ or MCQ options)",
+      "questionText": "Full readable stem/উদ্দীপক or main question text (for MCQ include options)",
       "questionType": "MCQ | CQ | Short | Long | Grammar | Math | Primary",
       "marks": 1,
       "answer": "Direct answer (for MCQ give the option letter + answer text, e.g. '(খ) ঢাকা'; for CQ give an overall summary or leave empty if subAnswers cover all parts; for written/math give the complete step-by-step solution/model answer)",
       "subAnswers": [
-        { "label": "ক", "answer": "Complete model answer for part (ক)", "marks": 1 }
+        { "label": "ক", "question": "The sub-question text for (ক)", "answer": "Complete model answer for part (ক)", "marks": 1 }
       ],
       "explanation": "Optional brief reasoning or formula note"
     }
@@ -225,6 +230,7 @@ export async function generateAnswerSheetFromPaperQuestions(input: {
 
   const ai = await loadAiConfig();
   if (!ai.ok) return { ok: false, error: ai.error };
+  const aiConfig = ai.config;
 
   const serializedQuestions = input.questions.map((q) => ({
     number: q.index,
@@ -239,7 +245,28 @@ export async function generateAnswerSheetFromPaperQuestions(input: {
     input.classLevel,
   );
 
-  const prompt = `You are an expert Bangladeshi school/college teacher preparing an official Answer Sheet (উত্তরপত্র / Model Answer Key) for a question paper.
+  type SerializedQ = (typeof serializedQuestions)[number];
+  const batches: SerializedQ[][] = [];
+  let currentBatch: SerializedQ[] = [];
+  let currentWeight = 0;
+
+  for (const q of serializedQuestions) {
+    const weight = q.type === "MCQ" ? 1 : 4;
+    if (currentBatch.length > 0 && currentWeight + weight > 12) {
+      batches.push(currentBatch);
+      currentBatch = [];
+      currentWeight = 0;
+    }
+    currentBatch.push(q);
+    currentWeight += weight;
+  }
+  if (currentBatch.length > 0) {
+    batches.push(currentBatch);
+  }
+
+  async function runBatch(batch: SerializedQ[]) {
+    const expectedNums = batch.map((q) => String(q.number)).join(", ");
+    const prompt = `You are an expert Bangladeshi school/college teacher preparing an official Answer Sheet (উত্তরপত্র / Model Answer Key) for a question paper.
 
 Paper Metadata:
 - Title: ${input.title}
@@ -249,35 +276,91 @@ ${input.totalMarks != null ? `- Total Marks: ${input.totalMarks}` : ""}
 
 ${classGuidance}
 
+CRITICAL: You MUST generate a complete answer item in "items" for EVERY SINGLE question in this batch (question numbers: ${expectedNums}). Do NOT skip or omit any question.
+
 Questions JSON:
-${JSON.stringify(serializedQuestions)}
+${JSON.stringify(batch)}
 
 ${SCHEMA_INSTRUCTIONS}`;
 
-  const response = await callProvider(ai.config, {
-    prompt,
-    jsonMode: true,
-    maxTokens: 16_000,
-  });
-  if (!response.ok) return { ok: false, error: response.error };
+    const response = await callProvider(aiConfig, {
+      prompt,
+      jsonMode: true,
+      maxTokens: 16_000,
+    });
+    if (!response.ok) return { ok: false as const, error: response.error };
+    const rawParsed = extractJsonObject(response.text);
+    const parsed = parseAnswerSheetData(rawParsed);
+    if (!parsed || parsed.items.length === 0) {
+      return {
+        ok: false as const,
+        error: "Could not generate a valid answer sheet. Please try again.",
+      };
+    }
+    return { ok: true as const, parsed };
+  }
 
-  const rawParsed = extractJsonObject(response.text);
-  const parsed = parseAnswerSheetData(rawParsed);
-  if (!parsed || parsed.items.length === 0) {
+  const results = await Promise.all(batches.map((b) => runBatch(b)));
+  const firstError = results.find((r) => !r.ok);
+  if (firstError && results.every((r) => !r.ok)) {
+    return { ok: false, error: firstError.error };
+  }
+
+  const itemMap = new Map<string, AnswerSheetItem>();
+  let baseMeta: AnswerSheetData | null = null;
+  for (const r of results) {
+    if (!r.ok) continue;
+    if (!baseMeta) baseMeta = r.parsed;
+    for (const item of r.parsed.items) {
+      const key = String(item.number).trim();
+      if (!itemMap.has(key)) {
+        itemMap.set(key, item);
+      }
+    }
+  }
+
+  // Retry any missing questions once so partial AI omissions are recovered.
+  const missing = serializedQuestions.filter(
+    (q) => !itemMap.has(String(q.number)),
+  );
+  if (missing.length > 0) {
+    const retryBatches: SerializedQ[][] = [];
+    for (let i = 0; i < missing.length; i += 3) {
+      retryBatches.push(missing.slice(i, i + 3));
+    }
+    const retryResults = await Promise.all(retryBatches.map((b) => runBatch(b)));
+    for (const r of retryResults) {
+      if (!r.ok) continue;
+      if (!baseMeta) baseMeta = r.parsed;
+      for (const item of r.parsed.items) {
+        const key = String(item.number).trim();
+        if (!itemMap.has(key)) {
+          itemMap.set(key, item);
+        }
+      }
+    }
+  }
+
+  if (!baseMeta || itemMap.size === 0) {
     return { ok: false, error: "Could not generate a valid answer sheet. Please try again." };
   }
+
+  const mergedItems = serializedQuestions
+    .map((q) => itemMap.get(String(q.number)))
+    .filter((item): item is AnswerSheetItem => Boolean(item));
 
   return {
     ok: true,
     data: {
-      ...parsed,
-      title: parsed.title || input.title,
+      ...baseMeta,
+      items: mergedItems,
+      title: baseMeta.title || input.title,
       subtitle:
-        parsed.subtitle ||
+        baseMeta.subtitle ||
         [input.className, input.subjectName].filter(Boolean).join(" · ") ||
         undefined,
-      language: input.language ?? parsed.language,
-      totalMarks: input.totalMarks ?? parsed.totalMarks,
+      language: input.language ?? baseMeta.language,
+      totalMarks: input.totalMarks ?? baseMeta.totalMarks,
       generatedAt: new Date().toISOString(),
     },
   };
@@ -296,6 +379,7 @@ export async function generateAnswerSheetFromFiles(input: {
 
   const ai = await loadAiConfig();
   if (!ai.ok) return { ok: false, error: ai.error };
+  const aiConfig = ai.config;
 
   const attachments: ProviderAttachment[] = input.files.map((f, i) => ({
     bytes: f.bytes,

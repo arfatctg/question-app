@@ -40,39 +40,22 @@ function stripHtmlTags(raw: unknown): string {
     .trim();
 }
 
-function formatQuestionPayloadText(payload: unknown): string {
-  if (!payload || typeof payload !== "object") return "";
+function extractQuestionParts(payload: unknown): {
+  stemText: string;
+  subQuestions: Array<{ label: string; question: string }>;
+} {
+  if (!payload || typeof payload !== "object") {
+    return { stemText: "", subQuestions: [] };
+  }
   const p = payload as Record<string, unknown>;
-  const lines: string[] = [];
+  const stemLines: string[] = [];
 
   const stem =
     stripHtmlTags(p.stem) ||
     stripHtmlTags(p.prompt) ||
     stripHtmlTags(p.question) ||
     stripHtmlTags(p.title);
-  if (stem) lines.push(stem);
-
-  const subQuestions = Array.isArray(p.subQuestions)
-    ? p.subQuestions
-    : Array.isArray(p.parts)
-      ? p.parts
-      : null;
-  if (subQuestions) {
-    const labels = ["ক", "খ", "গ", "ঘ", "ঙ"];
-    subQuestions.forEach((sub, idx) => {
-      if (!sub || typeof sub !== "object") return;
-      const s = sub as Record<string, unknown>;
-      const lbl =
-        typeof s.label === "string" && s.label.trim()
-          ? s.label.trim()
-          : labels[idx] ?? String(idx + 1);
-      const txt =
-        stripHtmlTags(s.text) ||
-        stripHtmlTags(s.question) ||
-        stripHtmlTags(s.prompt);
-      if (txt) lines.push(`(${lbl}) ${txt}`);
-    });
-  }
+  if (stem) stemLines.push(stem);
 
   const options = Array.isArray(p.options) ? p.options : null;
   if (options && options.length > 0) {
@@ -89,11 +72,72 @@ function formatQuestionPayloadText(payload: unknown): string {
       })
       .filter(Boolean);
     if (formattedOpts.length > 0) {
-      lines.push(formattedOpts.join("  "));
+      stemLines.push(formattedOpts.join("  "));
     }
   }
 
-  return lines.join("\n").trim();
+  const subQuestionsRaw = Array.isArray(p.parts)
+    ? p.parts
+    : Array.isArray(p.subQuestions)
+      ? p.subQuestions
+      : null;
+
+  const subQuestions: Array<{ label: string; question: string }> = [];
+  if (subQuestionsRaw) {
+    const labels = ["ক", "খ", "গ", "ঘ", "ঙ"];
+    subQuestionsRaw.forEach((sub, idx) => {
+      if (!sub || typeof sub !== "object") return;
+      const s = sub as Record<string, unknown>;
+      const lbl =
+        typeof s.label === "string" && s.label.trim()
+          ? s.label.trim()
+          : labels[idx] ?? String(idx + 1);
+      const txt =
+        stripHtmlTags(s.text) ||
+        stripHtmlTags(s.question) ||
+        stripHtmlTags(s.prompt);
+      if (txt) subQuestions.push({ label: lbl, question: txt });
+    });
+  }
+
+  return {
+    stemText: stemLines.join("\n").trim(),
+    subQuestions,
+  };
+}
+
+function enrichAnswerSheetWithQuestions(
+  data: AnswerSheetData,
+  questions: Array<{
+    index: number;
+    stemText: string;
+    subQuestions: Array<{ label: string; question: string }>;
+  }>,
+): AnswerSheetData {
+  const byNumber = new Map(questions.map((q) => [String(q.index), q]));
+  return {
+    ...data,
+    items: data.items.map((item, idx) => {
+      const q = byNumber.get(String(item.number).trim()) ?? questions[idx];
+      if (!q) return item;
+      const subAnswers = item.subAnswers?.map((sub, subIdx) => {
+        const cleanLabel = sub.label.replace(/[().\s]/g, "");
+        const matchedSub =
+          q.subQuestions.find(
+            (sq) => sq.label.replace(/[().\s]/g, "") === cleanLabel,
+          ) ?? q.subQuestions[subIdx];
+        return {
+          ...sub,
+          question: matchedSub?.question || sub.question,
+        };
+      });
+      return {
+        ...item,
+        questionText: q.stemText || item.questionText,
+        subAnswers,
+      };
+    }),
+  };
 }
 
 export async function generatePaperAnswerSheet(input: {
@@ -160,13 +204,15 @@ export async function generatePaperAnswerSheet(input: {
       const snap = parsePaperSnapshot(item.snapshot);
       const payload = snap?.payload ?? parseQuestionPayload(item.question?.payload);
       if (!payload) return null;
+      const extracted = extractQuestionParts(payload);
       return {
         index: idx + 1,
         section: item.sectionId ? sectionMap.get(item.sectionId) : undefined,
         type: snap?.type ?? item.question?.type ?? "CQ",
         marks: item.marks ?? snap?.marks ?? item.question?.marks ?? null,
         payload,
-        questionText: formatQuestionPayloadText(payload),
+        stemText: extracted.stemText,
+        subQuestions: extracted.subQuestions,
       };
     })
     .filter((q): q is NonNullable<typeof q> => Boolean(q));
@@ -179,15 +225,11 @@ export async function generatePaperAnswerSheet(input: {
   ) {
     const cached = parseAnswerSheetData(paper.answerSheet);
     if (cached) {
-      const enriched: AnswerSheetData = {
-        ...cached,
-        items: cached.items.map((item, idx) => ({
-          ...item,
-          questionText:
-            item.questionText || questions[idx]?.questionText || undefined,
-        })),
+      return {
+        ok: true,
+        data: enrichAnswerSheetWithQuestions(cached, questions),
+        cached: true,
       };
-      return { ok: true, data: enriched, cached: true };
     }
   }
 
@@ -209,14 +251,7 @@ export async function generatePaperAnswerSheet(input: {
 
   if (!generated.ok) return generated;
 
-  const finalData: AnswerSheetData = {
-    ...generated.data,
-    items: generated.data.items.map((item, idx) => ({
-      ...item,
-      questionText:
-        item.questionText || questions[idx]?.questionText || undefined,
-    })),
-  };
+  const finalData = enrichAnswerSheetWithQuestions(generated.data, questions);
 
   await db.paper.update({
     where: { id: paper.id },

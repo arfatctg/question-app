@@ -81,6 +81,11 @@ export async function POST(request: Request) {
               ${item.subAnswers
                 .map(
                   (sub) => `
+                ${
+                  showQuestions && sub.question
+                    ? `<div class="sub-question">(${esc(sub.label)}) ${nl2br(sub.question)}</div>`
+                    : ""
+                }
                 <div class="sub-row">
                   <span class="sub-label">(${esc(sub.label)})</span>
                   <div class="sub-body">${nl2br(sub.answer)}</div>
@@ -214,6 +219,15 @@ export async function POST(request: Request) {
       border-radius: 6px;
       font-size: 11px;
       color: #334155;
+    }
+    .sub-question {
+      margin: 4px 0 2px;
+      padding: 3px 7px;
+      background: #f8fafc;
+      border-radius: 4px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #475569;
     }
     .item-meta {
       display: flex;

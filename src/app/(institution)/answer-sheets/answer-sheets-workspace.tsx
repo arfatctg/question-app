@@ -1101,56 +1101,63 @@ export function AnswerSheetsWorkspace({
 
                       {/* Sub-answers */}
                       {item.subAnswers && item.subAnswers.length > 0 && (
-                        <div className="mt-2 space-y-1.5 pl-5">
+                        <div className="mt-2 space-y-2 pl-5">
                           {item.subAnswers.map((sub, subIdx) => (
                             <div
                               key={`${sub.label}-${subIdx}`}
-                              className="flex items-start gap-2 text-sm"
+                              className="space-y-1 text-sm"
                             >
-                              {editing ? (
-                                <>
-                                  <input
-                                    type="text"
-                                    value={sub.label}
-                                    onChange={(e) =>
-                                      updateDraftSubAnswer(
-                                        idx,
-                                        subIdx,
-                                        "label",
-                                        e.target.value,
-                                      )
-                                    }
-                                    className="w-12 rounded border border-slate-300 px-1.5 py-1 text-center text-xs font-bold"
-                                  />
-                                  <textarea
-                                    rows={2}
-                                    value={sub.answer}
-                                    onChange={(e) =>
-                                      updateDraftSubAnswer(
-                                        idx,
-                                        subIdx,
-                                        "answer",
-                                        e.target.value,
-                                      )
-                                    }
-                                    className="flex-1 rounded border border-slate-300 px-2 py-1 text-sm"
-                                  />
-                                </>
-                              ) : (
-                                <>
-                                  <span className="font-semibold text-slate-900">
-                                    ({sub.label})
-                                  </span>
-                                  <span className="flex-1 whitespace-pre-wrap text-slate-800">
-                                    {sub.answer}
-                                  </span>
-                                  {sub.marks != null && (
-                                    <span className="text-xs text-slate-400">
-                                      [{sub.marks}]
-                                    </span>
-                                  )}
-                                </>
+                              {!editing && showQuestions && sub.question && (
+                                <div className="rounded-md bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600">
+                                  ({sub.label}) {sub.question}
+                                </div>
                               )}
+                              <div className="flex items-start gap-2">
+                                {editing ? (
+                                  <>
+                                    <input
+                                      type="text"
+                                      value={sub.label}
+                                      onChange={(e) =>
+                                        updateDraftSubAnswer(
+                                          idx,
+                                          subIdx,
+                                          "label",
+                                          e.target.value,
+                                        )
+                                      }
+                                      className="w-12 rounded border border-slate-300 px-1.5 py-1 text-center text-xs font-bold"
+                                    />
+                                    <textarea
+                                      rows={2}
+                                      value={sub.answer}
+                                      onChange={(e) =>
+                                        updateDraftSubAnswer(
+                                          idx,
+                                          subIdx,
+                                          "answer",
+                                          e.target.value,
+                                        )
+                                      }
+                                      className="flex-1 rounded border border-slate-300 px-2 py-1 text-sm"
+                                    />
+                                  </>
+                                ) : (
+                                  <>
+                                    <span className="font-semibold text-slate-900">
+                                      ({sub.label})
+                                    </span>
+                                    <span className="flex-1 whitespace-pre-wrap text-slate-800">
+                                      {sub.answer}
+                                    </span>
+                                    {sub.marks != null && (
+                                      <span className="text-xs text-slate-400">
+                                        [{sub.marks}]
+                                      </span>
+                                    )}
+                                  </>
+                                )}
+                              </div>
                             </div>
                           ))}
                         </div>
