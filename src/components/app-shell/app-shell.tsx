@@ -485,16 +485,17 @@ export function AppShell({
             <LanguageSwitcher className="hidden md:flex" />
 
             <Button
-              type="button"
-              onClick={() =>
-                toast.info(
-                  t("The tutorial will be added with the help centre."),
-                )
-              }
+              asChild
               className="hidden h-10 shrink-0 rounded-xl px-4 text-sm font-medium lg:inline-flex"
             >
-              {t("Tutorial")}
-              <ArrowUpRight className="size-4" />
+              <a
+                href="https://www.youtube.com/@EdunExam"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t("Tutorial")}
+                <ArrowUpRight className="size-4" />
+              </a>
             </Button>
           </header>
 
