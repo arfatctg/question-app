@@ -15,6 +15,7 @@ const FOLDERS = new Set([
   "institutions",
   "platform",
   "books",
+  "support",
 ]);
 
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -52,6 +53,7 @@ export async function GET(
         "content-type": contentType,
         "content-length": String(bytes.byteLength),
         "cache-control": "public, max-age=31536000, immutable",
+        "x-content-type-options": "nosniff",
       },
     });
   } catch {

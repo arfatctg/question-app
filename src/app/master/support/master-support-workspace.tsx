@@ -13,6 +13,13 @@ import {
   UserCheck,
 } from "lucide-react";
 import { toast } from "sonner";
+import { RichTextEditor } from "@/components/questions/rich-text-editor";
+import {
+  SupportAttachmentList,
+  SupportAttachmentUploader,
+  SupportRichBody,
+  type SupportAttachmentItem,
+} from "@/components/support/support-attachments";
 import {
   formatTicketDate,
   TICKET_CATEGORY_LABEL,
@@ -25,7 +32,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import {
   masterReplySupportTicketAction,
   masterUpdateSupportTicketAction,
@@ -38,6 +44,7 @@ export type MasterTicketMessage = {
   isStaffReply: boolean;
   createdAt: string;
   senderName: string;
+  attachments: SupportAttachmentItem[];
 };
 
 export type MasterTicketItem = {
@@ -87,6 +94,10 @@ export function MasterSupportWorkspace({
   );
 
   const [replyText, setReplyText] = React.useState("");
+  const [replyAttachments, setReplyAttachments] = React.useState<
+    SupportAttachmentItem[]
+  >([]);
+  const [replyEditorKey, setReplyEditorKey] = React.useState(0);
   const [busy, setBusy] = React.useState(false);
 
   const stats = React.useMemo(() => {
@@ -155,12 +166,13 @@ export function MasterSupportWorkspace({
   }
 
   async function handleReply(resolveAfterReply = false) {
-    if (!selectedTicket || busy || !replyText.trim()) return;
+    if (!selectedTicket || busy) return;
     setBusy(true);
     try {
       const res = await masterReplySupportTicketAction({
         ticketId: selectedTicket.id,
         message: replyText,
+        attachments: replyAttachments,
         status: resolveAfterReply ? "RESOLVED" : undefined,
       });
       if (!res.ok) {
@@ -171,6 +183,8 @@ export function MasterSupportWorkspace({
         resolveAfterReply ? "Reply sent and ticket resolved." : "Reply sent.",
       );
       setReplyText("");
+      setReplyAttachments([]);
+      setReplyEditorKey((k) => k + 1);
       router.refresh();
     } finally {
       setBusy(false);
@@ -491,27 +505,38 @@ export function MasterSupportWorkspace({
                           {formatTicketDate(msg.createdAt)}
                         </span>
                       </div>
-                      <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-foreground">
-                        {msg.body}
-                      </p>
+                      <div className="mt-2">
+                        <SupportRichBody html={msg.body} />
+                        <SupportAttachmentList attachments={msg.attachments} />
+                      </div>
                     </div>
                   ))}
                 </div>
 
                 {/* Staff Reply Box */}
                 <div className="border-t border-border/60 bg-surface/30 p-4">
-                  <div className="space-y-2.5">
-                    <Textarea
-                      rows={3}
-                      value={replyText}
-                      onChange={(e) => setReplyText(e.target.value)}
+                  <div className="space-y-3">
+                    <RichTextEditor
+                      key={`master-reply-${selectedTicket.id}-${replyEditorKey}`}
+                      name="master-support-reply"
+                      minHeight={100}
                       placeholder="Write a staff reply to the institution…"
+                      onChange={setReplyText}
+                    />
+                    <SupportAttachmentUploader
+                      attachments={replyAttachments}
+                      onChange={setReplyAttachments}
+                      disabled={busy}
                     />
                     <div className="flex flex-wrap items-center justify-end gap-2">
                       <Button
                         type="button"
                         variant="outline"
-                        disabled={busy || !replyText.trim()}
+                        disabled={
+                          busy ||
+                          (!replyText.replace(/<[^>]+>/g, "").trim() &&
+                            replyAttachments.length === 0)
+                        }
                         onClick={() => handleReply(true)}
                         className="gap-1.5"
                       >
@@ -520,7 +545,11 @@ export function MasterSupportWorkspace({
                       </Button>
                       <Button
                         type="button"
-                        disabled={busy || !replyText.trim()}
+                        disabled={
+                          busy ||
+                          (!replyText.replace(/<[^>]+>/g, "").trim() &&
+                            replyAttachments.length === 0)
+                        }
                         onClick={() => handleReply(false)}
                         className="gap-1.5"
                       >

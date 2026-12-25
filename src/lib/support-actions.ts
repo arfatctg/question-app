@@ -4,7 +4,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { sanitizeRichHtml } from "@/lib/questions";
 import { requireMasterAccess } from "@/lib/session";
+import {
+  SUPPORT_ALLOWED_MIME_TYPES,
+  SUPPORT_MAX_FILE_BYTES,
+  SUPPORT_MAX_FILES_PER_MESSAGE,
+} from "@/lib/support-uploads";
 import { requireTenant } from "@/lib/tenant";
 
 const CATEGORY_VALUES = [
@@ -19,21 +25,46 @@ const PRIORITY_VALUES = ["LOW", "MEDIUM", "HIGH", "URGENT"] as const;
 
 const STATUS_VALUES = ["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"] as const;
 
+const attachmentSchema = z.object({
+  url: z
+    .string()
+    .regex(
+      /^\/uploads\/support\/[A-Za-z0-9_-]+\/[A-Za-z0-9._-]+\.(png|jpg|webp|gif|pdf)$/,
+      "Invalid attachment URL.",
+    ),
+  fileName: z.string().trim().min(1).max(160),
+  mimeType: z
+    .string()
+    .refine((v) => SUPPORT_ALLOWED_MIME_TYPES.has(v), "Unsupported file type."),
+  sizeBytes: z.number().int().min(1).max(SUPPORT_MAX_FILE_BYTES),
+});
+
+function hasMessageContent(html: string, attachmentsCount: number): boolean {
+  const plain = html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .trim();
+  return plain.length > 0 || attachmentsCount > 0;
+}
+
 const createTicketSchema = z.object({
   subject: z.string().trim().min(3, "Subject must be at least 3 characters.").max(160),
   category: z.enum(CATEGORY_VALUES).default("GENERAL"),
   priority: z.enum(PRIORITY_VALUES).default("MEDIUM"),
-  message: z.string().trim().min(5, "Message must be at least 5 characters.").max(5000),
+  message: z.string().max(50000).default(""),
+  attachments: z.array(attachmentSchema).max(SUPPORT_MAX_FILES_PER_MESSAGE).default([]),
 });
 
 const replyTicketSchema = z.object({
   ticketId: z.string().min(1),
-  message: z.string().trim().min(1, "Message cannot be empty.").max(5000),
+  message: z.string().max(50000).default(""),
+  attachments: z.array(attachmentSchema).max(SUPPORT_MAX_FILES_PER_MESSAGE).default([]),
 });
 
 const masterReplySchema = z.object({
   ticketId: z.string().min(1),
-  message: z.string().trim().min(1, "Reply cannot be empty.").max(5000),
+  message: z.string().max(50000).default(""),
+  attachments: z.array(attachmentSchema).max(SUPPORT_MAX_FILES_PER_MESSAGE).default([]),
   status: z.enum(STATUS_VALUES).optional(),
 });
 
@@ -45,11 +76,14 @@ const masterUpdateSchema = z.object({
   unassign: z.boolean().optional(),
 });
 
+export type SupportAttachmentInput = z.infer<typeof attachmentSchema>;
+
 export async function createSupportTicketAction(input: {
   subject: string;
   category: (typeof CATEGORY_VALUES)[number];
   priority: (typeof PRIORITY_VALUES)[number];
   message: string;
+  attachments?: SupportAttachmentInput[];
 }): Promise<{ ok: true; ticketId: string } | { ok: false; error: string }> {
   const tenant = await requireTenant();
   const parsed = createTicketSchema.safeParse(input);
@@ -57,6 +91,14 @@ export async function createSupportTicketAction(input: {
     return {
       ok: false,
       error: parsed.error.issues[0]?.message ?? "Invalid ticket details.",
+    };
+  }
+
+  const cleanBody = sanitizeRichHtml(parsed.data.message);
+  if (!hasMessageContent(cleanBody, parsed.data.attachments.length)) {
+    return {
+      ok: false,
+      error: "Please write a message or attach a file.",
     };
   }
 
@@ -74,7 +116,11 @@ export async function createSupportTicketAction(input: {
         create: {
           senderId: tenant.user.id,
           isStaffReply: false,
-          body: parsed.data.message,
+          body: cleanBody,
+          attachments:
+            parsed.data.attachments.length > 0
+              ? { create: parsed.data.attachments }
+              : undefined,
         },
       },
     },
@@ -102,6 +148,7 @@ export async function createSupportTicketAction(input: {
 export async function replySupportTicketAction(input: {
   ticketId: string;
   message: string;
+  attachments?: SupportAttachmentInput[];
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const tenant = await requireTenant();
   const parsed = replyTicketSchema.safeParse(input);
@@ -109,6 +156,14 @@ export async function replySupportTicketAction(input: {
     return {
       ok: false,
       error: parsed.error.issues[0]?.message ?? "Invalid reply.",
+    };
+  }
+
+  const cleanBody = sanitizeRichHtml(parsed.data.message);
+  if (!hasMessageContent(cleanBody, parsed.data.attachments.length)) {
+    return {
+      ok: false,
+      error: "Please write a message or attach a file.",
     };
   }
 
@@ -132,7 +187,11 @@ export async function replySupportTicketAction(input: {
         ticketId: existing.id,
         senderId: tenant.user.id,
         isStaffReply: false,
-        body: parsed.data.message,
+        body: cleanBody,
+        attachments:
+          parsed.data.attachments.length > 0
+            ? { create: parsed.data.attachments }
+            : undefined,
       },
     }),
     db.supportTicket.update({
@@ -152,6 +211,7 @@ export async function replySupportTicketAction(input: {
 export async function masterReplySupportTicketAction(input: {
   ticketId: string;
   message: string;
+  attachments?: SupportAttachmentInput[];
   status?: (typeof STATUS_VALUES)[number];
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const session = await requireMasterAccess();
@@ -160,6 +220,14 @@ export async function masterReplySupportTicketAction(input: {
     return {
       ok: false,
       error: parsed.error.issues[0]?.message ?? "Invalid reply.",
+    };
+  }
+
+  const cleanBody = sanitizeRichHtml(parsed.data.message);
+  if (!hasMessageContent(cleanBody, parsed.data.attachments.length)) {
+    return {
+      ok: false,
+      error: "Please write a reply or attach a file.",
     };
   }
 
@@ -182,7 +250,11 @@ export async function masterReplySupportTicketAction(input: {
         ticketId: existing.id,
         senderId: session.user.id,
         isStaffReply: true,
-        body: parsed.data.message,
+        body: cleanBody,
+        attachments:
+          parsed.data.attachments.length > 0
+            ? { create: parsed.data.attachments }
+            : undefined,
       },
     }),
     db.supportTicket.update({

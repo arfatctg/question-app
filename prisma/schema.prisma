@@ -1551,9 +1551,25 @@ model SupportTicketMessage {
   body         String   @db.Text
   createdAt    DateTime @default(now())
 
-  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  sender User          @relation("TicketMessageSender", fields: [senderId], references: [id], onDelete: Restrict)
+  ticket      SupportTicket             @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender      User                      @relation("TicketMessageSender", fields: [senderId], references: [id], onDelete: Restrict)
+  attachments SupportTicketAttachment[]
 
   @@index([ticketId, createdAt])
   @@map("support_ticket_messages")
+}
+
+model SupportTicketAttachment {
+  id        String   @id @default(cuid())
+  messageId String
+  url       String
+  fileName  String
+  mimeType  String
+  sizeBytes Int
+  createdAt DateTime @default(now())
+
+  message SupportTicketMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@map("support_ticket_attachments")
 }

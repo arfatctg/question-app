@@ -24,6 +24,16 @@ export default async function InstitutionSupportPage() {
           orderBy: { createdAt: "asc" },
           include: {
             sender: { select: { name: true, email: true } },
+            attachments: {
+              orderBy: { createdAt: "asc" },
+              select: {
+                id: true,
+                url: true,
+                fileName: true,
+                mimeType: true,
+                sizeBytes: true,
+              },
+            },
           },
         },
       },
@@ -60,6 +70,7 @@ export default async function InstitutionSupportPage() {
       isStaffReply: m.isStaffReply,
       createdAt: m.createdAt.toISOString(),
       senderName: m.sender.name || m.sender.email,
+      attachments: m.attachments,
     })),
   }));
 

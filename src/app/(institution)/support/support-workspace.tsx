@@ -18,6 +18,13 @@ import {
   WhatsAppIcon,
   YouTubeIcon,
 } from "@/components/public/social-support";
+import { RichTextEditor } from "@/components/questions/rich-text-editor";
+import {
+  SupportAttachmentList,
+  SupportAttachmentUploader,
+  SupportRichBody,
+  type SupportAttachmentItem,
+} from "@/components/support/support-attachments";
 import {
   formatTicketDate,
   TICKET_CATEGORY_LABEL,
@@ -38,7 +45,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import {
   createSupportTicketAction,
   replySupportTicketAction,
@@ -51,6 +57,7 @@ export type InstitutionTicketMessage = {
   isStaffReply: boolean;
   createdAt: string;
   senderName: string;
+  attachments: SupportAttachmentItem[];
 };
 
 export type InstitutionTicketItem = {
@@ -99,10 +106,18 @@ export function SupportWorkspace({
   const [category, setCategory] = React.useState<TicketCategory>("GENERAL");
   const [priority, setPriority] = React.useState<TicketPriority>("MEDIUM");
   const [message, setMessage] = React.useState("");
+  const [newAttachments, setNewAttachments] = React.useState<
+    SupportAttachmentItem[]
+  >([]);
+  const [newEditorKey, setNewEditorKey] = React.useState(0);
   const [creating, setCreating] = React.useState(false);
 
   // Reply box
   const [replyText, setReplyText] = React.useState("");
+  const [replyAttachments, setReplyAttachments] = React.useState<
+    SupportAttachmentItem[]
+  >([]);
+  const [replyEditorKey, setReplyEditorKey] = React.useState(0);
   const [replying, setReplying] = React.useState(false);
 
   const filteredTickets = React.useMemo(() => {
@@ -139,6 +154,7 @@ export function SupportWorkspace({
         category,
         priority,
         message,
+        attachments: newAttachments,
       });
       if (!res.ok) {
         toast.error(res.error);
@@ -150,6 +166,8 @@ export function SupportWorkspace({
       setCategory("GENERAL");
       setPriority("MEDIUM");
       setMessage("");
+      setNewAttachments([]);
+      setNewEditorKey((k) => k + 1);
       setSelectedId(res.ticketId);
       router.refresh();
     } finally {
@@ -159,12 +177,13 @@ export function SupportWorkspace({
 
   async function handleSendReply(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedTicket || replying || !replyText.trim()) return;
+    if (!selectedTicket || replying) return;
     setReplying(true);
     try {
       const res = await replySupportTicketAction({
         ticketId: selectedTicket.id,
         message: replyText,
+        attachments: replyAttachments,
       });
       if (!res.ok) {
         toast.error(res.error);
@@ -172,6 +191,8 @@ export function SupportWorkspace({
       }
       toast.success("Reply sent.");
       setReplyText("");
+      setReplyAttachments([]);
+      setReplyEditorKey((k) => k + 1);
       router.refresh();
     } finally {
       setReplying(false);
@@ -458,9 +479,10 @@ export function SupportWorkspace({
                           {formatTicketDate(msg.createdAt)}
                         </span>
                       </div>
-                      <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-foreground">
-                        {msg.body}
-                      </p>
+                      <div className="mt-2">
+                        <SupportRichBody html={msg.body} />
+                        <SupportAttachmentList attachments={msg.attachments} />
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -469,17 +491,23 @@ export function SupportWorkspace({
                   onSubmit={handleSendReply}
                   className="border-t border-border/60 bg-surface/30 p-4"
                 >
-                  <div className="space-y-2.5">
-                    <Textarea
-                      rows={3}
-                      value={replyText}
-                      onChange={(e) => setReplyText(e.target.value)}
+                  <div className="space-y-3">
+                    <RichTextEditor
+                      key={`reply-${selectedTicket.id}-${replyEditorKey}`}
+                      name="support-reply"
+                      minHeight={100}
                       placeholder={
                         selectedTicket.status === "RESOLVED" ||
                         selectedTicket.status === "CLOSED"
                           ? "Write a follow-up message to reopen this ticket…"
                           : "Write a reply…"
                       }
+                      onChange={setReplyText}
+                    />
+                    <SupportAttachmentUploader
+                      attachments={replyAttachments}
+                      onChange={setReplyAttachments}
+                      disabled={replying}
                     />
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs text-muted-foreground">
@@ -489,7 +517,11 @@ export function SupportWorkspace({
                       </span>
                       <Button
                         type="submit"
-                        disabled={replying || !replyText.trim()}
+                        disabled={
+                          replying ||
+                          (!replyText.replace(/<[^>]+>/g, "").trim() &&
+                            replyAttachments.length === 0)
+                        }
                         className="gap-2"
                       >
                         <Send className="size-4" />
@@ -506,7 +538,7 @@ export function SupportWorkspace({
 
       {/* New Ticket Dialog */}
       <Dialog open={newOpen} onOpenChange={setNewOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>New Support Ticket</DialogTitle>
             <DialogDescription>
@@ -569,16 +601,20 @@ export function SupportWorkspace({
 
             <div className="space-y-1.5">
               <label className="text-xs font-semibold">Message</label>
-              <Textarea
-                required
-                minLength={5}
-                maxLength={5000}
-                rows={5}
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
+              <RichTextEditor
+                key={`new-ticket-${newEditorKey}`}
+                name="support-new-message"
+                minHeight={140}
                 placeholder="Please share as many details as possible…"
+                onChange={setMessage}
               />
             </div>
+
+            <SupportAttachmentUploader
+              attachments={newAttachments}
+              onChange={setNewAttachments}
+              disabled={creating}
+            />
 
             <DialogFooter>
               <Button

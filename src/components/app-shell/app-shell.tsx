@@ -489,7 +489,7 @@ export function AppShell({
               className="hidden h-10 shrink-0 rounded-xl px-4 text-sm font-medium lg:inline-flex"
             >
               <a
-                href="https://www.youtube.com/@EdunExam"
+                href="https://www.youtube.com/playlist?list=PLEjhqTt7r04k"
                 target="_blank"
                 rel="noopener noreferrer"
               >
