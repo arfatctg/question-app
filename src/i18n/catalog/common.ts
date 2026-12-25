@@ -46,4 +46,8 @@ export const common = {
   "Remove row": "সারি সরান",
   "Remove column": "কলাম সরান",
   "Remove table": "টেবিল সরান",
+  "Support & Social": "সাপোর্ট ও সোশ্যাল",
+  "WhatsApp Support": "হোয়াটসঅ্যাপ সাপোর্ট",
+  "YouTube": "ইউটিউব",
+  "Facebook": "ফেসবুক",
 };

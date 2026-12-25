@@ -234,6 +234,7 @@ model Institution {
   students           Student[]
   studentEnrollments StudentEnrollment[]
   examMarks          ExamMark[]
+  supportTickets     SupportTicket[]
 
   @@index([status])
   @@index([subscriptionEndsAt])
@@ -281,6 +282,9 @@ model User {
   bookReportsFixed BookPageReport[]  @relation("BookReportResolver")
   dataTransferJobs DataTransferJob[] @relation("DataTransferActor")
   enteredMarks     ExamMark[]        @relation("MarkEnterer")
+  createdTickets   SupportTicket[]        @relation("TicketCreator")
+  assignedTickets  SupportTicket[]        @relation("TicketAssignee")
+  ticketMessages   SupportTicketMessage[] @relation("TicketMessageSender")
 
   @@index([status])
   @@index([platformRoleId])
@@ -1488,4 +1492,68 @@ model ExamMark {
   @@index([examId, subjectId])
   @@index([enrollmentId])
   @@map("exam_marks")
+}
+
+enum SupportTicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum SupportTicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum SupportTicketCategory {
+  GENERAL
+  BILLING
+  TECHNICAL
+  QUESTION_BANK
+  FEATURE_REQUEST
+}
+
+model SupportTicket {
+  id            String                @id @default(cuid())
+  ticketNumber  Int                   @unique @default(autoincrement())
+  institutionId String
+  createdById   String
+  assignedToId  String?
+  subject       String
+  category      SupportTicketCategory @default(GENERAL)
+  priority      SupportTicketPriority @default(MEDIUM)
+  status        SupportTicketStatus   @default(OPEN)
+  lastReplyAt   DateTime              @default(now())
+  resolvedAt    DateTime?
+  closedAt      DateTime?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  institution Institution            @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  createdBy   User                   @relation("TicketCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  assignedTo  User?                  @relation("TicketAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  messages    SupportTicketMessage[]
+
+  @@index([institutionId, status, lastReplyAt])
+  @@index([status, lastReplyAt])
+  @@index([createdById])
+  @@map("support_tickets")
+}
+
+model SupportTicketMessage {
+  id           String   @id @default(cuid())
+  ticketId     String
+  senderId     String
+  isStaffReply Boolean  @default(false)
+  body         String   @db.Text
+  createdAt    DateTime @default(now())
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender User          @relation("TicketMessageSender", fields: [senderId], references: [id], onDelete: Restrict)
+
+  @@index([ticketId, createdAt])
+  @@map("support_ticket_messages")
 }

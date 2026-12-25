@@ -1,6 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
+import {
+  FacebookIcon,
+  PUBLIC_SOCIAL_LINKS,
+  WhatsAppFloatingButton,
+  WhatsAppIcon,
+  YouTubeIcon,
+} from "@/components/public/social-support";
 import { getT } from "@/i18n/server";
 import { getBranding } from "@/lib/branding";
 
@@ -59,14 +66,46 @@ export default async function AuthLayout({
             </p>
           </div>
 
-          <ul className="relative mt-12 flex flex-col gap-3">
-            {highlights.map((item) => (
-              <li key={item} className="flex items-center gap-3 text-sm text-white/85">
-                <CheckCircle2 className="size-4 shrink-0 text-white/60" />
-                {item}
-              </li>
-            ))}
-          </ul>
+          <div className="relative mt-12 space-y-6">
+            <ul className="flex flex-col gap-3">
+              {highlights.map((item) => (
+                <li key={item} className="flex items-center gap-3 text-sm text-white/85">
+                  <CheckCircle2 className="size-4 shrink-0 text-white/60" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+
+            <div className="flex flex-wrap items-center gap-2 border-t border-white/15 pt-5 text-xs text-white/85">
+              <a
+                href={PUBLIC_SOCIAL_LINKS.whatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 transition hover:bg-white/20"
+              >
+                <WhatsAppIcon className="size-3.5 text-[#25D366]" />
+                <span>{t("WhatsApp Support")}</span>
+              </a>
+              <a
+                href={PUBLIC_SOCIAL_LINKS.youtube}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 transition hover:bg-white/20"
+              >
+                <YouTubeIcon className="size-3.5 text-red-300" />
+                <span>{t("YouTube")}</span>
+              </a>
+              <a
+                href={PUBLIC_SOCIAL_LINKS.facebook}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 transition hover:bg-white/20"
+              >
+                <FacebookIcon className="size-3.5 text-sky-300" />
+                <span>{t("Facebook")}</span>
+              </a>
+            </div>
+          </div>
         </aside>
 
         <main className="flex min-w-0 flex-1 items-center justify-center rounded-panel bg-surface px-5 py-10 sm:px-10 sm:py-14">
@@ -84,9 +123,43 @@ export default async function AuthLayout({
               </Link>
             </div>
             {children}
+
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3 border-t border-border/60 pt-5 text-xs text-muted-foreground lg:hidden">
+              <a
+                href={PUBLIC_SOCIAL_LINKS.whatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 hover:text-foreground"
+              >
+                <WhatsAppIcon className="size-3.5 text-[#25D366]" />
+                <span>{t("WhatsApp Support")}</span>
+              </a>
+              <span>·</span>
+              <a
+                href={PUBLIC_SOCIAL_LINKS.youtube}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 hover:text-foreground"
+              >
+                <YouTubeIcon className="size-3.5 text-red-500" />
+                <span>{t("YouTube")}</span>
+              </a>
+              <span>·</span>
+              <a
+                href={PUBLIC_SOCIAL_LINKS.facebook}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 hover:text-foreground"
+              >
+                <FacebookIcon className="size-3.5 text-sky-600" />
+                <span>{t("Facebook")}</span>
+              </a>
+            </div>
           </div>
         </main>
       </div>
+
+      <WhatsAppFloatingButton label={t("WhatsApp Support")} />
     </div>
   );
 }

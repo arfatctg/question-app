@@ -28,6 +28,7 @@ export const institutionNav: NavItem[] = [
   { label: "Institute", href: "/institute", permission: "institution.view" },
   { label: "Profile", href: "/profile" },
   { label: "Setting", href: "/settings", permission: "settings.view" },
+  { label: "Support", href: "/support" },
 ];
 
 export const masterNav: NavItem[] = [
@@ -46,6 +47,10 @@ export const masterNav: NavItem[] = [
     label: "Subscriptions",
     href: "/master/subscriptions",
     permission: "subscription.view",
+  },
+  {
+    label: "Support Tickets",
+    href: "/master/support",
   },
   {
     label: "Taxonomy",

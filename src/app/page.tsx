@@ -26,6 +26,13 @@ import { auth } from "@/auth";
 import { LanguageSwitcher } from "@/components/app-shell/language-switcher";
 import { LandingFaq } from "@/components/home/landing-faq";
 import { PaperPreviewShowcase } from "@/components/home/paper-preview-showcase";
+import {
+  FacebookIcon,
+  PUBLIC_SOCIAL_LINKS,
+  WhatsAppFloatingButton,
+  WhatsAppIcon,
+  YouTubeIcon,
+} from "@/components/public/social-support";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -894,7 +901,7 @@ export default async function HomePage() {
 
       {/* Dark Forest Footer */}
       <footer className="bg-[#0d1f04] text-emerald-50">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-3 sm:px-6">
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
           <div className="space-y-3">
             <div className="flex items-center gap-2.5 font-semibold text-white">
               {branding.logoUrl ? (
@@ -974,11 +981,56 @@ export default async function HomePage() {
               </li>
             </ul>
           </div>
+
+          <div className="space-y-2.5 text-sm">
+            <div className="font-semibold text-white">
+              {t("Support & Social")}
+            </div>
+            <ul className="space-y-2 text-xs text-emerald-100/75">
+              <li>
+                <a
+                  href={PUBLIC_SOCIAL_LINKS.whatsapp}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 hover:text-white"
+                >
+                  <WhatsAppIcon className="size-4 text-[#25D366]" />
+                  <span>
+                    {t("WhatsApp Support")} ({PUBLIC_SOCIAL_LINKS.whatsappDisplay})
+                  </span>
+                </a>
+              </li>
+              <li>
+                <a
+                  href={PUBLIC_SOCIAL_LINKS.youtube}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 hover:text-white"
+                >
+                  <YouTubeIcon className="size-4 text-red-400" />
+                  <span>{t("YouTube")}</span>
+                </a>
+              </li>
+              <li>
+                <a
+                  href={PUBLIC_SOCIAL_LINKS.facebook}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 hover:text-white"
+                >
+                  <FacebookIcon className="size-4 text-sky-400" />
+                  <span>{t("Facebook")}</span>
+                </a>
+              </li>
+            </ul>
+          </div>
         </div>
         <div className="border-t border-white/10 py-4 text-center text-xs text-emerald-100/60">
           © {new Date().getFullYear()} {branding.name}. {t("All rights reserved.")}
         </div>
       </footer>
+
+      <WhatsAppFloatingButton label={t("WhatsApp Support")} />
     </div>
   );
 }

@@ -23,6 +23,8 @@ export const shell = {
   "Audit Log": "অডিট লগ",
   "Backup": "ব্যাকআপ",
   "Settings": "সেটিংস",
+  "Support": "সাপোর্ট",
+  "Support Tickets": "সাপোর্ট টিকেট",
 
   // Header and chrome
   "Primary": "প্রাথমিক",

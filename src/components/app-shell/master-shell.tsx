@@ -14,12 +14,16 @@ export async function MasterShell({
   session: Session;
   children: React.ReactNode;
 }) {
-  const [branding, booksEnabled, t, pendingPayments] = await Promise.all([
-    getBranding(),
-    getBooksEnabled(),
-    getT(),
-    db.payment.count({ where: { status: "PENDING" } }),
-  ]);
+  const [branding, booksEnabled, t, pendingPayments, openTickets] =
+    await Promise.all([
+      getBranding(),
+      getBooksEnabled(),
+      getT(),
+      db.payment.count({ where: { status: "PENDING" } }),
+      db.supportTicket
+        .count({ where: { status: { in: ["OPEN", "IN_PROGRESS"] } } })
+        .catch(() => 0),
+    ]);
   const nav: ShellNavItem[] = masterNav
     .filter(
       (item) =>
@@ -30,7 +34,11 @@ export async function MasterShell({
       ...item,
       label: t(item.label),
       badgeCount:
-        item.href === "/master/subscriptions" ? pendingPayments : undefined,
+        item.href === "/master/subscriptions"
+          ? pendingPayments
+          : item.href === "/master/support"
+            ? openTickets
+            : undefined,
     }));
 
   return (
