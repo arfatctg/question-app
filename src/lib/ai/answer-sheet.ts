@@ -203,6 +203,7 @@ Bangladesh NCTB Curriculum & Guide-Book Answer Standards:
     - If Mathematical/Numerical/Analytical: Show "দেওয়া আছে / Given:", all required formulas, complete step-by-step calculations for every case/comparison, and a clear concluding verdict/decision.
     - If Descriptive/Analytical: Write 4 structured paragraphs separated by \\n\\n — (1) direct evaluative verdict/stance on the question's statement, (2) textbook-based theoretical analysis, (3) comparative analysis with the stem (উদ্দীপক), (4) well-reasoned conclusion.
 - For Math / Science / Accounting problems outside CQ, show full step-by-step working and the final answer with units.
+- For all mathematical formulas, fractions, powers, roots, and symbols, wrap expressions in $...$ and ALWAYS use LaTeX \\frac{numerator}{denominator} for fractions (e.g. $\\lambda = \\frac{v}{f} = \\frac{1500}{1200} = 1.25\\text{ m}$, $\\rho_b = \\frac{V_{in}}{V} \\times \\rho_w$) instead of plain slashes like a/b.
 - For Grammar / Fill-in-the-blanks / Matching / Table questions, provide the complete solved answers clearly.
 - Preserve the exact question numbering and order.`;
 

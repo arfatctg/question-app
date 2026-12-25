@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { parseAnswerSheetData } from "@/lib/ai/answer-sheet";
+import { renderMathInHtml } from "@/lib/math";
 import { renderHtmlPdf } from "@/lib/pdf/render";
 import { PERMISSIONS } from "@/lib/permissions";
 import { can, requireTenant } from "@/lib/tenant";
@@ -15,7 +16,7 @@ function esc(value: string | null | undefined): string {
 }
 
 function nl2br(value: string | null | undefined): string {
-  return esc(value).replace(/\n/g, "<br />");
+  return renderMathInHtml(esc(value)).replace(/\n/g, "<br />");
 }
 
 export async function POST(request: Request) {
@@ -228,6 +229,47 @@ export async function POST(request: Request) {
       font-size: 10.5px;
       font-weight: 600;
       color: #475569;
+    }
+    .math-expr {
+      font-variant-numeric: lining-nums;
+    }
+    .math-frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      font-size: 0.88em;
+      line-height: 1.15;
+      margin: 0 2px;
+    }
+    .math-frac-num {
+      display: block;
+      padding: 0 3px 1px;
+      border-bottom: 1px solid currentColor;
+    }
+    .math-frac-den {
+      display: block;
+      padding: 1px 3px 0;
+    }
+    .math-sqrt {
+      display: inline-flex;
+      align-items: baseline;
+      vertical-align: baseline;
+      margin: 0 1px;
+    }
+    .math-sqrt-idx {
+      font-size: 0.65em;
+      margin-right: -1px;
+    }
+    .math-sqrt-rad {
+      font-weight: 500;
+      margin-right: 1px;
+    }
+    .math-sqrt-body {
+      display: inline-block;
+      border-top: 1px solid currentColor;
+      padding: 0 2px;
+      line-height: 1.15;
     }
     .item-meta {
       display: flex;

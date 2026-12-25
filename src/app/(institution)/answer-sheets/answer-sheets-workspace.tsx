@@ -24,7 +24,31 @@ import {
   generateUploadedAnswerSheet,
   savePaperAnswerSheet,
 } from "@/lib/answer-sheet-actions";
+import { renderMathInHtml } from "@/lib/math";
 import type { PaperForAnswerSheet } from "./page";
+
+function MathText({
+  text,
+  className,
+}: {
+  text: string;
+  className?: string;
+}) {
+  const html = React.useMemo(() => {
+    const escaped = text
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+    return renderMathInHtml(escaped);
+  }, [text]);
+
+  return (
+    <span
+      className={className}
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
+}
 
 type InstitutionInfo = {
   name: string;
@@ -1074,7 +1098,9 @@ export function AnswerSheetsWorkspace({
                       {showQuestions &&
                         (item.questionText || item.questionSummary) && (
                           <div className="mt-2 ml-5 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs whitespace-pre-wrap text-slate-700">
-                            {item.questionText || item.questionSummary}
+                            <MathText
+                              text={item.questionText || item.questionSummary}
+                            />
                           </div>
                         )}
 
@@ -1094,7 +1120,7 @@ export function AnswerSheetsWorkspace({
                       ) : (
                         item.answer && (
                           <div className="mt-1 whitespace-pre-wrap pl-5 text-sm text-slate-800">
-                            {item.answer}
+                            <MathText text={item.answer} />
                           </div>
                         )
                       )}
@@ -1109,7 +1135,8 @@ export function AnswerSheetsWorkspace({
                             >
                               {!editing && showQuestions && sub.question && (
                                 <div className="rounded-md bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600">
-                                  ({sub.label}) {sub.question}
+                                  ({sub.label}){" "}
+                                  <MathText text={sub.question} />
                                 </div>
                               )}
                               <div className="flex items-start gap-2">
@@ -1148,7 +1175,7 @@ export function AnswerSheetsWorkspace({
                                       ({sub.label})
                                     </span>
                                     <span className="flex-1 whitespace-pre-wrap text-slate-800">
-                                      {sub.answer}
+                                      <MathText text={sub.answer} />
                                     </span>
                                     {sub.marks != null && (
                                       <span className="text-xs text-slate-400">
@@ -1182,7 +1209,7 @@ export function AnswerSheetsWorkspace({
                         item.explanation && (
                           <p className="mt-1.5 pl-5 text-xs text-slate-500">
                             <span className="font-semibold">{t("Note")}:</span>{" "}
-                            {item.explanation}
+                            <MathText text={item.explanation} />
                           </p>
                         )
                       )}
