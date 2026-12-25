@@ -153,7 +153,11 @@ export function PapersBrowser({
             className="h-10 pl-11 text-sm"
           />
         </div>
-        <form method="get" className="flex flex-wrap items-center gap-2">
+        <form
+          key={`${status}:${year || "all"}`}
+          method="get"
+          className="flex flex-wrap items-center gap-2"
+        >
           {examId ? <input type="hidden" name="examId" value={examId} /> : null}
           {classId ? (
             <input type="hidden" name="classId" value={classId} />

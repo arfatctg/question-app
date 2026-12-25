@@ -30,9 +30,22 @@ export async function generateMetadata(): Promise<Metadata> {
 type ExamsSearch = {
   status?: string;
   type?: string;
+  year?: string;
 };
 
 const EXAM_STATUSES = ["SCHEDULED", "RUNNING", "COMPLETED", "ARCHIVED"];
+
+function examSessionYear(exam: {
+  academicYear: string | null;
+  startDate: Date | null;
+  createdAt: Date;
+}): string {
+  if (exam.academicYear && /^\d{4}$/.test(exam.academicYear.trim())) {
+    return exam.academicYear.trim();
+  }
+  if (exam.startDate) return String(exam.startDate.getUTCFullYear());
+  return String(exam.createdAt.getUTCFullYear());
+}
 
 export default async function ExamsPage({
   searchParams,
@@ -43,7 +56,7 @@ export default async function ExamsPage({
   const t = await getT();
   requirePermission(tenant, PERMISSIONS.examView);
 
-  const { status = "all", type = "all" } = await searchParams;
+  const { status = "all", type = "all", year: rawYear } = await searchParams;
   const institutionId = tenant.institution.id;
   const viewer = tenantViewer(tenant);
 
@@ -86,6 +99,7 @@ export default async function ExamsPage({
         endDate: true,
         examTypeId: true,
         academicYear: true,
+        createdAt: true,
         createdById: true,
         examType: { select: { name: true } },
         _count: {
@@ -133,24 +147,44 @@ export default async function ExamsPage({
     derivedStatus: deriveExamStatus(exam),
   }));
 
-  const total = examsWithStatus.length;
-  const completed = examsWithStatus.filter(
+  const currentYear = String(new Date().getFullYear());
+  const years = Array.from(
+    new Set([currentYear, ...exams.map((exam) => examSessionYear(exam))]),
+  ).sort((a, b) => b.localeCompare(a));
+
+  const yearFilter =
+    rawYear === "all"
+      ? "all"
+      : rawYear && /^\d{4}$/.test(rawYear)
+        ? rawYear
+        : currentYear;
+
+  const sessionExams =
+    yearFilter === "all"
+      ? examsWithStatus
+      : examsWithStatus.filter((exam) => examSessionYear(exam) === yearFilter);
+
+  const total = sessionExams.length;
+  const completed = sessionExams.filter(
     (exam) => exam.derivedStatus === "COMPLETED",
   ).length;
-  const running = examsWithStatus.filter(
+  const running = sessionExams.filter(
     (exam) => exam.derivedStatus === "RUNNING",
   ).length;
 
   const statusFilter = EXAM_STATUSES.includes(status) ? status : "all";
   const typeFilter = examTypes.some((item) => item.id === type) ? type : "all";
-  const filtered = examsWithStatus.filter((exam) => {
+  const filtered = sessionExams.filter((exam) => {
     if (statusFilter !== "all" && exam.derivedStatus !== statusFilter) {
       return false;
     }
     if (typeFilter !== "all" && exam.examTypeId !== typeFilter) return false;
     return true;
   });
-  const narrowed = statusFilter !== "all" || typeFilter !== "all";
+  const narrowed =
+    statusFilter !== "all" ||
+    typeFilter !== "all" ||
+    yearFilter !== currentYear;
 
   const taxonomyOptions = limitTaxonomy(limit, classes, subjects, pairs);
   const dialogTaxonomy = { ...taxonomyOptions, examTypes };
@@ -224,7 +258,7 @@ export default async function ExamsPage({
         <StatCard label={t("Running exams")} value={running} />
       </div>
 
-      {total === 0 ? (
+      {exams.length === 0 ? (
         <EmptyState
           icon={ClipboardList}
           title={t("No exams yet")}
@@ -249,6 +283,8 @@ export default async function ExamsPage({
           exams={cards}
           status={statusFilter}
           type={typeFilter}
+          year={yearFilter}
+          years={years}
           narrowed={narrowed}
           clearHref="/exams"
           classes={taxonomyOptions.classes}

@@ -82,17 +82,31 @@ async function loadPapers(filters: PaperListFilters) {
     db.exam.findMany({
       where: { institutionId, deletedAt: null },
       orderBy: [{ startDate: "desc" }, { createdAt: "desc" }],
-      select: { id: true, name: true, academicYear: true },
+      select: {
+        id: true,
+        name: true,
+        academicYear: true,
+        startDate: true,
+        createdAt: true,
+      },
       take: 200,
     }),
   ]);
 
+  const currentYear = String(new Date().getFullYear());
   const years = Array.from(
-    new Set(
-      exams
-        .map((exam) => exam.academicYear)
+    new Set([
+      currentYear,
+      ...exams
+        .map((exam) => {
+          if (exam.academicYear && /^\d{4}$/.test(exam.academicYear.trim())) {
+            return exam.academicYear.trim();
+          }
+          if (exam.startDate) return String(exam.startDate.getUTCFullYear());
+          return String(exam.createdAt.getUTCFullYear());
+        })
         .filter((year): year is string => Boolean(year)),
-    ),
+    ]),
   ).sort((a, b) => b.localeCompare(a));
 
   return {

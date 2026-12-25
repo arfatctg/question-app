@@ -86,6 +86,8 @@ export function ExamsBrowser({
   exams,
   status,
   type,
+  year,
+  years,
   narrowed,
   clearHref,
   classes,
@@ -96,6 +98,8 @@ export function ExamsBrowser({
   exams: ExamCardData[];
   status: string;
   type: string;
+  year: string;
+  years: string[];
   narrowed: boolean;
   clearHref: string;
   classes: ExamOption[];
@@ -134,7 +138,7 @@ export function ExamsBrowser({
           />
         </div>
         <form
-          key={`${status}:${type}`}
+          key={`${status}:${type}:${year}`}
           method="get"
           className="flex flex-wrap items-center gap-2"
         >
@@ -162,6 +166,21 @@ export function ExamsBrowser({
                 {examTypes.map((item) => (
                   <SelectItem key={item.id} value={item.id}>
                     {item.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="min-w-28 flex-1 sm:w-32 sm:flex-none">
+            <Select name="year" defaultValue={year}>
+              <SelectTrigger aria-label={t("Filter by academic year")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("All years")}</SelectItem>
+                {years.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {value}
                   </SelectItem>
                 ))}
               </SelectContent>

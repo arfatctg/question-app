@@ -31,26 +31,38 @@ export function parsePaperListFilters(
   input: Record<string, string | string[] | undefined>,
 ): PaperListFilters {
   const status = firstValue(input.status);
-  const year = firstValue(input.year);
+  const rawYear = input.year === undefined ? undefined : firstValue(input.year);
   const classId = firstValue(input.classId);
   const examId = firstValue(input.examId);
+  const cleanExamId = examId === "all" ? "" : examId.slice(0, 40);
+  const currentYear = String(new Date().getFullYear());
+
+  let year = "";
+  if (rawYear === undefined) {
+    // Default to the current session unless drilling into a specific exam.
+    year = cleanExamId ? "" : currentYear;
+  } else if (/^\d{4}$/.test(rawYear)) {
+    year = rawYear;
+  }
+
   return {
     status: (PAPER_STATUS_VALUES as readonly string[]).includes(status)
       ? (status as PaperStatus)
       : "all",
     classId: classId === "all" ? "" : classId.slice(0, 40),
-    examId: examId === "all" ? "" : examId.slice(0, 40),
-    year: /^\d{4}$/.test(year) ? year : "",
+    examId: cleanExamId,
+    year,
     q: firstValue(input.q).trim().slice(0, 120),
   };
 }
 
 export function hasPaperListFilters(filters: PaperListFilters) {
+  const currentYear = String(new Date().getFullYear());
   return Boolean(
     filters.status !== "all" ||
       filters.classId ||
       filters.examId ||
-      filters.year ||
+      (filters.year !== currentYear && filters.year !== "") ||
       filters.q,
   );
 }
@@ -83,15 +95,27 @@ export function paperListWhere(
 
   if (filters.year) {
     const year = Number(filters.year);
+    const start = new Date(Date.UTC(year, 0, 1));
+    const end = new Date(Date.UTC(year + 1, 0, 1));
     conditions.push({
       OR: [
         { exam: { academicYear: filters.year } },
         {
-          examId: null,
-          createdAt: {
-            gte: new Date(Date.UTC(year, 0, 1)),
-            lt: new Date(Date.UTC(year + 1, 0, 1)),
+          exam: {
+            academicYear: null,
+            startDate: { gte: start, lt: end },
           },
+        },
+        {
+          exam: {
+            academicYear: null,
+            startDate: null,
+            createdAt: { gte: start, lt: end },
+          },
+        },
+        {
+          examId: null,
+          createdAt: { gte: start, lt: end },
         },
       ],
     });

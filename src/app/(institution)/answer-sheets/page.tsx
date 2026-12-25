@@ -75,6 +75,7 @@ export default async function AnswerSheetsPage() {
       where: {
         institutionId: tenant.institution.id,
         deletedAt: null,
+        OR: [{ examId: null }, { exam: { deletedAt: null } }],
         ...paperScopeWhere(viewer, scope),
       },
       orderBy: [{ updatedAt: "desc" }],
