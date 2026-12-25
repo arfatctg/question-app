@@ -50,4 +50,6 @@ export const common = {
   "WhatsApp Support": "হোয়াটসঅ্যাপ সাপোর্ট",
   "YouTube": "ইউটিউব",
   "Facebook": "ফেসবুক",
+  "Show Questions": "প্রশ্ন দেখুন",
+  "Hide Questions": "প্রশ্ন লুকান",
 };

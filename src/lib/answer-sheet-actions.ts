@@ -27,6 +27,75 @@ export type AnswerSheetActionResult =
   | { ok: true; data: AnswerSheetData; cached?: boolean }
   | { ok: false; error: string };
 
+function stripHtmlTags(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  return raw
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/p>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
+function formatQuestionPayloadText(payload: unknown): string {
+  if (!payload || typeof payload !== "object") return "";
+  const p = payload as Record<string, unknown>;
+  const lines: string[] = [];
+
+  const stem =
+    stripHtmlTags(p.stem) ||
+    stripHtmlTags(p.prompt) ||
+    stripHtmlTags(p.question) ||
+    stripHtmlTags(p.title);
+  if (stem) lines.push(stem);
+
+  const subQuestions = Array.isArray(p.subQuestions)
+    ? p.subQuestions
+    : Array.isArray(p.parts)
+      ? p.parts
+      : null;
+  if (subQuestions) {
+    const labels = ["ক", "খ", "গ", "ঘ", "ঙ"];
+    subQuestions.forEach((sub, idx) => {
+      if (!sub || typeof sub !== "object") return;
+      const s = sub as Record<string, unknown>;
+      const lbl =
+        typeof s.label === "string" && s.label.trim()
+          ? s.label.trim()
+          : labels[idx] ?? String(idx + 1);
+      const txt =
+        stripHtmlTags(s.text) ||
+        stripHtmlTags(s.question) ||
+        stripHtmlTags(s.prompt);
+      if (txt) lines.push(`(${lbl}) ${txt}`);
+    });
+  }
+
+  const options = Array.isArray(p.options) ? p.options : null;
+  if (options && options.length > 0) {
+    const optLabels = ["ক", "খ", "গ", "ঘ"];
+    const formattedOpts = options
+      .map((o, idx) => {
+        if (typeof o === "string") return `(${optLabels[idx] ?? idx + 1}) ${stripHtmlTags(o)}`;
+        if (o && typeof o === "object") {
+          const obj = o as Record<string, unknown>;
+          const txt = stripHtmlTags(obj.text) || stripHtmlTags(obj.label);
+          return txt ? `(${optLabels[idx] ?? idx + 1}) ${txt}` : "";
+        }
+        return "";
+      })
+      .filter(Boolean);
+    if (formattedOpts.length > 0) {
+      lines.push(formattedOpts.join("  "));
+    }
+  }
+
+  return lines.join("\n").trim();
+}
+
 export async function generatePaperAnswerSheet(input: {
   paperId: string;
   force?: boolean;
@@ -49,7 +118,7 @@ export async function generatePaperAnswerSheet(input: {
       deletedAt: null,
     },
     include: {
-      class: { select: { name: true, nameBn: true } },
+      class: { select: { name: true, nameBn: true, level: true } },
       subject: { select: { name: true, nameBn: true } },
       exam: { select: { name: true, academicYear: true } },
       sections: { select: { id: true, title: true } },
@@ -85,18 +154,6 @@ export async function generatePaperAnswerSheet(input: {
     return { ok: false, error: "You do not have access to this paper." };
   }
 
-  if (
-    !input.force &&
-    paper.answerSheet &&
-    paper.answerSheetSourceUpdatedAt &&
-    paper.answerSheetSourceUpdatedAt.getTime() >= paper.updatedAt.getTime()
-  ) {
-    const cached = parseAnswerSheetData(paper.answerSheet);
-    if (cached) {
-      return { ok: true, data: cached, cached: true };
-    }
-  }
-
   const sectionMap = new Map(paper.sections.map((s) => [s.id, s.title]));
   const questions = paper.items
     .map((item, idx) => {
@@ -109,9 +166,30 @@ export async function generatePaperAnswerSheet(input: {
         type: snap?.type ?? item.question?.type ?? "CQ",
         marks: item.marks ?? snap?.marks ?? item.question?.marks ?? null,
         payload,
+        questionText: formatQuestionPayloadText(payload),
       };
     })
     .filter((q): q is NonNullable<typeof q> => Boolean(q));
+
+  if (
+    !input.force &&
+    paper.answerSheet &&
+    paper.answerSheetSourceUpdatedAt &&
+    paper.answerSheetSourceUpdatedAt.getTime() >= paper.updatedAt.getTime()
+  ) {
+    const cached = parseAnswerSheetData(paper.answerSheet);
+    if (cached) {
+      const enriched: AnswerSheetData = {
+        ...cached,
+        items: cached.items.map((item, idx) => ({
+          ...item,
+          questionText:
+            item.questionText || questions[idx]?.questionText || undefined,
+        })),
+      };
+      return { ok: true, data: enriched, cached: true };
+    }
+  }
 
   if (questions.length === 0) {
     return {
@@ -123,6 +201,7 @@ export async function generatePaperAnswerSheet(input: {
   const generated = await generateAnswerSheetFromPaperQuestions({
     title: paper.title,
     className: paper.class.name,
+    classLevel: paper.class.level,
     subjectName: paper.subject.name,
     totalMarks: paper.totalMarks,
     questions,
@@ -130,16 +209,25 @@ export async function generatePaperAnswerSheet(input: {
 
   if (!generated.ok) return generated;
 
+  const finalData: AnswerSheetData = {
+    ...generated.data,
+    items: generated.data.items.map((item, idx) => ({
+      ...item,
+      questionText:
+        item.questionText || questions[idx]?.questionText || undefined,
+    })),
+  };
+
   await db.paper.update({
     where: { id: paper.id },
     data: {
-      answerSheet: generated.data as unknown as Prisma.InputJsonValue,
+      answerSheet: finalData as unknown as Prisma.InputJsonValue,
       answerSheetSourceUpdatedAt: paper.updatedAt,
       updatedAt: paper.updatedAt,
     },
   });
 
-  return { ok: true, data: generated.data, cached: false };
+  return { ok: true, data: finalData, cached: false };
 }
 
 export async function savePaperAnswerSheet(input: {

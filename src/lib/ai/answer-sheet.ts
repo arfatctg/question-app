@@ -15,6 +15,7 @@ export type AnswerSheetItem = {
   number: string;
   section?: string;
   questionSummary: string;
+  questionText?: string;
   questionType?: string;
   marks?: number | null;
   answer: string;
@@ -84,6 +85,10 @@ export function parseAnswerSheetData(raw: unknown): AnswerSheetData | null {
       number: String(r.number ?? i + 1).trim() || String(i + 1),
       section: typeof r.section === "string" && r.section.trim() ? r.section.trim() : undefined,
       questionSummary: String(r.questionSummary ?? "").trim(),
+      questionText:
+        typeof r.questionText === "string" && r.questionText.trim()
+          ? r.questionText.trim()
+          : undefined,
       questionType:
         typeof r.questionType === "string" && r.questionType.trim()
           ? r.questionType.trim()
@@ -123,6 +128,40 @@ export function parseAnswerSheetData(raw: unknown): AnswerSheetData | null {
   };
 }
 
+function buildClassLevelGuidance(
+  className?: string,
+  classLevel?: number | null,
+): string {
+  const inferredLevel =
+    classLevel ??
+    (() => {
+      const m = /\b(\d{1,2})\b/.exec(className ?? "");
+      return m ? Number(m[1]) : null;
+    })();
+
+  if (inferredLevel != null && inferredLevel <= 5) {
+    return `Class-Level Depth (Primary — ${className ?? `Class ${inferredLevel}`}):
+- Write in very simple, child-friendly, easy-to-read language suitable for primary students.
+- Keep sentences short and clear, with straightforward steps and no complex jargon.`;
+  }
+  if (inferredLevel != null && inferredLevel <= 8) {
+    return `Class-Level Depth (Junior Secondary — ${className ?? `Class ${inferredLevel}`}):
+- Use clear, easy-to-understand textbook language suitable for Classes 6–8.
+- Keep answers moderately concise and approachable: (ক) 1 sentence, (খ) 2 short paragraphs (3–5 sentences total), (গ) and (ঘ) well-structured with clear steps/paragraphs but without overly dense SSC/HSC-level jargon.`;
+  }
+  if (inferredLevel != null && inferredLevel <= 10) {
+    return `Class-Level Depth (Secondary / SSC — ${className ?? `Class ${inferredLevel}`}):
+- Write in full, detailed, board-exam-standard depth matching Bangladeshi SSC NCTB guide books (পঞ্জেরী / লেকচার / নবদূত মানের).
+- Do NOT over-summarize (গ) or (ঘ): include full formulas, every calculation step with units, and thorough multi-paragraph textbook + stem analysis.`;
+  }
+  if (inferredLevel != null && inferredLevel >= 11) {
+    return `Class-Level Depth (Higher Secondary / HSC — ${className ?? `Class ${inferredLevel}`}):
+- Write in comprehensive, analytical, HSC board-standard depth with complete derivations, equations, units, and critical evaluation.`;
+  }
+  return `Class-Level Depth:
+- Match the vocabulary, rigor, and length to the class level indicated in the paper.`;
+}
+
 const SCHEMA_INSTRUCTIONS = `Return ONLY valid JSON matching this exact schema:
 {
   "title": "Answer Sheet title",
@@ -134,6 +173,7 @@ const SCHEMA_INSTRUCTIONS = `Return ONLY valid JSON matching this exact schema:
       "number": "1",
       "section": "Optional section/part heading, e.g. Part A: MCQ or সৃজনশীল",
       "questionSummary": "Brief 1-line summary of the question",
+      "questionText": "Full readable question text (including stem/উদ্দীপক and sub-questions ক, খ, গ, ঘ or MCQ options)",
       "questionType": "MCQ | CQ | Short | Long | Grammar | Math | Primary",
       "marks": 1,
       "answer": "Direct answer (for MCQ give the option letter + answer text, e.g. '(খ) ঢাকা'; for CQ give an overall summary or leave empty if subAnswers cover all parts; for written/math give the complete step-by-step solution/model answer)",
@@ -145,17 +185,26 @@ const SCHEMA_INSTRUCTIONS = `Return ONLY valid JSON matching this exact schema:
   ]
 }
 
-Rules:
+Bangladesh NCTB Curriculum & Guide-Book Answer Standards:
 - Match the language of each question (Bengali questions MUST be answered in Bengali; English questions MUST be answered in English).
 - For MCQ questions, state both the correct option letter (e.g. A/B/C/D or ক/খ/গ/ঘ) and the option text, plus a concise explanation if helpful.
-- For Creative Questions (CQ / সৃজনশীল) or multi-part questions, populate "subAnswers" with every sub-question (ক, খ, গ, ঘ or a, b, c, d) and write clear, board-standard model answers appropriate to the marks.
-- For Math / Science / Accounting problems, show clear step-by-step working and the final answer.
+- For Creative Questions (CQ / সৃজনশীল — 10 marks) in "subAnswers":
+  * (ক) জ্ঞানমূলক (1 mark): Direct, precise 1-sentence answer (no extra filler).
+  * (খ) অনুধাবনমূলক (2 marks): Write in 2 clear paragraphs separated by \\n\\n — Paragraph 1: direct knowledge statement/definition; Paragraph 2: clear explanation of why/how based on the textbook.
+  * (গ) প্রয়োগমূলক (3 marks):
+    - If Mathematical/Numerical (Physics, Chemistry, Math, Accounting, etc.): Write a full step-by-step guide-book solution using clear lines: "দেওয়া আছে / Given:", "আমরা জানি / Formula:", "সমাধান / Calculation:" (show every substitution and intermediate step with units), and "উত্তর / Answer:". Never compress into a 1-line equation.
+    - If Descriptive/Theoretical (Bangla, BGS, Religion, Biology, ICT, etc.): Write 3 structured paragraphs separated by \\n\\n — (1) direct core statement linking the stem (উদ্দীপক) to the textbook topic, (2) textbook concept/context explanation, (3) detailed application to the stem's scenario.
+  * (ঘ) উচ্চতর দক্ষতামূলক (4 marks):
+    - If Mathematical/Numerical/Analytical: Show "দেওয়া আছে / Given:", all required formulas, complete step-by-step calculations for every case/comparison, and a clear concluding verdict/decision.
+    - If Descriptive/Analytical: Write 4 structured paragraphs separated by \\n\\n — (1) direct evaluative verdict/stance on the question's statement, (2) textbook-based theoretical analysis, (3) comparative analysis with the stem (উদ্দীপক), (4) well-reasoned conclusion.
+- For Math / Science / Accounting problems outside CQ, show full step-by-step working and the final answer with units.
 - For Grammar / Fill-in-the-blanks / Matching / Table questions, provide the complete solved answers clearly.
 - Preserve the exact question numbering and order.`;
 
 export async function generateAnswerSheetFromPaperQuestions(input: {
   title: string;
   className?: string;
+  classLevel?: number | null;
   subjectName?: string;
   totalMarks?: number | null;
   language?: "BN" | "EN" | "MIXED";
@@ -185,6 +234,11 @@ export async function generateAnswerSheetFromPaperQuestions(input: {
     content: compactPayload(q.payload),
   }));
 
+  const classGuidance = buildClassLevelGuidance(
+    input.className,
+    input.classLevel,
+  );
+
   const prompt = `You are an expert Bangladeshi school/college teacher preparing an official Answer Sheet (উত্তরপত্র / Model Answer Key) for a question paper.
 
 Paper Metadata:
@@ -192,6 +246,8 @@ Paper Metadata:
 ${input.className ? `- Class: ${input.className}` : ""}
 ${input.subjectName ? `- Subject: ${input.subjectName}` : ""}
 ${input.totalMarks != null ? `- Total Marks: ${input.totalMarks}` : ""}
+
+${classGuidance}
 
 Questions JSON:
 ${JSON.stringify(serializedQuestions)}
@@ -254,7 +310,7 @@ export async function generateAnswerSheetFromFiles(input: {
 
 ${input.title ? `Preferred Title: ${input.title}` : "Detect the exam/paper title, class, subject, and total marks from the header if visible."}
 
-Read every question across all pages in exact reading order and generate accurate, complete answers for every question and sub-question.
+Read every question across all pages in exact reading order and generate accurate, complete answers for every question and sub-question. Match the depth and length to the class level shown on the paper header (simpler and shorter for Classes 6–8; full detailed board-standard steps and paragraphs for Classes 9–12).
 
 ${SCHEMA_INSTRUCTIONS}`;
 

@@ -35,6 +35,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
+  const showQuestions =
+    Boolean(
+      body &&
+        typeof body === "object" &&
+        "showQuestions" in body &&
+        (body as { showQuestions?: unknown }).showQuestions === true,
+    );
+
   const sheet = parseAnswerSheetData(
     body && typeof body === "object" && "sheet" in body
       ? (body as { sheet: unknown }).sheet
@@ -87,6 +95,11 @@ export async function POST(request: Request) {
         ? `<div class="main-answer">${nl2br(item.answer)}</div>`
         : "";
 
+      const questionHtml =
+        showQuestions && (item.questionText || item.questionSummary)
+          ? `<div class="question-box">${nl2br(item.questionText || item.questionSummary)}</div>`
+          : "";
+
       const explanationHtml = item.explanation
         ? `<div class="explanation"><strong>Note:</strong> ${nl2br(item.explanation)}</div>`
         : "";
@@ -104,6 +117,7 @@ export async function POST(request: Request) {
               ${item.marks != null ? `<span class="marks">${esc(String(item.marks))}</span>` : ""}
             </div>
           </div>
+          ${questionHtml}
           ${mainAnswerHtml}
           ${subHtml}
           ${explanationHtml}
@@ -191,6 +205,15 @@ export async function POST(request: Request) {
       font-size: 11px;
       color: #4b5563;
       font-weight: 600;
+    }
+    .question-box {
+      margin: 4px 0 6px 16px;
+      padding: 6px 9px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      font-size: 11px;
+      color: #334155;
     }
     .item-meta {
       display: flex;

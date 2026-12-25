@@ -4,6 +4,8 @@ import * as React from "react";
 import {
   AlertCircle,
   Check,
+  Eye,
+  EyeOff,
   FileDown,
   FileText,
   Loader2,
@@ -163,6 +165,7 @@ export function AnswerSheetsWorkspace({
     () => papers.find((p) => p.id === paperId) ?? null,
     [papers, paperId],
   );
+  const [showQuestions, setShowQuestions] = React.useState(false);
 
   // Sync displayed sheet when paper selection changes
   React.useEffect(() => {
@@ -451,7 +454,7 @@ export function AnswerSheetsWorkspace({
       const res = await fetch("/api/answer-sheets/pdf", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sheet: activeSheet }),
+        body: JSON.stringify({ sheet: activeSheet, showQuestions }),
       });
       if (!res.ok) {
         const err = (await res.json().catch(() => null)) as {
@@ -902,6 +905,22 @@ export function AnswerSheetsWorkspace({
                 <>
                   <button
                     type="button"
+                    onClick={() => setShowQuestions((prev) => !prev)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                      showQuestions
+                        ? "border-brand bg-brand/10 text-brand"
+                        : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    {showQuestions ? (
+                      <EyeOff className="h-3.5 w-3.5" />
+                    ) : (
+                      <Eye className="h-3.5 w-3.5" />
+                    )}
+                    {showQuestions ? t("Hide Questions") : t("Show Questions")}
+                  </button>
+                  <button
+                    type="button"
                     onClick={startEdit}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                   >
@@ -1050,6 +1069,14 @@ export function AnswerSheetsWorkspace({
                           )}
                         </div>
                       </div>
+
+                      {/* Optional full question above answer */}
+                      {showQuestions &&
+                        (item.questionText || item.questionSummary) && (
+                          <div className="mt-2 ml-5 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs whitespace-pre-wrap text-slate-700">
+                            {item.questionText || item.questionSummary}
+                          </div>
+                        )}
 
                       {/* Main answer */}
                       {editing ? (
