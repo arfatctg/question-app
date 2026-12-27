@@ -98,6 +98,9 @@ export interface SubscriptionEntitlements {
   /** Optional custom caps (especially for trials): null = unlimited, number = cap. */
   trialPaperLimit?: number | null;
   trialScanLimit?: number | null;
+  /** Manually added extra paper/scan limits on top of plan or trial cap. */
+  bonusPapers?: number;
+  bonusScans?: number;
   /** Module toggles; default to true when omitted so paid plans keep full access. */
   answerSheetEnabled?: boolean;
   autoGenerateEnabled?: boolean;
@@ -202,6 +205,18 @@ export function parseEntitlements(
     "trialPaperLimit" in obj ? nullableLimitOr(obj.trialPaperLimit, null) : undefined;
   const trialScanLimit =
     "trialScanLimit" in obj ? nullableLimitOr(obj.trialScanLimit, null) : undefined;
+  const bonusPapers =
+    typeof obj.bonusPapers === "number" &&
+    Number.isFinite(obj.bonusPapers) &&
+    obj.bonusPapers > 0
+      ? Math.floor(obj.bonusPapers)
+      : undefined;
+  const bonusScans =
+    typeof obj.bonusScans === "number" &&
+    Number.isFinite(obj.bonusScans) &&
+    obj.bonusScans > 0
+      ? Math.floor(obj.bonusScans)
+      : undefined;
   const answerSheetEnabled =
     typeof obj.answerSheetEnabled === "boolean" ? obj.answerSheetEnabled : undefined;
   const autoGenerateEnabled =
@@ -211,6 +226,8 @@ export function parseEntitlements(
   const featureExtras = {
     ...(trialPaperLimit !== undefined ? { trialPaperLimit } : {}),
     ...(trialScanLimit !== undefined ? { trialScanLimit } : {}),
+    ...(bonusPapers !== undefined ? { bonusPapers } : {}),
+    ...(bonusScans !== undefined ? { bonusScans } : {}),
     ...(answerSheetEnabled !== undefined ? { answerSheetEnabled } : {}),
     ...(autoGenerateEnabled !== undefined ? { autoGenerateEnabled } : {}),
     ...(aiScanEnabled !== undefined ? { aiScanEnabled } : {}),

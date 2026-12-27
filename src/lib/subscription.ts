@@ -27,13 +27,17 @@ export const loadInvoices = cache(
         amountBdt: true,
         issuedAt: true,
         paidAt: true,
+        notes: true,
         subscription: { select: { plan: { select: { name: true } } } },
       },
     });
 
-    return rows.map(({ subscription, ...invoice }) => ({
+    return rows.map(({ subscription, notes, ...invoice }) => ({
       ...invoice,
-      planName: subscription.plan.name,
+      planName:
+        notes && notes.startsWith("Limit top-up:")
+          ? notes
+          : subscription.plan.name,
     }));
   },
 );

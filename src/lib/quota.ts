@@ -80,6 +80,8 @@ export type PlanLimits = {
   maxStaff: number | null;
   features: Record<string, unknown>;
   entitlements: SubscriptionEntitlements | null;
+  bonusPapers: number;
+  bonusScans: number;
   periodStart: Date | null;
   periodEnd: Date | null;
   paperCredits: number;
@@ -119,12 +121,33 @@ export async function loadPlanLimits(
   if (!subscription) return null;
 
   const entitlements = parseEntitlements(subscription.entitlements);
+  const rawEntObj =
+    subscription.entitlements &&
+    typeof subscription.entitlements === "object" &&
+    !Array.isArray(subscription.entitlements)
+      ? (subscription.entitlements as Record<string, unknown>)
+      : {};
+  const bonusPapers =
+    entitlements?.bonusPapers ??
+    (typeof rawEntObj.bonusPapers === "number" && rawEntObj.bonusPapers > 0
+      ? Math.floor(rawEntObj.bonusPapers)
+      : 0);
+  const bonusScans =
+    entitlements?.bonusScans ??
+    (typeof rawEntObj.bonusScans === "number" && rawEntObj.bonusScans > 0
+      ? Math.floor(rawEntObj.bonusScans)
+      : 0);
   return {
     maxQuestions: entitlements ? null : (subscription.plan.maxQuestions ?? null),
-    maxPapers: subscription.plan.maxPapers ?? null,
+    maxPapers:
+      subscription.plan.maxPapers != null
+        ? subscription.plan.maxPapers + bonusPapers
+        : null,
     maxStaff: subscription.plan.maxStaff ?? null,
     features: (subscription.plan.features ?? {}) as Record<string, unknown>,
     entitlements,
+    bonusPapers,
+    bonusScans,
     periodStart: subscription.currentPeriodStart ?? subscription.startedAt,
     periodEnd: subscription.currentPeriodEnd,
     paperCredits: institution?.paperCredits ?? 0,
@@ -203,23 +226,29 @@ export async function quotaLimit(
     if (ent.aiScanEnabled === false) return 0;
     if (ent.mode === "CUSTOM") {
       if (!isCustomCovered(ent, scope)) return 0;
-      return ent.trialScanLimit !== undefined ? ent.trialScanLimit : null;
+      if (ent.trialScanLimit === undefined || ent.trialScanLimit === null) {
+        return null;
+      }
+      return ent.trialScanLimit + plan.bonusScans;
     }
     if (ent.trialScanLimit !== undefined) {
       const group = await resolveScopeGroup(scope);
       const groups = ent.classGroups ?? [];
       if (group && !groups.includes(group)) return 0;
-      return ent.trialScanLimit;
+      if (ent.trialScanLimit === null) return null;
+      return ent.trialScanLimit + plan.bonusScans;
     }
     const group = await resolveScopeGroup(scope);
     const groups = ent.classGroups ?? [];
     if (group) {
       if (!groups.includes(group)) return 0;
       const custom = ent.customLimits?.[group]?.scans;
-      if (custom !== undefined) return custom;
-      const config = await loadPlanPricingConfig();
-      const tier = ent.tier ?? "STANDARD";
-      return config.tiers[tier].limits[group].scans;
+      const base =
+        custom !== undefined
+          ? custom
+          : (await loadPlanPricingConfig()).tiers[ent.tier ?? "STANDARD"]
+              .limits[group].scans;
+      return base === null ? null : base + plan.bonusScans;
     }
     // No specific class/group provided (e.g. summary view): pick first included group
     if (groups.length === 0) return 0;
@@ -234,10 +263,14 @@ export async function quotaLimit(
       if (lim === null) return null;
       sum += lim;
     }
-    return sum;
+    return sum + plan.bonusScans;
   }
 
-  return featureLimit(plan.features, QUOTA_FEATURE[key]);
+  const baseFeature = featureLimit(plan.features, QUOTA_FEATURE[key]);
+  if (key === QUOTA.extraction && baseFeature !== null) {
+    return baseFeature + plan.bonusScans;
+  }
+  return baseFeature;
 }
 
 export type QuotaState = {
@@ -569,6 +602,7 @@ export async function paperCapacity(
       };
     }
     if (ent.trialPaperLimit !== undefined && ent.trialPaperLimit !== null) {
+      const effectiveLimit = ent.trialPaperLimit + plan.bonusPapers;
       const used = await db.paper.count({
         where: {
           institutionId,
@@ -578,18 +612,18 @@ export async function paperCapacity(
             : {}),
         },
       });
-      if (used + additional > ent.trialPaperLimit) {
+      if (used + additional > effectiveLimit) {
         if (paperCredits >= additional) {
-          return { ok: true, used, limit: ent.trialPaperLimit, usesCredit: true };
+          return { ok: true, used, limit: effectiveLimit, usesCredit: true };
         }
         return {
           ok: false,
-          error: `Your trial includes up to ${ent.trialPaperLimit} question papers and ${used} are used. Upgrade your plan to create more.`,
+          error: `Your trial includes up to ${effectiveLimit} question papers and ${used} are used. Upgrade your plan to create more.`,
           used,
-          limit: ent.trialPaperLimit,
+          limit: effectiveLimit,
         };
       }
-      return { ok: true, used, limit: ent.trialPaperLimit };
+      return { ok: true, used, limit: effectiveLimit };
     }
     return { ok: true, used: 0, limit: null };
   }
@@ -608,6 +642,7 @@ export async function paperCapacity(
         limit: 0,
       };
     }
+    const effectiveLimit = ent.trialPaperLimit + plan.bonusPapers;
     const used = await db.paper.count({
       where: {
         institutionId,
@@ -617,18 +652,18 @@ export async function paperCapacity(
           : {}),
       },
     });
-    if (used + additional > ent.trialPaperLimit) {
+    if (used + additional > effectiveLimit) {
       if (paperCredits >= additional) {
-        return { ok: true, used, limit: ent.trialPaperLimit, usesCredit: true };
+        return { ok: true, used, limit: effectiveLimit, usesCredit: true };
       }
       return {
         ok: false,
-        error: `Your trial includes up to ${ent.trialPaperLimit} question papers and ${used} are used. Upgrade your plan to create more.`,
+        error: `Your trial includes up to ${effectiveLimit} question papers and ${used} are used. Upgrade your plan to create more.`,
         used,
-        limit: ent.trialPaperLimit,
+        limit: effectiveLimit,
       };
     }
-    return { ok: true, used, limit: ent.trialPaperLimit };
+    return { ok: true, used, limit: effectiveLimit };
   }
 
   const group = await resolveScopeGroup(scope);
@@ -647,12 +682,13 @@ export async function paperCapacity(
     }
 
     const customLim = ent.customLimits?.[group]?.papers;
-    const limit =
+    const baseLimit =
       customLim !== undefined
         ? customLim
         : (await loadPlanPricingConfig()).tiers[ent.tier ?? "STANDARD"].limits[
             group
           ].papers;
+    const limit = baseLimit === null ? null : baseLimit + plan.bonusPapers;
 
     const used = await db.paper.count({
       where: {

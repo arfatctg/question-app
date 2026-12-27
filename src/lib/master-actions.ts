@@ -37,6 +37,7 @@ import { fulfillPurchasePayment } from "@/lib/purchase-fulfillment";
 import { getT } from "@/i18n/server";
 import {
   buildInstitutionWelcomeEmail,
+  buildPaymentApprovedEmail,
   buildPlatformStaffWelcomeEmail,
   buildSampleEmailForAction,
   buildTeamInviteEmail,
@@ -3472,6 +3473,188 @@ export async function grantCustomTrialAction(input: {
 
   refresh();
   return { ok: true, subscriptionId: sub.id };
+}
+
+export async function increaseInstitutionLimitsAction(input: {
+  institutionId: string;
+  extraPapers: number;
+  extraScans: number;
+  billingMode: "FREE" | "PAID";
+  amountBdt?: number;
+  transactionId?: string;
+  notes?: string;
+  sendEmail?: boolean;
+}): Promise<
+  | { ok: true; bonusPapers: number; bonusScans: number; invoiceNumber?: string }
+  | { error: string }
+> {
+  const t = await getT();
+  const session = await requireMaster(PERMISSIONS.subscriptionManage);
+
+  const extraPapers = Math.max(0, Math.min(10000, Math.floor(input.extraPapers || 0)));
+  const extraScans = Math.max(0, Math.min(10000, Math.floor(input.extraScans || 0)));
+  if (extraPapers <= 0 && extraScans <= 0) {
+    return { error: "Enter at least 1 extra paper or AI scan to add." };
+  }
+
+  const isPaid = input.billingMode === "PAID";
+  const amountBdt = isPaid ? Math.floor(input.amountBdt || 0) : 0;
+  const transactionId = (input.transactionId ?? "").trim().slice(0, 100);
+  if (isPaid && amountBdt <= 0) {
+    return { error: "Enter a valid paid amount (BDT)." };
+  }
+  if (isPaid && !transactionId) {
+    return { error: "Enter a transaction ID / payment reference." };
+  }
+
+  const [institution, currentSub] = await Promise.all([
+    db.institution.findUnique({
+      where: { id: input.institutionId },
+      select: { id: true, name: true, email: true },
+    }),
+    db.subscription.findFirst({
+      where: {
+        institutionId: input.institutionId,
+        status: { not: "EXPIRED" },
+      },
+      orderBy: [{ createdAt: "desc" }],
+      select: { id: true, entitlements: true, currentPeriodEnd: true },
+    }),
+  ]);
+
+  if (!institution) return { error: t("Institution not found.") };
+  if (!currentSub) {
+    return {
+      error:
+        "No active or trial subscription found for this institution. Assign a plan or trial first.",
+    };
+  }
+
+  const existingObj =
+    currentSub.entitlements &&
+    typeof currentSub.entitlements === "object" &&
+    !Array.isArray(currentSub.entitlements)
+      ? { ...(currentSub.entitlements as Record<string, unknown>) }
+      : {};
+
+  const prevPapers =
+    typeof existingObj.bonusPapers === "number" && existingObj.bonusPapers > 0
+      ? Math.floor(existingObj.bonusPapers)
+      : 0;
+  const prevScans =
+    typeof existingObj.bonusScans === "number" && existingObj.bonusScans > 0
+      ? Math.floor(existingObj.bonusScans)
+      : 0;
+
+  const nextBonusPapers = prevPapers + extraPapers;
+  const nextBonusScans = prevScans + extraScans;
+
+  if (nextBonusPapers > 0) existingObj.bonusPapers = nextBonusPapers;
+  if (nextBonusScans > 0) existingObj.bonusScans = nextBonusScans;
+  if (extraScans > 0 && existingObj.aiScanEnabled === false) {
+    existingObj.aiScanEnabled = true;
+  }
+
+  const parts: string[] = [];
+  if (extraPapers > 0) parts.push(`+${extraPapers} papers`);
+  if (extraScans > 0) parts.push(`+${extraScans} AI scans`);
+  const summaryLabel = `Limit top-up: ${parts.join(", ")}`;
+  const adminNote = (input.notes ?? "").trim().slice(0, 300);
+  const now = new Date();
+  let invoiceNumber: string | undefined;
+
+  await db.$transaction(async (tx) => {
+    await tx.subscription.update({
+      where: { id: currentSub.id },
+      data: {
+        entitlements: existingObj as Prisma.InputJsonObject,
+      },
+    });
+
+    if (isPaid) {
+      invoiceNumber = await nextInvoiceNumber();
+      const invoice = await tx.invoice.create({
+        data: {
+          institutionId: institution.id,
+          subscriptionId: currentSub.id,
+          number: invoiceNumber,
+          amountBdt,
+          status: "PAID",
+          issuedAt: now,
+          paidAt: now,
+          notes: adminNote ? `${summaryLabel} (${adminNote})` : summaryLabel,
+        },
+        select: { id: true },
+      });
+
+      await tx.payment.create({
+        data: {
+          institutionId: institution.id,
+          subscriptionId: currentSub.id,
+          invoiceId: invoice.id,
+          provider: "MANUAL",
+          status: "SUCCEEDED",
+          amountBdt,
+          transactionId,
+          paidAt: now,
+          recordedById: session.user.id,
+          metadata: {
+            purchaseKind: "LIMIT_TOPUP",
+            extraPapers,
+            extraScans,
+            notes: adminNote || null,
+          } as Prisma.InputJsonObject,
+        },
+      });
+    }
+  });
+
+  await recordAudit({
+    action: "subscription.limits_increased",
+    entityType: "Subscription",
+    entityId: currentSub.id,
+    institutionId: institution.id,
+    actorId: session.user.id,
+    metadata: {
+      extraPapers,
+      extraScans,
+      totalBonusPapers: nextBonusPapers,
+      totalBonusScans: nextBonusScans,
+      billingMode: input.billingMode,
+      amountBdt,
+      transactionId: transactionId || null,
+      invoiceNumber: invoiceNumber ?? null,
+      notes: adminNote || null,
+    },
+  });
+
+  if (input.sendEmail !== false && institution.email) {
+    const email = await buildPaymentApprovedEmail({
+      institutionName: institution.name,
+      purchaseSummary: isPaid
+        ? summaryLabel
+        : `${summaryLabel} (Complimentary)`,
+      amountBdt,
+      invoiceNumber: invoiceNumber ?? null,
+      validUntilFormatted: formatSubDate(currentSub.currentPeriodEnd),
+    });
+    await sendMail({
+      to: institution.email,
+      subject: email.subject,
+      text: email.text,
+      html: email.html,
+      institutionId: institution.id,
+      template: "limit_topup_granted",
+    });
+  }
+
+  refresh();
+  return {
+    ok: true,
+    bonusPapers: nextBonusPapers,
+    bonusScans: nextBonusScans,
+    invoiceNumber,
+  };
 }
 
 export async function grantPaperCredits(input: {

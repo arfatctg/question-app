@@ -40,6 +40,7 @@ import {
   PLAN_TIER_LABEL,
 } from "@/lib/plan-pricing";
 import { loadPlanPricingConfig } from "@/lib/plan-pricing-server";
+import { AddLimitsDialog } from "./add-limits-dialog";
 import { GiveTrialDialog } from "./give-trial-dialog";
 import {
   GrantCreditsDialog,
@@ -143,6 +144,22 @@ export async function SubscriptionTab({
   const current = subscriptions[0] ?? null;
   const currentStatus = current ? subscriptionStatus[current.status] : null;
   const currentEntitlements = current ? parseEntitlements(current.entitlements) : null;
+  const rawCurrentEnt =
+    current?.entitlements &&
+    typeof current.entitlements === "object" &&
+    !Array.isArray(current.entitlements)
+      ? (current.entitlements as Record<string, unknown>)
+      : {};
+  const currentBonusPapers =
+    currentEntitlements?.bonusPapers ??
+    (typeof rawCurrentEnt.bonusPapers === "number" && rawCurrentEnt.bonusPapers > 0
+      ? Math.floor(rawCurrentEnt.bonusPapers)
+      : 0);
+  const currentBonusScans =
+    currentEntitlements?.bonusScans ??
+    (typeof rawCurrentEnt.bonusScans === "number" && rawCurrentEnt.bonusScans > 0
+      ? Math.floor(rawCurrentEnt.bonusScans)
+      : 0);
   const pendingPurchases: PendingPurchaseRow[] = payments
     .filter((p) => {
       if (p.status !== "PENDING") return false;
@@ -220,6 +237,29 @@ export async function SubscriptionTab({
                     {currentEntitlements.autoGenerateEnabled === false ? (
                       <Badge variant="muted">Auto Generate: Locked</Badge>
                     ) : null}
+                    {currentBonusPapers > 0 ? (
+                      <Badge variant="success">
+                        +{currentBonusPapers} Bonus Papers
+                      </Badge>
+                    ) : null}
+                    {currentBonusScans > 0 ? (
+                      <Badge variant="success">
+                        +{currentBonusScans} Bonus AI Scans
+                      </Badge>
+                    ) : null}
+                  </div>
+                ) : currentBonusPapers > 0 || currentBonusScans > 0 ? (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    {currentBonusPapers > 0 ? (
+                      <Badge variant="success">
+                        +{currentBonusPapers} Bonus Papers
+                      </Badge>
+                    ) : null}
+                    {currentBonusScans > 0 ? (
+                      <Badge variant="success">
+                        +{currentBonusScans} Bonus AI Scans
+                      </Badge>
+                    ) : null}
                   </div>
                 ) : null}
               </div>
@@ -230,6 +270,14 @@ export async function SubscriptionTab({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <AddLimitsDialog
+              institutionId={institutionId}
+              institutionName={institutionName}
+              institutionEmail={institutionRow?.email ?? null}
+              currentBonusPapers={currentBonusPapers}
+              currentBonusScans={currentBonusScans}
+              disabled={!current || current.status === "EXPIRED"}
+            />
             <GiveTrialDialog
               institutionId={institutionId}
               institutionName={institutionName}
