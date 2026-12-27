@@ -14,11 +14,21 @@ import {
 } from "@/lib/branding";
 import { db } from "@/lib/db";
 import {
+  classGroupForLevel,
   parseEntitlements,
   parsePlanPricingConfig,
+  PLAN_TIER_KEYS,
   type PlanPricingConfig,
+  type PlanTierKey,
   type SubscriptionEntitlements,
 } from "@/lib/plan-pricing";
+import {
+  DEFAULT_CLASS_LEVELS_BY_TYPE,
+  INSTITUTION_TYPES,
+  mergeEnabledClassLevels,
+  normalizeClassLevels,
+} from "@/lib/institution-types";
+import { getDefaultLocale } from "@/lib/platform-settings";
 import { savePlanPricingConfig } from "@/lib/plan-pricing-server";
 import { fulfillPurchasePayment } from "@/lib/purchase-fulfillment";
 import { getT } from "@/i18n/server";
@@ -127,8 +137,6 @@ async function nextInvoiceNumber() {
   return `${prefix}${String(next).padStart(5, "0")}`;
 }
 
-import { INSTITUTION_TYPES } from "@/lib/institution-types";
-
 const hexColor = z
   .string()
   .regex(/^#[0-9a-fA-F]{6}$/, "Brand colour must be a hex value like #276500.");
@@ -141,9 +149,11 @@ const institutionSchema = z.object({
   email: z
     .string()
     .trim()
+    .toLowerCase()
     .email("Enter a valid email address.")
     .optional()
     .or(z.literal("")),
+  password: z.string().optional().default(""),
   phone: z.string().trim().max(30).optional(),
   address: z.string().trim().max(300).optional(),
   principalName: z.string().trim().max(120).optional(),
@@ -159,12 +169,14 @@ export async function createInstitution(
   const session = await requireMaster(PERMISSIONS.institutionManage);
 
   const planIdInput = text(formData, "planId");
+  const rawPassword = String(formData.get("password") ?? "");
   const parsed = institutionSchema.safeParse({
     name: text(formData, "name"),
     nameBn: text(formData, "nameBn"),
     type: text(formData, "type"),
     brandColor: text(formData, "brandColor") || "#276500",
     email: text(formData, "email"),
+    password: rawPassword,
     phone: text(formData, "phone"),
     address: text(formData, "address"),
     principalName: text(formData, "principalName"),
@@ -173,13 +185,71 @@ export async function createInstitution(
   });
   if (!parsed.success) return { error: t.text(firstIssue(parsed.error)) };
 
-  const plan = parsed.data.planId
-    ? await db.plan.findUnique({ where: { id: parsed.data.planId } })
-    : null;
-  if (parsed.data.planId && !plan) {
+  const adminPassword = parsed.data.password;
+  if (adminPassword.length > 0) {
+    if (adminPassword.length < 8) {
+      return { error: t("Password must be at least 8 characters.") };
+    }
+    if (!parsed.data.email) {
+      return {
+        error: t("An admin login requires a contact email address."),
+      };
+    }
+    const existingUser = await db.user.findUnique({
+      where: { email: parsed.data.email },
+      select: { id: true },
+    });
+    if (existingUser) {
+      return { error: t("An account with this email already exists.") };
+    }
+  }
+
+  let enabledClassLevels: number[] | null = null;
+  const rawLevels = text(formData, "enabledClassLevels");
+  if (rawLevels) {
+    try {
+      enabledClassLevels = normalizeClassLevels(JSON.parse(rawLevels));
+    } catch {
+      enabledClassLevels = null;
+    }
+  }
+  const effectiveLevels =
+    enabledClassLevels ?? DEFAULT_CLASS_LEVELS_BY_TYPE[parsed.data.type];
+
+  const isTierPlan = Boolean(parsed.data.planId?.startsWith("tier:"));
+  let selectedTier: PlanTierKey | null = null;
+  if (isTierPlan && parsed.data.planId) {
+    const maybeTier = parsed.data.planId.slice("tier:".length) as PlanTierKey;
+    if (!(PLAN_TIER_KEYS as readonly string[]).includes(maybeTier)) {
+      return { error: t("Choose a valid subscription plan.") };
+    }
+    selectedTier = maybeTier;
+  }
+
+  const legacyPlan =
+    parsed.data.planId && !isTierPlan
+      ? await db.plan.findUnique({ where: { id: parsed.data.planId } })
+      : null;
+  if (parsed.data.planId && !isTierPlan && !legacyPlan) {
     return { error: t("Choose a valid subscription plan.") };
   }
 
+  const adminRole =
+    adminPassword.length > 0
+      ? await db.role.findFirst({
+          where: {
+            institutionId: null,
+            scope: "INSTITUTION",
+            key: "institution_admin",
+          },
+          select: { id: true },
+        })
+      : null;
+  if (adminPassword.length > 0 && !adminRole) {
+    return { error: t("Institution registration is temporarily unavailable.") };
+  }
+
+  const defaultLocale = await getDefaultLocale();
   const slug = await uniqueInstitutionSlug(slugify(parsed.data.name));
 
   let institution: { id: string; code: string; name: string } | null = null;
@@ -198,6 +268,8 @@ export async function createInstitution(
           phone: parsed.data.phone || null,
           address: parsed.data.address || null,
           principalName: parsed.data.principalName || null,
+          locale: defaultLocale,
+          settings: mergeEnabledClassLevels({}, effectiveLevels) as Prisma.InputJsonObject,
         },
         select: { id: true, code: true, name: true },
       });
@@ -220,9 +292,91 @@ export async function createInstitution(
       : new Error("Could not create the institution.");
   }
 
-  if (plan) {
-    const trialDays = parsed.data.trialDays || plan.trialDays;
-    const days = trialDays > 0 ? trialDays : plan.durationDays;
+  if (adminPassword.length > 0 && parsed.data.email && adminRole) {
+    const passwordHash = await hashPassword(adminPassword);
+    const user = await db.user.create({
+      data: {
+        email: parsed.data.email,
+        name: parsed.data.principalName || parsed.data.name,
+        phone: parsed.data.phone || null,
+        passwordHash,
+        locale: defaultLocale,
+      },
+      select: { id: true },
+    });
+    await db.membership.create({
+      data: {
+        userId: user.id,
+        institutionId: institution.id,
+        roleId: adminRole.id,
+        status: "ACTIVE",
+      },
+    });
+  }
+
+  if (selectedTier) {
+    let basePlan = await db.plan.findFirst({
+      where: { code: "modular-plan" },
+      select: { id: true },
+    });
+    if (!basePlan) {
+      basePlan = await db.plan.create({
+        data: {
+          code: "modular-plan",
+          name: "Modular Subscription",
+          description: "Class-group and custom modular subscription.",
+          priceBdt: 0,
+          durationDays: 365,
+          trialDays: 0,
+          isActive: false,
+        },
+        select: { id: true },
+      });
+    }
+
+    const trialDays = parsed.data.trialDays;
+    const days = trialDays > 0 ? trialDays : 365;
+    const periodStart = new Date();
+    const periodEnd = datePlus(days, periodStart);
+    const status = trialDays > 0 ? "TRIAL" : "ACTIVE";
+    const classGroups = Array.from(
+      new Set(effectiveLevels.map((lvl) => classGroupForLevel(lvl))),
+    );
+    const resultCardEnabled =
+      formData.get("resultCardEnabled") === "on" ||
+      formData.get("resultCardEnabled") === "true";
+    const entitlements: SubscriptionEntitlements = {
+      mode: "BUNDLE",
+      tier: selectedTier,
+      classGroups,
+      resultCardEnabled,
+    };
+
+    await db.subscription.create({
+      data: {
+        institutionId: institution.id,
+        planId: basePlan.id,
+        status,
+        startedAt: periodStart,
+        trialEndsAt: trialDays > 0 ? periodEnd : null,
+        currentPeriodStart: periodStart,
+        currentPeriodEnd: periodEnd,
+        entitlements: entitlements as unknown as Prisma.InputJsonObject,
+        createdById: session.user.id,
+        notes: "Created with the institution.",
+      },
+    });
+
+    await db.institution.update({
+      where: { id: institution.id },
+      data: {
+        trialEndsAt: trialDays > 0 ? periodEnd : null,
+        subscriptionEndsAt: periodEnd,
+      },
+    });
+  } else if (legacyPlan) {
+    const trialDays = parsed.data.trialDays || legacyPlan.trialDays;
+    const days = trialDays > 0 ? trialDays : legacyPlan.durationDays;
     const periodStart = new Date();
     const periodEnd = datePlus(days, periodStart);
     const status = trialDays > 0 ? "TRIAL" : "ACTIVE";
@@ -230,7 +384,7 @@ export async function createInstitution(
     await db.subscription.create({
       data: {
         institutionId: institution.id,
-        planId: plan.id,
+        planId: legacyPlan.id,
         status,
         startedAt: periodStart,
         trialEndsAt: trialDays > 0 ? periodEnd : null,
@@ -258,8 +412,9 @@ export async function createInstitution(
     actorId: session.user.id,
     metadata: {
       code: institution.code,
-      planCode: plan?.code ?? null,
+      planCode: selectedTier ? `tier:${selectedTier}` : (legacyPlan?.code ?? null),
       trialDays: parsed.data.trialDays,
+      adminUserCreated: adminPassword.length > 0,
     },
   });
 

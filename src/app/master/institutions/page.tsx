@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Building2, Plus, Search } from "lucide-react";
-import { ActionDialog } from "@/components/master/action-dialog";
-import { Field, FormGrid } from "@/components/master/form-fields";
+import { Building2, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -32,7 +30,8 @@ import {
   INSTITUTION_TYPE_LABEL,
   type InstitutionTypeValue,
 } from "@/lib/institution-types";
-import { createInstitution } from "@/lib/master-actions";
+import { loadPlanPricingConfig } from "@/lib/plan-pricing-server";
+import { OnboardInstitutionDialog } from "./onboard-institution-dialog";
 import { SupportSessionButton } from "./support-session-button";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -56,7 +55,7 @@ export default async function InstitutionsPage({
   const locale = await getLocale();
   const { q = "", status = "all", type = "all", error } = await searchParams;
 
-  const [institutions, plans] = await Promise.all([
+  const [institutions, pricingConfig] = await Promise.all([
     db.institution.findMany({
       where: {
         deletedAt: null,
@@ -101,11 +100,7 @@ export default async function InstitutionsPage({
         },
       },
     }),
-    db.plan.findMany({
-      where: { isActive: true },
-      orderBy: { priceBdt: "asc" },
-      select: { id: true, name: true, trialDays: true, priceBdt: true },
-    }),
+    loadPlanPricingConfig(),
   ]);
 
   return (
@@ -113,120 +108,7 @@ export default async function InstitutionsPage({
       <PageHeader
         title={t("Institutions")}
         description={t("Schools and coaching centres on the platform. Open a dashboard in support mode to help a tenant.")}
-        actions={
-          <ActionDialog
-            trigger={
-              <Button>
-                {t("New institution")}
-                <Plus />
-              </Button>
-            }
-            title={t("Onboard an institution")}
-            description={t("A unique institution ID is generated automatically. You can add staff, subscription and branding on the next screen.")}
-            action={createInstitution}
-            submitLabel={t("Create institution")}
-            wide
-          >
-            <FormGrid>
-              <Field label={t("Institution name")} htmlFor="institution-name">
-                <Input
-                  id="institution-name"
-                  name="name"
-                  placeholder={t("e.g. Motijheel Ideal School")}
-                  required
-                />
-              </Field>
-              <Field label={t("Institution name in Bangla")} htmlFor="institution-name-bn">
-                <Input
-                  id="institution-name-bn"
-                  name="nameBn"
-                  placeholder="বাংলায় প্রতিষ্ঠানের নাম"
-                />
-              </Field>
-              <Field label={t("Type")} htmlFor="institution-type">
-                <Select name="type" defaultValue="SCHOOL">
-                  <SelectTrigger id="institution-type">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {INSTITUTION_TYPES.map((tVal) => (
-                      <SelectItem key={tVal} value={tVal}>
-                        {t.text(INSTITUTION_TYPE_LABEL[tVal])}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field label={t("Contact email")} htmlFor="institution-email">
-                <Input
-                  id="institution-email"
-                  name="email"
-                  type="email"
-                  placeholder="admin@school.edu.bd"
-                />
-              </Field>
-              <Field label={t("Phone")} htmlFor="institution-phone">
-                <Input
-                  id="institution-phone"
-                  name="phone"
-                  placeholder="+8801XXXXXXXXX"
-                />
-              </Field>
-              <Field label={t("Principal / head")} htmlFor="institution-principal">
-                <Input
-                  id="institution-principal"
-                  name="principalName"
-                  placeholder={t("Full name")}
-                />
-              </Field>
-              <Field label={t("Brand colour")} htmlFor="institution-brand">
-                <Input
-                  id="institution-brand"
-                  name="brandColor"
-                  type="color"
-                  defaultValue="#276500"
-                  className="h-11 w-full cursor-pointer rounded-full px-2 py-1"
-                />
-              </Field>
-              <Field label={t("Address")} htmlFor="institution-address" className="sm:col-span-2">
-                <Input
-                  id="institution-address"
-                  name="address"
-                  placeholder={t("Street, area, district")}
-                />
-              </Field>
-              <Field label={t("Plan")} htmlFor="institution-plan">
-                <Select name="planId" defaultValue="none">
-                  <SelectTrigger id="institution-plan">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">{t("No plan yet")}</SelectItem>
-                    {plans.map((plan) => (
-                      <SelectItem key={plan.id} value={plan.id}>
-                        {plan.name} · ৳{plan.priceBdt.toLocaleString("en-BD")}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field
-                label={t("Trial days")}
-                htmlFor="institution-trial"
-                hint={t("0 starts the plan immediately.")}
-              >
-                <Input
-                  id="institution-trial"
-                  name="trialDays"
-                  type="number"
-                  min={0}
-                  max={365}
-                  defaultValue={14}
-                />
-              </Field>
-            </FormGrid>
-          </ActionDialog>
-        }
+        actions={<OnboardInstitutionDialog pricingConfig={pricingConfig} />}
       />
 
       {error ? (

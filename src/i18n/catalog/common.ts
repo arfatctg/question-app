@@ -52,4 +52,12 @@ export const common = {
   "Facebook": "ফেসবুক",
   "Show Questions": "প্রশ্ন দেখুন",
   "Hide Questions": "প্রশ্ন লুকান",
+  "Optional. Creates an admin login with the contact email.":
+    "ঐচ্ছিক। যোগাযোগের ইমেইল দিয়ে একটি অ্যাডমিন লগইন তৈরি করবে।",
+  "Minimum 8 characters": "কমপক্ষে ৮ অক্ষর",
+  "Include Result Card add-on": "রেজাল্ট কার্ড অ্যাড-অন যুক্ত করুন",
+  "An admin login requires a contact email address.":
+    "অ্যাডমিন লগইন তৈরি করতে যোগাযোগের ইমেইল ঠিকানা প্রয়োজন।",
+  "Password must be at least 8 characters.":
+    "পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।",
 };
