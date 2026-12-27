@@ -2,6 +2,7 @@ import { createTransport, type Transporter } from "nodemailer";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { decryptSecret } from "@/lib/secrets";
 
 type MailInput = {
   to: string;
@@ -19,32 +20,135 @@ type SmsInput = {
   template?: string;
 };
 
-let cachedTransport: Transporter | null | undefined;
+export type StoredSmtpSetting = {
+  preset?: string;
+  host?: string;
+  port?: number;
+  secure?: boolean;
+  user?: string;
+  passEnc?: string;
+  passLast4?: string | null;
+  from?: string;
+};
 
-function smtpTransport(): Transporter | null {
-  if (cachedTransport !== undefined) return cachedTransport;
+type ResolvedSmtpConfig = {
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  pass: string;
+  from: string;
+};
 
-  const config = env();
-  if (!config.SMTP_HOST) {
-    cachedTransport = null;
-    return cachedTransport;
+let cachedTransport:
+  | { transport: Transporter; from: string }
+  | null
+  | undefined;
+
+export function resetSmtpTransportCache() {
+  cachedTransport = undefined;
+}
+
+async function resolveSmtpConfig(): Promise<ResolvedSmtpConfig | null> {
+  try {
+    const row = await db.platformSetting.findUnique({
+      where: { key: "platform.smtp" },
+      select: { value: true },
+    });
+    const stored =
+      row?.value && typeof row.value === "object" && !Array.isArray(row.value)
+        ? (row.value as StoredSmtpSetting)
+        : null;
+
+    if (stored?.host?.trim()) {
+      const pass = stored.passEnc ? decryptSecret(stored.passEnc) : "";
+      return {
+        host: stored.host.trim(),
+        port: Number(stored.port) || 587,
+        secure: Boolean(stored.secure),
+        user: stored.user?.trim() ?? "",
+        pass,
+        from: stored.from?.trim() || env().MAIL_FROM,
+      };
+    }
+  } catch (error) {
+    logger.error("mail.load_db_smtp_failed", error);
   }
 
-  cachedTransport = createTransport({
+  const config = env();
+  if (!config.SMTP_HOST) return null;
+  return {
     host: config.SMTP_HOST,
     port: config.SMTP_PORT,
     secure: config.SMTP_SECURE,
-    ...(config.SMTP_USER
-      ? { auth: { user: config.SMTP_USER, pass: config.SMTP_PASS ?? "" } }
-      : {}),
+    user: config.SMTP_USER ?? "",
+    pass: config.SMTP_PASS ?? "",
+    from: config.MAIL_FROM,
+  };
+}
+
+function buildTransport(cfg: ResolvedSmtpConfig): Transporter {
+  return createTransport({
+    host: cfg.host,
+    port: cfg.port,
+    secure: cfg.secure,
+    ...(cfg.user ? { auth: { user: cfg.user, pass: cfg.pass } } : {}),
   });
+}
+
+async function smtpTransport(): Promise<{
+  transport: Transporter;
+  from: string;
+} | null> {
+  if (cachedTransport !== undefined) return cachedTransport;
+  const cfg = await resolveSmtpConfig();
+  if (!cfg) {
+    cachedTransport = null;
+    return null;
+  }
+  cachedTransport = {
+    transport: buildTransport(cfg),
+    from: cfg.from,
+  };
   return cachedTransport;
 }
 
+export async function verifyAndSendTestMail(to: string): Promise<
+  | { ok: true; messageId: string; host: string }
+  | { ok: false; error: string }
+> {
+  const cfg = await resolveSmtpConfig();
+  if (!cfg) {
+    return {
+      ok: false,
+      error: "SMTP is not configured. Save your SMTP host and credentials first.",
+    };
+  }
+
+  const transport = buildTransport(cfg);
+  try {
+    await transport.verify();
+    const info = await transport.sendMail({
+      from: cfg.from,
+      to,
+      subject: "EDUnEXAM — SMTP Test Email",
+      text: `This is a test email from EDUnEXAM confirming your SMTP connection (${cfg.host}:${cfg.port}) is working properly.`,
+    });
+    return {
+      ok: true,
+      messageId: info.messageId || "sent",
+      host: cfg.host,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { ok: false, error: message };
+  }
+}
+
 /**
- * Sends through SMTP when SMTP_HOST is configured. Without it, the body is
- * written to the log so invitation and reset links remain retrievable during
- * setup, and the message is recorded in message_logs either way.
+ * Sends through SMTP when configured in platform settings or env. Without it,
+ * the body is written to the log so invitation and reset links remain
+ * retrievable during setup, and the message is recorded in message_logs.
  */
 export async function sendMail({
   to,
@@ -53,15 +157,15 @@ export async function sendMail({
   institutionId,
   template,
 }: MailInput): Promise<{ delivered: boolean }> {
-  const transport = smtpTransport();
+  const resolved = await smtpTransport();
   const key = template ?? subject;
 
-  if (!transport) {
+  if (!resolved) {
     logger.warn("mail.smtp_not_configured", {
       to,
       subject,
       body: text,
-      hint: "Set SMTP_HOST (and SMTP_PORT/SMTP_USER/SMTP_PASS) to deliver mail.",
+      hint: "Configure SMTP in Master Settings or set SMTP_HOST env.",
     });
     await db.messageLog.create({
       data: {
@@ -77,8 +181,8 @@ export async function sendMail({
   }
 
   try {
-    const info = await transport.sendMail({
-      from: env().MAIL_FROM,
+    const info = await resolved.transport.sendMail({
+      from: resolved.from,
       to,
       subject,
       text,

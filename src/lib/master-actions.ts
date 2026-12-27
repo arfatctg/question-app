@@ -32,7 +32,11 @@ import { getDefaultLocale } from "@/lib/platform-settings";
 import { savePlanPricingConfig } from "@/lib/plan-pricing-server";
 import { fulfillPurchasePayment } from "@/lib/purchase-fulfillment";
 import { getT } from "@/i18n/server";
-import { sendMail } from "@/lib/mailer";
+import {
+  resetSmtpTransportCache,
+  sendMail,
+  verifyAndSendTestMail,
+} from "@/lib/mailer";
 import { hashPassword } from "@/lib/password";
 import { PERMISSIONS, type PermissionKey } from "@/lib/permissions";
 import { staffCapacity } from "@/lib/quota";
@@ -2935,6 +2939,113 @@ export async function clearVoiceKey(
 
   refresh();
   return { success: t("Stored voice key removed.") };
+}
+
+const SMTP_KEY = "platform.smtp";
+
+export async function saveSmtpSettings(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const t = await getT();
+  const session = await requireMaster(PERMISSIONS.settingsManage);
+  const preset = text(formData, "preset") || "custom";
+  const host = text(formData, "host");
+  const port = Number.parseInt(text(formData, "port") || "587", 10);
+  const secure =
+    formData.get("secure") === "true" || formData.get("secure") === "on";
+  const user = text(formData, "user");
+  const pass = String(formData.get("pass") ?? "").trim();
+  const from = text(formData, "from");
+
+  if (!host) return { error: t("Enter the SMTP host.") };
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    return { error: t("Enter a valid SMTP port (1–65535).") };
+  }
+  if (!from) return { error: t("Enter the From email address.") };
+
+  const existing = await db.platformSetting.findUnique({
+    where: { key: SMTP_KEY },
+  });
+  const previous = (existing?.value ?? {}) as {
+    passEnc?: string;
+    passLast4?: string | null;
+  };
+
+  const value = {
+    preset,
+    host,
+    port,
+    secure,
+    user,
+    passEnc: pass ? encryptSecret(pass) : previous.passEnc,
+    passLast4: pass ? pass.slice(-4) : (previous.passLast4 ?? null),
+    from,
+    updatedAt: new Date().toISOString(),
+  };
+
+  await db.platformSetting.upsert({
+    where: { key: SMTP_KEY },
+    create: { key: SMTP_KEY, value },
+    update: { value },
+  });
+
+  resetSmtpTransportCache();
+
+  await recordAudit({
+    action: "settings.smtp_updated",
+    entityType: "PlatformSetting",
+    entityId: SMTP_KEY,
+    actorId: session.user.id,
+    metadata: { preset, host, port, secure, user, from, passChanged: Boolean(pass) },
+  });
+
+  refresh();
+  return { success: t("SMTP settings saved.") };
+}
+
+export async function clearSmtpSettings(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const t = await getT();
+  const session = await requireMaster(PERMISSIONS.settingsManage);
+  void formData;
+
+  await db.platformSetting.deleteMany({ where: { key: SMTP_KEY } });
+  resetSmtpTransportCache();
+
+  await recordAudit({
+    action: "settings.smtp_cleared",
+    entityType: "PlatformSetting",
+    entityId: SMTP_KEY,
+    actorId: session.user.id,
+  });
+
+  refresh();
+  return { success: t("Stored SMTP settings removed.") };
+}
+
+export async function testSmtpSettings(input: {
+  to: string;
+}): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+  const t = await getT();
+  await requireMaster(PERMISSIONS.settingsManage);
+  const to = input.to.trim();
+  if (!z.string().email().safeParse(to).success) {
+    return { ok: false, error: t("Enter a valid test recipient email.") };
+  }
+  const result = await verifyAndSendTestMail(to);
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+  return {
+    ok: true,
+    message: t("Test email sent via {host} (ID: {id}).", {
+      host: result.host,
+      id: result.messageId,
+    }),
+  };
 }
 
 export async function updatePlanPricingConfigAction(

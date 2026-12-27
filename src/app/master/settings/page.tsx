@@ -14,10 +14,12 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import { auth } from "@/auth";
 import { getT } from "@/i18n/server";
 import type { MessageKey } from "@/i18n/translate";
 import { readBranding } from "@/lib/branding";
 import { db } from "@/lib/db";
+import { type StoredSmtpSetting } from "@/lib/mailer";
 import { bdt } from "@/lib/master-labels";
 import { readBooksEnabled } from "@/lib/platform-settings";
 import {
@@ -30,6 +32,7 @@ import {
 } from "@/lib/master-actions";
 import { AiProviderFields, type AiProviderOption } from "./ai-provider-fields";
 import { SettingsForm } from "./settings-form";
+import { SmtpSettingsCard, type SmtpInitialSettings } from "./smtp-settings-card";
 import { VoiceProviderFields } from "./voice-provider-fields";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -107,21 +110,24 @@ type VoiceSettings = {
 
 export default async function MasterSettingsPage() {
     const t = await getT();
-    const [defaultsRow, aiRow, voiceRow, plans] = await Promise.all([
-        db.platformSetting.findUnique({ where: { key: "platform.defaults" } }),
-        db.platformSetting.findUnique({ where: { key: "platform.ai" } }),
-        db.platformSetting.findUnique({ where: { key: "platform.voice" } }),
-        db.plan.findMany({
-            where: { isActive: true },
-            orderBy: { priceBdt: "asc" },
-            select: {
-                id: true,
-                name: true,
-                priceBdt: true,
-                durationDays: true,
-            },
-        }),
-    ]);
+    const [session, defaultsRow, aiRow, voiceRow, smtpRow, plans] =
+        await Promise.all([
+            auth(),
+            db.platformSetting.findUnique({ where: { key: "platform.defaults" } }),
+            db.platformSetting.findUnique({ where: { key: "platform.ai" } }),
+            db.platformSetting.findUnique({ where: { key: "platform.voice" } }),
+            db.platformSetting.findUnique({ where: { key: "platform.smtp" } }),
+            db.plan.findMany({
+                where: { isActive: true },
+                orderBy: { priceBdt: "asc" },
+                select: {
+                    id: true,
+                    name: true,
+                    priceBdt: true,
+                    durationDays: true,
+                },
+            }),
+        ]);
 
     const stored = (defaultsRow?.value ?? {}) as Partial<Defaults>;
     const branding = readBranding(stored);
@@ -159,6 +165,17 @@ export default async function MasterSettingsPage() {
     };
 
     const voiceStored = (voiceRow?.value ?? {}) as Partial<VoiceSettings>;
+
+    const smtpStored = (smtpRow?.value ?? {}) as StoredSmtpSetting;
+    const smtpInitial: SmtpInitialSettings = {
+        preset: smtpStored.preset ?? "custom",
+        host: smtpStored.host ?? "",
+        port: Number(smtpStored.port) || 587,
+        secure: Boolean(smtpStored.secure),
+        user: smtpStored.user ?? "",
+        passLast4: smtpStored.passLast4 ?? null,
+        from: smtpStored.from ?? "",
+    };
     const voiceProvider = VOICE_PROVIDERS.find(
         (item) => item.value === voiceStored.provider,
     );
@@ -603,6 +620,11 @@ export default async function MasterSettingsPage() {
                     ) : null}
                 </Card>
             </div>
+
+            <SmtpSettingsCard
+                initial={smtpInitial}
+                defaultTestEmail={session?.user?.email ?? defaults.supportEmail ?? ""}
+            />
 
             <Card className="p-4 text-sm text-muted-foreground">
                 {t("Payments are approved manually for now. When PipraPay is connected, its credentials will live here alongside the AI provider.")}

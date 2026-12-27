@@ -60,4 +60,34 @@ export const common = {
     "অ্যাডমিন লগইন তৈরি করতে যোগাযোগের ইমেইল ঠিকানা প্রয়োজন।",
   "Password must be at least 8 characters.":
     "পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।",
+  "Institution details": "প্রতিষ্ঠানের তথ্য",
+  "Admin login & contact": "অ্যাডমিন লগইন ও যোগাযোগ",
+  "No plan selected": "কোনো প্ল্যান নির্বাচিত হয়নি",
+  "Enter the SMTP host.": "SMTP হোস্ট লিখুন।",
+  "Enter a valid SMTP port (1–65535).": "সঠিক SMTP পোর্ট (১–৬৫৫৩৫) লিখুন।",
+  "Enter the From email address.": "প্রেরকের ইমেইল ঠিকানা লিখুন।",
+  "SMTP settings saved.": "SMTP সেটিংস সংরক্ষিত হয়েছে।",
+  "Stored SMTP settings removed.": "সংরক্ষিত SMTP সেটিংস মুছে ফেলা হয়েছে।",
+  "Enter a valid test recipient email.": "সঠিক টেস্ট প্রাপকের ইমেইল লিখুন।",
+  "Test email sent via {host} (ID: {id}).":
+    "{host} এর মাধ্যমে টেস্ট ইমেইল পাঠানো হয়েছে (ID: {id})।",
+  "SMTP email server": "SMTP ইমেইল সার্ভার",
+  "Configure Resend, Gmail, cPanel/hosting, or any custom SMTP server for password resets, invites, and notifications.":
+    "পাসওয়ার্ড রিসেট, আমন্ত্রণ ও নোটিফিকেশনের জন্য Resend, Gmail, cPanel/হোস্টিং বা যেকোনো কাস্টম SMTP সার্ভার কনফিগার করুন।",
+  "Remove SMTP": "SMTP সরান",
+  "Save SMTP": "SMTP সংরক্ষণ করুন",
+  "SMTP host": "SMTP হোস্ট",
+  "Port": "পোর্ট",
+  "Encryption": "এনক্রিপশন",
+  "Username": "ইউজারনেম",
+  "Password / API key": "পাসওয়ার্ড / API কী",
+  "Leave blank to keep the saved password.":
+    "সংরক্ষিত পাসওয়ার্ড রাখতে ফাঁকা রাখুন।",
+  "SMTP password or API key": "SMTP পাসওয়ার্ড বা API কী",
+  "From address": "প্রেরকের ঠিকানা",
+  "e.g. EDUnEXAM <no-reply@yourdomain.com>":
+    "যেমন: EDUnEXAM <no-reply@yourdomain.com>",
+  "Test SMTP connection": "SMTP সংযোগ পরীক্ষা করুন",
+  "Sending test…": "টেস্ট পাঠানো হচ্ছে…",
+  "Send test email": "টেস্ট ইমেইল পাঠান",
 };
