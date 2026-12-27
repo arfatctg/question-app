@@ -20,6 +20,7 @@ export type GroupPoolItem = {
   options?: string[];
   correctIndex?: number;
   chapterId?: string;
+  bank: "global" | "library";
 };
 
 /** Items of one section kind, de-duplicated across every saved section. */
@@ -52,7 +53,7 @@ export async function loadGroupPool(input: {
       ],
     },
     orderBy: { updatedAt: "desc" },
-    select: { id: true, groupKind: true, payload: true },
+    select: { id: true, institutionId: true, groupKind: true, payload: true },
   });
 
   const pool: GroupPool = {};
@@ -93,6 +94,7 @@ export async function loadGroupPool(input: {
         questionId: row.id,
         prompt: item.prompt,
         answer: item.answer ?? "",
+        bank: row.institutionId ? "library" : "global",
         ...(imgs.length > 0 ? { imageUrls: imgs } : {}),
         ...(item.verticalMath ? { verticalMath: item.verticalMath } : {}),
         ...(item.writingGrid ? { writingGrid: item.writingGrid } : {}),

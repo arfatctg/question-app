@@ -94,6 +94,7 @@ export type GroupCandidate = {
   options?: string[];
   correctIndex?: number;
   chapterId?: string;
+  bank?: "global" | "library";
   source: "saved" | "own" | "ai";
 };
 
@@ -181,6 +182,7 @@ export function seedGroupPicker(
         ? { correctIndex: item.correctIndex }
         : {}),
       ...(item.chapterId ? { chapterId: item.chapterId } : {}),
+      bank: item.bank,
       source: "saved",
     });
   }
@@ -248,6 +250,9 @@ export function PaperGroupPicker({
   const [selected, setSelected] = React.useState(() => new Set(seed.selected));
   const [query, setQuery] = React.useState("");
   const [chapterFilter, setChapterFilter] = React.useState("all");
+  const [bankFilter, setBankFilter] = React.useState<
+    "all" | "global" | "library"
+  >("all");
   const [perItemMarks, setPerItemMarks] = React.useState(
     String(initialPerItemMarks),
   );
@@ -316,16 +321,24 @@ export function PaperGroupPicker({
     const base = selectedOnly
       ? candidates.filter((entry) => selected.has(entry.key))
       : candidates;
+    const inBank =
+      bankFilter === "all"
+        ? base
+        : base.filter((entry) => {
+            if (entry.source === "own") return bankFilter === "library";
+            if (entry.source === "ai") return true;
+            return (entry.bank ?? "library") === bankFilter;
+          });
     const inChapter =
       chapterFilter === "all"
-        ? base
-        : base.filter((entry) => entry.chapterId === chapterFilter);
+        ? inBank
+        : inBank.filter((entry) => entry.chapterId === chapterFilter);
     const needle = normalizeForCompare(query);
     if (!needle) return inChapter;
     return inChapter.filter((entry) =>
       normalizeForCompare(`${entry.prompt} ${entry.answer}`).includes(needle),
     );
-  }, [candidates, query, chapterFilter, selectedOnly, selected]);
+  }, [candidates, query, bankFilter, chapterFilter, selectedOnly, selected]);
 
   function startEdit(entry: GroupCandidate) {
     setEditingKey(entry.key);
@@ -597,6 +610,33 @@ export function PaperGroupPicker({
         </DialogHeader>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label={t("Question source")}
+            className="inline-flex items-center gap-0.5 rounded-xl border border-border/70 bg-surface p-0.5"
+          >
+            {(
+              [
+                { value: "all", label: t("All") },
+                { value: "global", label: t("Global") },
+                { value: "library", label: t("My library") },
+              ] as const
+            ).map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setBankFilter(option.value)}
+                className={cn(
+                  "rounded-lg px-2.5 py-1 text-xs font-semibold transition",
+                  bankFilter === option.value
+                    ? "bg-brand text-brand-foreground shadow-2xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
           {chapters.length > 0 ? (
             <select
               aria-label={t("Filter by chapter")}

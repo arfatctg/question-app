@@ -173,6 +173,7 @@ export async function searchPaperQuestions(input: {
   chapterId?: string | null;
   questionTypeKey?: string | null;
   sourceType?: string | null;
+  bank?: "all" | "global" | "library";
   cursor?: string | null;
 }): Promise<PaperQuestionSearchResponse> {
   const needle = input.q?.trim().slice(0, 120) ?? "";
@@ -181,9 +182,26 @@ export async function searchPaperQuestions(input: {
   // owner, so search the whole group.
   const classIds = await curriculumClassIds(input.paperClassId);
 
-  const filters: Prisma.QuestionWhereInput[] = [
-    questionVisibilityWhere(input.viewer, input.questionScope, input.institutionId),
-  ];
+  const ownFilter =
+    !input.questionScope || input.questionScope === "ALL"
+      ? {}
+      : { createdById: input.viewer.userId };
+  const bankVisibility: Prisma.QuestionWhereInput =
+    input.bank === "global"
+      ? { institutionId: null, status: "PUBLISHED" }
+      : input.bank === "library"
+        ? {
+            institutionId: input.institutionId,
+            status: { in: ["PUBLISHED", "DRAFT"] },
+            ...ownFilter,
+          }
+        : questionVisibilityWhere(
+            input.viewer,
+            input.questionScope,
+            input.institutionId,
+          );
+
+  const filters: Prisma.QuestionWhereInput[] = [bankVisibility];
   if (cursor) {
     filters.push({
       OR: [

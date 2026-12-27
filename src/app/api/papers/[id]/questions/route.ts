@@ -53,6 +53,9 @@ export async function GET(request: Request, context: RouteContext) {
   const q = url.searchParams.get("q") ?? "";
   const cursor = url.searchParams.get("cursor");
   const chapterId = url.searchParams.get("chapterId") || null;
+  const rawBank = url.searchParams.get("bank");
+  const bank: "all" | "global" | "library" =
+    rawBank === "global" || rawBank === "library" ? rawBank : "all";
   const questionType = url.searchParams.get("questionType") ?? "";
   const pickedType = questionType
     ? parseQuestionTypeFilter(questionType)
@@ -81,6 +84,7 @@ export async function GET(request: Request, context: RouteContext) {
     chapterId,
     questionTypeKey,
     sourceType,
+    bank,
     cursor,
   });
 
