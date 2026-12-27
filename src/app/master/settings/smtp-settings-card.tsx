@@ -20,8 +20,13 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n/client";
 import {
+  EMAIL_ACTION_TEMPLATES,
+  type EmailActionTemplateKey,
+} from "@/lib/email-template-keys";
+import {
   clearSmtpSettings,
   saveSmtpSettings,
+  sendTestEmailTemplatesAction,
   testSmtpSettings,
 } from "@/lib/master-actions";
 import { SettingsForm } from "./settings-form";
@@ -103,6 +108,15 @@ export function SmtpSettingsCard({
     { ok: true; message: string } | { ok: false; error: string } | null
   >(null);
 
+  // Temporary action template tester
+  const [selectedTemplate, setSelectedTemplate] = React.useState<
+    "all" | EmailActionTemplateKey
+  >("password_reset");
+  const [testingTemplates, setTestingTemplates] = React.useState(false);
+  const [templateResults, setTemplateResults] = React.useState<
+    Array<{ key: string; label: string; delivered: boolean; error?: string }>
+  >([]);
+
   function applyPreset(next: SmtpPreset) {
     setPreset(next);
     if (next === "custom") return;
@@ -126,6 +140,33 @@ export function SmtpSettingsCard({
       else toast.error(res.error);
     } finally {
       setTesting(false);
+    }
+  }
+
+  async function handleTestTemplates(target: "all" | EmailActionTemplateKey) {
+    if (testingTemplates || !testTo.trim()) return;
+    setTestingTemplates(true);
+    setTemplateResults([]);
+    try {
+      const res = await sendTestEmailTemplatesAction({
+        to: testTo,
+        templateKey: target,
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      setTemplateResults(res.results);
+      const passed = res.results.filter((r) => r.delivered).length;
+      if (passed === res.results.length) {
+        toast.success(`Sent ${passed} test email(s) to ${testTo}.`);
+      } else {
+        toast.error(
+          `${passed}/${res.results.length} test emails sent. Check details below.`,
+        );
+      }
+    } finally {
+      setTestingTemplates(false);
     }
   }
 
@@ -337,6 +378,93 @@ export function SmtpSettingsCard({
             </p>
           )
         ) : null}
+
+        {/* Temporary: Test All Email Action Templates */}
+        <div className="space-y-2.5 border-t border-border/60 pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-semibold text-foreground">
+                Preview & Test Action Email Templates (Temporary)
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Send a sample rendered HTML email for any individual action or
+                all {EMAIL_ACTION_TEMPLATES.length} actions to the recipient
+                above.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <select
+              value={selectedTemplate}
+              onChange={(e) =>
+                setSelectedTemplate(
+                  e.target.value as "all" | EmailActionTemplateKey,
+                )
+              }
+              className="h-10 flex-1 rounded-full border border-border bg-background px-4 text-xs text-foreground sm:max-w-sm"
+            >
+              {EMAIL_ACTION_TEMPLATES.map((tpl) => (
+                <option key={tpl.key} value={tpl.key}>
+                  {tpl.label}
+                </option>
+              ))}
+            </select>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={testingTemplates || !testTo.trim()}
+              onClick={() => handleTestTemplates(selectedTemplate)}
+              className="gap-1.5"
+            >
+              {testingTemplates ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Send className="size-3.5" />
+              )}
+              Send Selected
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="brand"
+              disabled={testingTemplates || !testTo.trim()}
+              onClick={() => handleTestTemplates("all")}
+              className="gap-1.5"
+            >
+              {testingTemplates ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Mail className="size-3.5" />
+              )}
+              Send All ({EMAIL_ACTION_TEMPLATES.length})
+            </Button>
+          </div>
+
+          {templateResults.length > 0 ? (
+            <div className="max-h-56 space-y-1 overflow-y-auto rounded-xl border border-border/60 bg-background p-2.5 text-xs">
+              {templateResults.map((r) => (
+                <div
+                  key={r.key}
+                  className="flex items-center justify-between gap-2 rounded-lg px-2 py-1"
+                >
+                  <span className="font-medium text-foreground">{r.label}</span>
+                  {r.delivered ? (
+                    <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-emerald-700">
+                      <CheckCircle2 className="size-3.5" />
+                      Sent
+                    </span>
+                  ) : (
+                    <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-destructive">
+                      <AlertCircle className="size-3.5" />
+                      {r.error ?? "Failed"}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
       </div>
     </Card>
   );

@@ -1,7 +1,10 @@
 import type { Prisma } from "@prisma/client";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { buildPaymentApprovedEmail } from "@/lib/email-templates";
+import { sendMail } from "@/lib/mailer";
 import { parseEntitlements } from "@/lib/plan-pricing";
+import { formatDate } from "@/lib/subscription-status";
 
 export async function fulfillPurchasePayment(
   paymentId: string,
@@ -17,6 +20,8 @@ export async function fulfillPurchasePayment(
       metadata: true,
       subscriptionId: true,
       invoiceId: true,
+      institution: { select: { name: true, email: true } },
+      recordedBy: { select: { email: true } },
     },
   });
   if (!payment) return { error: "Payment not found." };
@@ -55,6 +60,23 @@ export async function fulfillPurchasePayment(
       actorId: actorId ?? null,
       metadata: { credits, amountBdt: payment.amountBdt },
     });
+
+    const recipient = payment.institution.email || payment.recordedBy?.email;
+    if (recipient) {
+      const approvedEmail = await buildPaymentApprovedEmail({
+        institutionName: payment.institution.name,
+        purchaseSummary: `${credits} Paper Credit${credits === 1 ? "" : "s"}`,
+        amountBdt: payment.amountBdt,
+      });
+      await sendMail({
+        to: recipient,
+        subject: approvedEmail.subject,
+        text: approvedEmail.text,
+        html: approvedEmail.html,
+        institutionId: payment.institutionId,
+        template: "payment_approved",
+      });
+    }
     return { ok: true };
   }
 
@@ -148,6 +170,29 @@ export async function fulfillPurchasePayment(
         amountBdt: payment.amountBdt,
       },
     });
+
+    const recipient = payment.institution.email || payment.recordedBy?.email;
+    if (recipient) {
+      const summary =
+        entitlements.mode === "BUNDLE"
+          ? `${entitlements.tier ?? "Standard"} Bundle (${(entitlements.classGroups ?? []).join(", ")})${entitlements.resultCardEnabled ? " + Result Card" : ""}`
+          : `Custom Subscription${entitlements.resultCardEnabled ? " + Result Card" : ""}`;
+      const approvedEmail = await buildPaymentApprovedEmail({
+        institutionName: payment.institution.name,
+        purchaseSummary: summary,
+        amountBdt: payment.amountBdt,
+        invoiceNumber,
+        validUntilFormatted: formatDate(end),
+      });
+      await sendMail({
+        to: recipient,
+        subject: approvedEmail.subject,
+        text: approvedEmail.text,
+        html: approvedEmail.html,
+        institutionId: payment.institutionId,
+        template: "payment_approved",
+      });
+    }
     return { ok: true };
   }
 

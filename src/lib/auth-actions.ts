@@ -16,7 +16,13 @@ import { getBranding } from "@/lib/branding";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import type { ActionState } from "@/lib/form-state";
-import { sendMail } from "@/lib/mailer";
+import {
+  buildInstitutionWelcomeEmail,
+  buildMasterNewInstitutionAlertEmail,
+  buildPasswordResetEmail,
+  buildTeamInviteEmail,
+} from "@/lib/email-templates";
+import { getPlatformSupportEmail, sendMail } from "@/lib/mailer";
 import { getDefaultLocale } from "@/lib/platform-settings";
 import { hashPassword, passwordSchema, verifyPassword } from "@/lib/password";
 import {
@@ -213,14 +219,16 @@ export async function requestPasswordReset(
     ]);
 
     const resetUrl = `${env().APP_URL}/reset-password?token=${token}`;
-    const brand = (await getBranding()).name;
+    const resetEmail = await buildPasswordResetEmail({
+      name: user.name,
+      resetUrl,
+    });
     await sendMail({
       to: email,
-      subject: t("Reset your {brand} password", { brand }),
-      text: t(
-        "Hello {name},\n\nReset your password with this link (valid for one hour):\n{url}\n\nIf you did not request this, you can ignore this email.",
-        { name: user.name, url: resetUrl },
-      ),
+      subject: resetEmail.subject,
+      text: resetEmail.text,
+      html: resetEmail.html,
+      template: "password_reset",
     });
 
     await recordAudit({
@@ -614,22 +622,19 @@ export async function inviteStaff(
       });
 
   const inviteUrl = `${env().APP_URL}/accept-invite?token=${token}`;
+  const inviteEmail = await buildTeamInviteEmail({
+    institutionName: tenant.institution.name,
+    roleName: role.name,
+    inviteUrl,
+  });
 
   await sendMail({
     to: parsed.data.email,
-    subject: t("You are invited to {institution}", {
-      institution: tenant.institution.name,
-    }),
-    text: t(
-      "You have been invited to join {institution} on {brand} as {role}.\n\nAccept the invitation here (valid for 7 days):\n{url}",
-      {
-        institution: tenant.institution.name,
-        brand: (await getBranding()).name,
-        role: role.name,
-        url: inviteUrl,
-      },
-    ),
+    subject: inviteEmail.subject,
+    text: inviteEmail.text,
+    html: inviteEmail.html,
     institutionId: tenant.institution.id,
+    template: "team_invite",
   });
 
   await recordAudit({
@@ -990,6 +995,43 @@ export async function registerInstitutionAccount(input: {
     actorId: created.userId,
     metadata: { institutionName, institutionType, email },
   });
+
+  // Send branded welcome email to the new institution & alert Master support.
+  const welcomeEmail = await buildInstitutionWelcomeEmail({
+    institutionName,
+    institutionCode: code,
+    adminName: name,
+    email,
+  });
+  await sendMail({
+    to: email,
+    subject: welcomeEmail.subject,
+    text: welcomeEmail.text,
+    html: welcomeEmail.html,
+    institutionId: created.institutionId,
+    template: "institution_welcome",
+  });
+
+  const supportEmail = await getPlatformSupportEmail();
+  if (supportEmail && supportEmail.toLowerCase() !== email.toLowerCase()) {
+    const alertEmail = await buildMasterNewInstitutionAlertEmail({
+      institutionId: created.institutionId,
+      institutionName,
+      institutionCode: code,
+      institutionType,
+      adminName: name,
+      email,
+      phone,
+    });
+    await sendMail({
+      to: supportEmail,
+      subject: alertEmail.subject,
+      text: alertEmail.text,
+      html: alertEmail.html,
+      institutionId: created.institutionId,
+      template: "master_new_institution",
+    });
+  }
 
   return {
     ok: true,

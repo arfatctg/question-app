@@ -1,5 +1,7 @@
 import { createTransport, type Transporter } from "nodemailer";
+import { PLATFORM_DEFAULTS_KEY } from "@/lib/branding";
 import { db } from "@/lib/db";
+import { buildSmtpTestEmail } from "@/lib/email-templates";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { decryptSecret } from "@/lib/secrets";
@@ -8,6 +10,7 @@ type MailInput = {
   to: string;
   subject: string;
   text: string;
+  html?: string;
   institutionId?: string;
   /** Overrides the dedupe key stored in message_logs.template. */
   template?: string;
@@ -113,6 +116,26 @@ async function smtpTransport(): Promise<{
   return cachedTransport;
 }
 
+export async function getPlatformSupportEmail(): Promise<string | null> {
+  try {
+    const row = await db.platformSetting.findUnique({
+      where: { key: PLATFORM_DEFAULTS_KEY },
+      select: { value: true },
+    });
+    const stored =
+      row?.value && typeof row.value === "object" && !Array.isArray(row.value)
+        ? (row.value as Record<string, unknown>)
+        : null;
+    const email =
+      typeof stored?.supportEmail === "string"
+        ? stored.supportEmail.trim()
+        : "";
+    return email || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function verifyAndSendTestMail(to: string): Promise<
   | { ok: true; messageId: string; host: string }
   | { ok: false; error: string }
@@ -128,11 +151,13 @@ export async function verifyAndSendTestMail(to: string): Promise<
   const transport = buildTransport(cfg);
   try {
     await transport.verify();
+    const tpl = await buildSmtpTestEmail({ host: cfg.host, port: cfg.port });
     const info = await transport.sendMail({
       from: cfg.from,
       to,
-      subject: "EDUnEXAM — SMTP Test Email",
-      text: `This is a test email from EDUnEXAM confirming your SMTP connection (${cfg.host}:${cfg.port}) is working properly.`,
+      subject: tpl.subject,
+      text: tpl.text,
+      html: tpl.html,
     });
     return {
       ok: true,
@@ -154,9 +179,10 @@ export async function sendMail({
   to,
   subject,
   text,
+  html,
   institutionId,
   template,
-}: MailInput): Promise<{ delivered: boolean }> {
+}: MailInput): Promise<{ delivered: boolean; error?: string }> {
   const resolved = await smtpTransport();
   const key = template ?? subject;
 
@@ -177,7 +203,7 @@ export async function sendMail({
         error: "SMTP is not configured; message was only logged.",
       },
     });
-    return { delivered: false };
+    return { delivered: false, error: "SMTP is not configured." };
   }
 
   try {
@@ -186,6 +212,7 @@ export async function sendMail({
       to,
       subject,
       text,
+      ...(html ? { html } : {}),
     });
     logger.info("mail.sent", {
       to,
@@ -218,7 +245,7 @@ export async function sendMail({
         error: message,
       },
     });
-    return { delivered: false };
+    return { delivered: false, error: message };
   }
 }
 

@@ -5,7 +5,12 @@ import { revalidatePath } from "next/cache";
 import { getT } from "@/i18n/server";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import {
+  buildPaymentSubmittedInstitutionEmail,
+  buildPaymentSubmittedMasterEmail,
+} from "@/lib/email-templates";
 import { env } from "@/lib/env";
+import { getPlatformSupportEmail, sendMail } from "@/lib/mailer";
 import { paymentProviders } from "@/lib/payments";
 import {
   calculateBundlePriceBdt,
@@ -152,6 +157,55 @@ export async function submitPlanPurchaseRequest(input: {
     metadata: { amountBdt, transactionId: txId || null },
   });
 
+  const planSummary =
+    ent.mode === "BUNDLE"
+      ? `${ent.tier ?? "Standard"} Bundle (${(ent.classGroups ?? []).join(", ")})${ent.resultCardEnabled ? " + Result Card" : ""}`
+      : `Custom Plan${ent.resultCardEnabled ? " + Result Card" : ""}`;
+
+  const [instRow, supportEmail] = await Promise.all([
+    db.institution.findUnique({
+      where: { id: tenant.institution.id },
+      select: { email: true },
+    }),
+    getPlatformSupportEmail(),
+  ]);
+
+  const instRecipient = instRow?.email || tenant.user.email;
+  if (instRecipient) {
+    const instMail = await buildPaymentSubmittedInstitutionEmail({
+      institutionName: tenant.institution.name,
+      purchaseSummary: planSummary,
+      amountBdt,
+      transactionId: txId,
+    });
+    await sendMail({
+      to: instRecipient,
+      subject: instMail.subject,
+      text: instMail.text,
+      html: instMail.html,
+      institutionId: tenant.institution.id,
+      template: "payment_submitted_institution",
+    });
+  }
+  if (supportEmail) {
+    const masterMail = await buildPaymentSubmittedMasterEmail({
+      institutionName: tenant.institution.name,
+      purchaseSummary: planSummary,
+      amountBdt,
+      transactionId: txId,
+      submittedBy: tenant.user.email,
+      notes: (input.notes ?? "").trim() || null,
+    });
+    await sendMail({
+      to: supportEmail,
+      subject: masterMail.subject,
+      text: masterMail.text,
+      html: masterMail.html,
+      institutionId: tenant.institution.id,
+      template: "payment_submitted_master",
+    });
+  }
+
   revalidatePath("/settings/subscription");
   return { ok: true, paymentId: payment.id };
 }
@@ -213,6 +267,51 @@ export async function submitCreditsPurchaseRequest(input: {
     actorId: tenant.user.id,
     metadata: { credits, amountBdt, transactionId: txId || null },
   });
+
+  const creditsSummary = `${credits} Paper Credit${credits === 1 ? "" : "s"}`;
+  const [instRow, supportEmail] = await Promise.all([
+    db.institution.findUnique({
+      where: { id: tenant.institution.id },
+      select: { email: true },
+    }),
+    getPlatformSupportEmail(),
+  ]);
+
+  const instRecipient = instRow?.email || tenant.user.email;
+  if (instRecipient) {
+    const instMail = await buildPaymentSubmittedInstitutionEmail({
+      institutionName: tenant.institution.name,
+      purchaseSummary: creditsSummary,
+      amountBdt,
+      transactionId: txId,
+    });
+    await sendMail({
+      to: instRecipient,
+      subject: instMail.subject,
+      text: instMail.text,
+      html: instMail.html,
+      institutionId: tenant.institution.id,
+      template: "payment_submitted_institution",
+    });
+  }
+  if (supportEmail) {
+    const masterMail = await buildPaymentSubmittedMasterEmail({
+      institutionName: tenant.institution.name,
+      purchaseSummary: creditsSummary,
+      amountBdt,
+      transactionId: txId,
+      submittedBy: tenant.user.email,
+      notes: (input.notes ?? "").trim() || null,
+    });
+    await sendMail({
+      to: supportEmail,
+      subject: masterMail.subject,
+      text: masterMail.text,
+      html: masterMail.html,
+      institutionId: tenant.institution.id,
+      template: "payment_submitted_master",
+    });
+  }
 
   revalidatePath("/settings/subscription");
   return { ok: true, paymentId: payment.id };

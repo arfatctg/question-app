@@ -33,6 +33,14 @@ import { savePlanPricingConfig } from "@/lib/plan-pricing-server";
 import { fulfillPurchasePayment } from "@/lib/purchase-fulfillment";
 import { getT } from "@/i18n/server";
 import {
+  buildInstitutionWelcomeEmail,
+  buildPlatformStaffWelcomeEmail,
+  buildSampleEmailForAction,
+  buildTeamInviteEmail,
+  EMAIL_ACTION_TEMPLATES,
+  type EmailActionTemplateKey,
+} from "@/lib/email-templates";
+import {
   resetSmtpTransportCache,
   sendMail,
   verifyAndSendTestMail,
@@ -422,6 +430,30 @@ export async function createInstitution(
     },
   });
 
+  if (parsed.data.email) {
+    const planSummary = selectedTier
+      ? `${selectedTier} Bundle${parsed.data.trialDays > 0 ? ` (${parsed.data.trialDays}-day trial)` : ""}`
+      : legacyPlan
+        ? legacyPlan.name
+        : null;
+    const welcomeEmail = await buildInstitutionWelcomeEmail({
+      institutionName: institution.name,
+      institutionCode: institution.code,
+      adminName: parsed.data.principalName || institution.name,
+      email: parsed.data.email,
+      temporaryPassword: adminPassword.length > 0 ? adminPassword : null,
+      planSummary,
+    });
+    await sendMail({
+      to: parsed.data.email,
+      subject: welcomeEmail.subject,
+      text: welcomeEmail.text,
+      html: welcomeEmail.html,
+      institutionId: institution.id,
+      template: "institution_onboarded",
+    });
+  }
+
   refresh();
   return {
     success: t("{name} created · institution ID {code}.", {
@@ -650,12 +682,19 @@ export async function inviteInstitutionStaff(
       });
 
   const inviteUrl = `${process.env.APP_URL ?? "http://localhost:3000"}/accept-invite?token=${token}`;
+  const inviteEmail = await buildTeamInviteEmail({
+    institutionName: institution.name,
+    roleName: role.name,
+    inviteUrl,
+  });
 
   await sendMail({
     to: email,
-    subject: `You are invited to ${institution.name}`,
-    text: `You have been invited to join ${institution.name} on ${(await getBranding()).name} as ${role.name}.\n\nAccept the invitation here (valid for 7 days):\n${inviteUrl}`,
+    subject: inviteEmail.subject,
+    text: inviteEmail.text,
+    html: inviteEmail.html,
     institutionId,
+    template: "team_invite",
   });
 
   await recordAudit({
@@ -2320,6 +2359,20 @@ export async function createPlatformStaff(
     },
   });
 
+  const staffEmail = await buildPlatformStaffWelcomeEmail({
+    name,
+    email,
+    roleName: role.name,
+    tempPassword: password,
+  });
+  await sendMail({
+    to: email,
+    subject: staffEmail.subject,
+    text: staffEmail.text,
+    html: staffEmail.html,
+    template: "platform_staff_welcome",
+  });
+
   await recordAudit({
     action: "staff.platform_account_created",
     entityType: "User",
@@ -3046,6 +3099,64 @@ export async function testSmtpSettings(input: {
       id: result.messageId,
     }),
   };
+}
+
+export async function sendTestEmailTemplatesAction(input: {
+  to: string;
+  templateKey: "all" | EmailActionTemplateKey;
+}): Promise<
+  | {
+      ok: true;
+      results: Array<{
+        key: string;
+        label: string;
+        delivered: boolean;
+        error?: string;
+      }>;
+    }
+  | { ok: false; error: string }
+> {
+  const t = await getT();
+  await requireMaster(PERMISSIONS.settingsManage);
+  const to = input.to.trim();
+  if (!z.string().email().safeParse(to).success) {
+    return { ok: false, error: t("Enter a valid test recipient email.") };
+  }
+
+  const targets =
+    input.templateKey === "all"
+      ? EMAIL_ACTION_TEMPLATES
+      : EMAIL_ACTION_TEMPLATES.filter((item) => item.key === input.templateKey);
+
+  if (targets.length === 0) {
+    return { ok: false, error: "Unknown email template." };
+  }
+
+  const results: Array<{
+    key: string;
+    label: string;
+    delivered: boolean;
+    error?: string;
+  }> = [];
+
+  for (const item of targets) {
+    const rendered = await buildSampleEmailForAction(item.key);
+    const sent = await sendMail({
+      to,
+      subject: `[Test] ${rendered.subject}`,
+      text: rendered.text,
+      html: rendered.html,
+      template: `test_${item.key}`,
+    });
+    results.push({
+      key: item.key,
+      label: item.label,
+      delivered: sent.delivered,
+      error: sent.error,
+    });
+  }
+
+  return { ok: true, results };
 }
 
 export async function updatePlanPricingConfigAction(

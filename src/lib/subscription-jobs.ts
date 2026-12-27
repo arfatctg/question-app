@@ -1,5 +1,6 @@
 import type { SubscriptionStatus } from "@prisma/client";
 import { db } from "@/lib/db";
+import { buildSubscriptionReminderEmail } from "@/lib/email-templates";
 import { logger } from "@/lib/logger";
 import { sendMail, sendSms } from "@/lib/mailer";
 import { GRACE_DAYS } from "@/lib/subscription-access";
@@ -107,17 +108,20 @@ async function remind(
 
     let delivered = false;
     if (channel.channel === "EMAIL" && sub.institution.email) {
+      const reminderEmail = await buildSubscriptionReminderEmail({
+        institutionName: sub.institution.name,
+        planName,
+        periodLabel: period,
+        whenLabel: when,
+        endDateFormatted: formatDate(end),
+        graceDays: GRACE_DAYS,
+      });
       delivered = (
         await sendMail({
           to: sub.institution.email,
-          subject: `${sub.institution.name}: ${planName} ${period} ends ${when}`,
-          text: [
-            `The ${planName} ${period} for ${sub.institution.name} ends on ${formatDate(end)} (${when}).`,
-            "",
-            `After that date the workspace keeps write access for ${GRACE_DAYS} more days, then becomes read-only. Existing papers can still be viewed, printed and exported until the plan is renewed.`,
-            "",
-            "Contact the platform team to renew or change plan.",
-          ].join("\n"),
+          subject: reminderEmail.subject,
+          text: reminderEmail.text,
+          html: reminderEmail.html,
           institutionId: sub.institutionId,
           template: channel.template,
         })
