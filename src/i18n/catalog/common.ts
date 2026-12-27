@@ -90,4 +90,8 @@ export const common = {
   "Test SMTP connection": "SMTP সংযোগ পরীক্ষা করুন",
   "Sending test…": "টেস্ট পাঠানো হচ্ছে…",
   "Send test email": "টেস্ট ইমেইল পাঠান",
+  "Select at least one class group or module for this trial.":
+    "এই ট্রায়ালের জন্য অন্তত একটি শ্রেণি গ্রুপ বা মডিউল নির্বাচন করুন।",
+  "Select at least one class, subject, or module for this trial.":
+    "এই ট্রায়ালের জন্য অন্তত একটি শ্রেণি, বিষয় বা মডিউল নির্বাচন করুন।",
 };

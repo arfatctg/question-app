@@ -12,6 +12,7 @@ import { canAccessPaper, resolvePaperScope } from "@/lib/paper-access";
 import { parsePaperSnapshot } from "@/lib/paper-types";
 import { PERMISSIONS } from "@/lib/permissions";
 import { parseQuestionPayload } from "@/lib/questions";
+import { hasAnswerSheetAccess } from "@/lib/result-card-access";
 import { can, requireTenant, tenantViewer } from "@/lib/tenant";
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -145,6 +146,12 @@ export async function generatePaperAnswerSheet(input: {
   force?: boolean;
 }): Promise<AnswerSheetActionResult> {
   const tenant = await requireTenant();
+  if (!(await hasAnswerSheetAccess(tenant.institution.id))) {
+    return {
+      ok: false,
+      error: "Your current plan does not include the Answer Sheet Generator.",
+    };
+  }
   const viewer = tenantViewer(tenant);
   const scope = resolvePaperScope(
     viewer,
@@ -330,6 +337,12 @@ export async function generateUploadedAnswerSheet(
   formData: FormData,
 ): Promise<AnswerSheetActionResult> {
   const tenant = await requireTenant();
+  if (!(await hasAnswerSheetAccess(tenant.institution.id))) {
+    return {
+      ok: false,
+      error: "Your current plan does not include the Answer Sheet Generator.",
+    };
+  }
   if (
     !can(tenant, PERMISSIONS.paperView) &&
     !can(tenant, PERMISSIONS.paperCreate) &&

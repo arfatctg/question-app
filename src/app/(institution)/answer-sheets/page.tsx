@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { FeatureLocked } from "@/components/institution/result-card-locked";
 import { getT } from "@/i18n/server";
 import { parseAnswerSheetData, type AnswerSheetData } from "@/lib/ai/answer-sheet";
 import { loadAiConfig } from "@/lib/ai/provider";
 import { db } from "@/lib/db";
 import { paperScopeWhere, resolvePaperScope } from "@/lib/paper-access";
 import { PERMISSIONS } from "@/lib/permissions";
+import { hasAnswerSheetAccess } from "@/lib/result-card-access";
 import { can, requireTenant, tenantViewer } from "@/lib/tenant";
 import { AnswerSheetsWorkspace } from "./answer-sheets-workspace";
 
@@ -46,6 +48,14 @@ export default async function AnswerSheetsPage() {
     !can(tenant, PERMISSIONS.paperCreate)
   ) {
     redirect("/home?denied=1");
+  }
+  if (!(await hasAnswerSheetAccess(tenant.institution.id))) {
+    return (
+      <FeatureLocked
+        title="Answer Sheet module is locked"
+        description="Your current trial or plan does not include the Answer Sheet Generator. Upgrade your plan to unlock it."
+      />
+    );
   }
 
   const viewer = tenantViewer(tenant);

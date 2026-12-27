@@ -40,6 +40,7 @@ import {
   PLAN_TIER_LABEL,
 } from "@/lib/plan-pricing";
 import { loadPlanPricingConfig } from "@/lib/plan-pricing-server";
+import { GiveTrialDialog } from "./give-trial-dialog";
 import {
   GrantCreditsDialog,
   ModularSubscriptionDialog,
@@ -113,7 +114,7 @@ export async function SubscriptionTab({
       loadPlanPricingConfig(),
       db.institution.findUnique({
         where: { id: institutionId },
-        select: { paperCredits: true },
+        select: { paperCredits: true, email: true },
       }),
       db.class.findMany({
         where: { isActive: true },
@@ -194,6 +195,31 @@ export async function SubscriptionTab({
                         ? t("Result Card: Enabled")
                         : t("Result Card: Locked")}
                     </Badge>
+                    {currentEntitlements.trialPaperLimit !== undefined ? (
+                      <Badge variant="outline">
+                        Papers:{" "}
+                        {currentEntitlements.trialPaperLimit === null
+                          ? "Unlimited"
+                          : currentEntitlements.trialPaperLimit}
+                      </Badge>
+                    ) : null}
+                    {currentEntitlements.trialScanLimit !== undefined ||
+                    currentEntitlements.aiScanEnabled === false ? (
+                      <Badge variant="outline">
+                        AI Scans:{" "}
+                        {currentEntitlements.aiScanEnabled === false
+                          ? "Locked"
+                          : currentEntitlements.trialScanLimit === null
+                            ? "Unlimited"
+                            : currentEntitlements.trialScanLimit}
+                      </Badge>
+                    ) : null}
+                    {currentEntitlements.answerSheetEnabled === false ? (
+                      <Badge variant="muted">Answer Sheets: Locked</Badge>
+                    ) : null}
+                    {currentEntitlements.autoGenerateEnabled === false ? (
+                      <Badge variant="muted">Auto Generate: Locked</Badge>
+                    ) : null}
                   </div>
                 ) : null}
               </div>
@@ -204,6 +230,14 @@ export async function SubscriptionTab({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <GiveTrialDialog
+              institutionId={institutionId}
+              institutionName={institutionName}
+              institutionEmail={institutionRow?.email ?? null}
+              pricingConfig={pricingConfig}
+              classes={classesWithSubjects}
+              initialEntitlements={currentEntitlements}
+            />
             <ModularSubscriptionDialog
               institutionId={institutionId}
               institutionName={institutionName}

@@ -95,6 +95,13 @@ export interface SubscriptionEntitlements {
   allowedSubjects?: AllowedSubjectPair[];
   resultCardEnabled: boolean;
   customLimits?: Partial<Record<ClassGroupKey, GroupQuotaLimit>>;
+  /** Optional custom caps (especially for trials): null = unlimited, number = cap. */
+  trialPaperLimit?: number | null;
+  trialScanLimit?: number | null;
+  /** Module toggles; default to true when omitted so paid plans keep full access. */
+  answerSheetEnabled?: boolean;
+  autoGenerateEnabled?: boolean;
+  aiScanEnabled?: boolean;
 }
 
 function numOr(value: unknown, fallback: number): number {
@@ -191,6 +198,23 @@ export function parseEntitlements(
   if (obj.mode !== "BUNDLE" && obj.mode !== "CUSTOM") return null;
 
   const resultCardEnabled = Boolean(obj.resultCardEnabled);
+  const trialPaperLimit =
+    "trialPaperLimit" in obj ? nullableLimitOr(obj.trialPaperLimit, null) : undefined;
+  const trialScanLimit =
+    "trialScanLimit" in obj ? nullableLimitOr(obj.trialScanLimit, null) : undefined;
+  const answerSheetEnabled =
+    typeof obj.answerSheetEnabled === "boolean" ? obj.answerSheetEnabled : undefined;
+  const autoGenerateEnabled =
+    typeof obj.autoGenerateEnabled === "boolean" ? obj.autoGenerateEnabled : undefined;
+  const aiScanEnabled =
+    typeof obj.aiScanEnabled === "boolean" ? obj.aiScanEnabled : undefined;
+  const featureExtras = {
+    ...(trialPaperLimit !== undefined ? { trialPaperLimit } : {}),
+    ...(trialScanLimit !== undefined ? { trialScanLimit } : {}),
+    ...(answerSheetEnabled !== undefined ? { answerSheetEnabled } : {}),
+    ...(autoGenerateEnabled !== undefined ? { autoGenerateEnabled } : {}),
+    ...(aiScanEnabled !== undefined ? { aiScanEnabled } : {}),
+  };
 
   if (obj.mode === "BUNDLE") {
     const tier: PlanTierKey =
@@ -228,6 +252,7 @@ export function parseEntitlements(
       classGroups,
       resultCardEnabled,
       ...(customLimits ? { customLimits } : {}),
+      ...featureExtras,
     };
   }
 
@@ -252,6 +277,7 @@ export function parseEntitlements(
     allowedClassIds,
     allowedSubjects,
     resultCardEnabled,
+    ...featureExtras,
   };
 }
 

@@ -14,14 +14,17 @@ import {
 } from "@/lib/branding";
 import { db } from "@/lib/db";
 import {
+  CLASS_GROUP_LABEL,
   classGroupForLevel,
   parseEntitlements,
   parsePlanPricingConfig,
   PLAN_TIER_KEYS,
+  type ClassGroupKey,
   type PlanPricingConfig,
   type PlanTierKey,
   type SubscriptionEntitlements,
 } from "@/lib/plan-pricing";
+import { formatDate as formatSubDate } from "@/lib/subscription-status";
 import {
   DEFAULT_CLASS_LEVELS_BY_TYPE,
   INSTITUTION_TYPES,
@@ -37,6 +40,7 @@ import {
   buildPlatformStaffWelcomeEmail,
   buildSampleEmailForAction,
   buildTeamInviteEmail,
+  buildTrialActivatedEmail,
   EMAIL_ACTION_TEMPLATES,
   type EmailActionTemplateKey,
 } from "@/lib/email-templates";
@@ -3279,6 +3283,192 @@ export async function assignModularSubscription(input: {
       entitlements: parsedEnt as unknown as Prisma.InputJsonObject,
     },
   });
+
+  refresh();
+  return { ok: true, subscriptionId: sub.id };
+}
+
+export async function grantCustomTrialAction(input: {
+  institutionId: string;
+  days: number;
+  scopeMode: "GROUPS" | "CUSTOM";
+  classGroups?: ClassGroupKey[];
+  allowedClassIds?: string[];
+  allowedSubjects?: { classId: string; subjectId: string }[];
+  trialPaperLimit: number | null;
+  trialScanLimit: number | null;
+  resultCardEnabled: boolean;
+  answerSheetEnabled: boolean;
+  autoGenerateEnabled: boolean;
+  aiScanEnabled: boolean;
+  notes?: string;
+  sendEmail?: boolean;
+}): Promise<{ ok: true; subscriptionId: string } | { error: string }> {
+  const t = await getT();
+  const session = await requireMaster(PERMISSIONS.subscriptionManage);
+
+  const institution = await db.institution.findUnique({
+    where: { id: input.institutionId },
+    select: { id: true, name: true, email: true },
+  });
+  if (!institution) return { error: t("Institution not found.") };
+
+  const days = Math.max(1, Math.min(365, Math.round(input.days || 14)));
+  const rawEnt: SubscriptionEntitlements =
+    input.scopeMode === "GROUPS"
+      ? {
+          mode: "BUNDLE",
+          tier: "STANDARD",
+          classGroups: input.classGroups ?? [],
+          resultCardEnabled: input.resultCardEnabled,
+          trialPaperLimit: input.trialPaperLimit,
+          trialScanLimit: input.aiScanEnabled ? input.trialScanLimit : 0,
+          answerSheetEnabled: input.answerSheetEnabled,
+          autoGenerateEnabled: input.autoGenerateEnabled,
+          aiScanEnabled: input.aiScanEnabled,
+        }
+      : {
+          mode: "CUSTOM",
+          allowedClassIds: input.allowedClassIds ?? [],
+          allowedSubjects: input.allowedSubjects ?? [],
+          resultCardEnabled: input.resultCardEnabled,
+          trialPaperLimit: input.trialPaperLimit,
+          trialScanLimit: input.aiScanEnabled ? input.trialScanLimit : 0,
+          answerSheetEnabled: input.answerSheetEnabled,
+          autoGenerateEnabled: input.autoGenerateEnabled,
+          aiScanEnabled: input.aiScanEnabled,
+        };
+
+  const parsedEnt = parseEntitlements(rawEnt);
+  if (!parsedEnt) return { error: t("Invalid plan entitlements.") };
+
+  if (
+    parsedEnt.mode === "BUNDLE" &&
+    (parsedEnt.classGroups?.length ?? 0) === 0 &&
+    !parsedEnt.resultCardEnabled
+  ) {
+    return {
+      error: t("Select at least one class group or module for this trial."),
+    };
+  }
+  if (
+    parsedEnt.mode === "CUSTOM" &&
+    (parsedEnt.allowedClassIds?.length ?? 0) === 0 &&
+    (parsedEnt.allowedSubjects?.length ?? 0) === 0 &&
+    !parsedEnt.resultCardEnabled
+  ) {
+    return {
+      error: t("Select at least one class, subject, or module for this trial."),
+    };
+  }
+
+  const now = new Date();
+  const end = new Date(now.getTime() + days * 86_400_000);
+
+  let basePlan = await db.plan.findFirst({
+    where: { code: "modular-plan" },
+    select: { id: true },
+  });
+  if (!basePlan) {
+    basePlan = await db.plan.create({
+      data: {
+        code: "modular-plan",
+        name: "Modular Subscription",
+        description: "Class-group and custom modular subscription.",
+        priceBdt: 0,
+        durationDays: 365,
+        trialDays: 0,
+        isActive: false,
+      },
+      select: { id: true },
+    });
+  }
+
+  await db.subscription.updateMany({
+    where: {
+      institutionId: institution.id,
+      status: { in: ["TRIAL", "ACTIVE", "PAST_DUE"] },
+    },
+    data: { status: "EXPIRED" },
+  });
+
+  const sub = await db.subscription.create({
+    data: {
+      institutionId: institution.id,
+      planId: basePlan.id,
+      status: "TRIAL",
+      startedAt: now,
+      currentPeriodStart: now,
+      currentPeriodEnd: end,
+      trialEndsAt: end,
+      entitlements: parsedEnt as unknown as Prisma.InputJsonObject,
+      notes: input.notes?.trim() || `Custom ${days}-day trial`,
+      createdById: session.user.id,
+    },
+    select: { id: true },
+  });
+
+  await db.institution.update({
+    where: { id: institution.id },
+    data: {
+      trialEndsAt: end,
+      subscriptionEndsAt: end,
+    },
+  });
+
+  await recordAudit({
+    action: "subscription.custom_trial_granted",
+    entityType: "Subscription",
+    entityId: sub.id,
+    institutionId: institution.id,
+    actorId: session.user.id,
+    metadata: {
+      days,
+      entitlements: parsedEnt as unknown as Prisma.InputJsonObject,
+    },
+  });
+
+  if (input.sendEmail !== false && institution.email) {
+    const accessSummary =
+      parsedEnt.mode === "BUNDLE"
+        ? (parsedEnt.classGroups ?? [])
+            .map((g) => CLASS_GROUP_LABEL[g])
+            .join(", ") || "Modules only"
+        : `${parsedEnt.allowedClassIds?.length ?? 0} class(es), ${parsedEnt.allowedSubjects?.length ?? 0} subject(s)`;
+
+    const paperCapLabel =
+      parsedEnt.trialPaperLimit == null
+        ? "Unlimited papers"
+        : `Up to ${parsedEnt.trialPaperLimit} paper(s)`;
+    const scanCapLabel = !input.aiScanEnabled
+      ? "AI Scan disabled"
+      : parsedEnt.trialScanLimit == null
+        ? "Unlimited AI scans"
+        : `Up to ${parsedEnt.trialScanLimit} AI scan(s)`;
+
+    const modules = ["Question Builder"];
+    if (input.autoGenerateEnabled) modules.push("Auto Generate Paper");
+    if (input.aiScanEnabled) modules.push("AI Paper Scanner");
+    if (input.answerSheetEnabled) modules.push("Answer Sheet Generator");
+    if (input.resultCardEnabled) modules.push("Result Card Module");
+
+    const trialEmail = await buildTrialActivatedEmail({
+      institutionName: institution.name,
+      days,
+      endsAtFormatted: formatSubDate(end),
+      accessSummary,
+      limitsSummary: `${paperCapLabel} · ${scanCapLabel}`,
+      modulesSummary: modules.join(", "),
+    });
+    await sendMail({
+      to: institution.email,
+      subject: trialEmail.subject,
+      text: trialEmail.text,
+      html: trialEmail.html,
+      institutionId: institution.id,
+      template: "trial_activated",
+    });
+  }
 
   refresh();
   return { ok: true, subscriptionId: sub.id };

@@ -570,6 +570,52 @@ export async function buildPaymentApprovedEmail(input: {
 }
 
 /* -------------------------------------------------------------------------- */
+/* 9b. Custom Trial Activated                                                 */
+/* -------------------------------------------------------------------------- */
+export async function buildTrialActivatedEmail(input: {
+  institutionName: string;
+  days: number;
+  endsAtFormatted: string;
+  accessSummary: string;
+  limitsSummary: string;
+  modulesSummary: string;
+}): Promise<RenderedEmail> {
+  const { brand, appUrl } = await loadEmailContext();
+  const subject = `${brand.name} — Your ${input.days}-Day Free Trial is Active!`;
+  const text = [
+    `Great news! A ${input.days}-day free trial has been activated for ${input.institutionName}.`,
+    "",
+    `Ends On: ${input.endsAtFormatted}`,
+    `Class Access: ${input.accessSummary}`,
+    `Usage Limits: ${input.limitsSummary}`,
+    `Included Modules: ${input.modulesSummary}`,
+    "",
+    `Sign in: ${appUrl}/login`,
+  ].join("\n");
+  const html = renderEmailLayout({
+    brand,
+    appUrl,
+    eyebrow: "Free Trial Active",
+    heading: `Your ${input.days}-day free trial is live!`,
+    intro: `We have activated a custom ${input.days}-day trial workspace for ${input.institutionName} on ${brand.name}.`,
+    rows: [
+      { label: "Institution", value: input.institutionName },
+      { label: "Trial Duration", value: `${input.days} days (until ${input.endsAtFormatted})` },
+      { label: "Classes & Subjects", value: input.accessSummary },
+      { label: "Limits", value: input.limitsSummary },
+      { label: "Enabled Modules", value: input.modulesSummary },
+    ],
+    callout: {
+      title: "Start building right away",
+      body: "Sign in to explore the question bank, build question papers, and test the features enabled in your trial.",
+      tone: "success",
+    },
+    cta: { label: "Open Dashboard", url: `${appUrl}/login` },
+  });
+  return { subject, text, html };
+}
+
+/* -------------------------------------------------------------------------- */
 /* 10. Support Tickets (Created & Replied / Resolved)                         */
 /* -------------------------------------------------------------------------- */
 function stripHtmlPreview(raw: string): string {
@@ -771,6 +817,16 @@ export async function buildSampleEmailForAction(
         amountBdt: 9500,
         invoiceNumber: "INV-2026-001024",
         validUntilFormatted: "27 December 2027",
+      });
+    case "trial_activated":
+      return buildTrialActivatedEmail({
+        institutionName: "Sunrise High School",
+        days: 14,
+        endsAtFormatted: "10 January 2027",
+        accessSummary: "Play–5, 6–10",
+        limitsSummary: "Up to 10 question papers · Up to 10 AI scans",
+        modulesSummary:
+          "Question Builder, Auto Generate Paper, AI Scanner, Answer Sheet Generator, Result Card Module",
       });
     case "support_ticket_created_master":
       return buildSupportTicketCreatedEmail({

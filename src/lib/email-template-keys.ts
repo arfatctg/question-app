@@ -28,6 +28,7 @@ export const EMAIL_ACTION_TEMPLATES = [
     label: "Institution Receipt: Payment Submitted",
   },
   { key: "payment_approved", label: "Payment Approved & Plan Activated" },
+  { key: "trial_activated", label: "Custom Trial Activated for Institution" },
   {
     key: "support_ticket_created_master",
     label: "Master Alert: New Support Ticket",

@@ -4,7 +4,13 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getT } from "@/i18n/server";
 
-export async function ResultCardLocked() {
+export async function FeatureLocked({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
   const t = await getT();
   return (
     <Card className="mx-auto my-8 flex max-w-lg flex-col items-center gap-4 p-8 text-center">
@@ -12,18 +18,24 @@ export async function ResultCardLocked() {
         <Lock className="size-6" />
       </div>
       <div className="space-y-1.5">
-        <h2 className="text-lg font-semibold">
-          {t("Result Card module is locked")}
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          {t(
-            "Your current plan does not include the Result Card module (Students, Marks, Admit Cards, Results & Promotion). Upgrade your plan to unlock it.",
-          )}
-        </p>
+        <h2 className="text-lg font-semibold">{title}</h2>
+        <p className="text-sm text-muted-foreground">{description}</p>
       </div>
       <Button asChild variant="brand" size="sm">
         <Link href="/settings/subscription">{t("View subscription")}</Link>
       </Button>
     </Card>
+  );
+}
+
+export async function ResultCardLocked() {
+  const t = await getT();
+  return (
+    <FeatureLocked
+      title={t("Result Card module is locked")}
+      description={t(
+        "Your current plan does not include the Result Card module (Students, Marks, Admit Cards, Results & Promotion). Upgrade your plan to unlock it.",
+      )}
+    />
   );
 }

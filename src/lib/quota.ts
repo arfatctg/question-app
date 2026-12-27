@@ -200,8 +200,16 @@ export async function quotaLimit(
 
   if (key === QUOTA.extraction && plan.entitlements) {
     const ent = plan.entitlements;
+    if (ent.aiScanEnabled === false) return 0;
     if (ent.mode === "CUSTOM") {
-      return isCustomCovered(ent, scope) ? null : 0;
+      if (!isCustomCovered(ent, scope)) return 0;
+      return ent.trialScanLimit !== undefined ? ent.trialScanLimit : null;
+    }
+    if (ent.trialScanLimit !== undefined) {
+      const group = await resolveScopeGroup(scope);
+      const groups = ent.classGroups ?? [];
+      if (group && !groups.includes(group)) return 0;
+      return ent.trialScanLimit;
     }
     const group = await resolveScopeGroup(scope);
     const groups = ent.classGroups ?? [];
@@ -548,19 +556,79 @@ export async function paperCapacity(
   }
 
   if (ent.mode === "CUSTOM") {
-    if (isCustomCovered(ent, scope)) {
-      return { ok: true, used: 0, limit: null };
+    if (!isCustomCovered(ent, scope)) {
+      if (paperCredits >= additional) {
+        return { ok: true, used: 0, limit: null, usesCredit: true };
+      }
+      return {
+        ok: false,
+        error:
+          "Your custom plan does not include this class or subject. Upgrade your plan or use a pay-per-paper credit.",
+        used: 0,
+        limit: 0,
+      };
     }
-    if (paperCredits >= additional) {
-      return { ok: true, used: 0, limit: null, usesCredit: true };
+    if (ent.trialPaperLimit !== undefined && ent.trialPaperLimit !== null) {
+      const used = await db.paper.count({
+        where: {
+          institutionId,
+          deletedAt: null,
+          ...(plan.periodStart && plan.periodEnd
+            ? { createdAt: { gte: plan.periodStart, lt: plan.periodEnd } }
+            : {}),
+        },
+      });
+      if (used + additional > ent.trialPaperLimit) {
+        if (paperCredits >= additional) {
+          return { ok: true, used, limit: ent.trialPaperLimit, usesCredit: true };
+        }
+        return {
+          ok: false,
+          error: `Your trial includes up to ${ent.trialPaperLimit} question papers and ${used} are used. Upgrade your plan to create more.`,
+          used,
+          limit: ent.trialPaperLimit,
+        };
+      }
+      return { ok: true, used, limit: ent.trialPaperLimit };
     }
-    return {
-      ok: false,
-      error:
-        "Your custom plan does not include this class or subject. Upgrade your plan or use a pay-per-paper credit.",
-      used: 0,
-      limit: 0,
-    };
+    return { ok: true, used: 0, limit: null };
+  }
+
+  if (ent.trialPaperLimit !== undefined && ent.trialPaperLimit !== null) {
+    const group = await resolveScopeGroup(scope);
+    const groups = ent.classGroups ?? [];
+    if (group && !groups.includes(group)) {
+      if (paperCredits >= additional) {
+        return { ok: true, used: 0, limit: null, usesCredit: true };
+      }
+      return {
+        ok: false,
+        error: `Your trial does not include ${CLASS_GROUP_LABEL[group]}. Upgrade your plan or use a pay-per-paper credit.`,
+        used: 0,
+        limit: 0,
+      };
+    }
+    const used = await db.paper.count({
+      where: {
+        institutionId,
+        deletedAt: null,
+        ...(plan.periodStart && plan.periodEnd
+          ? { createdAt: { gte: plan.periodStart, lt: plan.periodEnd } }
+          : {}),
+      },
+    });
+    if (used + additional > ent.trialPaperLimit) {
+      if (paperCredits >= additional) {
+        return { ok: true, used, limit: ent.trialPaperLimit, usesCredit: true };
+      }
+      return {
+        ok: false,
+        error: `Your trial includes up to ${ent.trialPaperLimit} question papers and ${used} are used. Upgrade your plan to create more.`,
+        used,
+        limit: ent.trialPaperLimit,
+      };
+    }
+    return { ok: true, used, limit: ent.trialPaperLimit };
   }
 
   const group = await resolveScopeGroup(scope);
