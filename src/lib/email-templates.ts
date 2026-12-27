@@ -697,7 +697,7 @@ export async function buildSampleEmailForAction(
       return buildSmtpTestEmail({ host: "smtp.resend.com", port: 465 });
     case "password_reset":
       return buildPasswordResetEmail({
-        name: "Arfat Rahman",
+        name: "Edu N Exam",
         resetUrl: `${appUrl}/reset-password?token=sample-reset-token`,
       });
     case "team_invite":
