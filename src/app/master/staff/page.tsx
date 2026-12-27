@@ -4,6 +4,7 @@ import { Pencil, Plus, ShieldCheck } from "lucide-react";
 import { auth } from "@/auth";
 import { ActionDialog } from "@/components/master/action-dialog";
 import { ActionForm } from "@/components/master/action-form";
+import { ChangeUserPasswordDialog } from "@/components/master/change-user-password-dialog";
 import { Field, FormGrid } from "@/components/master/form-fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -46,6 +47,7 @@ export default async function StaffPage() {
   const t = await getT();
   const locale = await getLocale();
   const session = await auth();
+  const isSuperAdmin = Boolean(session?.user?.isPlatformAdmin);
 
   const [staff, roles] = await Promise.all([
     db.user.findMany({
@@ -195,11 +197,28 @@ export default async function StaffPage() {
                     </TableCell>
                     <TableCell>
                       {person.isPlatformAdmin ? (
-                        <p className="text-right text-xs text-muted-foreground">
-                          {t("Managed by seed")}
-                        </p>
+                        <div className="flex items-center justify-end gap-1">
+                          {isSuperAdmin ? (
+                            <ChangeUserPasswordDialog
+                              userId={person.id}
+                              userName={person.name}
+                              userEmail={person.email}
+                            />
+                          ) : (
+                            <p className="text-right text-xs text-muted-foreground">
+                              {t("Managed by seed")}
+                            </p>
+                          )}
+                        </div>
                       ) : (
                         <div className="flex flex-wrap items-center justify-end gap-1">
+                          {isSuperAdmin ? (
+                            <ChangeUserPasswordDialog
+                              userId={person.id}
+                              userName={person.name}
+                              userEmail={person.email}
+                            />
+                          ) : null}
                           <ActionDialog
                             trigger={
                               <Button variant="ghost" size="sm">

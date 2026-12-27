@@ -892,6 +892,65 @@ export async function signInInline(input: {
   }
 }
 
+export async function changeOwnPasswordAction(
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { error: "Please sign in again." };
+  }
+
+  const currentPassword = String(formData.get("currentPassword") ?? "");
+  const newPassword = String(formData.get("newPassword") ?? "");
+  const confirmPassword = String(formData.get("confirmPassword") ?? "");
+
+  if (!currentPassword) {
+    return { error: "Enter your current password." };
+  }
+  const parsedNew = passwordSchema.safeParse(newPassword);
+  if (!parsedNew.success) {
+    return {
+      error: parsedNew.error.issues[0]?.message ?? "Invalid new password.",
+    };
+  }
+  if (newPassword !== confirmPassword) {
+    return { error: "New password and confirmation do not match." };
+  }
+  if (currentPassword === newPassword) {
+    return { error: "New password must be different from your current password." };
+  }
+
+  const user = await db.user.findUnique({
+    where: { id: session.user.id },
+    select: { id: true, passwordHash: true },
+  });
+  if (!user) {
+    return { error: "Account not found." };
+  }
+  if (user.passwordHash) {
+    const valid = await verifyPassword(currentPassword, user.passwordHash);
+    if (!valid) {
+      return { error: "Current password is incorrect." };
+    }
+  }
+
+  const nextHash = await hashPassword(newPassword);
+  await db.user.update({
+    where: { id: user.id },
+    data: { passwordHash: nextHash },
+  });
+
+  await recordAudit({
+    action: "auth.password_changed",
+    entityType: "User",
+    entityId: user.id,
+    actorId: user.id,
+  });
+
+  return { success: "Password updated successfully." };
+}
+
 export async function registerInstitutionAccount(input: {
   institutionName: string;
   institutionType: InstitutionTypeValue;

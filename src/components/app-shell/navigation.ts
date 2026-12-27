@@ -81,5 +81,6 @@ export const masterNav: NavItem[] = [
   { label: "Roles", href: "/master/roles", permission: "role.view" },
   { label: "Audit Log", href: "/master/audit", permission: "audit.view" },
   { label: "Backup", href: "/master/backup", permission: "settings.manage" },
+  { label: "Profile", href: "/master/profile" },
   { label: "Settings", href: "/master/settings", permission: "settings.view" },
 ];

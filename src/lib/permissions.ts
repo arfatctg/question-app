@@ -3,6 +3,7 @@ import type { PermissionScope } from "@prisma/client";
 export const PERMISSIONS = {
   institutionView: "institution.view",
   institutionManage: "institution.manage",
+  institutionPasswordManage: "institution.password_manage",
   staffView: "staff.view",
   staffManage: "staff.manage",
   roleView: "role.view",

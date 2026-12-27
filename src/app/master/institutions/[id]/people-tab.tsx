@@ -1,6 +1,8 @@
 import { MailPlus, UserX, UserCheck } from "lucide-react";
+import { auth } from "@/auth";
 import { ActionDialog } from "@/components/master/action-dialog";
 import { ActionForm } from "@/components/master/action-form";
+import { ChangeUserPasswordDialog } from "@/components/master/change-user-password-dialog";
 import { Field } from "@/components/master/form-fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,6 +28,8 @@ import { formatDate, formatDateTime } from "@/i18n/format";
 import { getLocale, getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { membershipStatus, userStatus } from "@/lib/master-labels";
+import { PERMISSIONS } from "@/lib/permissions";
+import { canMaster } from "@/lib/session";
 import {
   inviteInstitutionStaff,
   revokeInstitutionInvitation,
@@ -34,8 +38,12 @@ import {
 } from "@/lib/master-actions";
 
 export async function PeopleTab({ institutionId }: { institutionId: string }) {
-  const t = await getT();
-  const locale = await getLocale();
+  const [t, locale, session] = await Promise.all([getT(), getLocale(), auth()]);
+  const isSuperAdmin = Boolean(session?.user?.isPlatformAdmin);
+  const canChangeInstPasswords = Boolean(
+    isSuperAdmin ||
+      (session && canMaster(session, PERMISSIONS.institutionPasswordManage)),
+  );
   const [members, invitations, roles] = await Promise.all([
     db.membership.findMany({
       where: { institutionId },
@@ -53,6 +61,8 @@ export async function PeopleTab({ institutionId }: { institutionId: string }) {
             email: true,
             status: true,
             lastLoginAt: true,
+            isPlatformAdmin: true,
+            platformRoleId: true,
           },
         },
       },
@@ -171,7 +181,18 @@ export async function PeopleTab({ institutionId }: { institutionId: string }) {
                           : t("Never")}
                       </TableCell>
                       <TableCell>
-                        <div className="flex items-center justify-end gap-1">
+                        <div className="flex flex-wrap items-center justify-end gap-1">
+                          {canChangeInstPasswords &&
+                          (isSuperAdmin ||
+                            (!member.user.isPlatformAdmin &&
+                              member.user.platformRoleId === null)) ? (
+                            <ChangeUserPasswordDialog
+                              userId={member.user.id}
+                              userName={member.user.name ?? member.user.email}
+                              userEmail={member.user.email}
+                              institutionId={institutionId}
+                            />
+                          ) : null}
                           <ActionDialog
                             trigger={
                               <Button variant="ghost" size="sm">

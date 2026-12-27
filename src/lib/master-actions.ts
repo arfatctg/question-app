@@ -50,7 +50,7 @@ import {
   sendMail,
   verifyAndSendTestMail,
 } from "@/lib/mailer";
-import { hashPassword } from "@/lib/password";
+import { hashPassword, passwordSchema } from "@/lib/password";
 import { PERMISSIONS, type PermissionKey } from "@/lib/permissions";
 import { staffCapacity } from "@/lib/quota";
 import { encryptSecret } from "@/lib/secrets";
@@ -2393,6 +2393,93 @@ export async function createPlatformStaff(
       { name, role: role.name },
     ),
     tempPassword: password,
+  };
+}
+
+export async function adminChangeUserPassword(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await auth();
+  if (!session?.user?.id) redirect("/login?callbackUrl=/master");
+
+  const isSuperAdmin = Boolean(session.user.isPlatformAdmin);
+  const canChangeInstPasswords =
+    isSuperAdmin || canMaster(session, PERMISSIONS.institutionPasswordManage);
+  if (!canChangeInstPasswords) {
+    return { error: "You do not have permission to change user passwords." };
+  }
+
+  const userId = text(formData, "userId");
+  const institutionId = text(formData, "institutionId") || null;
+  const newPassword = String(formData.get("newPassword") ?? "");
+  const confirmPassword = String(formData.get("confirmPassword") ?? "");
+
+  if (!userId) return { error: "Target user not found." };
+  const parsedPwd = passwordSchema.safeParse(newPassword);
+  if (!parsedPwd.success) {
+    return {
+      error: parsedPwd.error.issues[0]?.message ?? "Invalid password.",
+    };
+  }
+  if (newPassword !== confirmPassword) {
+    return { error: "Password and confirmation do not match." };
+  }
+
+  const target = await db.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      isPlatformAdmin: true,
+      platformRoleId: true,
+      memberships: { select: { institutionId: true } },
+    },
+  });
+  if (!target) return { error: "User account not found." };
+
+  if (!isSuperAdmin) {
+    // Platform staff (non-super-admin) can only reset institution & staff passwords.
+    if (target.isPlatformAdmin || target.platformRoleId !== null) {
+      return {
+        error: "Only a Super Admin can change platform admin passwords.",
+      };
+    }
+    if (
+      institutionId &&
+      !target.memberships.some((m) => m.institutionId === institutionId)
+    ) {
+      return { error: "This user does not belong to the selected institution." };
+    }
+    if (target.memberships.length === 0) {
+      return {
+        error: "Only institution member passwords can be changed with this role.",
+      };
+    }
+  }
+
+  const passwordHash = await hashPassword(newPassword);
+  await db.user.update({
+    where: { id: target.id },
+    data: { passwordHash },
+  });
+
+  await recordAudit({
+    action: "auth.admin_password_changed",
+    entityType: "User",
+    entityId: target.id,
+    institutionId: institutionId ?? target.memberships[0]?.institutionId ?? null,
+    actorId: session.user.id,
+    metadata: {
+      targetEmail: target.email,
+      bySuperAdmin: isSuperAdmin,
+    },
+  });
+
+  refresh();
+  return {
+    success: `Password updated for ${target.name || target.email}.`,
   };
 }
 

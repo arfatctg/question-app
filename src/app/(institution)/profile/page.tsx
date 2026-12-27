@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight } from "lucide-react";
+import { ChangePasswordCard } from "@/components/auth/change-password-card";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatDate } from "@/i18n/format";
@@ -93,15 +94,12 @@ export default async function ProfilePage() {
               </dd>
             </div>
           </dl>
-          <p className="mt-6 rounded-2xl bg-white/70 px-4 py-3 text-sm text-muted-foreground">
-            {t(
-              "Changing your password here is coming soon. If you need to reset it now, sign out and use “Forgot password” on the sign-in page.",
-            )}
-          </p>
         </div>
 
         <TwoFactorCard enabled={user.twoFactorEnabled} />
       </div>
+
+      <ChangePasswordCard />
 
       {canViewSubscription ? (
         <div className="rounded-card bg-card p-6">

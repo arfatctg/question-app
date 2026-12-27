@@ -37,6 +37,18 @@ export default async function RoleDetailPage({
   });
   if (!role) notFound();
 
+  await db.permission.upsert({
+    where: { key: "institution.password_manage" },
+    create: {
+      key: "institution.password_manage",
+      name: "Change institution & staff passwords",
+      description:
+        "Allow platform staff to reset passwords for institution admins and teachers.",
+      group: "Institution",
+    },
+    update: {},
+  });
+
   const permissions = await db.permission.findMany({
     orderBy: [{ group: "asc" }, { name: "asc" }],
     select: { key: true, name: true, description: true, group: true },

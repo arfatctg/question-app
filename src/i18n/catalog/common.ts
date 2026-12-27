@@ -94,4 +94,5 @@ export const common = {
     "এই ট্রায়ালের জন্য অন্তত একটি শ্রেণি গ্রুপ বা মডিউল নির্বাচন করুন।",
   "Select at least one class, subject, or module for this trial.":
     "এই ট্রায়ালের জন্য অন্তত একটি শ্রেণি, বিষয় বা মডিউল নির্বাচন করুন।",
+  "Platform staff": "প্ল্যাটফর্ম স্টাফ",
 };

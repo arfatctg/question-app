@@ -256,6 +256,7 @@ const stageSubjects = {
 const permissions = [
   ["institution.view", "View institution", "Institution"],
   ["institution.manage", "Manage institution", "Institution"],
+  ["institution.password_manage", "Change institution & staff passwords", "Institution"],
   ["staff.view", "View staff", "Staff"],
   ["staff.manage", "Invite and manage staff", "Staff"],
   ["role.view", "View roles", "Roles"],
