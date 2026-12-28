@@ -191,6 +191,7 @@ export async function PeopleTab({ institutionId }: { institutionId: string }) {
                               userName={member.user.name ?? member.user.email}
                               userEmail={member.user.email}
                               institutionId={institutionId}
+                              requireCurrentPassword={member.user.isPlatformAdmin}
                             />
                           ) : null}
                           <ActionDialog

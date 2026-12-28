@@ -13,12 +13,15 @@ export function ChangeUserPasswordDialog({
   userName,
   userEmail,
   institutionId,
+  requireCurrentPassword = false,
 }: {
   userId: string;
   userName: string;
   userEmail: string;
   institutionId?: string;
+  requireCurrentPassword?: boolean;
 }) {
+  const [showCurrent, setShowCurrent] = React.useState(false);
   const [showNew, setShowNew] = React.useState(false);
   const [showConfirm, setShowConfirm] = React.useState(false);
 
@@ -38,6 +41,33 @@ export function ChangeUserPasswordDialog({
       <input type="hidden" name="userId" value={userId} />
       {institutionId ? (
         <input type="hidden" name="institutionId" value={institutionId} />
+      ) : null}
+      {requireCurrentPassword ? (
+        <Field label="Current password" htmlFor={`current-pwd-${userId}`}>
+          <div className="relative">
+            <Input
+              id={`current-pwd-${userId}`}
+              name="currentPassword"
+              type={showCurrent ? "text" : "password"}
+              autoComplete="current-password"
+              placeholder="Enter current password"
+              required
+              className="pr-10"
+            />
+            <button
+              type="button"
+              onClick={() => setShowCurrent((v) => !v)}
+              aria-label={showCurrent ? "Hide password" : "Show password"}
+              className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              {showCurrent ? (
+                <EyeOff className="size-4" />
+              ) : (
+                <Eye className="size-4" />
+              )}
+            </button>
+          </div>
+        </Field>
       ) : null}
       <Field label="New password" htmlFor={`new-pwd-${userId}`}>
         <div className="relative">

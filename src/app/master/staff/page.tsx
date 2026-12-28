@@ -203,6 +203,7 @@ export default async function StaffPage() {
                               userId={person.id}
                               userName={person.name}
                               userEmail={person.email}
+                              requireCurrentPassword
                             />
                           ) : (
                             <p className="text-right text-xs text-muted-foreground">

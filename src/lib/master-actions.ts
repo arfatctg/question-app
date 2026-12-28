@@ -50,7 +50,7 @@ import {
   sendMail,
   verifyAndSendTestMail,
 } from "@/lib/mailer";
-import { hashPassword, passwordSchema } from "@/lib/password";
+import { hashPassword, passwordSchema, verifyPassword } from "@/lib/password";
 import { PERMISSIONS, type PermissionKey } from "@/lib/permissions";
 import { staffCapacity } from "@/lib/quota";
 import { encryptSecret } from "@/lib/secrets";
@@ -2432,6 +2432,7 @@ export async function adminChangeUserPassword(
       id: true,
       name: true,
       email: true,
+      passwordHash: true,
       isPlatformAdmin: true,
       platformRoleId: true,
       memberships: { select: { institutionId: true } },
@@ -2455,6 +2456,26 @@ export async function adminChangeUserPassword(
     if (target.memberships.length === 0) {
       return {
         error: "Only institution member passwords can be changed with this role.",
+      };
+    }
+  }
+
+  if (target.isPlatformAdmin) {
+    const currentPassword = String(formData.get("currentPassword") ?? "");
+    if (!currentPassword) {
+      return {
+        error: "Enter the current password to change a Super Admin password.",
+      };
+    }
+    if (
+      !target.passwordHash ||
+      !(await verifyPassword(currentPassword, target.passwordHash))
+    ) {
+      return { error: "Current password is incorrect." };
+    }
+    if (currentPassword === newPassword) {
+      return {
+        error: "New password must be different from the current password.",
       };
     }
   }
