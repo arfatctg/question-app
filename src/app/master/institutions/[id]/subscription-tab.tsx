@@ -212,6 +212,11 @@ export async function SubscriptionTab({
                         ? t("Result Card: Enabled")
                         : t("Result Card: Locked")}
                     </Badge>
+                    <Badge variant={currentEntitlements.attendanceEnabled ? "success" : "muted"}>
+                      {currentEntitlements.attendanceEnabled
+                        ? t("Attendance: Enabled")
+                        : t("Attendance: Locked")}
+                    </Badge>
                     {currentEntitlements.trialPaperLimit !== undefined ? (
                       <Badge variant="outline">
                         Papers:{" "}

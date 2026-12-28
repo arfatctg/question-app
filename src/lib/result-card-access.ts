@@ -48,3 +48,24 @@ export const hasAiScanAccess = cache(
     return ent.aiScanEnabled !== false;
   },
 );
+
+export const hasAttendanceAccess = cache(
+  async (institutionId: string): Promise<boolean> => {
+    const { hasSub, ent } = await loadCurrentEntitlements(institutionId);
+    if (!hasSub) return false;
+    // Legacy plans without modular entitlements keep full access.
+    if (!ent) return true;
+    return Boolean(ent.attendanceEnabled);
+  },
+);
+
+/** Students directory is needed by both Result Card and Attendance modules. */
+export const hasStudentDirectoryAccess = cache(
+  async (institutionId: string): Promise<boolean> => {
+    const [rc, att] = await Promise.all([
+      hasResultCardAccess(institutionId),
+      hasAttendanceAccess(institutionId),
+    ]);
+    return rc || att;
+  },
+);

@@ -234,7 +234,13 @@ model Institution {
   students           Student[]
   studentEnrollments StudentEnrollment[]
   examMarks          ExamMark[]
-  supportTickets     SupportTicket[]
+  attendanceSessions      AttendanceSession[]
+  attendanceRecords       AttendanceRecord[]
+  staffAttendanceSessions StaffAttendanceSession[]
+  staffAttendanceRecords  StaffAttendanceRecord[]
+  holidays                InstitutionHoliday[]
+  staffMembers            StaffMember[]
+  supportTickets          SupportTicket[]
 
   @@index([status])
   @@index([subscriptionEndsAt])
@@ -281,8 +287,13 @@ model User {
   bookReportsFiled BookPageReport[]  @relation("BookReportReporter")
   bookReportsFixed BookPageReport[]  @relation("BookReportResolver")
   dataTransferJobs DataTransferJob[] @relation("DataTransferActor")
-  enteredMarks     ExamMark[]        @relation("MarkEnterer")
-  createdTickets   SupportTicket[]        @relation("TicketCreator")
+  enteredMarks       ExamMark[]             @relation("MarkEnterer")
+  attendanceTaken         AttendanceSession[]      @relation("AttendanceTaker")
+  attendanceUpdated       AttendanceSession[]      @relation("AttendanceUpdater")
+  staffAttendanceTaken    StaffAttendanceSession[] @relation("StaffAttendanceTaker")
+  staffAttendanceUpdated  StaffAttendanceSession[] @relation("StaffAttendanceUpdater")
+  holidaysCreated         InstitutionHoliday[]     @relation("HolidayCreator")
+  createdTickets          SupportTicket[]          @relation("TicketCreator")
   assignedTickets  SupportTicket[]        @relation("TicketAssignee")
   ticketMessages   SupportTicketMessage[] @relation("TicketMessageSender")
 
@@ -341,19 +352,21 @@ model RolePermission {
 }
 
 model Membership {
-  id            String           @id @default(cuid())
-  userId        String
-  institutionId String
-  roleId        String?
-  status        MembershipStatus @default(ACTIVE)
-  title         String?
-  createdAt     DateTime         @default(now())
-  updatedAt     DateTime         @updatedAt
+  id                       String           @id @default(cuid())
+  userId                   String
+  institutionId            String
+  roleId                   String?
+  status                   MembershipStatus @default(ACTIVE)
+  title                    String?
+  canManageStaffAttendance Boolean          @default(false)
+  createdAt                DateTime         @default(now())
+  updatedAt                DateTime         @updatedAt
 
   user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   institution         Institution          @relation(fields: [institutionId], references: [id], onDelete: Cascade)
   role                Role?                @relation(fields: [roleId], references: [id], onDelete: SetNull)
   teachingAssignments TeachingAssignment[]
+  staffProfile        StaffMember?
 
   @@unique([userId, institutionId])
   @@index([institutionId, status])
@@ -461,7 +474,8 @@ model Class {
   papers                   Paper[]
   teachingAssignments      TeachingAssignment[]
   primarySectionTypeTargets PrimarySectionTypeTarget[]
-  studentEnrollments       StudentEnrollment[]
+  studentEnrollments        StudentEnrollment[]
+  attendanceSessions        AttendanceSession[]
 
   @@index([curriculumClassId])
   @@map("classes")
@@ -1452,6 +1466,7 @@ model StudentEnrollment {
   promotedFrom StudentEnrollment? @relation("EnrollmentPromotion", fields: [promotedFromId], references: [id], onDelete: SetNull)
   promotedTo   StudentEnrollment? @relation("EnrollmentPromotion")
   marks        ExamMark[]
+  attendances  AttendanceRecord[]
 
   @@unique([institutionId, academicYear, studentId])
   @@unique([institutionId, academicYear, classId, section, rollNumber])
@@ -1572,4 +1587,167 @@ model SupportTicketAttachment {
 
   @@index([messageId])
   @@map("support_ticket_attachments")
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  LEAVE
+}
+
+model AttendanceSession {
+  id            String   @id @default(cuid())
+  institutionId String
+  academicYear  String
+  classId       String
+  section       String   @default("")
+  date          DateTime @db.Date
+  takenById     String?
+  updatedById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  institution Institution        @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  class       Class              @relation(fields: [classId], references: [id], onDelete: Restrict)
+  takenBy     User?              @relation("AttendanceTaker", fields: [takenById], references: [id], onDelete: SetNull)
+  updatedBy   User?              @relation("AttendanceUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  records     AttendanceRecord[]
+
+  @@unique([institutionId, academicYear, classId, section, date])
+  @@index([institutionId, date])
+  @@index([institutionId, academicYear, classId, section])
+  @@map("attendance_sessions")
+}
+
+model AttendanceRecord {
+  id            String           @id @default(cuid())
+  institutionId String
+  sessionId     String
+  enrollmentId  String
+  date          DateTime         @db.Date
+  status        AttendanceStatus @default(PRESENT)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  institution Institution       @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  session     AttendanceSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  enrollment  StudentEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, enrollmentId])
+  @@index([institutionId, date])
+  @@index([enrollmentId, date])
+  @@map("attendance_records")
+}
+
+model InstitutionHoliday {
+  id            String   @id @default(cuid())
+  institutionId String
+  startDate     DateTime @db.Date
+  endDate       DateTime @db.Date
+  title         String
+  titleBn       String?
+  note          String?
+  createdById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  createdBy   User?       @relation("HolidayCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([institutionId, startDate, endDate])
+  @@map("institution_holidays")
+}
+
+enum StaffCategory {
+  ADMINISTRATION
+  TEACHER
+  ACCOUNTANT
+  OFFICE_STAFF
+  LIBRARIAN
+  LAB_ASSISTANT
+  PEON
+  SECURITY
+  CLEANER
+  DRIVER
+  OTHER
+}
+
+enum StaffStatus {
+  ACTIVE
+  ON_LEAVE
+  INACTIVE
+}
+
+model StaffMember {
+  id            String        @id @default(cuid())
+  institutionId String
+  membershipId  String?       @unique
+  employeeCode  String
+  name          String
+  nameBn        String?
+  category      StaffCategory @default(TEACHER)
+  designation   String?
+  designationBn String?
+  phone         String?
+  email         String?
+  address       String?
+  joiningDate   DateTime?     @db.Date
+  monthlySalary Int?
+  status        StaffStatus   @default(ACTIVE)
+  note          String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  deletedAt     DateTime?
+
+  institution Institution             @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  membership  Membership?             @relation(fields: [membershipId], references: [id], onDelete: SetNull)
+  attendances StaffAttendanceRecord[]
+
+  @@unique([institutionId, employeeCode])
+  @@index([institutionId, status])
+  @@index([institutionId, category])
+  @@map("staff_members")
+}
+
+model StaffAttendanceSession {
+  id            String   @id @default(cuid())
+  institutionId String
+  date          DateTime @db.Date
+  takenById     String?
+  updatedById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  institution Institution             @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  takenBy     User?                   @relation("StaffAttendanceTaker", fields: [takenById], references: [id], onDelete: SetNull)
+  updatedBy   User?                   @relation("StaffAttendanceUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  records     StaffAttendanceRecord[]
+
+  @@unique([institutionId, date])
+  @@index([institutionId, date])
+  @@map("staff_attendance_sessions")
+}
+
+model StaffAttendanceRecord {
+  id            String           @id @default(cuid())
+  institutionId String
+  sessionId     String
+  staffId       String
+  date          DateTime         @db.Date
+  status        AttendanceStatus @default(PRESENT)
+  inTime        String?
+  outTime       String?
+  note          String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  institution Institution            @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  session     StaffAttendanceSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  staff       StaffMember            @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, staffId])
+  @@index([institutionId, date])
+  @@index([staffId, date])
+  @@map("staff_attendance_records")
 }

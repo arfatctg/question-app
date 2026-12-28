@@ -39,3 +39,15 @@ export async function ResultCardLocked() {
     />
   );
 }
+
+export async function AttendanceLocked() {
+  const t = await getT();
+  return (
+    <FeatureLocked
+      title={t("Attendance module is locked")}
+      description={t(
+        "Your current plan does not include the Attendance module. Upgrade your plan or contact support to unlock daily student attendance.",
+      )}
+    />
+  );
+}

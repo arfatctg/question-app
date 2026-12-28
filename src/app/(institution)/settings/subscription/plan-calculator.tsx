@@ -80,6 +80,7 @@ export function PlanCalculator({
     { classId: string; subjectId: string }[]
   >([]);
   const [resultCard, setResultCard] = React.useState(false);
+  const [attendance, setAttendance] = React.useState(false);
 
   const [txId, setTxId] = React.useState("");
   const [notes, setNotes] = React.useState("");
@@ -96,13 +97,20 @@ export function PlanCalculator({
 
   const estimatedTotal = React.useMemo(() => {
     if (mode === "BUNDLE") {
-      return calculateBundlePriceBdt(pricingConfig, tier, groups, resultCard);
+      return calculateBundlePriceBdt(
+        pricingConfig,
+        tier,
+        groups,
+        resultCard,
+        attendance,
+      );
     }
     return calculateCustomPriceBdt(
       pricingConfig,
       selectedClassRows,
       selectedSubjects.length,
       resultCard,
+      attendance,
     );
   }, [
     mode,
@@ -110,6 +118,7 @@ export function PlanCalculator({
     tier,
     groups,
     resultCard,
+    attendance,
     selectedClassRows,
     selectedSubjects.length,
   ]);
@@ -148,12 +157,14 @@ export function PlanCalculator({
             tier,
             classGroups: groups,
             resultCardEnabled: resultCard,
+            attendanceEnabled: attendance,
           }
         : {
             mode: "CUSTOM",
             allowedClassIds: selectedClassIds,
             allowedSubjects: selectedSubjects,
             resultCardEnabled: resultCard,
+            attendanceEnabled: attendance,
           };
 
     startPlanTransition(async () => {
@@ -376,18 +387,33 @@ export function PlanCalculator({
         </div>
       )}
 
-      <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border/70 p-3 text-sm">
-        <Checkbox
-          checked={resultCard}
-          onCheckedChange={(v) => setResultCard(Boolean(v))}
-        />
-        <div>
-          <span className="font-medium">{t("Include Result Card Module")}</span>{" "}
-          <span className="text-muted-foreground">
-            (+৳{pricingConfig.resultCardPriceBdt.toLocaleString("en-US")}/yr)
-          </span>
-        </div>
-      </label>
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border/70 p-3 text-sm">
+          <Checkbox
+            checked={resultCard}
+            onCheckedChange={(v) => setResultCard(Boolean(v))}
+          />
+          <div>
+            <span className="font-medium">{t("Include Result Card Module")}</span>{" "}
+            <span className="text-muted-foreground">
+              (+৳{pricingConfig.resultCardPriceBdt.toLocaleString("en-US")}/yr)
+            </span>
+          </div>
+        </label>
+
+        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border/70 p-3 text-sm">
+          <Checkbox
+            checked={attendance}
+            onCheckedChange={(v) => setAttendance(Boolean(v))}
+          />
+          <div>
+            <span className="font-medium">{t("Include Attendance Module")}</span>{" "}
+            <span className="text-muted-foreground">
+              (+৳{pricingConfig.attendancePriceBdt.toLocaleString("en-US")}/yr)
+            </span>
+          </div>
+        </label>
+      </div>
 
       {/* Plan Purchase Action */}
       <div className="space-y-3 rounded-xl border border-border/70 bg-muted/20 p-4">

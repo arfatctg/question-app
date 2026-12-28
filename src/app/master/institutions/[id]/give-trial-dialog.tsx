@@ -96,6 +96,9 @@ export function GiveTrialDialog({
   const [resultCardEnabled, setResultCardEnabled] = React.useState<boolean>(
     initialEntitlements?.resultCardEnabled ?? true,
   );
+  const [attendanceEnabled, setAttendanceEnabled] = React.useState<boolean>(
+    initialEntitlements?.attendanceEnabled ?? true,
+  );
   const [answerSheetEnabled, setAnswerSheetEnabled] = React.useState<boolean>(
     initialEntitlements?.answerSheetEnabled ?? true,
   );
@@ -150,18 +153,20 @@ export function GiveTrialDialog({
     if (
       scopeMode === "GROUPS" &&
       classGroups.length === 0 &&
-      !resultCardEnabled
+      !resultCardEnabled &&
+      !attendanceEnabled
     ) {
-      toast.error("Select at least one class group or Result Card module.");
+      toast.error("Select at least one class group or add-on module.");
       return;
     }
     if (
       scopeMode === "CUSTOM" &&
       allowedClassIds.length === 0 &&
       allowedSubjects.length === 0 &&
-      !resultCardEnabled
+      !resultCardEnabled &&
+      !attendanceEnabled
     ) {
-      toast.error("Select at least one class, subject, or Result Card module.");
+      toast.error("Select at least one class, subject, or add-on module.");
       return;
     }
 
@@ -176,6 +181,7 @@ export function GiveTrialDialog({
         trialPaperLimit: parseOptionalLimit(paperLimit),
         trialScanLimit: aiScanEnabled ? parseOptionalLimit(scanLimit) : 0,
         resultCardEnabled,
+        attendanceEnabled,
         answerSheetEnabled,
         autoGenerateEnabled,
         aiScanEnabled,
@@ -462,6 +468,19 @@ export function GiveTrialDialog({
                   <div className="font-semibold">Result Card Module</div>
                   <div className="text-[11px] text-muted-foreground">
                     Students, Admit Cards, Marks Entry, Results & Promotion.
+                  </div>
+                </div>
+              </label>
+
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border/70 bg-background p-3 text-sm">
+                <Checkbox
+                  checked={attendanceEnabled}
+                  onCheckedChange={(v) => setAttendanceEnabled(v === true)}
+                />
+                <div>
+                  <div className="font-semibold">Attendance Module</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    Daily class & section roll-call with quick absent entry.
                   </div>
                 </div>
               </label>

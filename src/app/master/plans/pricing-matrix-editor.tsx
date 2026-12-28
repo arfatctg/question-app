@@ -33,6 +33,7 @@ export function PricingMatrixEditor({
     field:
       | "serviceFeeBdt"
       | "resultCardPriceBdt"
+      | "attendancePriceBdt"
       | "perSetQuestionPriceBdt"
       | "perSubjectPriceBdt"
       | "perClassPlay5PriceBdt"
@@ -116,7 +117,7 @@ export function PricingMatrixEditor({
       </div>
 
       {/* A-la-carte & Base Fees */}
-      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-7">
         <div className="space-y-1">
           <Label className="text-xs">{t("Per Set Question (TK)")}</Label>
           <Input
@@ -160,6 +161,15 @@ export function PricingMatrixEditor({
             min={0}
             value={config.resultCardPriceBdt}
             onChange={(e) => setScalar("resultCardPriceBdt", e.target.value)}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">{t("Attendance (TK/yr)")}</Label>
+          <Input
+            type="number"
+            min={0}
+            value={config.attendancePriceBdt}
+            onChange={(e) => setScalar("attendancePriceBdt", e.target.value)}
           />
         </div>
         <div className="space-y-1">

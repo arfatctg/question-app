@@ -173,10 +173,17 @@ export async function fulfillPurchasePayment(
 
     const recipient = payment.institution.email || payment.recordedBy?.email;
     if (recipient) {
+      const addOnSuffix = [
+        entitlements.resultCardEnabled ? "Result Card" : "",
+        entitlements.attendanceEnabled ? "Attendance" : "",
+      ]
+        .filter(Boolean)
+        .map((m) => ` + ${m}`)
+        .join("");
       const summary =
         entitlements.mode === "BUNDLE"
-          ? `${entitlements.tier ?? "Standard"} Bundle (${(entitlements.classGroups ?? []).join(", ")})${entitlements.resultCardEnabled ? " + Result Card" : ""}`
-          : `Custom Subscription${entitlements.resultCardEnabled ? " + Result Card" : ""}`;
+          ? `${entitlements.tier ?? "Standard"} Bundle (${(entitlements.classGroups ?? []).join(", ")})${addOnSuffix}`
+          : `Custom Subscription${addOnSuffix}`;
       const approvedEmail = await buildPaymentApprovedEmail({
         institutionName: payment.institution.name,
         purchaseSummary: summary,

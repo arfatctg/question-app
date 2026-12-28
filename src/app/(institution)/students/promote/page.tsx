@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { filterClassesByEnabledLevels } from "@/lib/institution-types";
 import { PERMISSIONS } from "@/lib/permissions";
 import { ResultCardLocked } from "@/components/institution/result-card-locked";
-import { hasResultCardAccess } from "@/lib/result-card-access";
+import { hasStudentDirectoryAccess } from "@/lib/result-card-access";
 import { can, requireTenant } from "@/lib/tenant";
 import { PromoteWorkspace } from "./promote-workspace";
 
@@ -23,7 +23,7 @@ export default async function PromoteStudentsPage({
   if (!can(tenant, PERMISSIONS.studentManage) && !can(tenant, PERMISSIONS.examUpdate)) {
     redirect("/students?denied=1");
   }
-  if (!(await hasResultCardAccess(tenant.institution.id))) {
+  if (!(await hasStudentDirectoryAccess(tenant.institution.id))) {
     return <ResultCardLocked />;
   }
 

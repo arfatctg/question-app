@@ -83,20 +83,26 @@ export async function submitPlanPurchaseRequest(input: {
 
   if (ent.mode === "BUNDLE") {
     const groups = ent.classGroups ?? [];
-    if (groups.length === 0 && !ent.resultCardEnabled) {
-      return { error: t("Select at least one class group or Result Card.") };
+    if (groups.length === 0 && !ent.resultCardEnabled && !ent.attendanceEnabled) {
+      return { error: t("Select at least one class group or add-on module.") };
     }
     amountBdt = calculateBundlePriceBdt(
       config,
       ent.tier ?? "STANDARD",
       groups,
       ent.resultCardEnabled,
+      Boolean(ent.attendanceEnabled),
     );
   } else {
     const classIds = ent.allowedClassIds ?? [];
     const subjectsCount = ent.allowedSubjects?.length ?? 0;
-    if (classIds.length === 0 && subjectsCount === 0 && !ent.resultCardEnabled) {
-      return { error: t("Select at least one class, subject, or Result Card.") };
+    if (
+      classIds.length === 0 &&
+      subjectsCount === 0 &&
+      !ent.resultCardEnabled &&
+      !ent.attendanceEnabled
+    ) {
+      return { error: t("Select at least one class, subject, or add-on module.") };
     }
     const classRows =
       classIds.length > 0
@@ -110,6 +116,7 @@ export async function submitPlanPurchaseRequest(input: {
       classRows,
       subjectsCount,
       ent.resultCardEnabled,
+      Boolean(ent.attendanceEnabled),
     );
   }
 
@@ -157,10 +164,17 @@ export async function submitPlanPurchaseRequest(input: {
     metadata: { amountBdt, transactionId: txId || null },
   });
 
+  const addOnSuffix = [
+    ent.resultCardEnabled ? "Result Card" : "",
+    ent.attendanceEnabled ? "Attendance" : "",
+  ]
+    .filter(Boolean)
+    .map((m) => ` + ${m}`)
+    .join("");
   const planSummary =
     ent.mode === "BUNDLE"
-      ? `${ent.tier ?? "Standard"} Bundle (${(ent.classGroups ?? []).join(", ")})${ent.resultCardEnabled ? " + Result Card" : ""}`
-      : `Custom Plan${ent.resultCardEnabled ? " + Result Card" : ""}`;
+      ? `${ent.tier ?? "Standard"} Bundle (${(ent.classGroups ?? []).join(", ")})${addOnSuffix}`
+      : `Custom Plan${addOnSuffix}`;
 
   const [instRow, supportEmail] = await Promise.all([
     db.institution.findUnique({

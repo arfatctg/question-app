@@ -489,7 +489,7 @@ export async function acceptInvitation(
     created = true;
   }
 
-  await db.$transaction([
+  const [membership] = await db.$transaction([
     db.membership.upsert({
       where: {
         userId_institutionId: {
@@ -507,12 +507,30 @@ export async function acceptInvitation(
         roleId: invite.roleId,
         status: "ACTIVE",
       },
+      select: { id: true },
     }),
     db.invitation.update({
       where: { id: invite.id },
       data: { acceptedAt: new Date() },
     }),
   ]);
+
+  // If a non-login staff record already exists with the invited email, link it automatically.
+  const matchingStaff = await db.staffMember.findFirst({
+    where: {
+      institutionId: invite.institutionId,
+      email: invite.email.toLowerCase(),
+      membershipId: null,
+      deletedAt: null,
+    },
+    select: { id: true },
+  });
+  if (matchingStaff) {
+    await db.staffMember.update({
+      where: { id: matchingStaff.id },
+      data: { membershipId: membership.id },
+    });
+  }
 
   await recordAudit({
     action: "staff.invitation_accepted",

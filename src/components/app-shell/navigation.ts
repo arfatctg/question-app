@@ -24,6 +24,7 @@ export const institutionNav: NavItem[] = [
   { label: "Auto Generate Paper", href: "/auto-paper", permission: "paper.create" },
   { label: "Answer Sheets", href: "/answer-sheets", permission: "paper.view" },
   { label: "Students", href: "/students", permission: "exam.view" },
+  { label: "Attendance", href: "/attendance", permission: "exam.view" },
   { label: "Results", href: "/results", permission: "exam.view" },
   { label: "Institute", href: "/institute", permission: "institution.view" },
   { label: "Profile", href: "/profile" },

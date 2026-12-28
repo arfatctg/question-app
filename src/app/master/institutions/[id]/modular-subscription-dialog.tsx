@@ -82,6 +82,9 @@ export function ModularSubscriptionDialog({
   const [resultCardEnabled, setResultCardEnabled] = React.useState<boolean>(
     initialEntitlements?.resultCardEnabled ?? false,
   );
+  const [attendanceEnabled, setAttendanceEnabled] = React.useState<boolean>(
+    initialEntitlements?.attendanceEnabled ?? false,
+  );
   const [status, setStatus] = React.useState<"TRIAL" | "ACTIVE" | "PAST_DUE">(
     "ACTIVE",
   );
@@ -102,6 +105,7 @@ export function ModularSubscriptionDialog({
         tier,
         classGroups,
         resultCardEnabled,
+        attendanceEnabled,
       );
     }
     return calculateCustomPriceBdt(
@@ -109,6 +113,7 @@ export function ModularSubscriptionDialog({
       selectedClassRows,
       allowedSubjects.length,
       resultCardEnabled,
+      attendanceEnabled,
     );
   }, [
     mode,
@@ -116,6 +121,7 @@ export function ModularSubscriptionDialog({
     tier,
     classGroups,
     resultCardEnabled,
+    attendanceEnabled,
     selectedClassRows,
     allowedSubjects.length,
   ]);
@@ -151,17 +157,23 @@ export function ModularSubscriptionDialog({
   }
 
   function handleSave() {
-    if (mode === "BUNDLE" && classGroups.length === 0 && !resultCardEnabled) {
-      toast.error(t("Select at least one class group or Result Card."));
+    if (
+      mode === "BUNDLE" &&
+      classGroups.length === 0 &&
+      !resultCardEnabled &&
+      !attendanceEnabled
+    ) {
+      toast.error(t("Select at least one class group or add-on module."));
       return;
     }
     if (
       mode === "CUSTOM" &&
       allowedClassIds.length === 0 &&
       allowedSubjects.length === 0 &&
-      !resultCardEnabled
+      !resultCardEnabled &&
+      !attendanceEnabled
     ) {
-      toast.error(t("Select at least one class, subject, or Result Card."));
+      toast.error(t("Select at least one class, subject, or add-on module."));
       return;
     }
 
@@ -177,12 +189,14 @@ export function ModularSubscriptionDialog({
             tier,
             classGroups,
             resultCardEnabled,
+            attendanceEnabled,
           }
         : {
             mode: "CUSTOM",
             allowedClassIds,
             allowedSubjects,
             resultCardEnabled,
+            attendanceEnabled,
           };
 
     startTransition(async () => {
@@ -332,24 +346,44 @@ export function ModularSubscriptionDialog({
             </div>
           )}
 
-          {/* Result Card */}
-          <label className="flex cursor-pointer items-center justify-between rounded-lg border border-border/70 p-3 text-sm">
-            <div className="flex items-center gap-2.5">
-              <Checkbox
-                checked={resultCardEnabled}
-                onCheckedChange={(v) => setResultCardEnabled(Boolean(v))}
-              />
-              <div>
-                <div className="font-medium">
-                  {t("Result Card Module")} (+৳
-                  {pricingConfig.resultCardPriceBdt.toLocaleString("en-US")})
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  {t("Unlocks Students, Marks Entry, Admit Cards, Results & Promotion.")}
+          {/* Add-on Modules */}
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <label className="flex cursor-pointer items-center justify-between rounded-lg border border-border/70 p-3 text-sm">
+              <div className="flex items-center gap-2.5">
+                <Checkbox
+                  checked={resultCardEnabled}
+                  onCheckedChange={(v) => setResultCardEnabled(Boolean(v))}
+                />
+                <div>
+                  <div className="font-medium">
+                    {t("Result Card Module")} (+৳
+                    {pricingConfig.resultCardPriceBdt.toLocaleString("en-US")})
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {t("Unlocks Students, Marks Entry, Admit Cards, Results & Promotion.")}
+                  </div>
                 </div>
               </div>
-            </div>
-          </label>
+            </label>
+
+            <label className="flex cursor-pointer items-center justify-between rounded-lg border border-border/70 p-3 text-sm">
+              <div className="flex items-center gap-2.5">
+                <Checkbox
+                  checked={attendanceEnabled}
+                  onCheckedChange={(v) => setAttendanceEnabled(Boolean(v))}
+                />
+                <div>
+                  <div className="font-medium">
+                    {t("Attendance Module")} (+৳
+                    {pricingConfig.attendancePriceBdt.toLocaleString("en-US")})
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {t("Unlocks Students directory and daily class attendance roll-call.")}
+                  </div>
+                </div>
+              </div>
+            </label>
+          </div>
 
           {/* Status, Days, Price Override */}
           <div className="grid gap-3 sm:grid-cols-3">

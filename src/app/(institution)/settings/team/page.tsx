@@ -15,13 +15,17 @@ import {
 } from "@/components/ui/table";
 import { formatDate } from "@/i18n/format";
 import { getLocale, getT } from "@/i18n/server";
+import { toIsoDateUtc } from "@/lib/attendance-queries";
 import { revokeInvitation } from "@/lib/auth-actions";
 import { db } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
+import type { StaffMemberItem } from "@/lib/staff-types";
 import { classSubjectPairs } from "@/lib/taxonomy-alias";
 import { requirePermission, requireTenant } from "@/lib/tenant";
 import { AssignMemberDialog } from "./assign-member-dialog";
 import { InviteStaffForm } from "./invite-form";
+import { MemberStaffAttendanceToggle } from "./member-permission-toggle";
+import { StaffDirectory } from "./staff-directory";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -33,8 +37,30 @@ export default async function TeamPage() {
   const [t, locale] = await Promise.all([getT(), getLocale()]);
   requirePermission(tenant, PERMISSIONS.staffManage);
 
-  const [members, invitations, roles, classes, subjects, pairs] =
+  const [staffRows, members, invitations, roles, classes, subjects, pairs] =
     await Promise.all([
+      db.staffMember.findMany({
+        where: { institutionId: tenant.institution.id, deletedAt: null },
+        orderBy: [{ employeeCode: "asc" }, { createdAt: "asc" }],
+        select: {
+          id: true,
+          membershipId: true,
+          employeeCode: true,
+          name: true,
+          nameBn: true,
+          category: true,
+          designation: true,
+          designationBn: true,
+          phone: true,
+          email: true,
+          address: true,
+          joiningDate: true,
+          monthlySalary: true,
+          status: true,
+          note: true,
+          membership: { select: { role: { select: { name: true } } } },
+        },
+      }),
       db.membership.findMany({
         where: { institutionId: tenant.institution.id },
         orderBy: { createdAt: "asc" },
@@ -42,11 +68,12 @@ export default async function TeamPage() {
           id: true,
           status: true,
           title: true,
+          canManageStaffAttendance: true,
           createdAt: true,
           user: {
             select: { name: true, email: true, lastLoginAt: true },
           },
-          role: { select: { name: true } },
+          role: { select: { key: true, name: true } },
           teachingAssignments: {
             orderBy: [{ class: { level: "asc" } }, { subject: { name: "asc" } }],
             select: {
@@ -93,23 +120,51 @@ export default async function TeamPage() {
       classSubjectPairs(),
     ]);
 
+  const initialStaff: StaffMemberItem[] = staffRows.map((row) => ({
+    id: row.id,
+    membershipId: row.membershipId,
+    membershipRoleName: row.membership?.role?.name ?? null,
+    employeeCode: row.employeeCode,
+    name: row.name,
+    nameBn: row.nameBn,
+    category: row.category,
+    designation: row.designation,
+    designationBn: row.designationBn,
+    phone: row.phone,
+    email: row.email,
+    address: row.address,
+    joiningDate: row.joiningDate ? toIsoDateUtc(row.joiningDate) : null,
+    monthlySalary: row.monthlySalary,
+    status: row.status,
+    note: row.note,
+  }));
+
   return (
     <div className="flex flex-col gap-5">
       <BackLink href="/settings">{t("Setting")}</BackLink>
 
       <PageHeader
-        title={t("Team")}
+        title={t("Team & Staff")}
         description={t(
-          "People with access to {institution}. Role changes apply the next time a teammate signs in.",
+          "Manage all teachers, office staff, peons, security guards, and portal logins for {institution}.",
           { institution: tenant.institution.name },
         )}
       />
+
+      <StaffDirectory initialStaff={initialStaff} roles={roles} />
 
       <InviteStaffForm roles={roles} />
 
       <div className="rounded-card bg-card p-2">
         <div className="flex items-center justify-between px-5 pt-4 pb-2">
-          <h2 className="text-lg font-semibold">{t("Members")}</h2>
+          <div>
+            <h2 className="text-lg font-semibold">{t("Portal Login Members")}</h2>
+            <p className="text-xs text-muted-foreground">
+              {t(
+                "Staff with sign-in access and teaching class/subject assignments.",
+              )}
+            </p>
+          </div>
           <span className="text-sm text-muted-foreground">
             {t.plural(members.length, {
               one: "{count} person",
@@ -131,6 +186,7 @@ export default async function TeamPage() {
                 <TableHead>{t("Name")}</TableHead>
                 <TableHead>{t("Role")}</TableHead>
                 <TableHead>{t("Classes & subjects")}</TableHead>
+                <TableHead>{t("Permissions")}</TableHead>
                 <TableHead>{t("Status")}</TableHead>
                 <TableHead>{t("Last sign-in")}</TableHead>
                 <TableHead className="text-right">{t("Action")}</TableHead>
@@ -180,6 +236,14 @@ export default async function TeamPage() {
                           ) : null}
                         </div>
                       )}
+                    </TableCell>
+                    <TableCell>
+                      <MemberStaffAttendanceToggle
+                        membershipId={member.id}
+                        memberName={member.user.name ?? member.user.email}
+                        isAdmin={member.role?.key === "school_admin"}
+                        initialEnabled={member.canManageStaffAttendance}
+                      />
                     </TableCell>
                     <TableCell>
                       <Badge

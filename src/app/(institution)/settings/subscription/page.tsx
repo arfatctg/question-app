@@ -199,19 +199,34 @@ function PlanBody({
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 {entitlements ? (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-muted/30 px-2.5 py-0.5 font-medium text-foreground">
-                    {entitlements.resultCardEnabled ? (
-                      <>
-                        <CheckCircle2 className="size-3.5 text-emerald-600" />
-                        {t("Result Card: Enabled")}
-                      </>
-                    ) : (
-                      <>
-                        <Lock className="size-3.5 text-muted-foreground" />
-                        {t("Result Card: Locked")}
-                      </>
-                    )}
-                  </span>
+                  <>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-muted/30 px-2.5 py-0.5 font-medium text-foreground">
+                      {entitlements.resultCardEnabled ? (
+                        <>
+                          <CheckCircle2 className="size-3.5 text-emerald-600" />
+                          {t("Result Card: Enabled")}
+                        </>
+                      ) : (
+                        <>
+                          <Lock className="size-3.5 text-muted-foreground" />
+                          {t("Result Card: Locked")}
+                        </>
+                      )}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-muted/30 px-2.5 py-0.5 font-medium text-foreground">
+                      {entitlements.attendanceEnabled ? (
+                        <>
+                          <CheckCircle2 className="size-3.5 text-emerald-600" />
+                          {t("Attendance: Enabled")}
+                        </>
+                      ) : (
+                        <>
+                          <Lock className="size-3.5 text-muted-foreground" />
+                          {t("Attendance: Locked")}
+                        </>
+                      )}
+                    </span>
+                  </>
                 ) : null}
                 <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-muted/30 px-2.5 py-0.5 font-medium text-foreground">
                   <Ticket className="size-3.5 text-brand" />

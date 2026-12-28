@@ -108,13 +108,16 @@ export default async function InvoicePage({ params }: InvoicePageProps) {
   const { institution, subscription } = invoice;
   const periodStart = subscription.currentPeriodStart;
   const ent = parseEntitlements(subscription.entitlements);
+  const addOnSuffix = ent
+    ? `${ent.resultCardEnabled ? ` + ${t("Result Card")}` : ""}${ent.attendanceEnabled ? ` + ${t("Attendance")}` : ""}`
+    : "";
   const planDisplayName = ent
     ? ent.mode === "BUNDLE"
-      ? `${PLAN_TIER_LABEL[ent.tier ?? "STANDARD"]} · ${(ent.classGroups ?? []).map((g) => CLASS_GROUP_LABEL[g]).join(", ")}${ent.resultCardEnabled ? ` + ${t("Result Card")}` : ""}`
+      ? `${PLAN_TIER_LABEL[ent.tier ?? "STANDARD"]} · ${(ent.classGroups ?? []).map((g) => CLASS_GROUP_LABEL[g]).join(", ")}${addOnSuffix}`
       : `${t("Custom ({classes} classes, {subjects} subjects)", {
           classes: ent.allowedClassIds?.length ?? 0,
           subjects: ent.allowedSubjects?.length ?? 0,
-        })}${ent.resultCardEnabled ? ` + ${t("Result Card")}` : ""}`
+        })}${addOnSuffix}`
     : subscription.plan.name;
 
   return (

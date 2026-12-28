@@ -40,6 +40,7 @@ export interface TierPricingConfig {
 export interface PlanPricingConfig {
   serviceFeeBdt: number;
   resultCardPriceBdt: number;
+  attendancePriceBdt: number;
   perSetQuestionPriceBdt: number;
   perSubjectPriceBdt: number;
   perClassPlay5PriceBdt: number;
@@ -50,6 +51,7 @@ export interface PlanPricingConfig {
 export const DEFAULT_PLAN_PRICING_CONFIG: PlanPricingConfig = {
   serviceFeeBdt: 1000,
   resultCardPriceBdt: 3000,
+  attendancePriceBdt: 2000,
   perSetQuestionPriceBdt: 25,
   perSubjectPriceBdt: 200,
   perClassPlay5PriceBdt: 500,
@@ -139,6 +141,7 @@ export interface SubscriptionEntitlements {
   allowedClassIds?: string[];
   allowedSubjects?: AllowedSubjectPair[];
   resultCardEnabled: boolean;
+  attendanceEnabled?: boolean;
   customLimits?: Partial<Record<ClassGroupKey, GroupQuotaLimit>>;
   /** Optional custom caps (especially for trials): null = unlimited, number = cap. */
   trialPaperLimit?: number | null;
@@ -221,6 +224,7 @@ export function parsePlanPricingConfig(raw: unknown): PlanPricingConfig {
   return {
     serviceFeeBdt: numOr(obj.serviceFeeBdt, def.serviceFeeBdt),
     resultCardPriceBdt: numOr(obj.resultCardPriceBdt, def.resultCardPriceBdt),
+    attendancePriceBdt: numOr(obj.attendancePriceBdt, def.attendancePriceBdt),
     perSetQuestionPriceBdt: numOr(
       obj.perSetQuestionPriceBdt,
       def.perSetQuestionPriceBdt,
@@ -246,6 +250,7 @@ export function parseEntitlements(
   if (obj.mode !== "BUNDLE" && obj.mode !== "CUSTOM") return null;
 
   const resultCardEnabled = Boolean(obj.resultCardEnabled);
+  const attendanceEnabled = Boolean(obj.attendanceEnabled);
   const trialPaperLimit =
     "trialPaperLimit" in obj ? nullableLimitOr(obj.trialPaperLimit, null) : undefined;
   const trialScanLimit =
@@ -313,6 +318,7 @@ export function parseEntitlements(
       tier,
       classGroups,
       resultCardEnabled,
+      attendanceEnabled,
       ...(customLimits ? { customLimits } : {}),
       ...featureExtras,
     };
@@ -339,6 +345,7 @@ export function parseEntitlements(
     allowedClassIds,
     allowedSubjects,
     resultCardEnabled,
+    attendanceEnabled,
     ...featureExtras,
   };
 }
@@ -348,6 +355,7 @@ export function calculateBundlePriceBdt(
   tier: PlanTierKey,
   classGroups: ClassGroupKey[],
   resultCardEnabled: boolean,
+  attendanceEnabled = false,
 ): number {
   const uniqueGroups = Array.from(new Set(classGroups));
   let total = 0;
@@ -356,6 +364,9 @@ export function calculateBundlePriceBdt(
   }
   if (resultCardEnabled) {
     total += config.resultCardPriceBdt;
+  }
+  if (attendanceEnabled) {
+    total += config.attendancePriceBdt;
   }
   if (uniqueGroups.length > 0) {
     total += config.serviceFeeBdt;
@@ -368,6 +379,7 @@ export function calculateCustomPriceBdt(
   selectedClasses: { level: number }[],
   selectedSubjectsCount: number,
   resultCardEnabled: boolean,
+  attendanceEnabled = false,
 ): number {
   let total = 0;
   for (const cls of selectedClasses) {
@@ -379,6 +391,9 @@ export function calculateCustomPriceBdt(
   total += Math.max(0, selectedSubjectsCount) * config.perSubjectPriceBdt;
   if (resultCardEnabled) {
     total += config.resultCardPriceBdt;
+  }
+  if (attendanceEnabled) {
+    total += config.attendancePriceBdt;
   }
   return total;
 }

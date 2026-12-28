@@ -999,5 +999,6 @@ export async function executePromotion(input: {
   });
 
   revalidatePath("/students");
+  revalidatePath("/attendance");
   return { ok: true, count };
 }

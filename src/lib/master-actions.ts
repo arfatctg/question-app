@@ -362,11 +362,15 @@ export async function createInstitution(
     const resultCardEnabled =
       formData.get("resultCardEnabled") === "on" ||
       formData.get("resultCardEnabled") === "true";
+    const attendanceEnabled =
+      formData.get("attendanceEnabled") === "on" ||
+      formData.get("attendanceEnabled") === "true";
     const entitlements: SubscriptionEntitlements = {
       mode: "BUNDLE",
       tier: selectedTier,
       classGroups,
       resultCardEnabled,
+      attendanceEnabled,
     };
 
     await db.subscription.create({
@@ -3407,6 +3411,7 @@ export async function grantCustomTrialAction(input: {
   trialPaperLimit: number | null;
   trialScanLimit: number | null;
   resultCardEnabled: boolean;
+  attendanceEnabled?: boolean;
   answerSheetEnabled: boolean;
   autoGenerateEnabled: boolean;
   aiScanEnabled: boolean;
@@ -3430,6 +3435,7 @@ export async function grantCustomTrialAction(input: {
           tier: "STANDARD",
           classGroups: input.classGroups ?? [],
           resultCardEnabled: input.resultCardEnabled,
+          attendanceEnabled: Boolean(input.attendanceEnabled),
           trialPaperLimit: input.trialPaperLimit,
           trialScanLimit: input.aiScanEnabled ? input.trialScanLimit : 0,
           answerSheetEnabled: input.answerSheetEnabled,
@@ -3441,6 +3447,7 @@ export async function grantCustomTrialAction(input: {
           allowedClassIds: input.allowedClassIds ?? [],
           allowedSubjects: input.allowedSubjects ?? [],
           resultCardEnabled: input.resultCardEnabled,
+          attendanceEnabled: Boolean(input.attendanceEnabled),
           trialPaperLimit: input.trialPaperLimit,
           trialScanLimit: input.aiScanEnabled ? input.trialScanLimit : 0,
           answerSheetEnabled: input.answerSheetEnabled,
@@ -3454,7 +3461,8 @@ export async function grantCustomTrialAction(input: {
   if (
     parsedEnt.mode === "BUNDLE" &&
     (parsedEnt.classGroups?.length ?? 0) === 0 &&
-    !parsedEnt.resultCardEnabled
+    !parsedEnt.resultCardEnabled &&
+    !parsedEnt.attendanceEnabled
   ) {
     return {
       error: t("Select at least one class group or module for this trial."),
@@ -3464,7 +3472,8 @@ export async function grantCustomTrialAction(input: {
     parsedEnt.mode === "CUSTOM" &&
     (parsedEnt.allowedClassIds?.length ?? 0) === 0 &&
     (parsedEnt.allowedSubjects?.length ?? 0) === 0 &&
-    !parsedEnt.resultCardEnabled
+    !parsedEnt.resultCardEnabled &&
+    !parsedEnt.attendanceEnabled
   ) {
     return {
       error: t("Select at least one class, subject, or module for this trial."),
@@ -3560,6 +3569,7 @@ export async function grantCustomTrialAction(input: {
     if (input.aiScanEnabled) modules.push("AI Paper Scanner");
     if (input.answerSheetEnabled) modules.push("Answer Sheet Generator");
     if (input.resultCardEnabled) modules.push("Result Card Module");
+    if (input.attendanceEnabled) modules.push("Attendance Module");
 
     const trialEmail = await buildTrialActivatedEmail({
       institutionName: institution.name,

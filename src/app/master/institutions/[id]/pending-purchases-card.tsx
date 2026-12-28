@@ -114,6 +114,7 @@ export function PendingPurchasesCard({
                             subjects: ent.allowedSubjects?.length ?? 0,
                           })}
                       {ent.resultCardEnabled ? ` + ${t("Result Card")}` : ""}
+                      {ent.attendanceEnabled ? ` + ${t("Attendance")}` : ""}
                     </span>
                   ) : null}
                 </div>
