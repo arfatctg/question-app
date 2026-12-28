@@ -87,6 +87,51 @@ export interface AllowedSubjectPair {
   subjectId: string;
 }
 
+export interface PlanClassScope {
+  /** No active subscription (none, expired, cancelled, or lapsed past grace). */
+  noActivePlan: boolean;
+  /** Active legacy plan with no modular class restriction. */
+  allClassesAllowed: boolean;
+  /** Present when mode === "BUNDLE". */
+  allowedClassGroups: ClassGroupKey[];
+  /** Present when mode === "CUSTOM" (full classes). */
+  allowedClassIds: string[];
+  /** Present when mode === "CUSTOM" (individual subjects). */
+  allowedSubjects: AllowedSubjectPair[];
+}
+
+export function isClassInPlanScope(
+  scope: PlanClassScope,
+  cls: { id: string; level?: number | null },
+): boolean {
+  if (scope.noActivePlan) return false;
+  if (scope.allClassesAllowed) return true;
+  if (scope.allowedClassGroups.length > 0) {
+    if (cls.level == null) return false;
+    return scope.allowedClassGroups.includes(classGroupForLevel(cls.level));
+  }
+  if (scope.allowedClassIds.includes(cls.id)) return true;
+  if (scope.allowedSubjects.some((s) => s.classId === cls.id)) return true;
+  return false;
+}
+
+export function isSubjectPairInPlanScope(
+  scope: PlanClassScope,
+  cls: { id: string; level?: number | null },
+  subjectId: string,
+): boolean {
+  if (scope.noActivePlan) return false;
+  if (scope.allClassesAllowed) return true;
+  if (scope.allowedClassGroups.length > 0) {
+    if (cls.level == null) return false;
+    return scope.allowedClassGroups.includes(classGroupForLevel(cls.level));
+  }
+  if (scope.allowedClassIds.includes(cls.id)) return true;
+  return scope.allowedSubjects.some(
+    (s) => s.classId === cls.id && s.subjectId === subjectId,
+  );
+}
+
 export interface SubscriptionEntitlements {
   mode: "BUNDLE" | "CUSTOM";
   tier?: PlanTierKey;

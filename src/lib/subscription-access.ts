@@ -4,6 +4,7 @@ import type { Locale } from "@/i18n/locales";
 import { getLocale } from "@/i18n/server";
 import { makeTranslate } from "@/i18n/translate";
 import { db } from "@/lib/db";
+import { parseEntitlements, type PlanClassScope } from "@/lib/plan-pricing";
 import {
   accessLevel,
   DAY,
@@ -112,3 +113,62 @@ export async function requireWriteAccess(
   }
   return { ok: true, access };
 }
+
+/**
+ * Class/subject scope granted by the institution's current active or trial
+ * subscription. When no active plan exists (none, expired, cancelled, or
+ * lapsed past grace), `noActivePlan` is true and every class is locked.
+ */
+export const getSubscriptionClassScope = cache(
+  async (institutionId: string): Promise<PlanClassScope> => {
+    const subscription = await db.subscription.findFirst({
+      where: { institutionId },
+      orderBy: [{ createdAt: "desc" }],
+      select: {
+        status: true,
+        currentPeriodEnd: true,
+        trialEndsAt: true,
+        entitlements: true,
+      },
+    });
+    if (!subscription || accessLevel(subscription) === "READ_ONLY") {
+      return {
+        noActivePlan: true,
+        allClassesAllowed: false,
+        allowedClassGroups: [],
+        allowedClassIds: [],
+        allowedSubjects: [],
+      };
+    }
+
+    const ent = parseEntitlements(subscription.entitlements);
+    if (!ent) {
+      // Legacy plan without modular entitlements covers all classes.
+      return {
+        noActivePlan: false,
+        allClassesAllowed: true,
+        allowedClassGroups: [],
+        allowedClassIds: [],
+        allowedSubjects: [],
+      };
+    }
+
+    if (ent.mode === "BUNDLE") {
+      return {
+        noActivePlan: false,
+        allClassesAllowed: false,
+        allowedClassGroups: ent.classGroups ?? [],
+        allowedClassIds: [],
+        allowedSubjects: [],
+      };
+    }
+
+    return {
+      noActivePlan: false,
+      allClassesAllowed: false,
+      allowedClassGroups: [],
+      allowedClassIds: ent.allowedClassIds ?? [],
+      allowedSubjects: ent.allowedSubjects ?? [],
+    };
+  },
+);

@@ -17,6 +17,7 @@ import {
 } from "@/lib/exam-access";
 import { dateInputValue, deriveExamStatus } from "@/lib/exam-status";
 import { PERMISSIONS } from "@/lib/permissions";
+import { getSubscriptionClassScope } from "@/lib/subscription-access";
 import { classSubjectPairs } from "@/lib/taxonomy-alias";
 import { can, requirePermission, requireTenant, tenantViewer } from "@/lib/tenant";
 import { ExamDialog, type ExamDialogValues } from "./exam-dialog";
@@ -79,7 +80,7 @@ export default async function ExamsPage({
   const needsTaxonomy = canCreate || updateScope !== null;
   const limit = teachingLimit(viewer, tenant.membership?.roleKey ?? null);
 
-  const [exams, examTypes, taxonomy] = await Promise.all([
+  const [exams, examTypes, taxonomy, planScope] = await Promise.all([
     db.exam.findMany({
       where: {
         institutionId,
@@ -133,6 +134,7 @@ export default async function ExamsPage({
           classSubjectPairs(),
         ])
       : Promise.resolve(null),
+    getSubscriptionClassScope(institutionId),
   ]);
 
   const classes = filterClassesByEnabledLevels(
@@ -187,7 +189,7 @@ export default async function ExamsPage({
     yearFilter !== currentYear;
 
   const taxonomyOptions = limitTaxonomy(limit, classes, subjects, pairs);
-  const dialogTaxonomy = { ...taxonomyOptions, examTypes };
+  const dialogTaxonomy = { ...taxonomyOptions, examTypes, planScope };
 
   const cards: ExamCardData[] = filtered.map((exam) => {
     const canEdit = canAccessExam(viewer, updateScope, exam);
@@ -291,6 +293,7 @@ export default async function ExamsPage({
           subjects={taxonomyOptions.subjects}
           pairs={taxonomyOptions.pairs}
           examTypes={examTypes}
+          planScope={planScope}
         />
       )}
     </div>

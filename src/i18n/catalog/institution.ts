@@ -1193,4 +1193,18 @@ export const institution = {
     "প্রতিটি বাক্যের জন্য ১ থেকে {count} পর্যন্ত আলাদা অবস্থান প্রয়োজন।",
   "The sentences are already in the correct order. Change the order they print in.":
     "বাক্যগুলো ইতোমধ্যে সঠিক ক্রমে আছে। ছাপার ক্রমটি পরিবর্তন করুন।",
+  "No active plan. Activate a plan to unlock classes.":
+    "কোনো সক্রিয় প্ল্যান নেই। শ্রেণি আনলক করতে একটি প্ল্যান চালু করুন।",
+  "Not included in your current plan. Upgrade to unlock.":
+    "আপনার বর্তমান প্ল্যানে এই শ্রেণি অন্তর্ভুক্ত নয়। আনলক করতে প্ল্যান আপগ্রেড করুন।",
+  "Not included in your current plan.":
+    "আপনার বর্তমান প্ল্যানে অন্তর্ভুক্ত নয়।",
+  "No active plan found. Activate a plan or trial to unlock classes.":
+    "কোনো সক্রিয় প্ল্যান পাওয়া যায়নি। শ্রেণি আনলক করতে প্ল্যান বা ট্রায়াল চালু করুন।",
+  "Locked classes are outside your current plan.":
+    "তালাবদ্ধ শ্রেণিগুলো আপনার বর্তমান প্ল্যানের আওতার বাইরে।",
+  "View plans": "প্ল্যান দেখুন",
+  "Upgrade plan": "প্ল্যান আপগ্রেড করুন",
+  "One or more selected classes are not included in your current plan.":
+    "নির্বাচিত এক বা একাধিক শ্রেণি আপনার বর্তমান প্ল্যানে অন্তর্ভুক্ত নয়।",
 };

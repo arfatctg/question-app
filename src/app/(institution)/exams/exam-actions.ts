@@ -17,7 +17,11 @@ import {
 import { PRIMARY_MAX_LEVEL } from "@/lib/group-kinds";
 import type { ActionState } from "@/lib/form-state";
 import { PERMISSIONS } from "@/lib/permissions";
-import { requireWriteAccess } from "@/lib/subscription-access";
+import { isSubjectPairInPlanScope } from "@/lib/plan-pricing";
+import {
+  getSubscriptionClassScope,
+  requireWriteAccess,
+} from "@/lib/subscription-access";
 import { classSubjectPairs } from "@/lib/taxonomy-alias";
 import { can, requireTenant, tenantViewer } from "@/lib/tenant";
 
@@ -112,7 +116,7 @@ async function validateCells(cells: { classId: string; subjectId: string }[]) {
   const [classes, subjects, pairs] = await Promise.all([
     db.class.findMany({
       where: { id: { in: classIds }, isActive: true },
-      select: { id: true },
+      select: { id: true, level: true },
     }),
     db.subject.findMany({
       where: { id: { in: subjectIds }, isActive: true },
@@ -122,17 +126,17 @@ async function validateCells(cells: { classId: string; subjectId: string }[]) {
   ]);
 
   const pairKeys = new Set(pairs.map((pair) => `${pair.classId}:${pair.subjectId}`));
-  const validClassIds = new Set(classes.map((item) => item.id));
+  const classMap = new Map(classes.map((item) => [item.id, item]));
   const validSubjectIds = new Set(subjects.map((item) => item.id));
 
   const allValid = cells.every(
     (cell) =>
-      validClassIds.has(cell.classId) &&
+      classMap.has(cell.classId) &&
       validSubjectIds.has(cell.subjectId) &&
       pairKeys.has(`${cell.classId}:${cell.subjectId}`),
   );
 
-  return allValid;
+  return { allValid, classMap };
 }
 
 export async function createExam(
@@ -179,11 +183,24 @@ export async function createExam(
     return { error: t("The end date must be on or after the start date.") };
   }
 
-  const valid = await validateCells(cells);
+  const { allValid: valid, classMap } = await validateCells(cells);
   if (!valid) {
     return {
       error: t(
         "One of the selected class and subject combinations is not offered.",
+      ),
+    };
+  }
+
+  const planScope = await getSubscriptionClassScope(tenant.institution.id);
+  const allInPlanScope = cells.every((cell) => {
+    const cls = classMap.get(cell.classId);
+    return cls ? isSubjectPairInPlanScope(planScope, cls, cell.subjectId) : false;
+  });
+  if (!allInPlanScope) {
+    return {
+      error: t(
+        "One or more selected classes are not included in your current plan.",
       ),
     };
   }
@@ -324,13 +341,36 @@ export async function updateExam(
     return { error: t("The end date must be on or after the start date.") };
   }
 
-  const valid = await validateCells(cells);
+  const { allValid: valid, classMap } = await validateCells(cells);
   if (!valid) {
     return {
       error: t(
         "One of the selected class and subject combinations is not offered.",
       ),
     };
+  }
+
+  const existingCellKeys = new Set(
+    exam.slots.map((slot) => `${slot.classId}:${slot.subjectId}`),
+  );
+  const addedCells = cells.filter(
+    (cell) => !existingCellKeys.has(`${cell.classId}:${cell.subjectId}`),
+  );
+  if (addedCells.length > 0) {
+    const planScope = await getSubscriptionClassScope(tenant.institution.id);
+    const addedInScope = addedCells.every((cell) => {
+      const cls = classMap.get(cell.classId);
+      return cls
+        ? isSubjectPairInPlanScope(planScope, cls, cell.subjectId)
+        : false;
+    });
+    if (!addedInScope) {
+      return {
+        error: t(
+          "One or more selected classes are not included in your current plan.",
+        ),
+      };
+    }
   }
 
   if (!cells.every((cell) => withinTeachingLimit(limit, cell))) {

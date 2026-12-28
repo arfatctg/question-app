@@ -28,6 +28,7 @@ import { formatDate } from "@/i18n/format";
 import type { Locale } from "@/i18n/locales";
 import type { Translate } from "@/i18n/translate";
 import { EXAM_STATUS_LABEL } from "@/lib/exam-status";
+import type { PlanClassScope } from "@/lib/plan-pricing";
 import { DeleteExamDialog } from "./delete-exam-dialog";
 import {
   ExamDialog,
@@ -94,6 +95,7 @@ export function ExamsBrowser({
   subjects,
   pairs,
   examTypes,
+  planScope,
 }: {
   exams: ExamCardData[];
   status: string;
@@ -106,6 +108,7 @@ export function ExamsBrowser({
   subjects: ExamOption[];
   pairs: { classId: string; subjectId: string }[];
   examTypes: ExamOption[];
+  planScope: PlanClassScope;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -293,6 +296,7 @@ export function ExamsBrowser({
                       subjects={subjects}
                       pairs={pairs}
                       examTypes={examTypes}
+                      planScope={planScope}
                       trigger={
                         <Button
                           variant="ghost"

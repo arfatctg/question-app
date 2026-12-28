@@ -24,6 +24,7 @@ import {
   EXAM_STATUS_LABEL,
 } from "@/lib/exam-status";
 import { PERMISSIONS } from "@/lib/permissions";
+import { getSubscriptionClassScope } from "@/lib/subscription-access";
 import { classSubjectPairs } from "@/lib/taxonomy-alias";
 import { can, requirePermission, requireTenant, tenantViewer } from "@/lib/tenant";
 import { SubjectBrowser, type SubjectCardData } from "./subject-browser";
@@ -150,7 +151,7 @@ export default async function ExamDetailPage({
     ? exam.slots.filter((slot) => withinTeachingLimit(limit, slot))
     : exam.slots;
 
-  const [classes, subjects, pairs, examTypes] = await Promise.all([
+  const [classes, subjects, pairs, examTypes, planScope] = await Promise.all([
     db.class.findMany({
       where: { isActive: true },
       orderBy: { level: "asc" },
@@ -167,6 +168,7 @@ export default async function ExamDetailPage({
       orderBy: { order: "asc" },
       select: { id: true, name: true },
     }),
+    getSubscriptionClassScope(institutionId),
   ]);
 
   const taxonomy = limitTaxonomy(limit, classes, subjects, pairs);
@@ -383,6 +385,7 @@ export default async function ExamDetailPage({
                 subjects={taxonomy.subjects}
                 pairs={taxonomy.pairs}
                 examTypes={examTypes}
+                planScope={planScope}
                 trigger={
                   <Button variant="outline">
                     {t("Edit exam")}
