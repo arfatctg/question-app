@@ -233,6 +233,7 @@ export async function createInstitution(
   const effectiveLevels =
     enabledClassLevels ?? DEFAULT_CLASS_LEVELS_BY_TYPE[parsed.data.type];
 
+  const isCustomTrial = parsed.data.planId === "custom-trial";
   const isTierPlan = Boolean(parsed.data.planId?.startsWith("tier:"));
   let selectedTier: PlanTierKey | null = null;
   if (isTierPlan && parsed.data.planId) {
@@ -244,10 +245,10 @@ export async function createInstitution(
   }
 
   const legacyPlan =
-    parsed.data.planId && !isTierPlan
+    parsed.data.planId && !isTierPlan && !isCustomTrial
       ? await db.plan.findUnique({ where: { id: parsed.data.planId } })
       : null;
-  if (parsed.data.planId && !isTierPlan && !legacyPlan) {
+  if (parsed.data.planId && !isTierPlan && !isCustomTrial && !legacyPlan) {
     return { error: t("Choose a valid subscription plan.") };
   }
 
@@ -257,7 +258,7 @@ export async function createInstitution(
           where: {
             institutionId: null,
             scope: "INSTITUTION",
-            key: "institution_admin",
+            key: { in: ["school_admin", "institution_admin"] },
           },
           select: { id: true },
         })
@@ -331,7 +332,81 @@ export async function createInstitution(
     });
   }
 
-  if (selectedTier) {
+  if (isCustomTrial) {
+    let basePlan = await db.plan.findFirst({
+      where: { code: "modular-plan" },
+      select: { id: true },
+    });
+    if (!basePlan) {
+      basePlan = await db.plan.create({
+        data: {
+          code: "modular-plan",
+          name: "Modular Subscription",
+          description: "Class-group and custom modular subscription.",
+          priceBdt: 0,
+          durationDays: 365,
+          trialDays: 0,
+          isActive: false,
+        },
+        select: { id: true },
+      });
+    }
+
+    const days = Math.max(1, Math.min(365, parsed.data.trialDays || 14));
+    const periodStart = new Date();
+    const periodEnd = datePlus(days, periodStart);
+    const classGroups = Array.from(
+      new Set(effectiveLevels.map((lvl) => classGroupForLevel(lvl))),
+    );
+    const parseCap = (raw: string): number | null => {
+      const trimmed = raw.trim();
+      if (!trimmed) return null;
+      const n = Number.parseInt(trimmed, 10);
+      return Number.isFinite(n) && n >= 0 ? n : 0;
+    };
+    const isChecked = (key: string) => {
+      const vals = formData.getAll(key);
+      return vals.includes("true") || vals.includes("on");
+    };
+    const aiScanEnabled = isChecked("aiScanEnabled");
+    const entitlements: SubscriptionEntitlements = {
+      mode: "BUNDLE",
+      tier: "STANDARD",
+      classGroups,
+      trialPaperLimit: parseCap(text(formData, "trialPaperLimit")),
+      trialScanLimit: aiScanEnabled
+        ? parseCap(text(formData, "trialScanLimit"))
+        : 0,
+      autoGenerateEnabled: isChecked("autoGenerateEnabled"),
+      aiScanEnabled,
+      answerSheetEnabled: isChecked("answerSheetEnabled"),
+      resultCardEnabled: isChecked("resultCardEnabled"),
+      attendanceEnabled: isChecked("attendanceEnabled"),
+    };
+
+    await db.subscription.create({
+      data: {
+        institutionId: institution.id,
+        planId: basePlan.id,
+        status: "TRIAL",
+        startedAt: periodStart,
+        trialEndsAt: periodEnd,
+        currentPeriodStart: periodStart,
+        currentPeriodEnd: periodEnd,
+        entitlements: entitlements as unknown as Prisma.InputJsonObject,
+        createdById: session.user.id,
+        notes: `Custom ${days}-day trial created during onboarding.`,
+      },
+    });
+
+    await db.institution.update({
+      where: { id: institution.id },
+      data: {
+        trialEndsAt: periodEnd,
+        subscriptionEndsAt: periodEnd,
+      },
+    });
+  } else if (selectedTier) {
     let basePlan = await db.plan.findFirst({
       where: { code: "modular-plan" },
       select: { id: true },
@@ -360,11 +435,11 @@ export async function createInstitution(
       new Set(effectiveLevels.map((lvl) => classGroupForLevel(lvl))),
     );
     const resultCardEnabled =
-      formData.get("resultCardEnabled") === "on" ||
-      formData.get("resultCardEnabled") === "true";
+      formData.getAll("resultCardEnabled").includes("on") ||
+      formData.getAll("resultCardEnabled").includes("true");
     const attendanceEnabled =
-      formData.get("attendanceEnabled") === "on" ||
-      formData.get("attendanceEnabled") === "true";
+      formData.getAll("attendanceEnabled").includes("on") ||
+      formData.getAll("attendanceEnabled").includes("true");
     const entitlements: SubscriptionEntitlements = {
       mode: "BUNDLE",
       tier: selectedTier,
@@ -433,16 +508,22 @@ export async function createInstitution(
     actorId: session.user.id,
     metadata: {
       code: institution.code,
-      planCode: selectedTier ? `tier:${selectedTier}` : (legacyPlan?.code ?? null),
+      planCode: isCustomTrial
+        ? "custom-trial"
+        : selectedTier
+          ? `tier:${selectedTier}`
+          : (legacyPlan?.code ?? null),
       trialDays: parsed.data.trialDays,
       adminUserCreated: adminPassword.length > 0,
     },
   });
 
   if (parsed.data.email) {
-    const planSummary = selectedTier
-      ? `${selectedTier} Bundle${parsed.data.trialDays > 0 ? ` (${parsed.data.trialDays}-day trial)` : ""}`
-      : legacyPlan
+    const planSummary = isCustomTrial
+      ? `Custom Free Trial (${Math.max(1, parsed.data.trialDays || 14)}-day trial)`
+      : selectedTier
+        ? `${selectedTier} Bundle${parsed.data.trialDays > 0 ? ` (${parsed.data.trialDays}-day trial)` : ""}`
+        : legacyPlan
         ? legacyPlan.name
         : null;
     const welcomeEmail = await buildInstitutionWelcomeEmail({

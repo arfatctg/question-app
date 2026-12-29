@@ -1005,7 +1005,11 @@ export async function registerInstitutionAccount(input: {
   }
 
   const adminRole = await db.role.findFirst({
-    where: { institutionId: null, scope: "INSTITUTION", key: "institution_admin" },
+    where: {
+      institutionId: null,
+      scope: "INSTITUTION",
+      key: { in: ["school_admin", "institution_admin"] },
+    },
     select: { id: true },
   });
   if (!adminRole) {

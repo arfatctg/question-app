@@ -1427,4 +1427,18 @@ export const institution = {
     "প্রথমে টিম ও স্টাফ মেনু থেকে শিক্ষক, অফিস সহকারী, পিয়ন ও নিরাপত্তা প্রহরী যোগ করুন।",
   "Manage staff": "স্টাফ পরিচালনা",
   "Print & export language": "প্রিন্ট ও এক্সপোর্টের ভাষা",
+  "Custom Free Trial (৳0)": "কাস্টম ফ্রি ট্রায়াল (৳০)",
+  "Custom Free Trial": "কাস্টম ফ্রি ট্রায়াল",
+  "Free custom trial duration in days (classes follow Classes taught above).":
+    "ফ্রি কাস্টম ট্রায়ালের মেয়াদ দিন অনুযায়ী (উপরের নির্বাচিত শ্রেণিগুলো অন্তর্ভুক্ত হবে)।",
+  "0 starts the paid yearly plan immediately; >0 starts a trial of this bundle.":
+    "০ দিলে বাৎসরিক পেইড প্ল্যান সাথে সাথেই চালু হবে; ০-এর বেশি দিলে এই বান্ডেলের ট্রায়াল শুরু হবে।",
+  "No plan or trial will activate now. You can assign a paid plan or Custom Trial on the institution's Subscription tab later.":
+    "এখন কোনো প্ল্যান বা ট্রায়াল চালু হবে না। পরে প্রতিষ্ঠানের সাবস্ক্রিপশন ট্যাব থেকে পেইড প্ল্যান বা কাস্টম ট্রায়াল দিতে পারবেন।",
+  "Trial paper limit (blank = unlimited)":
+    "ট্রায়াল প্রশ্নপত্রের সীমা (খালি = সীমাহীন)",
+  "Trial AI scan limit (blank = unlimited)":
+    "ট্রায়াল AI স্ক্যান সীমা (খালি = সীমাহীন)",
+  "AI Paper Scanner": "AI পেপার স্ক্যানার",
+  "Answer Sheet Generator": "উত্তরপত্র জেনারেটর",
 };
