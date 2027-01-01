@@ -854,26 +854,83 @@ export function VisualSheetEditor({
                     ) : null}
                   </div>
                   {group.display === "inline" ? (
-                    <div className="pl-5 text-sm leading-relaxed">
-                      {group.items.map((item, idx) => (
-                        <React.Fragment key={item.questionId}>
-                          {partsBefore(
-                            groups,
-                            placements,
-                            group.key,
-                            item.questionId,
-                          ).map((part) => (
-                            <div key={part.key}>{partBanner(part)}</div>
-                          ))}
-                          {idx > 0 ? ", " : null}
-                          <EditableHtml
-                            html={inlineItemHtml(item.snapshot.payload)}
-                            editable={false}
-                            onCommit={() => {}}
-                            inline
-                          />
-                        </React.Fragment>
-                      ))}
+                    <div className="pl-[1.7em] text-sm leading-relaxed">
+                      {group.items.map((item, idx) => {
+                        const payload = item.snapshot.payload;
+                        const commitInline = (nextHtml: string) => {
+                          if (
+                            "stem" in payload &&
+                            typeof payload.stem === "string" &&
+                            payload.stem.trim()
+                          ) {
+                            onUpdatePayload(item.questionId, {
+                              ...payload,
+                              stem: nextHtml,
+                            });
+                          } else if (
+                            isCqPayload(payload) &&
+                            payload.parts.length > 0
+                          ) {
+                            onUpdatePayload(item.questionId, {
+                              ...payload,
+                              parts: payload.parts.map((p, pIdx) =>
+                                pIdx === 0 ? { ...p, text: nextHtml } : p,
+                              ),
+                            });
+                          } else if ("stem" in payload) {
+                            onUpdatePayload(item.questionId, {
+                              ...payload,
+                              stem: nextHtml,
+                            });
+                          }
+                        };
+
+                        return (
+                          <React.Fragment key={item.questionId}>
+                            {partsBefore(
+                              groups,
+                              placements,
+                              group.key,
+                              item.questionId,
+                            ).map((part) => (
+                              <div key={part.key}>{partBanner(part)}</div>
+                            ))}
+                            {idx > 0 ? ", " : null}
+                            <span className="group/inline inline-flex items-baseline gap-0.5 rounded px-0.5 transition-colors hover:bg-surface/70">
+                              <EditableHtml
+                                html={inlineItemHtml(payload)}
+                                editable={editable}
+                                onCommit={commitInline}
+                                inline
+                              />
+                              {editable ? (
+                                <span className="inline-flex items-center gap-0.5 opacity-0 transition-opacity group-hover/inline:opacity-100 focus-within:opacity-100">
+                                  <button
+                                    type="button"
+                                    aria-label={t("Edit question")}
+                                    onClick={() =>
+                                      onOpenQuestionModal(item.questionId)
+                                    }
+                                    className="rounded p-0.5 text-muted-foreground hover:bg-surface hover:text-foreground"
+                                  >
+                                    <Pencil className="size-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label={t("Remove")}
+                                    onClick={() =>
+                                      onRemoveQuestion(item.questionId)
+                                    }
+                                    className="rounded p-0.5 text-destructive hover:bg-destructive/10"
+                                  >
+                                    <Trash2 className="size-3" />
+                                  </button>
+                                </span>
+                              ) : null}
+                            </span>
+                          </React.Fragment>
+                        );
+                      })}
                     </div>
                   ) : (
                     <div className="space-y-1 pl-5">
