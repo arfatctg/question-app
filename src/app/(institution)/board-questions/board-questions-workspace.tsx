@@ -465,15 +465,6 @@ export function BoardQuestionsWorkspace({
     [facets.classes],
   );
 
-  const isClassAllowed = React.useCallback(
-    (classId: string) => {
-      const cls = classById.get(classId);
-      if (!cls) return false;
-      return isClassInPlanScope(planScope, cls);
-    },
-    [classById, planScope],
-  );
-
   const isPairAllowed = React.useCallback(
     (classId: string, subjectId: string, classLevel?: number) => {
       const cls = classById.get(classId) ?? (classLevel != null ? { id: classId, level: classLevel } : null);

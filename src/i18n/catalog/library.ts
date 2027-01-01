@@ -433,4 +433,10 @@ export const library = {
   "Test Paper": "টেস্ট পেপার",
   "Test Papers Only": "শুধু টেস্ট পেপার",
   "Board & Test Papers": "বোর্ড ও টেস্ট পেপার",
+  "Could not load more papers.": "আরও প্রশ্নপত্র লোড করা যায়নি।",
+  "Locked": "লক করা",
+  "Locked classes and subjects are outside your current plan.":
+    "লক করা শ্রেণি ও বিষয় আপনার বর্তমান প্ল্যানের অন্তর্ভুক্ত নয়।",
+  "This class or subject is outside your current plan.":
+    "এই শ্রেণি বা বিষয় আপনার বর্তমান প্ল্যানের অন্তর্ভুক্ত নয়।",
 };
