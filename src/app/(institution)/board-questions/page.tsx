@@ -58,7 +58,7 @@ export default async function BoardQuestionsPage({
         filters: initialFilters,
       }),
       loadActiveSectionTypes(),
-      getSubscriptionClassScope(tenant.institutionId),
+      getSubscriptionClassScope(tenant.institution.id),
     ]);
 
   return (
