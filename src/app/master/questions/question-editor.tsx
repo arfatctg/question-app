@@ -371,8 +371,16 @@ export function QuestionEditor({
     !isMatchingColumns &&
     !isSentenceOrder;
   const writtenPart =
-    question && isCqPayload(question.payload) && question.payload.parts.length === 1
-      ? question.payload.parts[0]
+    question && isCqPayload(question.payload)
+      ? question.payload.parts[0] ??
+        (question.payload.stem
+          ? {
+              key: "a",
+              text: question.payload.stem,
+              marks: question.marks ?? 1,
+              answer: "",
+            }
+          : null)
       : null;
 
   function changeQuestionType(next: string) {
