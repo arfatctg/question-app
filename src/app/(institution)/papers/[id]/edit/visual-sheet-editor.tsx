@@ -896,38 +896,12 @@ export function VisualSheetEditor({
                               <div key={part.key}>{partBanner(part)}</div>
                             ))}
                             {idx > 0 ? ", " : null}
-                            <span className="group/inline inline-flex items-baseline gap-0.5 rounded px-0.5 transition-colors hover:bg-surface/70">
-                              <EditableHtml
-                                html={inlineItemHtml(payload)}
-                                editable={editable}
-                                onCommit={commitInline}
-                                inline
-                              />
-                              {editable ? (
-                                <span className="inline-flex items-center gap-0.5 opacity-0 transition-opacity group-hover/inline:opacity-100 focus-within:opacity-100">
-                                  <button
-                                    type="button"
-                                    aria-label={t("Edit question")}
-                                    onClick={() =>
-                                      onOpenQuestionModal(item.questionId)
-                                    }
-                                    className="rounded p-0.5 text-muted-foreground hover:bg-surface hover:text-foreground"
-                                  >
-                                    <Pencil className="size-3" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    aria-label={t("Remove")}
-                                    onClick={() =>
-                                      onRemoveQuestion(item.questionId)
-                                    }
-                                    className="rounded p-0.5 text-destructive hover:bg-destructive/10"
-                                  >
-                                    <Trash2 className="size-3" />
-                                  </button>
-                                </span>
-                              ) : null}
-                            </span>
+                            <EditableHtml
+                              html={inlineItemHtml(payload)}
+                              editable={editable}
+                              onCommit={commitInline}
+                              inline
+                            />
                           </React.Fragment>
                         );
                       })}
