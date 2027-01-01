@@ -57,3 +57,7 @@ deepseek.txt
 
 # generated test output
 /e2e/artifacts/
+
+# local board question archives and extraction preview
+/board-questions-archive/
+/board-questions-preview/

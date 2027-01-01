@@ -65,6 +65,9 @@ export default async function GlobalQuestionsPage({
     chapterId,
     questionTypeKey,
     sourceType,
+    boardScope,
+    boardName,
+    boardYear,
   } = filters;
   const where = await buildGlobalQuestionWhere(filters);
   const locale = await getLocale();
@@ -172,7 +175,10 @@ export default async function GlobalQuestionsPage({
       subjectId ||
       chapterId ||
       questionTypeKey ||
-      sourceType,
+      sourceType ||
+      boardScope ||
+      boardName ||
+      boardYear,
   );
 
   const tableRows: QuestionTableRow[] = questions.map((item) => {
@@ -218,6 +224,9 @@ export default async function GlobalQuestionsPage({
     ...(typeFilterValue ? { questionType: typeFilterValue } : {}),
     ...(type ? { type } : {}),
     ...(status ? { status } : {}),
+    ...(boardScope ? { boardScope } : {}),
+    ...(boardName ? { boardName } : {}),
+    ...(boardYear ? { boardYear } : {}),
   };
 
   function hrefFor(targetPage: number) {
@@ -229,6 +238,9 @@ export default async function GlobalQuestionsPage({
     if (subjectId) query.set("subjectId", subjectId);
     if (chapterId) query.set("chapterId", chapterId);
     if (typeFilterValue) query.set("questionType", typeFilterValue);
+    if (boardScope) query.set("boardScope", boardScope);
+    if (boardName) query.set("boardName", boardName);
+    if (boardYear) query.set("boardYear", boardYear);
     if (targetPage > 1) query.set("page", String(targetPage));
     const suffix = query.toString();
     return suffix ? `/master/questions?${suffix}` : "/master/questions";
@@ -327,6 +339,9 @@ export default async function GlobalQuestionsPage({
               type: type ?? "",
               questionType: typeFilterValue,
               status: status ?? "",
+              boardScope,
+              boardName,
+              boardYear,
             }}
             classes={classes
               .filter((item) => !isPrimaryLevel(item.level))

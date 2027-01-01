@@ -4,6 +4,7 @@ export const shell = {
   "Exam": "পরীক্ষা",
   "Add Questions": "প্রশ্ন যোগ করুন",
   "My library": "আমার লাইব্রেরি",
+  "Board Questions": "বোর্ড প্রশ্ন",
   "Books": "বই",
   "Questions": "প্রশ্ন",
   "Question Papers": "প্রশ্নপত্র",

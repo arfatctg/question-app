@@ -55,15 +55,29 @@ const SYMBOL_MAP: Record<string, string> = {
   "\\notin": "∉",
   "\\in": "∈",
   "\\subset": "⊂",
+  "\\subseteq": "⊆",
   "\\cup": "∪",
   "\\cap": "∩",
   "\\emptyset": "∅",
+  "\\varnothing": "∅",
+  "\\setminus": "∖",
+  "\\longrightarrow": "⟶",
+  "\\rightleftharpoons": "⇌",
+  "\\propto": "∝",
+  "\\square": "□",
+  "\\AA": "Å",
+  "\\int": "∫",
+  "\\sum": "∑",
+  "\\cdots": "⋯",
+  "\\ldots": "…",
+  "\\dots": "…",
   "\\sin": "sin",
   "\\cos": "cos",
   "\\tan": "tan",
   "\\cot": "cot",
   "\\sec": "sec",
   "\\csc": "csc",
+  "\\cosec": "cosec",
   "\\log": "log",
   "\\ln": "ln",
   "\\lim": "lim",
@@ -199,20 +213,47 @@ function renderMathBody(rawExpr: string): string {
           cmd === "\\operatorname" ||
           cmd === "\\unit" ||
           cmd === "\\textbf" ||
-          cmd === "\\textit"
+          cmd === "\\mathbf" ||
+          cmd === "\\textit" ||
+          cmd === "\\underline" ||
+          cmd === "\\overline" ||
+          cmd === "\\bar" ||
+          cmd === "\\overrightarrow" ||
+          cmd === "\\hat" ||
+          cmd === "\\xrightarrow"
         ) {
           let cursor = i + cmd.length;
           while (cursor < expr.length && expr[cursor] === " ") cursor += 1;
           const braced = readBraced(expr, cursor);
           if (braced) {
-            if (cmd === "\\textbf") out += `<strong>${braced.content}</strong>`;
-            else if (cmd === "\\textit") out += `<em>${braced.content}</em>`;
+            if (cmd === "\\textbf" || cmd === "\\mathbf") out += `<strong>${renderMathBody(braced.content)}</strong>`;
+            else if (cmd === "\\textit") out += `<em>${renderMathBody(braced.content)}</em>`;
+            else if (cmd === "\\underline") out += `<u>${renderMathBody(braced.content)}</u>`;
+            else if (cmd === "\\overline" || cmd === "\\bar" || cmd === "\\overrightarrow") {
+              out += `<span style="text-decoration:overline">${renderMathBody(braced.content)}</span>`;
+            } else if (cmd === "\\hat") out += `${renderMathBody(braced.content)}&#770;`;
+            else if (cmd === "\\xrightarrow") out += braced.content ? `<sup>${renderMathBody(braced.content)}</sup>→` : "→";
             else out += braced.content;
             i = braced.end;
             continue;
           }
           i = cursor;
           continue;
+        }
+        if (cmd === "\\binom") {
+          let cursor = i + cmd.length;
+          while (cursor < expr.length && expr[cursor] === " ") cursor += 1;
+          const top = readAtom(expr, cursor);
+          if (top) {
+            let botStart = top.end;
+            while (botStart < expr.length && expr[botStart] === " ") botStart += 1;
+            const bot = readAtom(expr, botStart);
+            if (bot) {
+              out += `(${renderMathBody(top.content)} choose ${renderMathBody(bot.content)})`;
+              i = bot.end;
+              continue;
+            }
+          }
         }
         if (cmd === "\\quad" || cmd === "\\qquad") {
           out += " ";
@@ -284,8 +325,8 @@ export function renderMathInHtml(html: string): string {
       INLINE_MATH_PATTERN,
       (match, parenExpr: string | undefined, dollarExpr: string | undefined) => {
         const expr = parenExpr ?? dollarExpr ?? "";
-        // Avoid treating "$10 and $20" style currency as math.
-        if (dollarExpr && /^\d+(?:[.,]\d+)?(?:\s|$)/.test(dollarExpr) && !/[\\^_{}]/.test(dollarExpr)) {
+        // Avoid treating "$10 and $20" style currency as math, while still rendering "$16$".
+        if (dollarExpr && /^\d+(?:[.,]\d+)?\s/.test(dollarExpr) && !/[\\^_{}]/.test(dollarExpr)) {
           return match;
         }
         return `<span class="math-expr">${renderMathBody(expr)}</span>`;

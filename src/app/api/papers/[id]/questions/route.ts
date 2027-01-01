@@ -5,6 +5,7 @@ import {
   resolvePaperScope,
   resolveQuestionScope,
 } from "@/lib/paper-access";
+import { parseBoardYearParam } from "@/lib/board-questions";
 import { searchPaperQuestions } from "@/lib/paper-queries";
 import { PERMISSIONS } from "@/lib/permissions";
 import { parseQuestionTypeFilter } from "@/lib/question-type-filter";
@@ -54,8 +55,12 @@ export async function GET(request: Request, context: RouteContext) {
   const cursor = url.searchParams.get("cursor");
   const chapterId = url.searchParams.get("chapterId") || null;
   const rawBank = url.searchParams.get("bank");
-  const bank: "all" | "global" | "library" =
-    rawBank === "global" || rawBank === "library" ? rawBank : "all";
+  const bank: "all" | "global" | "board" | "library" =
+    rawBank === "global" || rawBank === "board" || rawBank === "library"
+      ? rawBank
+      : "all";
+  const boardName = (url.searchParams.get("boardName") || "").trim().slice(0, 60) || null;
+  const boardYear = parseBoardYearParam(url.searchParams.get("boardYear"));
   const questionType = url.searchParams.get("questionType") ?? "";
   const pickedType = questionType
     ? parseQuestionTypeFilter(questionType)
@@ -85,6 +90,8 @@ export async function GET(request: Request, context: RouteContext) {
     questionTypeKey,
     sourceType,
     bank,
+    boardName,
+    boardYear,
     cursor,
   });
 

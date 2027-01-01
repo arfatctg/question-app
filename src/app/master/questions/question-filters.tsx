@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useT } from "@/i18n/client";
+import { useLocale, useT } from "@/i18n/client";
+import { BANGLADESH_BOARDS } from "@/lib/board-questions";
 
 const SELECT_CLASS =
   "h-11 w-full rounded-full border border-transparent bg-surface px-4 text-sm text-foreground outline-none transition focus-visible:border-border focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-ring/25";
@@ -31,6 +32,9 @@ export function QuestionFilters({
     type: string;
     questionType: string;
     status: string;
+    boardScope: "" | "board" | "regular";
+    boardName: string;
+    boardYear: string;
   };
   classes: Option[];
   subjects: Option[];
@@ -39,6 +43,8 @@ export function QuestionFilters({
   filtered: boolean;
 }) {
   const t = useT();
+  const locale = useLocale();
+  const bengali = locale === "bn";
   const router = useRouter();
   const [search, setSearch] = React.useState(initial.q);
 
@@ -57,6 +63,13 @@ export function QuestionFilters({
       if (next.type) params.set("type", next.type);
       if (next.questionType) params.set("questionType", next.questionType);
       if (next.status) params.set("status", next.status);
+      if (next.boardScope) params.set("boardScope", next.boardScope);
+      if (next.boardScope === "board" && next.boardName) {
+        params.set("boardName", next.boardName);
+      }
+      if (next.boardScope === "board" && next.boardYear) {
+        params.set("boardYear", next.boardYear);
+      }
       const query = params.toString();
       router.replace(
         query ? `/master/questions?${query}` : "/master/questions",
@@ -195,6 +208,57 @@ export function QuestionFilters({
         <option value="PUBLISHED">{t("Published")}</option>
         <option value="ARCHIVED">{t("Archived")}</option>
       </select>
+
+      <select
+        name="boardScope"
+        value={initial.boardScope}
+        onChange={(event) => {
+          const val = event.target.value as "" | "board" | "regular";
+          navigate({
+            boardScope: val,
+            ...(val !== "board" ? { boardName: "", boardYear: "" } : {}),
+          });
+        }}
+        aria-label={t("Question source")}
+        className={SELECT_CLASS}
+      >
+        <option value="">{t("All sources")}</option>
+        <option value="board">{t("Board Questions")}</option>
+        <option value="regular">{t("Regular Global")}</option>
+      </select>
+
+      {initial.boardScope === "board" ? (
+        <>
+          <select
+            name="boardName"
+            value={initial.boardName}
+            onChange={(event) => navigate({ boardName: event.target.value })}
+            aria-label={t("Filter by board")}
+            className={SELECT_CLASS}
+          >
+            <option value="">{t("All boards")}</option>
+            {BANGLADESH_BOARDS.map((b) => (
+              <option key={b.value} value={b.value}>
+                {bengali ? b.labelBn : b.label}
+              </option>
+            ))}
+          </select>
+          <select
+            name="boardYear"
+            value={initial.boardYear}
+            onChange={(event) => navigate({ boardYear: event.target.value })}
+            aria-label={t("Filter by year")}
+            className={SELECT_CLASS}
+          >
+            <option value="">{t("All years")}</option>
+            {[2026, 2025, 2024, 2023].map((yr) => (
+              <option key={yr} value={String(yr)}>
+                {yr}
+              </option>
+            ))}
+          </select>
+        </>
+      ) : null}
 
       {filtered ? (
         <div className="flex items-center">

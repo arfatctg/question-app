@@ -19,6 +19,7 @@ export const institutionNav: NavItem[] = [
   { label: "Exam", href: "/exams", permission: "exam.view" },
   { label: "Add Questions", href: "/add", permission: "question.create" },
   { label: "My library", href: "/library", permission: "library.view" },
+  { label: "Board Questions", href: "/board-questions", permission: "library.view" },
   { label: "Books", href: "/books", permission: "book.view" },
   { label: "Question Papers", href: "/papers", permission: "paper.view" },
   { label: "Auto Generate Paper", href: "/auto-paper", permission: "paper.create" },

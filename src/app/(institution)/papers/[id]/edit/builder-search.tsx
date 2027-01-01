@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n/client";
+import { BANGLADESH_BOARDS, formatBoardYearBadge } from "@/lib/board-questions";
 import { typeLabelFor, type PaperGroupTypeLabel } from "@/lib/paper-groups";
 import { buildQuestionTypeFilterOptions } from "@/lib/question-type-filter";
 import { QUESTION_LANGUAGES } from "@/lib/questions";
@@ -43,7 +44,9 @@ export function BuilderSearch({
   const [query, setQuery] = React.useState("");
   const [chapterId, setChapterId] = React.useState("");
   const [typeFilter, setTypeFilter] = React.useState("");
-  const [bank, setBank] = React.useState<"all" | "global" | "library">("all");
+  const [bank, setBank] = React.useState<"all" | "global" | "board" | "library">("all");
+  const [boardName, setBoardName] = React.useState("");
+  const [boardYear, setBoardYear] = React.useState("");
   const [items, setItems] = React.useState<PaperQuestionSearchItem[]>([]);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -64,6 +67,8 @@ export function BuilderSearch({
       if (chapterId) params.set("chapterId", chapterId);
       if (typeFilter) params.set("questionType", typeFilter);
       if (bank !== "all") params.set("bank", bank);
+      if (bank === "board" && boardName) params.set("boardName", boardName);
+      if (bank === "board" && boardYear) params.set("boardYear", boardYear);
       if (cursor) params.set("cursor", cursor);
       try {
         const response = await fetch(
@@ -99,7 +104,7 @@ export function BuilderSearch({
         }
       }
     },
-    [bank, chapterId, paperId, query, typeFilter, t],
+    [bank, boardName, boardYear, chapterId, paperId, query, typeFilter, t],
   );
 
   const typeOptions = React.useMemo(
@@ -150,19 +155,26 @@ export function BuilderSearch({
         <div
           role="group"
           aria-label={t("Question source")}
-          className="grid grid-cols-3 gap-1 rounded-xl border border-border/70 bg-surface p-1"
+          className="grid grid-cols-4 gap-1 rounded-xl border border-border/70 bg-surface p-1"
         >
           {(
             [
               { value: "all", label: t("All") },
               { value: "global", label: t("Global") },
+              { value: "board", label: t("Board") },
               { value: "library", label: t("My library") },
             ] as const
           ).map((option) => (
             <button
               key={option.value}
               type="button"
-              onClick={() => setBank(option.value)}
+              onClick={() => {
+                setBank(option.value);
+                if (option.value !== "board") {
+                  setBoardName("");
+                  setBoardYear("");
+                }
+              }}
               className={cn(
                 "rounded-lg px-2 py-1.5 text-xs font-semibold transition",
                 bank === option.value
@@ -174,6 +186,36 @@ export function BuilderSearch({
             </button>
           ))}
         </div>
+        {bank === "board" ? (
+          <div className="grid grid-cols-2 gap-2">
+            <select
+              aria-label={t("Filter by board")}
+              value={boardName}
+              onChange={(event) => setBoardName(event.target.value)}
+              className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-xs"
+            >
+              <option value="">{t("All boards")}</option>
+              {BANGLADESH_BOARDS.map((b) => (
+                <option key={b.value} value={b.value}>
+                  {bengali ? b.labelBn : b.label}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label={t("Filter by year")}
+              value={boardYear}
+              onChange={(event) => setBoardYear(event.target.value)}
+              className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-xs"
+            >
+              <option value="">{t("All years")}</option>
+              {[2026, 2025, 2024, 2023].map((yr) => (
+                <option key={yr} value={String(yr)}>
+                  {yr}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -281,7 +323,16 @@ export function BuilderSearch({
                           (entry) => entry.value === item.language,
                         )?.label ?? item.language}
                       </span>
-                      {item.institutionId === null ? (
+                      {item.isBoardQuestion ? (
+                        <Badge variant="success">
+                          {formatBoardYearBadge(
+                            item.boardName,
+                            item.boardYear,
+                            bengali,
+                            item.source,
+                          ) ?? t("Board")}
+                        </Badge>
+                      ) : item.institutionId === null ? (
                         <Badge variant="brand">{t("Global")}</Badge>
                       ) : null}
                     </div>

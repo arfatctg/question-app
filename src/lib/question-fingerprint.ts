@@ -35,6 +35,15 @@ export function buildFingerprint(
 
   if (type === "MCQ" && isMcqPayload(payload)) {
     pieces.push(...payload.options.map((option) => normalizeForCompare(option)));
+    if (Array.isArray(payload.stimulusMcqs) && payload.stimulusMcqs.length > 0) {
+      for (const sub of payload.stimulusMcqs) {
+        pieces.push(normalizeForCompare(sub.stem));
+        if (Array.isArray(sub.statements)) {
+          pieces.push(...sub.statements.map((st) => normalizeForCompare(st)));
+        }
+        pieces.push(...sub.options.map((option) => normalizeForCompare(option)));
+      }
+    }
   } else if (type === "CQ" && isCqPayload(payload)) {
     for (const part of payload.parts) {
       pieces.push(normalizeForCompare(part.text));

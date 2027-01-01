@@ -5,6 +5,7 @@ import type {
   QuestionStatus,
   QuestionType,
 } from "@prisma/client";
+import { parseBoardYearParam } from "@/lib/board-questions";
 import { db } from "@/lib/db";
 import { decodeQuestionCursor, encodeQuestionCursor } from "@/lib/paper-queries";
 import {
@@ -20,7 +21,7 @@ import {
 
 export const LIBRARY_PAGE_SIZE = 12;
 
-export type LibraryOrigin = "mine" | "forked" | "global";
+export type LibraryOrigin = "mine" | "forked" | "global" | "board";
 
 export type LibraryFilters = {
   type: QuestionType;
@@ -31,6 +32,8 @@ export type LibraryFilters = {
   sourceType: string;
   difficulty: QuestionDifficulty | "";
   origin: LibraryOrigin;
+  boardName?: string;
+  boardYear?: string;
   from: string;
   to: string;
   q: string;
@@ -53,6 +56,10 @@ export type LibraryQuestionItem = {
   questionTypeKey: string | null;
   /** The imported Bengali type name (মেডহাবি), when the row came from there. */
   sourceType: string | null;
+  isBoardQuestion: boolean;
+  boardName: string | null;
+  boardYear: number | null;
+  examLevel: string | null;
   version: number;
   originQuestionId: string | null;
   institutionId: string | null;
@@ -95,6 +102,10 @@ const librarySelect = {
   source: true,
   questionTypeKey: true,
   sourceType: true,
+  isBoardQuestion: true,
+  boardName: true,
+  boardYear: true,
+  examLevel: true,
   originQuestionId: true,
   version: true,
   createdById: true,
@@ -129,6 +140,10 @@ function toItem(row: LibraryRow): LibraryQuestionItem | null {
     source: row.source,
     questionTypeKey: row.questionTypeKey,
     sourceType: row.sourceType,
+    isBoardQuestion: row.isBoardQuestion,
+    boardName: row.boardName,
+    boardYear: row.boardYear,
+    examLevel: row.examLevel,
     version: row.version,
     originQuestionId: row.originQuestionId,
     institutionId: row.institutionId,
@@ -174,6 +189,15 @@ export function libraryWhere(
   let origin: Prisma.QuestionWhereInput;
   if (filters.trash) {
     origin = { institutionId, ...own };
+  } else if (filters.origin === "board") {
+    const parsedYear = parseBoardYearParam(filters.boardYear);
+    origin = {
+      institutionId: null,
+      status: "PUBLISHED",
+      isBoardQuestion: true,
+      ...(filters.boardName ? { boardName: filters.boardName } : {}),
+      ...(parsedYear ? { boardYear: parsedYear } : {}),
+    };
   } else if (filters.origin === "global") {
     origin = { institutionId: null, status: "PUBLISHED" };
   } else if (filters.origin === "forked") {
@@ -314,6 +338,8 @@ export function emptyLibraryFilters(type: QuestionType = "MCQ"): LibraryFilters 
     sourceType: "",
     difficulty: "",
     origin: "mine",
+    boardName: "",
+    boardYear: "",
     from: "",
     to: "",
     q: "",
@@ -331,7 +357,9 @@ export function parseLibraryFilters(
   const type = pick("type").toUpperCase() === "CQ" ? "CQ" : "MCQ";
   const originRaw = pick("origin");
   const origin: LibraryOrigin =
-    originRaw === "global" || originRaw === "forked" ? originRaw : "mine";
+    originRaw === "global" || originRaw === "forked" || originRaw === "board"
+      ? originRaw
+      : "mine";
   const difficultyRaw = pick("difficulty").toUpperCase();
   const difficulty =
     difficultyRaw === "EASY" || difficultyRaw === "MEDIUM" || difficultyRaw === "HARD"
@@ -351,6 +379,8 @@ export function parseLibraryFilters(
     sourceType: pickedType.sourceType,
     difficulty,
     origin,
+    boardName: pick("boardName").slice(0, 60),
+    boardYear: pick("boardYear").slice(0, 10),
     from: pick("from"),
     to: pick("to"),
     q: pick("q").slice(0, 120),

@@ -128,6 +128,10 @@ export type PaperQuestionSearchItem = {
   /** The imported Bengali type name (মেডহাবি), when the row came from there. */
   sourceType: string | null;
   questionTypeKey: string | null;
+  isBoardQuestion?: boolean;
+  boardName?: string | null;
+  boardYear?: number | null;
+  examLevel?: string | null;
   hasMedia: boolean;
 };
 

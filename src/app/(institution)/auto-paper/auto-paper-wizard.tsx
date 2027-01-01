@@ -18,11 +18,14 @@ import {
   getAutoPaperChapters,
   getAutoPaperSubjects,
   type AutoGenerateCountScope,
+  type AutoPaperBoardFilter,
   type AutoPaperChapterOption,
   type AutoPaperLinkedType,
+  type AutoPaperSourceScope,
   type AutoPaperSubjectOption,
   type AutoPaperTypeBucket,
 } from "@/lib/auto-paper-actions";
+import { BANGLADESH_BOARDS } from "@/lib/board-questions";
 import { toBengaliDigits } from "@/lib/pdf/print-options";
 
 type ClassOption = {
@@ -58,6 +61,9 @@ export function AutoPaperWizard({ classes }: { classes: ClassOption[] }) {
   const [step, setStep] = React.useState<1 | 2>(1);
 
   // Step 1 state
+  const [sourceScope, setSourceScope] = React.useState<AutoPaperSourceScope>("all");
+  const [boardName, setBoardName] = React.useState<string>("");
+  const [boardYear, setBoardYear] = React.useState<string>("");
   const [openSection, setOpenSection] = React.useState<"class" | "subject" | "chapter">("class");
   const [classId, setClassId] = React.useState<string>("");
   const [subjects, setSubjects] = React.useState<AutoPaperSubjectOption[]>([]);
@@ -341,6 +347,45 @@ export function AutoPaperWizard({ classes }: { classes: ClassOption[] }) {
     locale,
   ]);
 
+  const currentBoardFilter = React.useMemo<AutoPaperBoardFilter>(
+    () => ({
+      scope: sourceScope,
+      boardName: sourceScope === "board_only" && boardName ? boardName : null,
+      boardYear:
+        sourceScope === "board_only" && boardYear
+          ? Number.parseInt(boardYear, 10) || null
+          : null,
+    }),
+    [sourceScope, boardName, boardYear],
+  );
+
+  const reloadForBoardFilter = React.useCallback(
+    async (nextFilter: AutoPaperBoardFilter) => {
+      if (!classId) return;
+      setLoadingSubjects(true);
+      try {
+        const list = await getAutoPaperSubjects(classId, nextFilter);
+        setSubjects(list);
+        if (subjectId) {
+          setLoadingChapters(true);
+          try {
+            const res = await getAutoPaperChapters(classId, subjectId, nextFilter);
+            setChapters(res.chapters);
+            setLinkedTypes(res.linkedTypes);
+            setSelectedChapterIds(
+              res.chapters.filter((c) => c.questionCount > 0).map((c) => c.id),
+            );
+          } finally {
+            setLoadingChapters(false);
+          }
+        }
+      } finally {
+        setLoadingSubjects(false);
+      }
+    },
+    [classId, subjectId],
+  );
+
   const handleSelectClass = async (id: string) => {
     const cls = classes.find((c) => c.id === id);
     const primary = (cls?.level ?? 10) <= 5;
@@ -356,7 +401,7 @@ export function AutoPaperWizard({ classes }: { classes: ClassOption[] }) {
     setOpenSection("subject");
     setLoadingSubjects(true);
     try {
-      const list = await getAutoPaperSubjects(id);
+      const list = await getAutoPaperSubjects(id, currentBoardFilter);
       setSubjects(list);
     } finally {
       setLoadingSubjects(false);
@@ -372,7 +417,7 @@ export function AutoPaperWizard({ classes }: { classes: ClassOption[] }) {
     setOpenSection("chapter");
     setLoadingChapters(true);
     try {
-      const res = await getAutoPaperChapters(classId, id);
+      const res = await getAutoPaperChapters(classId, id, currentBoardFilter);
       setChapters(res.chapters);
       setLinkedTypes(res.linkedTypes);
       setSelectedChapterIds(
@@ -421,6 +466,7 @@ export function AutoPaperWizard({ classes }: { classes: ClassOption[] }) {
         countScope,
         customCounts:
           paperType !== "MCQ" && mode === "custom" ? customCounts : undefined,
+        boardFilter: currentBoardFilter,
         setsCount,
         title: customTitle.trim() || undefined,
       });
@@ -531,13 +577,98 @@ export function AutoPaperWizard({ classes }: { classes: ClassOption[] }) {
       {/* STEP 1 */}
       {step === 1 && (
         <div className="space-y-4">
-          <div className="flex items-center gap-2">
-            <h2 className="text-base font-bold text-slate-900">
-              {t("Choose where to pick questions from")}
-            </h2>
-            <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-600">
-              {t("Required")}
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-bold text-slate-900">
+                {t("Choose where to pick questions from")}
+              </h2>
+              <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-600">
+                {t("Required")}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 shadow-2xs">
+                {(
+                  [
+                    { id: "all", label: t("All Global") },
+                    { id: "board_only", label: t("Board Questions Only") },
+                    { id: "non_board", label: t("Non-Board Global") },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      const nextBoard = opt.id === "board_only" ? boardName : "";
+                      const nextYear = opt.id === "board_only" ? boardYear : "";
+                      setSourceScope(opt.id);
+                      if (opt.id !== "board_only") {
+                        setBoardName("");
+                        setBoardYear("");
+                      }
+                      void reloadForBoardFilter({
+                        scope: opt.id,
+                        boardName: nextBoard || null,
+                        boardYear: nextYear ? Number.parseInt(nextYear, 10) || null : null,
+                      });
+                    }}
+                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                      sourceScope === opt.id
+                        ? "bg-[var(--brand)] text-[var(--brand-foreground)]"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              {sourceScope === "board_only" ? (
+                <>
+                  <select
+                    aria-label={t("Filter by board")}
+                    value={boardName}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setBoardName(val);
+                      void reloadForBoardFilter({
+                        scope: "board_only",
+                        boardName: val || null,
+                        boardYear: boardYear ? Number.parseInt(boardYear, 10) || null : null,
+                      });
+                    }}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+                  >
+                    <option value="">{t("All boards")}</option>
+                    {BANGLADESH_BOARDS.map((b) => (
+                      <option key={b.value} value={b.value}>
+                        {locale === "bn" ? b.labelBn : b.label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label={t("Filter by year")}
+                    value={boardYear}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setBoardYear(val);
+                      void reloadForBoardFilter({
+                        scope: "board_only",
+                        boardName: boardName || null,
+                        boardYear: val ? Number.parseInt(val, 10) || null : null,
+                      });
+                    }}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+                  >
+                    <option value="">{t("All years")}</option>
+                    {[2026, 2025, 2024, 2023].map((yr) => (
+                      <option key={yr} value={String(yr)}>
+                        {fmtNum(yr)}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              ) : null}
+            </div>
           </div>
 
           {/* 1. Select Class */}

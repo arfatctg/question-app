@@ -105,6 +105,10 @@ const searchSelect = {
   source: true,
   sourceType: true,
   questionTypeKey: true,
+  isBoardQuestion: true,
+  boardName: true,
+  boardYear: true,
+  examLevel: true,
   version: true,
   classId: true,
   subjectId: true,
@@ -145,6 +149,10 @@ function toSearchItem(row: SearchRow): PaperQuestionSearchItem | null {
     excerpt: payloadExcerpt(payload, 140),
     sourceType: row.sourceType,
     questionTypeKey: row.questionTypeKey,
+    isBoardQuestion: row.isBoardQuestion,
+    boardName: row.boardName,
+    boardYear: row.boardYear,
+    examLevel: row.examLevel,
     hasMedia: row._count.media > 0,
   };
 }
@@ -173,7 +181,9 @@ export async function searchPaperQuestions(input: {
   chapterId?: string | null;
   questionTypeKey?: string | null;
   sourceType?: string | null;
-  bank?: "all" | "global" | "library";
+  bank?: "all" | "global" | "board" | "library";
+  boardName?: string | null;
+  boardYear?: number | null;
   cursor?: string | null;
 }): Promise<PaperQuestionSearchResponse> {
   const needle = input.q?.trim().slice(0, 120) ?? "";
@@ -187,19 +197,27 @@ export async function searchPaperQuestions(input: {
       ? {}
       : { createdById: input.viewer.userId };
   const bankVisibility: Prisma.QuestionWhereInput =
-    input.bank === "global"
-      ? { institutionId: null, status: "PUBLISHED" }
-      : input.bank === "library"
-        ? {
-            institutionId: input.institutionId,
-            status: { in: ["PUBLISHED", "DRAFT"] },
-            ...ownFilter,
-          }
-        : questionVisibilityWhere(
-            input.viewer,
-            input.questionScope,
-            input.institutionId,
-          );
+    input.bank === "board"
+      ? {
+          institutionId: null,
+          status: "PUBLISHED",
+          isBoardQuestion: true,
+          ...(input.boardName ? { boardName: input.boardName } : {}),
+          ...(input.boardYear ? { boardYear: input.boardYear } : {}),
+        }
+      : input.bank === "global"
+        ? { institutionId: null, status: "PUBLISHED" }
+        : input.bank === "library"
+          ? {
+              institutionId: input.institutionId,
+              status: { in: ["PUBLISHED", "DRAFT"] },
+              ...ownFilter,
+            }
+          : questionVisibilityWhere(
+              input.viewer,
+              input.questionScope,
+              input.institutionId,
+            );
 
   const filters: Prisma.QuestionWhereInput[] = [bankVisibility];
   if (cursor) {

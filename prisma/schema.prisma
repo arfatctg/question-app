@@ -632,6 +632,14 @@ model Question {
   source           String?
   /** Original taxonomy label from the source bank (e.g. medhabi "পত্র লিখন"); null for authored rows. */
   sourceType       String?
+  /** True when imported from an official Bangladesh Board Exam paper (SSC/HSC). */
+  isBoardQuestion  Boolean             @default(false)
+  /** Board name in English (e.g. "Dhaka Board", "Rajshahi Board", "All Boards"). */
+  boardName        String?
+  /** Board exam year (e.g. 2026, 2025, 2023). */
+  boardYear        Int?
+  /** Exam level label (e.g. "SSC", "HSC"). */
+  examLevel        String?
   originQuestionId String?
   createdById      String?
   version          Int                 @default(1)
@@ -659,6 +667,8 @@ model Question {
   @@index([classSubjectId, type, fingerprint])
   @@index([classSubjectId, groupKind])
   @@index([classSubjectId, questionTypeKey])
+  @@index([isBoardQuestion, boardName, boardYear])
+  @@index([classSubjectId, isBoardQuestion, boardYear])
   @@index([sourceType])
   @@index([lessonId])
   @@index([createdById])

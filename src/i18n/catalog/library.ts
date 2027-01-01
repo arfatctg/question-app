@@ -398,4 +398,39 @@ export const library = {
   "That page is no longer available.": "ওই পৃষ্ঠাটি আর পাওয়া যাচ্ছে না।",
   "Thanks — the platform team will check this text.":
     "ধন্যবাদ — প্ল্যাটফর্ম দল এই লেখাটি দেখে নেবে।",
+
+  // Board Questions
+  "Board": "বোর্ড",
+  "Board Papers": "বোর্ড প্রশ্নপত্র",
+  "Browse Questions": "প্রশ্ন ব্রাউজ করুন",
+  "All boards": "সকল বোর্ড",
+  "Year": "সাল",
+  "Board Only": "শুধু বোর্ড প্রশ্ন",
+  "All Global": "সকল গ্লোবাল",
+  "Regular Global": "সাধারণ গ্লোবাল",
+  "Board Questions Only": "শুধু বোর্ড প্রশ্ন",
+  "Non-Board Global": "সাধারণ গ্লোবাল প্রশ্ন",
+  "Create Paper": "প্রশ্নপত্র তৈরি করুন",
+  "Creating paper…": "প্রশ্নপত্র তৈরি হচ্ছে…",
+  "View Questions": "প্রশ্ন দেখুন",
+  "No board questions match these filters.":
+    "এই ফিল্টারের সাথে কোনো বোর্ড প্রশ্ন মেলেনি।",
+  "No board papers found for the selected filters.":
+    "নির্বাচিত ফিল্টারের জন্য কোনো বোর্ড প্রশ্নপত্র পাওয়া যায়নি।",
+  "Browse past SSC & HSC board exam questions by board, year, and chapter — or clone a full board set into an editable paper.":
+    "বোর্ড, সাল ও অধ্যায় অনুযায়ী বিগত এসএসসি ও এইচএসসি বোর্ড পরীক্ষার প্রশ্ন দেখুন — অথবা সম্পূর্ণ বোর্ড সেট থেকে সরাসরি প্রশ্নপত্র তৈরি করুন।",
+  "Could not load board questions. Try again.":
+    "বোর্ড প্রশ্ন লোড করা যায়নি। আবার চেষ্টা করুন।",
+  "Select all visible": "দৃশ্যমান সব নির্বাচন করুন",
+  "Paper created from board set.": "বোর্ড সেট থেকে প্রশ্নপত্র তৈরি হয়েছে।",
+  "Could not create paper from board set.":
+    "বোর্ড সেট থেকে প্রশ্নপত্র তৈরি করা যায়নি।",
+  "Filter by board": "বোর্ড অনুযায়ী ফিল্টার",
+  "Filter by year": "সাল অনুযায়ী ফিল্টার",
+  "Board exam": "বোর্ড পরীক্ষা",
+  "All sources": "সব উৎস",
+  "Test Papers": "টেস্ট পেপার্স",
+  "Test Paper": "টেস্ট পেপার",
+  "Test Papers Only": "শুধু টেস্ট পেপার",
+  "Board & Test Papers": "বোর্ড ও টেস্ট পেপার",
 };

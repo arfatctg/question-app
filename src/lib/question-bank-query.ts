@@ -1,4 +1,5 @@
 import type { Prisma, QuestionStatus, QuestionType } from "@prisma/client";
+import { parseBoardYearParam } from "@/lib/board-questions";
 import { db } from "@/lib/db";
 import { parseQuestionTypeFilter } from "@/lib/question-type-filter";
 import { curriculumClassIds } from "@/lib/taxonomy-alias";
@@ -15,6 +16,9 @@ export type GlobalQuestionFilters = {
   chapterId: string;
   questionTypeKey: string;
   sourceType: string;
+  boardScope: "" | "board" | "regular";
+  boardName: string;
+  boardYear: string;
 };
 
 function first(value: string | string[] | undefined) {
@@ -30,6 +34,11 @@ export function readGlobalQuestionFilters(
   const pickedType = questionType
     ? parseQuestionTypeFilter(questionType)
     : { questionTypeKey: "", sourceType: first(params.sourceType).slice(0, 80) };
+  const rawBoardScope = first(params.boardScope);
+  const boardScope: "" | "board" | "regular" =
+    rawBoardScope === "board" || rawBoardScope === "regular"
+      ? rawBoardScope
+      : "";
   return {
     q: first(params.q),
     type: TYPE_VALUES.includes(typeParam) ? typeParam : undefined,
@@ -39,6 +48,9 @@ export function readGlobalQuestionFilters(
     chapterId: first(params.chapterId),
     questionTypeKey: pickedType.questionTypeKey,
     sourceType: pickedType.sourceType,
+    boardScope,
+    boardName: first(params.boardName).slice(0, 60),
+    boardYear: first(params.boardYear).slice(0, 10),
   };
 }
 
@@ -69,6 +81,8 @@ export async function buildGlobalQuestionWhere(
     if (chapter) chapterId = chapter.id;
   }
 
+  const parsedBoardYear = parseBoardYearParam(filters.boardYear);
+
   return {
     institutionId: null,
     deletedAt: null,
@@ -82,6 +96,15 @@ export async function buildGlobalQuestionWhere(
       ? { questionTypeKey: filters.questionTypeKey }
       : {}),
     ...(filters.sourceType ? { sourceType: filters.sourceType } : {}),
+    ...(filters.boardScope === "board"
+      ? {
+          isBoardQuestion: true,
+          ...(filters.boardName ? { boardName: filters.boardName } : {}),
+          ...(parsedBoardYear ? { boardYear: parsedBoardYear } : {}),
+        }
+      : filters.boardScope === "regular"
+        ? { isBoardQuestion: false }
+        : {}),
     ...(filters.q
       ? { searchText: { contains: filters.q, mode: "insensitive" as const } }
       : {}),

@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { BANGLADESH_BOARDS, formatBoardYearBadge } from "@/lib/board-questions";
 import { typeLabelFor } from "@/lib/paper-groups";
 import { QUESTION_STATUS_META, isCqPayload } from "@/lib/questions";
 import { restoreLibraryQuestion } from "@/lib/library-actions";
@@ -81,12 +82,19 @@ const ORIGINS = [
   { value: "mine", key: "My questions" },
   { value: "forked", key: "Custom copies" },
   { value: "global", key: "Global bank" },
+  { value: "board", key: "Board Questions" },
 ] satisfies { value: LibraryOrigin; key: MessageKey }[];
 
 function buildQuery(filters: LibraryFilters) {
   const params = new URLSearchParams();
   params.set("type", filters.type);
   if (filters.origin !== "mine") params.set("origin", filters.origin);
+  if (filters.origin === "board" && filters.boardName) {
+    params.set("boardName", filters.boardName);
+  }
+  if (filters.origin === "board" && filters.boardYear) {
+    params.set("boardYear", filters.boardYear);
+  }
   if (filters.classId) params.set("classId", filters.classId);
   if (filters.subjectId) params.set("subjectId", filters.subjectId);
   if (filters.lessonId) params.set("lessonId", filters.lessonId);
@@ -342,6 +350,8 @@ export function LibraryWorkspace({
     filters.from,
     filters.to,
     filters.origin !== "mine" ? filters.origin : "",
+    filters.boardName,
+    filters.boardYear,
   ].filter(Boolean).length;
 
   function clearFilters() {
@@ -353,6 +363,8 @@ export function LibraryWorkspace({
       sourceType: "",
       difficulty: "",
       origin: "mine",
+      boardName: "",
+      boardYear: "",
       from: "",
       to: "",
       q: "",
@@ -589,7 +601,16 @@ export function LibraryWorkspace({
                           {difficulty ? (
                             <Badge variant="muted">{t(difficulty.key)}</Badge>
                           ) : null}
-                          {item.isGlobal ? (
+                          {item.isBoardQuestion ? (
+                            <Badge variant="success">
+                              {formatBoardYearBadge(
+                                item.boardName,
+                                item.boardYear,
+                                bengali,
+                                item.source,
+                              ) ?? t("Board")}
+                            </Badge>
+                          ) : item.isGlobal ? (
                             <Badge variant="brand">{t("Global")}</Badge>
                           ) : item.originQuestionId ? (
                             <Badge variant="success">{t("Custom copy")}</Badge>
@@ -722,9 +743,15 @@ export function LibraryWorkspace({
             <FilterSelect
               label={t("Source")}
               value={filters.origin}
-              onChange={(value) =>
-                patch({ origin: (value || "mine") as LibraryOrigin })
-              }
+              onChange={(value) => {
+                const nextOrigin = (value || "mine") as LibraryOrigin;
+                patch({
+                  origin: nextOrigin,
+                  ...(nextOrigin !== "board"
+                    ? { boardName: "", boardYear: "" }
+                    : {}),
+                });
+              }}
               options={ORIGINS.map((entry) => ({
                 value: entry.value,
                 label: t(entry.key),
@@ -732,6 +759,31 @@ export function LibraryWorkspace({
               placeholder={t("My questions")}
               disabled={filters.trash}
             />
+
+            {filters.origin === "board" && !filters.trash ? (
+              <>
+                <FilterSelect
+                  label={t("Board")}
+                  value={filters.boardName ?? ""}
+                  onChange={(value) => patch({ boardName: value })}
+                  options={BANGLADESH_BOARDS.map((b) => ({
+                    value: b.value,
+                    label: bengali ? b.labelBn : b.label,
+                  }))}
+                  placeholder={t("All boards")}
+                />
+                <FilterSelect
+                  label={t("Year")}
+                  value={filters.boardYear ?? ""}
+                  onChange={(value) => patch({ boardYear: value })}
+                  options={[2026, 2025, 2024, 2023].map((yr) => ({
+                    value: String(yr),
+                    label: String(yr),
+                  }))}
+                  placeholder={t("All years")}
+                />
+              </>
+            ) : null}
 
             <FilterSelect
               label={t("Class")}
