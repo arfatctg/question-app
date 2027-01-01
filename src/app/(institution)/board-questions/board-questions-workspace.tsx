@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   BookOpenCheck,
@@ -12,6 +13,7 @@ import {
   GraduationCap,
   Layers,
   Loader2,
+  Lock,
   Plus,
   RotateCcw,
   Search,
@@ -42,6 +44,11 @@ import {
   formatBoardYearBadge,
 } from "@/lib/board-questions";
 import { typeLabelFor, type PaperGroupTypeLabel } from "@/lib/paper-groups";
+import {
+  isClassInPlanScope,
+  isSubjectPairInPlanScope,
+  type PlanClassScope,
+} from "@/lib/plan-pricing";
 import { toBengaliDigits } from "@/lib/pdf/print-options";
 import { cn } from "@/lib/utils";
 
@@ -80,6 +87,7 @@ function buildParams(
 
 export function BoardQuestionsWorkspace({
   facets,
+  planScope,
   initialTab,
   initialFilters,
   initialPapers,
@@ -90,6 +98,7 @@ export function BoardQuestionsWorkspace({
   canCreatePaper,
 }: {
   facets: BoardFacetsResult;
+  planScope: PlanClassScope;
   initialTab: "papers" | "test_papers" | "questions";
   initialFilters: BoardQuestionFilters;
   initialPapers: BoardPapersPageResult;
@@ -451,10 +460,40 @@ export function BoardQuestionsWorkspace({
     });
   }
 
+  const classById = React.useMemo(
+    () => new Map(facets.classes.map((c) => [c.id, c])),
+    [facets.classes],
+  );
+
+  const isClassAllowed = React.useCallback(
+    (classId: string) => {
+      const cls = classById.get(classId);
+      if (!cls) return false;
+      return isClassInPlanScope(planScope, cls);
+    },
+    [classById, planScope],
+  );
+
+  const isPairAllowed = React.useCallback(
+    (classId: string, subjectId: string, classLevel?: number) => {
+      const cls = classById.get(classId) ?? (classLevel != null ? { id: classId, level: classLevel } : null);
+      if (!cls) return false;
+      return isSubjectPairInPlanScope(planScope, cls, subjectId);
+    },
+    [classById, planScope],
+  );
+
+  const hasLockedClasses = React.useMemo(
+    () => planScope.noActivePlan || classOptions.some((c) => !isClassInPlanScope(planScope, c)),
+    [planScope, classOptions],
+  );
+
   function selectAllVisible() {
     setSelected((prev) => {
       const next = new Set(prev);
-      for (const q of questions) next.add(q.id);
+      for (const q of questions) {
+        if (isPairAllowed(q.classId, q.subjectId)) next.add(q.id);
+      }
       return next;
     });
   }
@@ -622,11 +661,15 @@ export function BoardQuestionsWorkspace({
             className="h-10 rounded-xl border border-border bg-surface px-3 text-xs font-medium text-foreground"
           >
             <option value="">{t("All classes")}</option>
-            {classOptions.map((c) => (
-              <option key={c.id} value={c.id}>
-                {pickLabel(bengali, c.name, c.nameBn)}
-              </option>
-            ))}
+            {classOptions.map((c) => {
+              const allowed = isClassInPlanScope(planScope, c);
+              return (
+                <option key={c.id} value={c.id} disabled={!allowed}>
+                  {allowed ? "" : "🔒 "}
+                  {pickLabel(bengali, c.name, c.nameBn)}
+                </option>
+              );
+            })}
           </select>
 
           <select
@@ -645,11 +688,21 @@ export function BoardQuestionsWorkspace({
             disabled={subjectOptions.length === 0}
           >
             <option value="">{t("All subjects")}</option>
-            {subjectOptions.map((s) => (
-              <option key={s.id} value={s.id}>
-                {pickLabel(bengali, s.name, s.nameBn)}
-              </option>
-            ))}
+            {subjectOptions.map((s) => {
+              const allowed = filters.classId
+                ? isPairAllowed(filters.classId, s.id)
+                : classOptions.some(
+                    (c) =>
+                      isClassInPlanScope(planScope, c) &&
+                      isSubjectPairInPlanScope(planScope, c, s.id),
+                  );
+              return (
+                <option key={s.id} value={s.id} disabled={!allowed}>
+                  {allowed ? "" : "🔒 "}
+                  {pickLabel(bengali, s.name, s.nameBn)}
+                </option>
+              );
+            })}
           </select>
 
           <select
@@ -767,6 +820,23 @@ export function BoardQuestionsWorkspace({
             ) : null}
           </div>
         ) : null}
+
+        {hasLockedClasses ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-surface/60 px-3 py-2 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <Lock className="size-3.5 shrink-0" aria-hidden="true" />
+              {planScope.noActivePlan
+                ? t("No active plan found. Activate a plan or trial to unlock classes.")
+                : t("Locked classes and subjects are outside your current plan.")}
+            </span>
+            <Link
+              href="/settings/subscription"
+              className="font-semibold text-brand-700 hover:underline"
+            >
+              {t("Upgrade plan")}
+            </Link>
+          </div>
+        ) : null}
       </Card>
 
       {/* TAB 1 & 2: BOARD PAPERS / TEST PAPERS GRID */}
@@ -799,14 +869,24 @@ export function BoardQuestionsWorkspace({
                     )
                   : paper.sourceName ?? paper.boardName;
               const isCreating = creatingKey === paper.key;
+              const locked = !isPairAllowed(paper.classId, paper.subjectId, paper.classLevel);
               return (
                 <Card
                   key={paper.key}
-                  className="flex flex-col justify-between gap-3.5 rounded-2xl border border-border/80 bg-white p-4 shadow-2xs transition hover:border-brand/40"
+                  className={cn(
+                    "flex flex-col justify-between gap-3.5 rounded-2xl border border-border/80 bg-white p-4 shadow-2xs transition",
+                    locked ? "opacity-75" : "hover:border-brand/40",
+                  )}
                 >
                   <div className="flex flex-col gap-2">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        {locked ? (
+                          <Badge variant="muted" className="gap-1">
+                            <Lock className="size-3" aria-hidden="true" />
+                            {t("Locked")}
+                          </Badge>
+                        ) : null}
                         {paper.examLevel ? (
                           <Badge variant="brand">{paper.examLevel}</Badge>
                         ) : null}
@@ -854,9 +934,10 @@ export function BoardQuestionsWorkspace({
                       variant="outline"
                       size="sm"
                       className="flex-1"
+                      disabled={locked}
                       onClick={() => openPaperQuestions(paper)}
                     >
-                      <Eye className="size-3.5" />
+                      {locked ? <Lock className="size-3.5" /> : <Eye className="size-3.5" />}
                       {t("View Questions")}
                     </Button>
                     {canCreatePaper ? (
@@ -864,11 +945,13 @@ export function BoardQuestionsWorkspace({
                         variant="brand"
                         size="sm"
                         className="flex-1"
-                        disabled={Boolean(creatingKey)}
+                        disabled={locked || Boolean(creatingKey)}
                         onClick={() => void handleCloneBoardPaper(paper)}
                       >
                         {isCreating ? (
                           <Loader2 className="size-3.5 animate-spin" />
+                        ) : locked ? (
+                          <Lock className="size-3.5" />
                         ) : (
                           <FilePlus2 className="size-3.5" />
                         )}
@@ -960,6 +1043,7 @@ export function BoardQuestionsWorkspace({
               <ul className="flex flex-col gap-3">
                 {questions.map((item) => {
                   const isSelected = selected.has(item.id);
+                  const itemLocked = !isPairAllowed(item.classId, item.subjectId);
                   const badge = formatBoardYearBadge(
                     item.boardName,
                     item.boardYear,
@@ -977,6 +1061,7 @@ export function BoardQuestionsWorkspace({
                       <Card
                         className={cn(
                           "flex items-start gap-3 rounded-2xl border border-border/80 bg-white p-4 shadow-2xs transition",
+                          itemLocked && "opacity-75",
                           isSelected && "border-brand/50 bg-brand-50/25",
                         )}
                       >
@@ -984,6 +1069,7 @@ export function BoardQuestionsWorkspace({
                           <span className="pt-1">
                             <Checkbox
                               checked={isSelected}
+                              disabled={itemLocked}
                               onCheckedChange={() => toggleSelected(item.id)}
                               aria-label={t("Select question")}
                             />
@@ -992,6 +1078,12 @@ export function BoardQuestionsWorkspace({
                         <div className="flex min-w-0 flex-1 flex-col gap-2.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-1.5">
+                              {itemLocked ? (
+                                <Badge variant="muted" className="gap-1">
+                                  <Lock className="size-3" aria-hidden="true" />
+                                  {t("Locked")}
+                                </Badge>
+                              ) : null}
                               {badge ? (
                                 <Badge variant="success">{badge}</Badge>
                               ) : null}

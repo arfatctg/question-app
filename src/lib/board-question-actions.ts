@@ -10,7 +10,9 @@ import { buildQuestionSnapshot } from "@/lib/paper-queries";
 import { clampItemMarks, MAX_PAPER_ITEMS } from "@/lib/paper-utils";
 import { toBengaliDigits } from "@/lib/pdf/print-options";
 import { PERMISSIONS } from "@/lib/permissions";
+import { isSubjectPairInPlanScope } from "@/lib/plan-pricing";
 import { consumePaperCredit, paperCapacity } from "@/lib/quota";
+import { getSubscriptionClassScope } from "@/lib/subscription-access";
 import { curriculumClassIds } from "@/lib/taxonomy-alias";
 import { can, requireTenant } from "@/lib/tenant";
 
@@ -54,6 +56,14 @@ export async function createPaperFromBoardSet(input: {
   ]);
   if (!cls || !subject) {
     return { ok: false, error: t("Could not create paper from board set.") };
+  }
+
+  const planScope = await getSubscriptionClassScope(tenant.institution.id);
+  if (!isSubjectPairInPlanScope(planScope, cls, subject.id)) {
+    return {
+      ok: false,
+      error: t("This class or subject is outside your current plan."),
+    };
   }
 
   const capacity = await paperCapacity(tenant.institution.id, 1, {

@@ -10,6 +10,7 @@ import {
 } from "@/lib/board-question-queries";
 import { PERMISSIONS } from "@/lib/permissions";
 import { loadActiveSectionTypes } from "@/lib/section-types";
+import { getSubscriptionClassScope } from "@/lib/subscription-access";
 import { can, requireTenant } from "@/lib/tenant";
 import { BoardQuestionsWorkspace } from "./board-questions-workspace";
 
@@ -41,7 +42,7 @@ export default async function BoardQuestionsPage({
         : "papers";
   const enabledLevels = tenant.institution.enabledClassLevels;
 
-  const [facets, initialPapersPage, initialTestPapersPage, initialQuestions, sectionTypes] =
+  const [facets, initialPapersPage, initialTestPapersPage, initialQuestions, sectionTypes, planScope] =
     await Promise.all([
       getBoardFacets(enabledLevels),
       listBoardPaperSets({
@@ -57,11 +58,13 @@ export default async function BoardQuestionsPage({
         filters: initialFilters,
       }),
       loadActiveSectionTypes(),
+      getSubscriptionClassScope(tenant.institutionId),
     ]);
 
   return (
     <BoardQuestionsWorkspace
       facets={facets}
+      planScope={planScope}
       initialTab={initialTab}
       initialFilters={initialFilters}
       initialPapers={initialPapersPage}
