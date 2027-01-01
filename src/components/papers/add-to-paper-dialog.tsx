@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { MathText } from "@/components/ui/math-text";
 import {
   Select,
   SelectContent,
@@ -337,10 +338,12 @@ export function AddToPaperDialog({
 
   return (
     <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{t("Add to paper")}</DialogTitle>
-          <DialogDescription>
+      <DialogContent className="flex max-h-[88vh] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+        <DialogHeader className="shrink-0 border-b border-border/60 bg-gradient-to-b from-surface/60 to-white px-6 py-4 pr-12">
+          <DialogTitle className="text-lg font-bold tracking-tight">
+            {t("Add to paper")}
+          </DialogTitle>
+          <DialogDescription className="text-xs sm:text-sm">
             {step === "exam"
               ? t(
                   "Choose the exam these questions belong to. Only open exams with a slot for these subjects are listed.",
@@ -353,6 +356,7 @@ export function AddToPaperDialog({
           </DialogDescription>
         </DialogHeader>
 
+        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-6 py-4">
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" />
@@ -370,10 +374,10 @@ export function AddToPaperDialog({
             locale={locale}
           />
         ) : step === "targets" && exam ? (
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface/70 px-3 py-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium">{exam.name}</span>
+          <div className="flex min-w-0 flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/60 bg-surface/60 px-3.5 py-2.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <span className="truncate text-sm font-semibold">{exam.name}</span>
                 <Badge variant={EXAM_BADGE[exam.status]}>
                   {t.text(EXAM_STATUS_LABEL[exam.status])}
                 </Badge>
@@ -394,19 +398,19 @@ export function AddToPaperDialog({
             </div>
 
             {scan ? (
-              <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border/70 p-4">
+              <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-brand/25 bg-brand-50/35 p-3.5 transition hover:border-brand/40">
                 <input
                   type="checkbox"
-                  className="mt-0.5 size-4 accent-brand-700"
+                  className="mt-0.5 size-4 shrink-0 accent-brand-700"
                   checked={addToLibrary}
                   onChange={(event) => setAddToLibrary(event.target.checked)}
                   disabled={busy}
                 />
-                <span className="flex flex-col gap-0.5">
-                  <span className="text-sm font-medium">
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-sm font-semibold">
                     {t("Also save to My Library")}
                   </span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-xs leading-relaxed text-muted-foreground">
                     {t(
                       "Untick to keep these questions only in the papers. Questions no paper uses are removed after 30 days.",
                     )}
@@ -425,10 +429,10 @@ export function AddToPaperDialog({
               return (
                 <div
                   key={group.key}
-                  className="flex flex-col gap-3 rounded-2xl border border-border/70 p-4"
+                  className="flex min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-border/70 bg-white p-4 shadow-2xs"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium">
+                    <span className="text-sm font-semibold">
                       {group.className} · {group.subjectName}
                     </span>
                     <Badge variant="outline">
@@ -442,13 +446,13 @@ export function AddToPaperDialog({
                     </span>
                   </div>
 
-                  <ul className="flex flex-col gap-1">
+                  <ul className="flex min-w-0 flex-col gap-1">
                     {group.questions.slice(0, 3).map((question) => (
                       <li
                         key={question.id}
-                        className="truncate text-xs text-muted-foreground"
+                        className="line-clamp-1 break-all text-xs text-muted-foreground"
                       >
-                        — {question.excerpt || t("Untitled question")}
+                        — <MathText text={question.excerpt || t("Untitled question")} />
                       </li>
                     ))}
                     {group.questions.length > 3 ? (
@@ -651,8 +655,9 @@ export function AddToPaperDialog({
             ) : null}
           </div>
         ) : null}
+        </div>
 
-        <DialogFooter className="gap-2">
+        <DialogFooter className="shrink-0 gap-2 border-t border-border/60 bg-white/95 px-6 py-3.5 backdrop-blur-sm">
           {step === "done" ? (
             <Button variant="brand" onClick={onDone}>
               {t("Done")}
