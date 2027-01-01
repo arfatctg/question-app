@@ -294,7 +294,6 @@ function ExamForm({
     if (removing) {
       const next = selectedClasses.filter((item) => item !== classId);
       setSelectedClasses(next);
-      prunePaperTypes(next);
       setCells((existing) => {
         const map = new Map(existing);
         for (const key of map.keys()) {
@@ -327,7 +326,6 @@ function ExamForm({
     const finalIds = [...new Set([...preservedLocked, ...allowedNext])];
     setSelectedClasses(finalIds);
     setInspectedClassId(allowedNext[0] ?? finalIds[0] ?? null);
-    prunePaperTypes(finalIds);
     setCells((existing) => {
       const map = new Map<string, { classId: string; subjectId: string }>();
       for (const [key, cell] of existing) {
