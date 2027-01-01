@@ -49,8 +49,8 @@ export type PaperPrintOptions = {
 
 export const defaultPrintOptions: PaperPrintOptions = {
   answers: "none",
-  labels: "en",
-  numerals: "en",
+  labels: "bn",
+  numerals: "bn",
   watermark: true,
   showLogo: false,
   showStudentBox: false,

@@ -164,6 +164,30 @@ export function SectionTypeFields({
             required
           />
         </Field>
+        <Field
+          label={t("How the group is numbered")}
+          htmlFor={row ? `sdisplay-${row.id}` : "sdisplay"}
+        >
+          <Select
+            name="defaultGroupDisplay"
+            defaultValue={row?.defaultGroupDisplay ?? "list"}
+          >
+            <SelectTrigger id={row ? `sdisplay-${row.id}` : "sdisplay"}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="list">
+                {t("Number each question separately")}
+              </SelectItem>
+              <SelectItem value="grouped">
+                {t("One number for the whole group")}
+              </SelectItem>
+              <SelectItem value="inline">
+                {t("Inline (comma-separated under one number)")}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </Field>
         <Field label={t("Order")} htmlFor={row ? `sorder-${row.id}` : "sorder"}>
           <Input
             id={row ? `sorder-${row.id}` : "sorder"}

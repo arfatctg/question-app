@@ -338,6 +338,7 @@ export type GroupKindDef = {
   shape: GroupShape;
   perItemMarks: number;
   defaultChoose: number;
+  defaultGroupDisplay?: "list" | "grouped" | "inline";
 };
 
 /** One class+subject pair a section type is offered for. */

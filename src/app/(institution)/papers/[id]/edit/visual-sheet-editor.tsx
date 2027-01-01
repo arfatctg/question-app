@@ -36,6 +36,7 @@ import {
   isGapFillGroup,
   isGroupBlock,
   isGroupedGroup,
+  inlineItemHtml,
   isMatchingColumnsGroup,
   isPartGroup,
   isPassageGroup,
@@ -852,25 +853,49 @@ export function VisualSheetEditor({
                       </Button>
                     ) : null}
                   </div>
-                  <div className="space-y-1 pl-5">
-                    {group.items.map((item) => (
-                      <React.Fragment key={item.questionId}>
-                        {partsBefore(
-                          groups,
-                          placements,
-                          group.key,
-                          item.questionId,
-                        ).map((part) => (
-                          <div key={part.key}>{partBanner(part)}</div>
-                        ))}
-                        {renderQuestion(
-                          item,
-                          `(${numbering.sub.get(item.questionId) ?? ""})`,
-                          !group.hideMarks,
-                        )}
-                      </React.Fragment>
-                    ))}
-                  </div>
+                  {group.display === "inline" ? (
+                    <div className="pl-5 text-sm leading-relaxed">
+                      {group.items.map((item, idx) => (
+                        <React.Fragment key={item.questionId}>
+                          {partsBefore(
+                            groups,
+                            placements,
+                            group.key,
+                            item.questionId,
+                          ).map((part) => (
+                            <div key={part.key}>{partBanner(part)}</div>
+                          ))}
+                          {idx > 0 ? ", " : null}
+                          <EditableHtml
+                            html={inlineItemHtml(item.snapshot.payload)}
+                            editable={false}
+                            onCommit={() => {}}
+                            inline
+                          />
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="space-y-1 pl-5">
+                      {group.items.map((item) => (
+                        <React.Fragment key={item.questionId}>
+                          {partsBefore(
+                            groups,
+                            placements,
+                            group.key,
+                            item.questionId,
+                          ).map((part) => (
+                            <div key={part.key}>{partBanner(part)}</div>
+                          ))}
+                          {renderQuestion(
+                            item,
+                            `(${numbering.sub.get(item.questionId) ?? ""})`,
+                            !group.hideMarks,
+                          )}
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  )}
                 </section>
               );
             }

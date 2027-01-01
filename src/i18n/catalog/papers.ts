@@ -130,6 +130,10 @@ export const papers = {
   "One number for the whole group": "পুরো গ্রুপের জন্য একটি নম্বর",
   "The title becomes the main question; questions print as (a), (b) … with one marks total.":
     "শিরোনামটিই মূল প্রশ্ন হবে; প্রশ্নগুলো (ক), (খ) … হিসেবে ছাপা হবে এবং একসাথে মোট নম্বর থাকবে।",
+  "Inline (comma-separated under one number)":
+    "এক লাইনে (এক নম্বরের নিচে কমা দিয়ে আলাদা)",
+  "The title becomes the main question; items print inline separated by commas with one marks total.":
+    "শিরোনামটিই মূল প্রশ্ন হবে; আইটেমগুলো কমা দিয়ে আলাদা হয়ে একই লাইনে ছাপা হবে এবং একসাথে মোট নম্বর থাকবে।",
   "Duplicate": "পুনরাবৃত্ত",
   "In this paper": "এই প্রশ্নপত্রে",
   "No questions yet": "এখনো কোনো প্রশ্ন নেই",

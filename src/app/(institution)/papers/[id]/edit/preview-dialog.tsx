@@ -20,6 +20,7 @@ import {
   groupNumbering,
   isGapFillGroup,
   isGroupedGroup,
+  inlineItemHtml,
   isMatchingColumnsGroup,
   isPartGroup,
   isPunctuationGroup,
@@ -29,6 +30,7 @@ import {
   partsBefore,
   type PaperGroup,
 } from "@/lib/paper-groups";
+import { sanitizeRichHtml } from "@/lib/questions";
 import { cn } from "@/lib/utils";
 import type { PaperBuilderItem } from "@/lib/paper-types";
 
@@ -178,37 +180,63 @@ export function PreviewDialog({
                         {groupMarksFormula(group, format)}
                       </span>
                     </div>
-                    <ol className="flex flex-col pl-6">
-                      {group.items.map((item) => (
-                        <React.Fragment key={item.questionId}>
-                          {partsBefore(
-                            groups,
-                            placements,
-                            group.key,
-                            item.questionId,
-                          ).map((part) => (
-                            <li key={part.key} className="list-none">
-                              {partBanner(part)}
+                    {group.display === "inline" ? (
+                      <div className="pl-6 text-sm leading-relaxed">
+                        {group.items.map((item, idx) => (
+                          <React.Fragment key={item.questionId}>
+                            {partsBefore(
+                              groups,
+                              placements,
+                              group.key,
+                              item.questionId,
+                            ).map((part) => (
+                              <div key={part.key}>{partBanner(part)}</div>
+                            ))}
+                            {idx > 0 ? ", " : null}
+                            <span
+                              className="inline [&_p]:inline [&_p]:m-0"
+                              dangerouslySetInnerHTML={{
+                                __html: sanitizeRichHtml(
+                                  inlineItemHtml(item.snapshot.payload),
+                                ),
+                              }}
+                            />
+                          </React.Fragment>
+                        ))}
+                      </div>
+                    ) : (
+                      <ol className="flex flex-col pl-6">
+                        {group.items.map((item) => (
+                          <React.Fragment key={item.questionId}>
+                            {partsBefore(
+                              groups,
+                              placements,
+                              group.key,
+                              item.questionId,
+                            ).map((part) => (
+                              <li key={part.key} className="list-none">
+                                {partBanner(part)}
+                              </li>
+                            ))}
+                            <li className="flex gap-3">
+                              <span className="w-8 shrink-0 text-sm font-medium text-muted-foreground">
+                                ({numbering.sub.get(item.questionId) ?? ""})
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <QuestionBody
+                                  payload={item.snapshot.payload}
+                                  showAnswers={showAnswers}
+                                  language={item.snapshot.language}
+                                  showMarks={!group.hideMarks}
+                                  marks={item.marks}
+                                  questionTypeKey={item.snapshot.questionTypeKey}
+                                />
+                              </div>
                             </li>
-                          ))}
-                          <li className="flex gap-3">
-                            <span className="w-8 shrink-0 text-sm font-medium text-muted-foreground">
-                              ({numbering.sub.get(item.questionId) ?? ""})
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <QuestionBody
-                                payload={item.snapshot.payload}
-                                showAnswers={showAnswers}
-                                language={item.snapshot.language}
-                                showMarks={!group.hideMarks}
-                                marks={item.marks}
-                                questionTypeKey={item.snapshot.questionTypeKey}
-                              />
-                            </div>
-                          </li>
-                        </React.Fragment>
-                      ))}
-                    </ol>
+                          </React.Fragment>
+                        ))}
+                      </ol>
+                    )}
                   </section>
                 );
               }

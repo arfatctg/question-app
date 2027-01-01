@@ -51,7 +51,7 @@ export function GroupSettingsDialog({
   const [resetNumbering, setResetNumbering] = React.useState(
     group.resetNumbering === true,
   );
-  const [display, setDisplay] = React.useState<"list" | "grouped">(
+  const [display, setDisplay] = React.useState<"list" | "grouped" | "inline">(
     group.display,
   );
 
@@ -193,6 +193,21 @@ export function GroupSettingsDialog({
                 </span>
               </span>
             </label>
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <input
+                type="radio"
+                name="group-display"
+                className="mt-1 accent-brand"
+                checked={display === "inline"}
+                onChange={() => setDisplay("inline")}
+              />
+              <span className="text-sm">
+                {t("Inline (comma-separated under one number)")}
+                <span className="block text-xs text-muted-foreground">
+                  {t("The title becomes the main question; items print inline separated by commas with one marks total.")}
+                </span>
+              </span>
+            </label>
           </fieldset>
 
           <div className="rounded-2xl border border-border/60 bg-surface/40 p-3">
@@ -200,14 +215,16 @@ export function GroupSettingsDialog({
               {t("Group title and marks")}
             </p>
             <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm font-semibold">
-              {display === "grouped" ? (
+              {display === "grouped" || display === "inline" ? (
                 <span className="tabular-nums">1.</span>
               ) : null}
               <span>
                 {hideTitle ? t("Title hidden") : previewHeading}
               </span>
               <span className="ml-auto font-normal text-muted-foreground tabular-nums">
-                {display === "grouped" ? formula : `${format(marks)} ${t("marks")}`}
+                {display === "grouped" || display === "inline"
+                  ? formula
+                  : `${format(marks)} ${t("marks")}`}
               </span>
             </p>
             {note ? (

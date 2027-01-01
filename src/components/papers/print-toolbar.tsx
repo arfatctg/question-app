@@ -666,8 +666,8 @@ export function PrintToolbar({
                 label={t("Labels")}
                 value={options.labels}
                 options={[
-                  { value: "en", label: LOCALE_NAMES.en },
                   { value: "bn", label: LOCALE_NAMES.bn },
+                  { value: "en", label: LOCALE_NAMES.en },
                 ]}
                 onChange={(value) =>
                   updateOptions({
@@ -680,8 +680,8 @@ export function PrintToolbar({
                 label={t("Numerals")}
                 value={options.numerals}
                 options={[
-                  { value: "en", label: "1 2 3" },
                   { value: "bn", label: "০ ১ ২" },
+                  { value: "en", label: "1 2 3" },
                 ]}
                 onChange={(value) =>
                   updateOptions({

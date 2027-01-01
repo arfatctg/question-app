@@ -59,7 +59,7 @@ export type PaperSectionSettings = {
    * "grouped" prints the group as one numbered question with (a), (b) … sub
    * questions and a single marks formula; absent means "list".
    */
-  display?: "list" | "grouped";
+  display?: "list" | "grouped" | "inline";
   /** Part dividers: false prints the title without the black banner. */
   partBackground?: boolean;
   /** Part dividers: false prints the title in normal weight instead of bold. */
@@ -382,7 +382,7 @@ export function parseSectionSettings(value: unknown): PaperSectionSettings {
   if (record.hideTitle === true) settings.hideTitle = true;
   if (record.hideMarks === true) settings.hideMarks = true;
   if (record.resetNumbering === true) settings.resetNumbering = true;
-  if (record.display === "grouped") settings.display = "grouped";
+  if (record.display === "grouped" || record.display === "inline") settings.display = record.display;
   if (record.partBackground === false) settings.partBackground = false;
   if (record.partBackground === true) settings.partBackground = true;
   if (record.partBold === false) settings.partBold = false;

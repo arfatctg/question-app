@@ -472,7 +472,7 @@ export async function autosavePaper(
       hideTitle: boolean;
       hideMarks: boolean;
       resetNumbering: boolean;
-      display: "list" | "grouped";
+      display: "list" | "grouped" | "inline";
       partBackground?: boolean;
       partBold?: boolean;
       partAlign?: "left" | "center" | "right";
@@ -504,7 +504,10 @@ export async function autosavePaper(
       hideTitle: section.hideTitle === true,
       hideMarks: section.hideMarks === true,
       resetNumbering: section.resetNumbering === true,
-      display: section.display === "grouped" ? "grouped" : "list",
+      display:
+        section.display === "grouped" || section.display === "inline"
+          ? section.display
+          : "list",
       partBackground:
         part && section.partBackground === false ? false : undefined,
       partBold: part && section.partBold === false ? false : undefined,
@@ -552,7 +555,7 @@ export async function autosavePaper(
       ...(meta?.hideTitle ? { hideTitle: true } : {}),
       ...(meta?.hideMarks ? { hideMarks: true } : {}),
       ...(meta?.resetNumbering ? { resetNumbering: true } : {}),
-      ...(meta?.display === "grouped" ? { display: "grouped" as const } : {}),
+      ...(meta?.display === "grouped" || meta?.display === "inline" ? { display: meta.display } : {}),
       ...(meta?.partBackground === false ? { partBackground: false } : {}),
       ...(meta?.partBold === false ? { partBold: false } : {}),
       ...(meta?.partAlign ? { partAlign: meta.partAlign } : {}),
@@ -627,7 +630,7 @@ export async function autosavePaper(
             ...(meta?.hideTitle ? { hideTitle: true } : {}),
             ...(meta?.hideMarks ? { hideMarks: true } : {}),
             ...(meta?.resetNumbering ? { resetNumbering: true } : {}),
-            ...(meta?.display === "grouped" ? { display: "grouped" } : {}),
+            ...(meta?.display === "grouped" || meta?.display === "inline" ? { display: meta.display } : {}),
             ...(meta?.partBackground === false ? { partBackground: false } : {}),
             ...(meta?.partBold === false ? { partBold: false } : {}),
             ...(meta?.partAlign ? { partAlign: meta.partAlign } : {}),
@@ -1370,7 +1373,7 @@ export async function copyPaperContent(input: {
             ...(section.hideTitle ? { hideTitle: true } : {}),
             ...(section.hideMarks ? { hideMarks: true } : {}),
             ...(section.resetNumbering ? { resetNumbering: true } : {}),
-            ...(section.display === "grouped" ? { display: "grouped" } : {}),
+            ...(section.display === "grouped" || section.display === "inline" ? { display: section.display } : {}),
             ...(section.partBackground === false
               ? { partBackground: false }
               : {}),
@@ -1435,7 +1438,7 @@ export async function copyPaperContent(input: {
         ...(hideTitle ? { hideTitle } : {}),
         ...(hideMarks ? { hideMarks } : {}),
         ...(resetNumbering ? { resetNumbering: true } : {}),
-        ...(display === "grouped" ? { display } : {}),
+        ...(display === "grouped" || display === "inline" ? { display } : {}),
       }),
     ),
     totalMarks,

@@ -42,6 +42,7 @@ import {
   isGapFillGroup,
   isGroupBlock,
   isGroupedGroup,
+  inlineItemHtml,
   isMatchingColumnsGroup,
   isPartGroup,
   isPassageGroup,
@@ -1245,21 +1246,38 @@ export function PrintSheet({
                             <span className={styles.groupFormulaInline}>{formula}</span>
                           ) : null}
                         </div>
-                        <ol className={styles.subQuestions}>
-                          {group.items.map((item) => (
-                            <Fragment key={item.questionId}>
-                              {partsBefore(printGroups, placements, group.key, item.questionId).map(
-                                partItem,
-                              )}
-                              {renderQuestion(
-                                item,
-                                `(${numbering.sub.get(item.questionId) ?? ""})`,
-                                true,
-                                !group.hideMarks,
-                              )}
-                            </Fragment>
-                          ))}
-                        </ol>
+                        {group.display === "inline" ? (
+                          <div style={{ paddingLeft: "18px", lineHeight: 1.65 }}>
+                            {group.items.map((item, idx) => (
+                              <Fragment key={item.questionId}>
+                                {partsBefore(
+                                  printGroups,
+                                  placements,
+                                  group.key,
+                                  item.questionId,
+                                ).map(partItem)}
+                                {idx > 0 ? ", " : null}
+                                <Rich html={inlineItemHtml(item.snapshot.payload)} inline />
+                              </Fragment>
+                            ))}
+                          </div>
+                        ) : (
+                          <ol className={styles.subQuestions}>
+                            {group.items.map((item) => (
+                              <Fragment key={item.questionId}>
+                                {partsBefore(printGroups, placements, group.key, item.questionId).map(
+                                  partItem,
+                                )}
+                                {renderQuestion(
+                                  item,
+                                  `(${numbering.sub.get(item.questionId) ?? ""})`,
+                                  true,
+                                  !group.hideMarks,
+                                )}
+                              </Fragment>
+                            ))}
+                          </ol>
+                        )}
                       </section>
                     );
                   }

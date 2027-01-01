@@ -42,8 +42,8 @@ export type PaperGroup = {
   hideMarks: boolean;
   /** Restart question numbering from 1 for this group. */
   resetNumbering?: boolean;
-  /** "grouped" numbers the whole group as one question with (a), (b) … */
-  display: "list" | "grouped";
+  /** "grouped" numbers the whole group as one question with (a), (b) …; "inline" prints items comma-separated under one number. */
+  display: "list" | "grouped" | "inline";
   /** Part dividers: whether the black banner prints behind the title. */
   partBackground?: boolean;
   /** Part dividers: false prints the title in normal weight instead of bold. */
@@ -58,7 +58,9 @@ export type PaperGroup = {
 
 export type PaperPartAlign = "left" | "center" | "right";
 
-export type PaperGroupTypeLabel = Pick<SectionTypeOption, "key" | "label" | "labelBn">;
+export type PaperGroupTypeLabel = Pick<SectionTypeOption, "key" | "label" | "labelBn"> & {
+  defaultGroupDisplay?: "list" | "grouped" | "inline";
+};
 
 /**
  * The group a question belongs to. The question-type registry key is the
@@ -620,7 +622,7 @@ export function groupPaperItems(
       hideTitle: boolean;
       hideMarks: boolean;
       resetNumbering: boolean;
-      display: "list" | "grouped";
+      display: "list" | "grouped" | "inline";
       partBackground?: boolean;
       partBold?: boolean;
       partAlign?: PaperPartAlign;
@@ -643,7 +645,12 @@ export function groupPaperItems(
       hideTitle: section.hideTitle === true,
       hideMarks: section.hideMarks === true,
       resetNumbering: section.resetNumbering === true,
-      display: section.display === "grouped" ? "grouped" : "list",
+      display:
+        section.display === "grouped"
+          ? "grouped"
+          : section.display === "inline"
+            ? "inline"
+            : "list",
       partBackground: section.partBackground,
       partBold: section.partBold,
       partAlign: section.partAlign,
@@ -651,6 +658,16 @@ export function groupPaperItems(
     });
     order.push(key);
   }
+  const defaultDisplayFor = (key: string): "list" | "grouped" | "inline" => {
+    const normalized = key.trim().toLowerCase();
+    const match = sectionTypes.find(
+      (entry) =>
+        entry.key.trim().toLowerCase() === normalized ||
+        entry.label.trim().toLowerCase() === normalized ||
+        entry.labelBn.trim().toLowerCase() === normalized,
+    );
+    return match?.defaultGroupDisplay ?? "list";
+  };
   for (const key of buckets.keys()) {
     if (!saved.has(key)) {
       saved.set(key, {
@@ -660,7 +677,7 @@ export function groupPaperItems(
         hideTitle: false,
         hideMarks: false,
         resetNumbering: false,
-        display: "list",
+        display: defaultDisplayFor(key),
       });
       order.push(key);
     }
@@ -745,7 +762,7 @@ export function sectionRowsFromGroups(
       ...(hideTitle ? { hideTitle } : {}),
       ...(hideMarks ? { hideMarks } : {}),
       ...(resetNumbering ? { resetNumbering: true } : {}),
-      ...(display === "grouped" ? { display } : {}),
+      ...(display === "grouped" || display === "inline" ? { display } : {}),
       ...(partBackground === false ? { partBackground: false } : {}),
       ...(partBold === false ? { partBold: false } : {}),
       ...(partAlign ? { partAlign } : {}),
@@ -870,7 +887,21 @@ export function groupMetaLine(
 export function isGroupedGroup(
   group: Pick<PaperGroup, "key" | "display">,
 ) {
-  return group.display === "grouped" && !isGroupBlock(group.key);
+  return (
+    (group.display === "grouped" || group.display === "inline") &&
+    !isGroupBlock(group.key)
+  );
+}
+
+/** Extracts the stem or single written part HTML for inline comma-separated rendering. */
+export function inlineItemHtml(payload: PaperQuestionSnapshot["payload"]): string {
+  if ("stem" in payload && typeof payload.stem === "string" && payload.stem.trim()) {
+    return payload.stem;
+  }
+  if (isCqPayload(payload) && payload.parts.length > 0) {
+    return payload.parts.map((part) => part.text).filter(Boolean).join(" ");
+  }
+  return "";
 }
 
 /** (a), (b) … in English and (ক), (খ) … in Bengali. */

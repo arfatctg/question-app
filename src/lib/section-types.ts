@@ -52,6 +52,7 @@ export const sectionTypeSelect = {
   shape: true,
   perItemMarks: true,
   defaultChoose: true,
+  defaultGroupDisplay: true,
   order: true,
   isActive: true,
   targets: {
@@ -74,6 +75,7 @@ type SectionTypeRow = {
   shape: DbSectionShape;
   perItemMarks: number;
   defaultChoose: number;
+  defaultGroupDisplay: string;
   order: number;
   isActive: boolean;
   targets: {
@@ -101,6 +103,10 @@ export function toSectionTypeOption(row: SectionTypeRow): SectionTypeOption {
     shape: SHAPE_FROM_DB[row.shape],
     perItemMarks: row.perItemMarks,
     defaultChoose: row.defaultChoose,
+    defaultGroupDisplay:
+      row.defaultGroupDisplay === "grouped" || row.defaultGroupDisplay === "inline"
+        ? row.defaultGroupDisplay
+        : "list",
     order: row.order,
     isActive: row.isActive,
     targets,
