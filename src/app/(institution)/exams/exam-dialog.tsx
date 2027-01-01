@@ -420,11 +420,7 @@ function ExamForm({
       {paperTypes.map((type) => (
         <input key={type} type="hidden" name="paperTypes" value={type} />
       ))}
-      <input
-        type="hidden"
-        name="primaryOnly"
-        value={primaryOnly ? "1" : "0"}
-      />
+      <input type="hidden" name="primaryOnly" value="0" />
 
       {state.error ? (
         <p
