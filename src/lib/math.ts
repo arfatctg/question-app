@@ -206,6 +206,41 @@ function renderMathBody(rawExpr: string): string {
       const cmdMatch = /^\\[a-zA-Z]+/.exec(expr.slice(i));
       if (cmdMatch) {
         const cmd = cmdMatch[0];
+        if (cmd === "\\xrightarrow" || cmd === "\\xleftarrow") {
+          let cursor = i + cmd.length;
+          while (cursor < expr.length && expr[cursor] === " ") cursor += 1;
+          let below = "";
+          if (expr[cursor] === "[") {
+            const closeBracket = expr.indexOf("]", cursor + 1);
+            if (closeBracket !== -1) {
+              below = expr.slice(cursor + 1, closeBracket).trim();
+              cursor = closeBracket + 1;
+              while (cursor < expr.length && expr[cursor] === " ") cursor += 1;
+            }
+          }
+          let above = "";
+          if (expr[cursor] === "{") {
+            const braced = readBraced(expr, cursor);
+            if (braced) {
+              above = braced.content.trim();
+              cursor = braced.end;
+            }
+          } else if (cursor < expr.length && !/[\s$+<>=]/.test(expr[cursor])) {
+            const wordMatch = /^[^\s$+<>=]+/.exec(expr.slice(cursor));
+            if (wordMatch) {
+              above = wordMatch[0];
+              cursor += above.length;
+            }
+          }
+          const arrowChar = cmd === "\\xleftarrow" ? "⟵" : "⟶";
+          if (above || below) {
+            out += `<span class="inline-flex flex-col items-center align-middle mx-1 leading-none"><span style="font-size:0.72em;line-height:1.1">${above ? renderMathBody(above) : "&nbsp;"}</span><span style="line-height:0.9">${arrowChar}</span><span style="font-size:0.72em;line-height:1.1">${below ? renderMathBody(below) : "&nbsp;"}</span></span>`;
+          } else {
+            out += arrowChar;
+          }
+          i = cursor;
+          continue;
+        }
         if (
           cmd === "\\text" ||
           cmd === "\\mathrm" ||
@@ -219,8 +254,7 @@ function renderMathBody(rawExpr: string): string {
           cmd === "\\overline" ||
           cmd === "\\bar" ||
           cmd === "\\overrightarrow" ||
-          cmd === "\\hat" ||
-          cmd === "\\xrightarrow"
+          cmd === "\\hat"
         ) {
           let cursor = i + cmd.length;
           while (cursor < expr.length && expr[cursor] === " ") cursor += 1;
@@ -232,7 +266,6 @@ function renderMathBody(rawExpr: string): string {
             else if (cmd === "\\overline" || cmd === "\\bar" || cmd === "\\overrightarrow") {
               out += `<span style="text-decoration:overline">${renderMathBody(braced.content)}</span>`;
             } else if (cmd === "\\hat") out += `${renderMathBody(braced.content)}&#770;`;
-            else if (cmd === "\\xrightarrow") out += braced.content ? `<sup>${renderMathBody(braced.content)}</sup>→` : "→";
             else out += braced.content;
             i = braced.end;
             continue;
@@ -332,6 +365,19 @@ export function renderMathInHtml(html: string): string {
         return `<span class="math-expr">${renderMathBody(expr)}</span>`;
       },
     );
+  }
+  if (out.includes("\\xrightarrow") || out.includes("\\xleftarrow")) {
+    out = out
+      .split(/(<[^>]+>)/g)
+      .map((part, idx) =>
+        idx % 2 === 1 || (!part.includes("\\xrightarrow") && !part.includes("\\xleftarrow"))
+          ? part
+          : part.replace(
+              /\\x(?:right|left)arrow(?:\[[^\]]*\])?(?:\{[^}]*\}|[^\s$+<>=]*)/g,
+              (m) => `<span class="math-expr">${renderMathBody(m)}</span>`,
+            ),
+      )
+      .join("");
   }
   return replaceBlankBoxesOutsideTags(out);
 }

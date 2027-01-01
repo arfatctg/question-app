@@ -2314,7 +2314,8 @@ function QuestionCard({
               className="rounded-xl border border-border/60 bg-white/60 p-3"
             />
             {question.draft.parts.length === 0 &&
-            !plain(question.draft.stem) ? (
+            !plain(question.draft.stem) &&
+            !/<img\b/i.test(question.draft.stem) ? (
               <p className="text-xs italic text-muted-foreground">
                 {t("No parts — the whole question carries {count} marks.", {
                   count: marks ?? 1,

@@ -419,13 +419,16 @@ export function QuestionBody({
     );
   }
 
+  const hasVisibleContent = (html: string | null | undefined) =>
+    Boolean(stripHtml(html ?? "") || /<(?:img|table|svg|hr)\b/i.test(html ?? ""));
+
   // A CQ with no stem and a single part is one written question (পত্র লিখন,
   // রচনা …): its part text is the prompt, printed without a (ক) label.
   const writtenPart =
     isCqPayload(payload) &&
     payload.parts.length === 1 &&
-    !stripHtml(payload.stem ?? "") &&
-    stripHtml(payload.parts[0].text ?? "")
+    !hasVisibleContent(payload.stem) &&
+    hasVisibleContent(payload.parts[0].text)
       ? payload.parts[0]
       : null;
 
@@ -653,7 +656,7 @@ export function QuestionBody({
         </p>
       ) : null}
 
-      {stripHtml(payload.stem ?? "") ? (
+      {hasVisibleContent(payload.stem) ? (
         <Rich
           html={payload.stem}
           className={
