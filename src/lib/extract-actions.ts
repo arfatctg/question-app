@@ -20,7 +20,7 @@ import { getT } from "@/i18n/server";
 import type { ActionState } from "@/lib/form-state";
 import { PERMISSIONS } from "@/lib/permissions";
 import { buildFingerprint } from "@/lib/question-fingerprint";
-import { stripHtml, validateQuestionDraft } from "@/lib/questions";
+import { hasVisibleHtml, stripHtml, validateQuestionDraft } from "@/lib/questions";
 import {
   defaultQuestionTypeForShape,
   resolveDraftQuestionTypeKey,
@@ -473,7 +473,7 @@ export async function updateExtractionQuestion(
     Boolean(normalized.sentenceOrder) ||
     Boolean(stripHtml(normalized.passage ?? "").trim()) ||
     (normalized.gapAnswers ?? []).some((answer) => Boolean(stripHtml(answer).trim()));
-  if (!stripHtml(normalized.stem).trim() && !hasBody) {
+  if (!hasVisibleHtml(normalized.stem) && !hasBody) {
     return { error: t("The question text is required.") };
   }
 

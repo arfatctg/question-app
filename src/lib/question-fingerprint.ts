@@ -27,7 +27,12 @@ export function buildFingerprint(
     return createHash("sha256").update(canonical).digest("hex");
   }
 
-  const pieces = [normalizeForCompare(payload.stem)];
+  const stemNorm = normalizeForCompare(payload.stem);
+  const stemImgFallback =
+    !stemNorm && payload.stem
+      ? (payload.stem.match(/<img\b[^>]*\bsrc=["']([^"']+)["']/gi) ?? []).join("|")
+      : "";
+  const pieces = [stemNorm || stemImgFallback];
 
   if (type === "CQ" && isCqPayload(payload) && payload.passage) {
     pieces.push(normalizeForCompare(payload.passage));

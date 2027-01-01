@@ -40,6 +40,7 @@ import {
   syncQuestionMedia,
 } from "@/lib/question-form";
 import {
+  hasVisibleHtml,
   readDraftFromForm,
   stripHtml,
   type MediaUploadResult,
@@ -1329,7 +1330,7 @@ export async function setInstitutionExtractionQuestion(
     Boolean(normalized.sentenceOrder) ||
     Boolean(stripHtml(normalized.passage ?? "").trim()) ||
     (normalized.gapAnswers ?? []).some((answer) => Boolean(stripHtml(answer).trim()));
-  if (!stripHtml(normalized.stem).trim() && !hasBody) {
+  if (!hasVisibleHtml(normalized.stem) && !hasBody) {
     return { error: t("The question text is required.") };
   }
   if (target.draft.type === "MCQ" && !Array.isArray(edit.options)) {

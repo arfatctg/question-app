@@ -1064,7 +1064,7 @@ export type QuestionValidation =
 function cleanText(value: string, label: string, max = 8000) {
   const html = sanitizeRichHtml(typeof value === "string" ? value : "");
   const plain = stripHtml(html);
-  if (plain.length < 1) return { ok: false as const, error: `${label} is required.` };
+  if (!hasVisibleHtml(html)) return { ok: false as const, error: `${label} is required.` };
   if (plain.length > max) return { ok: false as const, error: `${label} is too long.` };
   return { ok: true as const, html };
 }
@@ -1270,8 +1270,8 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation 
   // printed instruction, so the stem may be empty in all three cases.
   const stemIsOptional =
     draft.type === "CQ" &&
-    !stripHtml(sanitizeRichHtml(draft.stem ?? "")) &&
-    (draft.parts.some((part) => stripHtml(sanitizeRichHtml(part.text ?? ""))) ||
+    !hasVisibleHtml(sanitizeRichHtml(draft.stem ?? "")) &&
+    (draft.parts.some((part) => hasVisibleHtml(sanitizeRichHtml(part.text ?? ""))) ||
       Boolean(draft.tableCompletion) ||
       Boolean(draft.matchingColumns) ||
       Boolean(draft.sentenceOrder));
@@ -1464,7 +1464,7 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionValidation 
   for (const rawPart of draft.parts) {
     const key = rawPart.key.trim().toLowerCase();
     if (!/^[a-z]$/.test(key)) continue;
-    if (!stripHtml(rawPart.text)) continue;
+    if (!hasVisibleHtml(rawPart.text)) continue;
 
     const part = cleanText(rawPart.text, `Part (${key})`, 10000);
     if (!part.ok) return part;
