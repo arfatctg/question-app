@@ -215,23 +215,11 @@ function ExamForm({
 
   const initialPaperTypes = React.useMemo<PaperType[]>(() => {
     const seen = new Set<PaperType>();
-    for (const slot of exam?.slots ?? []) seen.add(slot.paperType);
+    for (const slot of exam?.slots ?? []) {
+      if (slot.paperType === "CQ" || slot.paperType === "MCQ") seen.add(slot.paperType);
+    }
     return seen.size ? [...seen] : ["CQ", "MCQ"];
   }, [exam]);
-
-  // Existing primary slots that carry only MIXED mean CQ/MCQ are kept out of
-  // primary classes; an exam with mixed primary slots starts with the option off.
-  const initialPrimaryOnly = React.useMemo(() => {
-    let sawPrimary = false;
-    let sawMixed = false;
-    for (const slot of exam?.slots ?? []) {
-      if (!primaryClassIds.has(slot.classId)) continue;
-      sawPrimary = true;
-      if (slot.paperType === "MIXED") sawMixed = true;
-      if (slot.paperType === "CQ" || slot.paperType === "MCQ") return false;
-    }
-    return sawPrimary && sawMixed;
-  }, [exam, primaryClassIds]);
 
   const [selectedClasses, setSelectedClasses] = React.useState<string[]>(
     initialClasses,
@@ -239,7 +227,6 @@ function ExamForm({
   const [cells, setCells] = React.useState(initialCells);
   const [paperTypes, setPaperTypes] =
     React.useState<PaperType[]>(initialPaperTypes);
-  const [primaryOnly, setPrimaryOnly] = React.useState(initialPrimaryOnly);
   const [inspectedClassId, setInspectedClassId] = React.useState<string | null>(
     initialClasses[0] ?? null,
   );
@@ -297,10 +284,8 @@ function ExamForm({
     return counts;
   }, [cells]);
 
-  function prunePaperTypes(classIds: string[]) {
-    if (classIds.some((id) => primaryClassIds.has(id))) return;
-    setPaperTypes((current) => current.filter((type) => type !== "MIXED"));
-    setPrimaryOnly(false);
+  function typesForClass(_classId: string) {
+    return paperTypes.filter((type) => type === "CQ" || type === "MCQ");
   }
 
   function toggleClass(classId: string) {
@@ -400,26 +385,6 @@ function ExamForm({
         ? [...new Set([...current, type])]
         : current.filter((item) => item !== type),
     );
-    if (type === "MIXED") setPrimaryOnly(checked);
-  }
-
-  function togglePrimaryOnly(checked: boolean) {
-    setPrimaryOnly(checked);
-    if (checked && !paperTypes.includes("MIXED")) {
-      setPaperTypes((current) => [...new Set<PaperType>([...current, "MIXED"])]);
-    }
-  }
-
-  const hasPrimaryClass = selectedClasses.some((classId) =>
-    primaryClassIds.has(classId),
-  );
-
-  function typesForClass(classId: string) {
-    const primary = primaryClassIds.has(classId);
-    return paperTypes.filter((type) => {
-      if (type === "MIXED") return primary;
-      return !(primaryOnly && primary);
-    });
   }
 
   const cellCount = cells.size;
@@ -755,38 +720,6 @@ function ExamForm({
                   {t("{type} paper", { type })}
                 </label>
               ))}
-              <label
-                className={cn(
-                  "inline-flex items-center gap-2 font-semibold select-none",
-                  hasPrimaryClass
-                    ? "cursor-pointer text-foreground"
-                    : "cursor-not-allowed text-muted-foreground/60",
-                )}
-              >
-                <Checkbox
-                  className="size-4 rounded-[4px] data-[state=checked]:border-brand data-[state=checked]:bg-brand"
-                  checked={paperTypes.includes("MIXED")}
-                  disabled={!hasPrimaryClass}
-                  onCheckedChange={(checked) =>
-                    togglePaperType("MIXED", checked === true)
-                  }
-                />
-                {t("Primary (class Play–5)")}
-              </label>
-              {hasPrimaryClass &&
-              paperTypes.includes("MIXED") &&
-              (paperTypes.includes("CQ") || paperTypes.includes("MCQ")) ? (
-                <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-foreground select-none">
-                  <Checkbox
-                    className="size-4 rounded-[4px] data-[state=checked]:border-brand data-[state=checked]:bg-brand"
-                    checked={primaryOnly}
-                    onCheckedChange={(checked) =>
-                      togglePrimaryOnly(checked === true)
-                    }
-                  />
-                  {t("Exclude CQ and MCQ for class Play–5")}
-                </label>
-              ) : null}
             </div>
             <span className="font-semibold text-foreground tabular-nums">
               {summary}

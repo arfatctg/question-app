@@ -48,7 +48,6 @@ import {
   isGapFillWordsType,
   isMatchingColumnsType,
   isPartsOfSentencesType,
-  isPrimaryLevel,
   isSentenceOrderType,
   isTableCompletionType,
   SHAPE_STORAGE_TYPE,
@@ -110,8 +109,7 @@ export function QuestionComposer({
   questionUsage: { used: number; limit: number | null };
 }) {
   const t = useT();
-  // Classes 1–5 write primary sections in the প্রাথমিক tab, not MCQ/CQ rows.
-  const placeableClasses = classes.filter((item) => !isPrimaryLevel(item.level));
+  const placeableClasses = classes;
   const [questionTypeKey, setQuestionTypeKey] = React.useState("");
   const [language, setLanguage] = React.useState<QuestionLanguageValue>("BN");
   const [classId, setClassId] = React.useState("");

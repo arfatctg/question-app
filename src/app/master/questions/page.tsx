@@ -54,7 +54,7 @@ export default async function GlobalQuestionsPage({
   const session = await requireMasterAccess(PERMISSIONS.questionView);
   const params = await searchParams;
 
-  const tab = first(params.tab) === "primary" ? "primary" : "questions";
+  const showPrimary = false;
   const filters = readGlobalQuestionFilters(params);
   const {
     q,
@@ -251,8 +251,6 @@ export default async function GlobalQuestionsPage({
   const canDelete = canMaster(session, PERMISSIONS.questionDelete);
   const canCreate = canMaster(session, PERMISSIONS.questionCreate);
   const canImport = canMaster(session, PERMISSIONS.questionImport);
-  const primaryClasses = classes.filter((row) => isPrimaryLevel(row.level));
-  const showPrimary = tab === "primary" && primaryClasses.length > 0;
 
   return (
     <div className="flex flex-col gap-5">
@@ -287,39 +285,6 @@ export default async function GlobalQuestionsPage({
         </div>
       ) : null}
 
-      {primaryClasses.length > 0 ? (
-        <div
-          role="tablist"
-          aria-label={t("Global Question Bank")}
-          className="inline-flex h-11 w-fit items-center justify-center rounded-full bg-surface p-1 text-muted-foreground"
-        >
-          <Link
-            href="/master/questions"
-            role="tab"
-            aria-selected={!showPrimary}
-            className={`inline-flex h-full items-center justify-center rounded-full px-5 text-sm font-medium whitespace-nowrap transition-all ${
-              !showPrimary
-                ? "bg-primary text-primary-foreground"
-                : "hover:text-foreground"
-            }`}
-          >
-            {t("Questions")}
-          </Link>
-          <Link
-            href="/master/questions?tab=primary"
-            role="tab"
-            aria-selected={showPrimary}
-            className={`inline-flex h-full items-center justify-center rounded-full px-5 text-sm font-medium whitespace-nowrap transition-all ${
-              showPrimary
-                ? "bg-primary text-primary-foreground"
-                : "hover:text-foreground"
-            }`}
-          >
-            {t("Primary")}
-          </Link>
-        </div>
-      ) : null}
-
       {showPrimary ? (
         <PrimarySectionWorkspace
           scope="master"
@@ -343,12 +308,10 @@ export default async function GlobalQuestionsPage({
               boardName,
               boardYear,
             }}
-            classes={classes
-              .filter((item) => !isPrimaryLevel(item.level))
-              .map((item) => ({
-                value: item.id,
-                label: labelFor(item.name, item.nameBn),
-              }))}
+            classes={classes.map((item) => ({
+              value: item.id,
+              label: labelFor(item.name, item.nameBn),
+            }))}
             subjects={subjects.map((item) => ({
               value: item.id,
               label: labelFor(item.name, item.nameBn),

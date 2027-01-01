@@ -485,50 +485,12 @@ export function QuestionEditor({
 
   const meta = question ? QUESTION_STATUS_META[question.status] : null;
 
-  const primaryClasses = classes.filter((item) => isPrimaryLevel(item.level));
-  const placeableClasses = classes.filter(
-    (item) => !isPrimaryLevel(item.level) || item.id === question?.classId,
-  );
+  const placeableClasses = classes;
 
   return (
     <div className="flex flex-col gap-4">
-      <div
-        className="inline-flex w-fit rounded-full bg-surface p-1"
-        role="group"
-        aria-label={t("Question type")}
-      >
-        {(
-          [
-            { value: "questions" as const, label: t("Questions") },
-            { value: "primary" as const, label: t("Primary") },
-          ] satisfies { value: EditorTab; label: string }[]
-        ).map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={tab === option.value}
-            onClick={() => setTab(option.value)}
-            className={cn(
-              "rounded-full px-4 py-2 text-sm transition",
-              tab === option.value
-                ? "bg-white font-medium text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-
-      {tab === "primary" ? (
-        <PrimarySectionWorkspace
-          scope="master"
-          classes={primaryClasses}
-          sectionTypes={sectionTypes}
-          taxonomyApi="/api/master/taxonomy"
-          initialSectionId={initialSectionId}
-          mode={initialSectionId ? "all" : "add"}
-        />
+      {false ? (
+        <div />
       ) : (
     <form
       ref={formRef}

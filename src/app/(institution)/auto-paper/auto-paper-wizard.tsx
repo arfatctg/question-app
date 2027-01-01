@@ -35,7 +35,7 @@ type ClassOption = {
   level: number;
 };
 
-type PaperTypeOption = "CQ" | "MCQ" | "MIXED";
+type PaperTypeOption = "CQ" | "MCQ";
 type QuestionMode = "all" | "mcq" | "mixed" | "custom";
 
 const PRESET_COUNTS = [10, 20, 25, 30, 40, 50] as const;
@@ -390,7 +390,7 @@ export function AutoPaperWizard({ classes }: { classes: ClassOption[] }) {
     const cls = classes.find((c) => c.id === id);
     const primary = (cls?.level ?? 10) <= 5;
     setClassId(id);
-    setPaperType(primary ? "MIXED" : "CQ");
+    setPaperType("CQ");
     setMode("all");
     setSubjectId("");
     setChapters([]);
@@ -506,15 +506,6 @@ export function AutoPaperWizard({ classes }: { classes: ClassOption[] }) {
       title: "MCQ",
       desc: t("Multiple choice only"),
     },
-    ...(isPrimary
-      ? [
-          {
-            value: "MIXED" as const,
-            title: t("Mixed"),
-            desc: t("Both CQ & MCQ sections"),
-          },
-        ]
-      : []),
   ];
 
   return (

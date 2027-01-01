@@ -1,29 +1,26 @@
 "use client";
 
 import * as React from "react";
-import { ClipboardList, PenLine, ScanLine, Sparkles } from "lucide-react";
+import { PenLine, ScanLine, Sparkles } from "lucide-react";
 import {
   GeneratePanel,
   type GenerationQuotaSummary,
   type GenerationRunSummary,
 } from "@/components/generation/generate-panel";
-import { PrimarySectionWorkspace } from "@/components/primary/primary-section-workspace";
 import {
   startInstitutionCurriculumGeneration,
   startInstitutionGeneration,
 } from "@/lib/generation-actions";
-import { isPrimaryLevel, type SectionTypeOption } from "@/lib/group-kinds";
+import type { SectionTypeOption } from "@/lib/group-kinds";
 import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 import {
   QuestionComposer,
   type ComposerClass,
 } from "./question-composer";
-import { PrimaryScanPanel } from "./primary-scan-panel";
 import { ScanPanel } from "./scan-panel";
 
-type Tab = "write" | "primary" | "scan" | "generate";
-type ScanMode = "senior" | "primary";
+type Tab = "write" | "scan" | "generate";
 type Source = "curriculum" | "book";
 
 export function AddWorkspace({
@@ -66,22 +63,23 @@ export function AddWorkspace({
   generationRecent: GenerationRunSummary[];
   webSearchAvailable: boolean;
   webSearchReason?: string;
-  initialTab?: Tab;
-  initialScanMode?: ScanMode;
+  initialTab?: Tab | "primary";
+  initialScanMode?: "senior" | "primary";
 }) {
   const t = useT();
-  const [tab, setTab] = React.useState<Tab>(initialTab ?? "write");
-  const [scanMode, setScanMode] = React.useState<ScanMode>(
-    initialScanMode ?? "senior",
+  const [tab, setTab] = React.useState<Tab>(
+    initialTab === "scan" && canScan
+      ? "scan"
+      : initialTab === "generate" && canGenerate
+        ? "generate"
+        : "write",
   );
   const [source, setSource] = React.useState<Source>(
     generationSources.curriculum ? "curriculum" : "book",
   );
-  const primaryClasses = classes.filter((item) => isPrimaryLevel(item.level));
 
   const tabs: { value: Tab; label: string; icon: typeof PenLine }[] = [
     { value: "write", label: t("Write a question"), icon: PenLine },
-    { value: "primary", label: t("Primary"), icon: ClipboardList },
     ...(canScan
       ? [{ value: "scan" as const, label: t("Scan a paper"), icon: ScanLine }]
       : []),
@@ -127,65 +125,20 @@ export function AddWorkspace({
 
       <div role="tabpanel" hidden={tab !== "write"}>
         <QuestionComposer
-          classes={classes.filter((item) => !isPrimaryLevel(item.level))}
+          classes={classes}
           voiceEnabled={voiceEnabled}
           questionUsage={questionUsage}
         />
       </div>
 
-      {tab === "primary" ? (
-        <div role="tabpanel">
-          <PrimarySectionWorkspace
-            scope="institution"
-            classes={primaryClasses}
-            sectionTypes={sectionTypes}
-            taxonomyApi="/api/taxonomy"
-            mode="add"
-          />
-        </div>
-      ) : null}
-
       {canScan ? (
         <div role="tabpanel" hidden={tab !== "scan"}>
-          <div className="mb-4 inline-flex w-fit rounded-full bg-surface p-1">
-            {(
-              [
-                { key: "senior", label: t("Classes 6–12") },
-                { key: "primary", label: t("Classes Play–5") },
-              ] as const
-            ).map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => setScanMode(item.key)}
-                aria-pressed={scanMode === item.key}
-                className={cn(
-                  "rounded-full px-4 py-1.5 text-sm transition",
-                  scanMode === item.key
-                    ? "bg-white font-medium text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-          <div hidden={scanMode !== "senior"}>
-            <ScanPanel
-              classes={classes}
-              sectionTypes={sectionTypes}
-              configured={scanConfigured}
-              quota={scanQuota}
-            />
-          </div>
-          <div hidden={scanMode !== "primary"}>
-            <PrimaryScanPanel
-              classes={primaryClasses}
-              sectionTypes={sectionTypes}
-              configured={scanConfigured}
-              quota={scanQuota}
-            />
-          </div>
+          <ScanPanel
+            classes={classes}
+            sectionTypes={sectionTypes}
+            configured={scanConfigured}
+            quota={scanQuota}
+          />
         </div>
       ) : null}
 

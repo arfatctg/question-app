@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { getT } from "@/i18n/server";
 import { db } from "@/lib/db";
 import { filterClassesByEnabledLevels } from "@/lib/institution-types";
-import { isPrimaryLevel } from "@/lib/group-kinds";
 import {
   emptyLibraryFilters,
   listLibraryQuestions,
@@ -93,30 +92,13 @@ export default async function LibraryPage({
     ...sharedLinks,
   ];
 
-  const primaryClasses = classes
-    .filter((row) => isPrimaryLevel(row.level))
-    .map((row) => ({
-      id: row.id,
-      name: row.name,
-      nameBn: row.nameBn,
-      level: row.level,
-    }));
-  const initialTab =
-    typeof search.tab === "string" && search.tab === "primary"
-      ? "primary"
-      : "questions";
-
   return (
     <LibraryWorkspace
       initial={initial}
       initialFilters={filters}
-      classes={classes
-        .filter((row) => !isPrimaryLevel(row.level))
-        .map((row) => ({ id: row.id, name: row.name }))}
+      classes={classes.map((row) => ({ id: row.id, name: row.name }))}
       classSubjects={classSubjects}
-      primaryClasses={primaryClasses}
       sectionTypes={sectionTypes}
-      initialTab={initialTab}
       permissions={{
         canEdit: can(tenant, PERMISSIONS.questionUpdate),
         canDelete: can(tenant, PERMISSIONS.questionDelete),

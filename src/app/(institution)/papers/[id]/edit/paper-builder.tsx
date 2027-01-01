@@ -514,8 +514,7 @@ export function PaperBuilder({
     [groups, bengali],
   );
   const limitReached = items.length >= MAX_PAPER_ITEMS;
-  const isPrimaryPaper =
-    paper.paperType === "MIXED" && isPrimaryLevel(classLevel);
+  const isPrimaryPaper = false;
   const [picker, setPicker] = React.useState<{
     kind: SectionTypeOption;
     replaceQuestionId: string | null;

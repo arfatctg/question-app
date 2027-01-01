@@ -49,16 +49,10 @@ export function NewPaperDialog({ classes }: { classes: ClassOption[] }) {
   const [subjects, setSubjects] = React.useState<SubjectOption[]>([]);
   const [loadingSubjects, setLoadingSubjects] = React.useState(false);
   const [subjectId, setSubjectId] = React.useState<string>("");
-  const [paperType, setPaperType] = React.useState<"CQ" | "MCQ" | "MIXED">("CQ");
+  const [paperType, setPaperType] = React.useState<"CQ" | "MCQ">("CQ");
   const [setName, setSetName] = React.useState("");
   const [title, setTitle] = React.useState("");
   const [pending, startTransition] = React.useTransition();
-
-  const selectedClass = React.useMemo(
-    () => classes.find((c) => c.id === classId) ?? null,
-    [classes, classId],
-  );
-  const isPrimary = (selectedClass?.level ?? 10) <= 5;
 
   React.useEffect(() => {
     if (!open || !classId) return;
@@ -88,14 +82,6 @@ export function NewPaperDialog({ classes }: { classes: ClassOption[] }) {
     };
   }, [open, classId]);
 
-  React.useEffect(() => {
-    if (isPrimary) {
-      setPaperType("MIXED");
-    } else if (paperType === "MIXED") {
-      setPaperType("CQ");
-    }
-  }, [isPrimary]); // eslint-disable-line react-hooks/exhaustive-deps
-
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!classId || !subjectId) {
@@ -106,7 +92,7 @@ export function NewPaperDialog({ classes }: { classes: ClassOption[] }) {
       const res = await createStandalonePaper({
         classId,
         subjectId,
-        paperType: isPrimary ? "MIXED" : paperType,
+        paperType,
         setName,
         title,
       });
@@ -178,28 +164,22 @@ export function NewPaperDialog({ classes }: { classes: ClassOption[] }) {
 
           <div className="space-y-1.5">
             <Label>{t("Paper type")}</Label>
-            {isPrimary ? (
-              <div className="rounded-lg border border-border/70 bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-                {t("Mixed")}
-              </div>
-            ) : (
-              <div className="grid grid-cols-3 gap-2">
-                {(["CQ", "MCQ", "MIXED"] as const).map((pt) => (
-                  <button
-                    key={pt}
-                    type="button"
-                    onClick={() => setPaperType(pt)}
-                    className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
-                      paperType === pt
-                        ? "border-primary bg-primary/10 text-primary"
-                        : "border-border/70 bg-background text-muted-foreground hover:bg-muted/50"
-                    }`}
-                  >
-                    {pt === "MIXED" ? t("Mixed") : pt}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="grid grid-cols-2 gap-2">
+              {(["CQ", "MCQ"] as const).map((pt) => (
+                <button
+                  key={pt}
+                  type="button"
+                  onClick={() => setPaperType(pt)}
+                  className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+                    paperType === pt
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border/70 bg-background text-muted-foreground hover:bg-muted/50"
+                  }`}
+                >
+                  {pt}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

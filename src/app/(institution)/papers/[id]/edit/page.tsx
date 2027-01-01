@@ -127,17 +127,9 @@ export default async function PaperBuilderPage({
   const viewScope = resolvePaperScope(viewer, permissions, PERMISSIONS.paperView);
   if (!paper || !canAccessPaper(viewer, viewScope, paper)) notFound();
 
-  // Primary papers pick their items from sections the school already saved.
-  const isPrimaryPaper = paper.paperType === "MIXED";
-  const groupPool = isPrimaryPaper
-    ? await loadGroupPool({
-        institutionId: tenant.institution.id,
-        classId: paper.classId,
-        subjectId: paper.subjectId,
-      })
-    : EMPTY_GROUP_POOL;
-  const canGenerate =
-    isPrimaryPaper && (await generationDenial(tenant, "curriculum")) === null;
+  const isPrimaryPaper = false;
+  const groupPool = EMPTY_GROUP_POOL;
+  const canGenerate = false;
   // Every paper groups by question type; class 10 resolves to class 9's types.
   const sectionTypes = await sectionTypesForClassSubject(
     paper.classId,
