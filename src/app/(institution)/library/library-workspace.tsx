@@ -377,15 +377,13 @@ export function LibraryWorkspace({
         title={t("My Library")}
         description={t("Search, edit and assemble questions into papers.")}
         actions={
-          tab === "questions" ? (
-            <Button
-              variant={filters.trash ? "brand" : "outline"}
-              onClick={() => patch({ trash: !filters.trash })}
-            >
-              <Trash2 />
-              {filters.trash ? t("Exit trash") : t("Trash")}
-            </Button>
-          ) : null
+          <Button
+            variant={filters.trash ? "brand" : "outline"}
+            onClick={() => patch({ trash: !filters.trash })}
+          >
+            <Trash2 />
+            {filters.trash ? t("Exit trash") : t("Trash")}
+          </Button>
         }
       />
 

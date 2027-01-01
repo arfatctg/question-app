@@ -288,7 +288,7 @@ export default async function GlobalQuestionsPage({
       {showPrimary ? (
         <PrimarySectionWorkspace
           scope="master"
-          classes={primaryClasses}
+          classes={[]}
           sectionTypes={sectionTypes}
           taxonomyApi="/api/master/taxonomy"
         />
