@@ -1247,7 +1247,7 @@ export function PrintSheet({
                           ) : null}
                         </div>
                         {group.display === "inline" ? (
-                          <div style={{ paddingLeft: "18px", lineHeight: 1.65 }}>
+                          <div className={styles.inlineItems}>
                             {group.items.map((item, idx) => (
                               <Fragment key={item.questionId}>
                                 {partsBefore(
