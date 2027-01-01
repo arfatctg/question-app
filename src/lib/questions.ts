@@ -560,6 +560,11 @@ export function stripHtml(input: string) {
     .trim();
 }
 
+export function hasVisibleHtml(input: string | null | undefined): boolean {
+  if (!input) return false;
+  return Boolean(stripHtml(input) || /<(?:img|table|svg|hr)\b/i.test(input));
+}
+
 export function normalizeForCompare(input: string) {
   return stripHtml(input)
     .normalize("NFKC")

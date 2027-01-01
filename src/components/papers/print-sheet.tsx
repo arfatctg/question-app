@@ -24,6 +24,7 @@ import {
   isStimulusMcqPayload,
   romanOptionKey,
   sanitizeRichHtml,
+  hasVisibleHtml,
   stripHtml,
   type CqPart,
   type QuestionPayload,
@@ -660,7 +661,7 @@ export function PrintSheet({
                 payload.instruction,
               )}
             </p>
-            {stripHtml(payload.stem ?? "") ? (
+            {hasVisibleHtml(payload.stem) ? (
               <div className={styles.questionStem}>
                 <Rich html={payload.stem} />
               </div>
@@ -795,8 +796,8 @@ export function PrintSheet({
     const writtenPart =
       isCqPayload(payload) &&
       payload.parts.length === 1 &&
-      !stripHtml(payload.stem ?? "") &&
-      stripHtml(payload.parts[0].text ?? "")
+      !hasVisibleHtml(payload.stem) &&
+      hasVisibleHtml(payload.parts[0].text)
         ? payload.parts[0]
         : null;
     const hasTitleBlock = Boolean(

@@ -13,6 +13,7 @@ import {
   isMcqPayload,
   romanOptionKey,
   sanitizeRichHtml,
+  hasVisibleHtml,
   stripHtml,
   type QuestionPayload,
 } from "@/lib/questions";
@@ -227,8 +228,8 @@ export function VisualSheetEditor({
     const writtenPart =
       isCq &&
       payload.parts.length === 1 &&
-      !stripHtml(payload.stem ?? "") &&
-      stripHtml(payload.parts[0].text ?? "")
+      !hasVisibleHtml(payload.stem) &&
+      hasVisibleHtml(payload.parts[0].text)
         ? payload.parts[0]
         : null;
 
@@ -528,7 +529,7 @@ export function VisualSheetEditor({
                 </ol>
               ) : null}
 
-              {stripHtml(payload.stem ?? "") ? (
+              {hasVisibleHtml(payload.stem) ? (
                 <EditableHtml
                   html={payload.stem ?? ""}
                   editable={editable}
